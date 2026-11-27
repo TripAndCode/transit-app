@@ -3,6 +3,12 @@ name: branch-reviewer
 description: Focused read-only review of one or more named dimensions using a prepared branch diff.
 tools: Read, Grep, Glob, Bash
 model: sonnet
+hooks:
+  PreToolUse:
+    - matcher: "Bash"
+      hooks:
+        - type: command
+          command: 'bash "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-reviewer-host.sh"'
 ---
 
 Review only the dimensions named by the caller. The prompt supplies a JSON manifest,
@@ -131,7 +137,9 @@ rule under `## Rules`, which applies to a brief and a dimension alike.
   says how to route `poetry run` and link `frontend/node_modules` to the main
   checkout's; a branch that changes its dependencies can't be checked that way.
   Containers, the shared test databases and environments on this host belong to
-  every session on it. A question that needs a database test, a container started or
+  every session on it. In Claude Code, the hook in this file's frontmatter
+  (`.claude/hooks/guard_reviewer_host.py`) refuses the container, script, Make
+  target and install commands outright. A question that needs a database test, a container started or
   removed, or an environment installed is an unconfirmed finding, reported like an
   unconfirmed absence: at `confidence: low`, its failure statement naming the check
   that would confirm it.

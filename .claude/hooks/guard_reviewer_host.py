@@ -1,0 +1,279 @@
+"""PreToolUse(Bash) hook body for the branch-reviewer subagent: refuse what a
+read-only reviewer must not do to the host every session shares.
+
+`.claude/agents/branch-reviewer.md` registers this in its frontmatter, so it runs
+only while a reviewer runs. Its Rules bar a reviewer from starting, stopping or
+removing a Docker container or volume, directly or through a script or Make target
+that does, from running a test that needs a database, and from installing an
+environment. This hook refuses those commands:
+
+- `docker`/`docker-compose` with any subcommand outside READ_ONLY_DOCKER. `exec` is
+  read-only here because `docker compose exec clickhouse` is how dev ClickHouse is
+  read; the dev-store guard judges what such a command writes;
+- `scripts/run_full_ci.sh` and `scripts/run_integration_tests.sh`;
+- a Make target in HOST_TARGETS;
+- a dependency install or change through poetry, npm or pip.
+
+Statements are read with guard_git_shared's lexer, so a newline, `&&`, a backtick, a
+line continuation, a shell `-c` script and `eval` are read the same way. A command
+counts only in command position, after assignments and wrappers (`env`, `time`,
+`xargs` ...), so `grep -n docker Makefile` passes. A command shlex cannot tokenize is
+refused when it names any of them at all. Exit 2 = block, 0 = allow; an unreadable
+payload or a crash blocks.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+
+from guard_dev_db import DOCKER_VALUE_FLAGS, normalise_docker
+from guard_git_shared import SHELLS, join_continued_lines, shell_tokens, statements
+
+READ_ONLY_DOCKER = {
+    ("ps",),
+    ("inspect",),
+    ("logs",),
+    ("images",),
+    ("version",),
+    ("info",),
+    ("exec",),
+    ("top",),
+    ("port",),
+    ("stats",),
+    ("diff",),
+    ("history",),
+    ("container", "ls"),
+    ("container", "list"),
+    ("container", "ps"),
+    ("container", "inspect"),
+    ("container", "logs"),
+    ("container", "exec"),
+    ("container", "top"),
+    ("container", "port"),
+    ("container", "stats"),
+    ("container", "diff"),
+    ("compose", "ps"),
+    ("compose", "logs"),
+    ("compose", "config"),
+    ("compose", "exec"),
+    ("compose", "top"),
+    ("compose", "images"),
+    ("compose", "ls"),
+    ("compose", "port"),
+    ("compose", "version"),
+    ("volume", "ls"),
+    ("volume", "list"),
+    ("volume", "inspect"),
+    ("network", "ls"),
+    ("network", "list"),
+    ("network", "inspect"),
+    ("image", "ls"),
+    ("image", "list"),
+    ("image", "inspect"),
+    ("image", "history"),
+    ("system", "df"),
+    ("system", "info"),
+    ("context", "ls"),
+    ("context", "show"),
+    ("context", "inspect"),
+}
+# Docker subcommands that take a second word naming the action.
+DOCKER_GROUPS = {"container", "compose", "volume", "network", "image", "system", "context"}
+# `docker compose` options that take their value as the next token.
+COMPOSE_VALUE_FLAGS = {
+    "-f",
+    "--file",
+    "-p",
+    "--project-name",
+    "--profile",
+    "--project-directory",
+    "--env-file",
+    "--ansi",
+    "--progress",
+    "--parallel",
+}
+# The Make targets whose recipe, or a target it runs, starts, stops or removes a
+# container, installs an environment, or runs the database suite.
+# tests/unit/test_guard_reviewer_host.py derives the set from the Makefile.
+HOST_TARGETS = {
+    "all",
+    "bootstrap",
+    "check",
+    "ch-test",
+    "ch-test-down",
+    "db",
+    "db-down",
+    "frontend-build",
+    "frontend-install",
+    "geosql-down",
+    "geosql-up",
+    "install",
+    "test",
+}
+# `make` with no target runs the Makefile's first one.
+DEFAULT_GOAL = "all"
+HOST_SCRIPTS = {"run_full_ci.sh", "run_integration_tests.sh"}
+INSTALLS = {
+    "poetry": {"install", "sync", "add", "remove", "update", "lock"},
+    "npm": {"ci", "install", "i", "add", "update", "uninstall", "rm"},
+    "pip": {"install", "uninstall"},
+    "pip3": {"install", "uninstall"},
+}
+# Options of those tools that take their value as the next token.
+INSTALL_VALUE_FLAGS = {"-C", "--directory", "-P", "--project", "--prefix", "-w", "--workspace"}
+MAKE_VALUE_FLAGS = {"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--makefile", "--include-dir"}
+# Words that run the command after them: the word after a wrapper (and its options)
+# is in command position too.
+WRAPPERS = {"env", "time", "command", "exec", "nohup", "sudo", "caffeinate", "nice", "timeout", "xargs"}
+WRAPPER_VALUE_FLAGS = {"-n", "-I", "-L", "-P", "-d", "-E", "-s", "-u", "-k"}
+_ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+# For text shlex cannot tokenize: any of the refused commands named anywhere in it.
+_RAW_HOST = re.compile(
+    r"\bdocker(?:-compose)?\b|run_full_ci\.sh|run_integration_tests\.sh"
+    r"|\bg?make\b[^;&|\n]*?(?<![\w-])(?:" + "|".join(sorted(HOST_TARGETS)) + r")(?![\w-])"
+    r"|\b(?:poetry|npm|pip3?)\b[^;&|\n]*?\b(?:install|ci|sync|add|lock)\b"
+)
+
+RULE = (
+    "branch-reviewer.md's Rules: a reviewer never starts, stops or removes a Docker container or volume, "
+    "runs a test that needs a database, or installs an environment. Report the question as an "
+    "unconfirmed finding at confidence: low, naming the check that would confirm it."
+)
+
+
+def _command_words(statement: list[str]) -> list[str]:
+    """The statement from its command word on, past assignments and wrappers."""
+    i = 0
+    while i < len(statement):
+        word = statement[i]
+        name = word.rsplit("/", 1)[-1]
+        if _ASSIGNMENT.match(word):
+            i += 1
+        elif name == "command" and statement[i + 1 : i + 2] in (["-v"], ["-V"]):
+            return []  # `command -v docker` names a command; it runs none
+        elif name in WRAPPERS:
+            i += 1
+            while i < len(statement) and (statement[i].startswith("-") or _ASSIGNMENT.match(statement[i])):
+                i += 2 if statement[i] in WRAPPER_VALUE_FLAGS else 1
+            if name == "timeout" and i < len(statement):
+                i += 1  # its duration
+        else:
+            return statement[i:]
+    return []
+
+
+def _docker_action(words: list[str]) -> tuple[str, ...]:
+    i = 1
+    while i < len(words) and words[i].startswith("-"):
+        i += 2 if words[i] in DOCKER_VALUE_FLAGS else 1
+    if i >= len(words):
+        return ()
+    first = words[i]
+    if first not in DOCKER_GROUPS:
+        return (first,)
+    i += 1
+    flags = COMPOSE_VALUE_FLAGS if first == "compose" else set()
+    while i < len(words) and words[i].startswith("-"):
+        i += 2 if words[i] in flags else 1
+    return (first, words[i]) if i < len(words) else (first,)
+
+
+def _make_targets(words: list[str]) -> list[str]:
+    targets: list[str] = []
+    i = 1
+    while i < len(words):
+        word = words[i]
+        if word in MAKE_VALUE_FLAGS:
+            i += 2
+            continue
+        if not word.startswith("-") and not _ASSIGNMENT.match(word):
+            targets.append(word)
+        i += 1
+    return targets
+
+
+def _first_operand(words: list[str]) -> int:
+    """The index of the first word after `words[0]` that is not an option or an
+    option's value."""
+    i = 1
+    while i < len(words) and words[i].startswith("-"):
+        i += 2 if words[i] in INSTALL_VALUE_FLAGS else 1
+    return i
+
+
+def statement_verdict(statement: list[str]) -> str | None:
+    words = normalise_docker(_command_words(statement))
+    if not words:
+        return None
+    name = words[0].rsplit("/", 1)[-1]
+    if name in SHELLS:
+        for j in range(1, len(words)):
+            if not words[j].startswith("-"):
+                # `bash script.sh`: the script is the command.
+                return statement_verdict(words[j:])
+            if not words[j].startswith("--") and "c" in words[j][1:] and j + 1 < len(words):
+                return verdict(words[j + 1])
+        return None
+    if name == "eval":
+        return verdict(" ".join(words[1:]))
+    if name.startswith("python") and words[1:3] == ["-m", "pip"]:
+        return statement_verdict(words[2:])
+    if name == "docker":
+        action = _docker_action(words)
+        if action and action not in READ_ONLY_DOCKER:
+            return f"`docker {' '.join(action)}` changes a container, image, volume or network"
+        return None
+    if name in HOST_SCRIPTS:
+        return f"`{name}` starts and removes its own containers"
+    if name in {"make", "gmake"}:
+        host = sorted(set(_make_targets(words) or [DEFAULT_GOAL]) & HOST_TARGETS)
+        if host:
+            return f"`make {' '.join(host)}` starts or stops a container, installs, or runs the database suite"
+        return None
+    if name in INSTALLS:
+        i = _first_operand(words)
+        subcommand = words[i] if i < len(words) else None
+        if name == "poetry" and subcommand == "run":
+            return statement_verdict(words[i + 1 :])
+        if subcommand in INSTALLS[name]:
+            return f"`{name} {subcommand}` installs or changes an environment"
+    return None
+
+
+def verdict(command: str) -> str | None:
+    command = join_continued_lines(command)
+    try:
+        tokens = shell_tokens(command)
+    except ValueError:
+        found = _RAW_HOST.search(command)
+        return f"this command could not be parsed and names `{found.group(0)}`" if found else None
+    for statement in statements(tokens):
+        reason = statement_verdict(statement)
+        if reason:
+            return reason
+    return None
+
+
+def main() -> int:
+    try:
+        command = json.load(sys.stdin)["tool_input"]["command"]
+        if not isinstance(command, str):
+            raise TypeError("command is not a string")
+    except (ValueError, KeyError, TypeError, AttributeError):
+        sys.stderr.write("BLOCKED: guard-reviewer-host could not read the tool input to judge it.\n")
+        return 2
+    reason = verdict(command)
+    if reason is None:
+        return 0
+    sys.stderr.write(f"BLOCKED: {reason}. {RULE}\n")
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as exc:
+        sys.stderr.write(f"BLOCKED: guard-reviewer-host failed before it could judge this command ({exc!r}).\n")
+        sys.exit(2)
