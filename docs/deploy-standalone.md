@@ -32,11 +32,15 @@ Oracle、R2、天気、LLM の設定は無視して構いません。`GEMINI_API
 
 ## 2. 起動
 
+空の状態ではなく既存の R2 アーカイブの履歴から始める場合は、この節と次の節の代わりに 9 節に従います。
+
 ```bash
-docker compose --profile standalone up -d --build app poller
+GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build app poller
 ```
 
 `app poller` を指定すると、スタンドアロン用の構成だけが起動します。専用の Postgres と ClickHouse（ホストのポートなし、専用ボリューム）、スキーマ更新のステップ、アプリ、ポーラーです。`--profile standalone up` だけにしないでください。開発用の 2 つのデータベースまで起動します。初回のビルドには数分かかります。完了したら `PUBLIC_BASE_URL` が示す URL（既定は <http://localhost:8000>）を開きます。ページは表示されますが、事業者はまだ登録されていません。
+
+`GIT_SHA` は、チェックアウトしているコミットをイメージに書き込みます。スキーマ更新のステップがそれをリリースとして記録し、管理画面の Ops ページが、そのコミット以降に `main` へ入った変更へのリンクと一緒に表示します。付けずにビルドすると、コミット不明のリリースとして記録されます。
 
 ## 3. 事業者を追加する
 
@@ -80,7 +84,26 @@ docker compose --profile standalone exec app python gtfs_pipeline.py add_agency 
 
 ## 6. バックアップ
 
-すべては 3 つの名前付きボリュームにあります。`standalone_pgdata`（事業者、時刻表、集計）、`standalone_chdata`（データとしてのポーリング結果）、`standalone_archive`（生のポーリング結果。事業者ごと・日ごとに tarball 1 つ）です。Compose はプロジェクト名（チェックアウトのディレクトリ名）を各ボリュームの前に付けます。コミットやイメージのビルドに紛れ込まないよう、バックアップはチェックアウトの外に置きます。
+`scripts/standalone_backup.sh` は、スタックを動かしたまま 2 つのデータベースをバックアップします。Postgres は `pg_dump` で、ClickHouse はそれ自身の `BACKUP` で取ります。実行のたびに `BACKUP_DIR` の下に UTC 時刻を名前にしたディレクトリを作り、新しいものから `BACKUP_KEEP` 個を残します。ホストの crontab（`crontab -e`）から毎晩実行します。
+
+```cron
+15 3 * * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin scripts/standalone_backup.sh >>"$HOME/transit-backup.log" 2>&1
+```
+
+cron の `PATH` には Docker が入っていないことがあるので、`PATH=` には `command -v docker` が表示するディレクトリを含めてください。
+
+スクリプトは `BACKUP_DIR`、`BACKUP_KEEP`、`BACKUP_PING_URL` を環境変数から、なければ `.env` から読みます。`BACKUP_STORE_*` は `.env` 自体に書いてください。アップロードは `.env` だけを読むコンテナの中で実行されます。`.env` では値を引用符で囲まずに書きます。
+
+| 設定 | 役割 |
+| --- | --- |
+| `BACKUP_DIR` | バックアップの置き場所。絶対パスか `~/` で始まるパスで書きます。既定は `~/transit-backup`。コミットやイメージのビルドに紛れ込まないよう、チェックアウトの外に置きます。 |
+| `BACKUP_KEEP` | このマシンに残す完全なバックアップの数。既定は 7。クラッシュや停電で途中で止まった実行が残した不完全なディレクトリは数えず、残すものすべてより古くなった時点で削除します。 |
+| `BACKUP_PING_URL` | 期間 1 日、猶予 2 時間の [healthchecks.io](https://healthchecks.io) 形式のチェック。バックアップが終わると ping し、失敗すると `<URL>/fail` に ping するので、失敗した夜や実行されなかった夜は通知されます。 |
+| `BACKUP_STORE_ENDPOINT`、`BACKUP_STORE_BUCKET`、`BACKUP_STORE_ACCESS_KEY_ID`、`BACKUP_STORE_SECRET_ACCESS_KEY` | 各バックアップを Cloudflare R2 などの S3 互換ストレージの `<BACKUP_STORE_PREFIX>/<時刻>/` にもアップロードします（プレフィックスの既定は `backups`）。キーにはそのバケットへの書き込み権限が要ります。古いバックアップは、バケット自身のライフサイクルルールで削除するよう設定してください。アップロードに失敗してもローカルのコピーは残り、`/fail` に ping します。 |
+
+ClickHouse はバックアップをいったん自身のボリュームに書き、スクリプトがそれを外へコピーします。そのため実行中は、そのディスクにバックアップ 1 つ分の空きが要ります。
+
+各バックアップは 2 つのデータベースの全体を含むので、履歴とともに大きくなります。アーカイブのボリューム（生のポーリング結果）は含みません。取り込み済みの内容は ClickHouse が持っています。アーカイブも残したいとき、またはマシン全体をコピーするときは、スタックを止めて 3 つのボリュームをコピーします。
 
 ```bash
 B=${BACKUP_DIR:-$HOME/transit-backup}
@@ -93,16 +116,59 @@ done
 docker compose --profile standalone up -d app poller
 ```
 
-`P` はこのチェックアウトの Compose プロジェクトなので、ループが触れるのはその 3 つのボリュームだけです。停止中のポーラーは何も記録しません。短い停止は、その長さの欠測になります。バックアップのディレクトリはマシンの外にコピーしてください。アーカイブのボリュームは削除されず、事業者ごと・日ごとに tarball 1 つずつ増えます。
+`P` はこのチェックアウトの Compose プロジェクトなので、ループが触れるのはその 3 つのボリュームだけです。停止中のポーラーは何も記録しません。短い停止は、その長さの欠測になります。アーカイブのボリュームは削除されず、事業者ごと・日ごとに tarball 1 つずつ増えます。
+
+### 復元
+
+バックアップは空のデータベースにだけ復元できます。新しいマシンか、このチェックアウトの standalone ボリュームを削除した後です。どちらかのデータベースにすでにテーブルがあるとスクリプトは拒否するので、データを上書きすることはありません。チェックアウトで次を実行します。
+
+```bash
+scripts/standalone_restore.sh ~/transit-backup/20260101T031500Z
+docker compose --profile standalone up -d app poller
+```
+
+スクリプトは 2 つのデータベースだけを起動し、両方を復元します。続く `up` がスキーマ更新のステップを実行してバックアップより新しいマイグレーションを適用し、アプリとポーラーを起動します。バケットから復元するときは、まず `<プレフィックス>/<時刻>/` のフォルダ 1 つを、ストレージ事業者のツールでローカルのディレクトリにダウンロードしてください。バックアップから復元までの間のポーリング結果は欠けます。
+
+復元が途中で失敗すると Postgres にはすでにバックアップが入っていることがあり、スクリプトは再実行を拒否します。アーカイブは残したまま 2 つのデータベースのボリュームを削除し、もう一度実行してください。
+
+```bash
+P=$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project"}}' $(docker compose --profile standalone ps -a -q standalone-db))
+docker compose --profile standalone down
+docker volume rm "${P}_standalone_pgdata" "${P}_standalone_chdata"
+```
 
 ## 7. アップグレード
 
 ```bash
 git pull
-docker compose --profile standalone up -d --build app poller
+GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build app poller
 ```
 
-アプリとポーラーが再起動する前にスキーマ更新のステップ（`gtfs_pipeline.py schema-up`）が走るので、マイグレーションは自動で適用されます。スキーマが変わるリリースの前にはバックアップを取ってください。すでに古い履歴を捨てたデータベースで、保存済みのデータを削除するマイグレーションがあると、スキーマ更新のステップが拒否します。`up` が失敗を報告し、`app` はそのステップを待つので起動しません。理由は `docker compose --profile standalone logs migrate` で読めます。バックアップを取ったうえで、そのマイグレーションのバージョンを `.env` の `MIGRATE_ALLOW_DESTRUCTIVE_UP` に書き、`up` をもう一度実行します。
+アプリとポーラーが再起動する前にスキーマ更新のステップ（`gtfs_pipeline.py schema-up`）が走るので、マイグレーションは自動で適用されます。すでに古い履歴を捨てたデータベースで、保存済みのデータを削除するマイグレーションがあると、スキーマ更新のステップが拒否します。`up` が失敗を報告し、`app` はそのステップを待つので起動しません。理由は `docker compose --profile standalone logs migrate` で読めます。バックアップを取ったうえで、そのマイグレーションのバージョンを `.env` の `MIGRATE_ALLOW_DESTRUCTIVE_UP` に書き、`up` をもう一度実行します。
+
+1 回ごとの変更を小さく保つため、アップグレードは 2 週間に 1 回ほど行い、必要な修正があればそれより早く行います。毎回、その前にスキーマが変わるかどうかを確認します:
+
+```bash
+git fetch
+git diff --stat HEAD origin/main -- db/
+```
+
+ファイルが表示された場合は、`scripts/standalone_backup.sh`（6 節）を実行し、そのバックアップでアップグレードをリハーサルしてから、ここで実行します。別のディレクトリにある 2 つ目のチェックアウトは独立した Compose プロジェクトになり、専用のボリュームを持ちます。両方のデータベースをもう 1 組置けるだけのディスクが必要です:
+
+```bash
+git clone https://github.com/TripAndCode/transit-app.git ~/transit-rehearsal && cd ~/transit-rehearsal
+cp /path/to/transit-app/.env .env
+```
+
+コピーした `.env` で `STANDALONE_PORT=9000` と `PUBLIC_BASE_URL=http://localhost:9000` を設定し、`COMPOSE_PROJECT_NAME` の行があれば消します。残っていると、コピーがこのチェックアウトと同じプロジェクトになります。最新のバックアップを復元し、アプリだけを起動します。ポーラーは起動しません:
+
+```bash
+scripts/standalone_restore.sh ~/transit-backup/<最新>
+docker compose --profile standalone up -d --build app
+docker compose --profile standalone logs migrate
+```
+
+スキーマ更新のステップが成功し、<http://localhost:9000> に履歴が表示されたら、このチェックアウトをアップグレードします。その後、`~/transit-rehearsal` でだけ `docker compose --profile standalone down -v` を実行してそのチェックアウトのボリュームを削除し、ディレクトリも削除します。このチェックアウトで同じコマンドを実行すると、データが消えます。
 
 ## 8. 日次のステップを監視する
 
@@ -112,7 +178,26 @@ docker compose --profile standalone up -d --build app poller
 2. その ping URL を `.env` に `POLLER_PING_URL=<URL>` と書き、ポーラーを再起動します: `docker compose --profile standalone up -d poller`。
 3. ポーラーは最初のポーリングの直後にステップを 1 回実行し、それがどのステージも失敗せずに終わるとチェックに ping が記録されます。最初のポーリングで何も保存されなかったとき（機関がまだない、またはすべてのフィードが失敗した）はステップを実行せず、次の UTC 0 時の後に最初のステップが走ります。届かない場合は、ポーラーのログに理由（失敗したステージ、または送れなかった ping）が出ます。URL はログに出ません。
 
-ポーラーは、どのステージも失敗せずにステップが終わるたびに URL に ping します。通常は JST 0 時の後と UTC 0 時（JST 9 時）の後の 1 日 2 回です。あるステージが再試行（約 2 時間分）をすべて失敗すると `<URL>/fail` に ping し、チェックはすぐに通知します。時刻表が読み込まれていない機関は ingest をスキップし、これは再試行では直らないので、そのステップはすぐに `<URL>/fail` に ping します。`refresh-static`（3 節）で時刻表を読み込んでください。ポーラーが止まる、またはステップが終わらないと ping が途絶え、最後の ping から 26 時間後にチェックが通知します。失敗の後は、後日のステップがどのステージも失敗せずに終わると、チェックは正常に戻ります。
+ポーラーは、どのステージも失敗せずにステップが終わるたびに URL に ping します。通常は JST 0 時の後と UTC 0 時（JST 9 時）の後の 1 日 2 回です。あるステージが再試行（約 2 時間分）をすべて失敗すると `<URL>/fail` に ping し、チェックはすぐに通知します。analyze が終わってもその機関の集計が最新の締まった日に追いついていない場合も、analyze の失敗として扱います。時刻表が読み込まれていない機関は ingest をスキップし、これは再試行では直らないので、そのステップはすぐに `<URL>/fail` に ping します。`refresh-static`（3 節）で時刻表を読み込んでください。ポーラーが止まる、またはステップが終わらないと ping が途絶え、最後の ping から 26 時間後にチェックが通知します。失敗の後は、後日のステップがどのステージも失敗せずに終わると、チェックは正常に戻ります。
+
+## 9. R2 アーカイブから始める
+
+この節は、収集器がすでにフィードを R2 バケットに保存している運用者向けです（[deploy-railway.md](deploy-railway.md) の Oracle の収集器など）。それ以外の方は読み飛ばしてください。新しいデータベースを空から始めるのではなく、バケットにある直近の日々で埋めます。2 節と 3 節の代わりに、ポーラーを初めて起動する前に 1 回だけ行います。ポーラーは同じ日を自分のポーリングからも保存するので、そのあとでは日次のステップが同じ日をもう一度取り込んでしまいます。
+
+1. バケットの設定を `.env` に書きます: `OBJECT_STORE_ENDPOINT`、`OBJECT_STORE_BUCKET`、`OBJECT_STORE_ACCESS_KEY_ID`、`OBJECT_STORE_SECRET_ACCESS_KEY`。読み取り専用のキーで足ります。
+2. アプリだけを起動します: `GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build app`。
+3. 事業者を `seed_agencies`（3 節）で追加し、それぞれにバケットが保存に使っている `agency_id`（`rt/<agency_id>/`）を付けます。このプロジェクト自身のバケットなら、`agencies.csv` の行がそれです。`add_agency` も `refresh-static` も実行しないでください。追い上げは最初の日に有効だった時刻表を自分で読み込み、取り込みに時刻表を結合する事業者について、それより新しい時刻表がすでに読み込まれていると拒否します。
+4. 計画を読みます。何も書き込みません:
+
+   ```bash
+   docker compose --profile standalone run --rm app python scripts/catch_up_from_r2.py --seed-days 7
+   ```
+
+   `--seed-days` は何日前（JST）から始めるかです。`--agency-id <id>` を付けると（繰り返し可）、その事業者だけに絞ります。計画は、バケットにアーカイブがない最初の日でその事業者を止めます。`--allow-gaps` を付けると、そうした日を飛ばします。
+5. 同じコマンドに `--apply --analyze` を付けて実行します。データベース名（`transit`）の入力を求められます。コンテナ内にダウンロードし、各日をその日に有効だった時刻表と結合して取り込み、最後に集計を作ります。ダウンロードしたファイルは `--rm` によりコンテナごと消えます。計画が、ある事業者の時刻表は手で読み込むよう残すと示した場合（取り込みに時刻表を使わない事業者）は、ここでその事業者に `refresh-static --agency-id <id>` を実行します（3 節）。
+6. `.env` から 4 つの設定を消します。このプロファイルでほかに読むものはなく、設定されている間はポーラーがログに警告を出します。そのうえでポーラーを起動します: `docker compose --profile standalone up -d app poller`。
+
+最初の日は JST 9 時以降の分だけを持ちます。ポーラーを起動した日は、最初のポーリングより前の時間が欠けます。
 
 ## 9. サイトを外から監視する
 
@@ -135,7 +220,7 @@ docker compose --profile standalone up -d --build app poller
 
 - 事業者が再公開した時刻表: `docker compose --profile standalone exec app python gtfs_pipeline.py refresh-static` を再実行します。
 - フルデプロイの定期ジョブが行う天気と予測の処理。
-- tarball やバックアップをマシンの外へアップロードすること、およびアーカイブの整理。
+- アーカイブの tarball をマシンの外へコピーすること、およびアーカイブの整理。
 - TLS と公開ホスト名: アプリは `127.0.0.1` だけで待ち受けます。自前のリバースプロキシを前段に置き、`.env` の `PUBLIC_BASE_URL` をその公開アドレスに、`FORWARDED_HOPS` をプロキシの段数に設定してください。
 
 ## トラブルシューティング

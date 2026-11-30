@@ -12,6 +12,82 @@ says who it is for and what each screen answers. The
 says how every figure is computed, what is never computed, and how an operator hears
 of its figures before they are published.
 
+![Planned departures per hour at every stop in Hiroshima, from the operators' published timetables](docs/images/readme/supply.webp)
+
+| Pulse: the period at a glance | Routes: every route's punctuality |
+| --- | --- |
+| ![Pulse screen](docs/images/readme/pulse.webp) | ![Routes screen](docs/images/readme/routes.webp) |
+
+Screenshots use the Hiroshima GTFS and GTFS-Realtime feeds published by
+広島県バス協会 (CC0) and 地理院タイル (© 国土地理院). Operator and route
+names are blurred: the [publication policy](docs/methodology.en.md#publication-process) gives an
+operator notice before its figures are made public.
+
+## At a Glance
+
+**What it answers.** Did the buses a council subsidises or contracts run as
+planned over the period, and where and when not? Every figure carries its
+definition, period, data source and the amount of data behind it, and results
+leave as CSV, chart images or a printable summary for the council paper.
+
+**What it does.**
+
+- Punctuality, delay and cancellations per route, stop, hour and day type,
+  from realtime feeds collected around the clock.
+- Planned supply from timetables: departures per hour at every stop, service
+  gaps, and what each timetable revision changed.
+- A monthly A–F report card per route, bunching from headways, and connection
+  reliability at transfer hubs.
+- Feed-quality monitoring, and a check of each feed's predicted times
+  against the stop passages its vehicles' positions record.
+- A live delay map, and a "play the day" replay of how delay moved across a
+  whole service day.
+- A notebook for questions in plain Japanese or English. Fixed rules answer
+  first; only what they cannot answer reaches an LLM, which works through
+  deterministic SQL tools and sits behind a kill switch.
+- Japanese and English throughout, and an admin control room for agencies,
+  users, feature flags and pipeline runs.
+
+**How it is built.**
+
+```mermaid
+flowchart LR
+  feeds["GTFS / GTFS-RT feeds"] --> collector["Collector VM"]
+  collector -- "daily archives" --> r2[("Cloudflare R2")]
+  collector -- "polls, via the API" --> live[("ClickHouse<br/>updates_live")]
+  live -- "closed days" --> updates[("ClickHouse<br/>updates")]
+  r2 -- "archive ingest" --> updates
+  updates --> analyze["analyze"]
+  analyze --> agg[("Postgres + PostGIS<br/>agg_* tables")]
+  agg --> api["FastAPI"]
+  updates -. "narrow filters" .-> api
+  api --> spa["React SPA<br/>(ja / en)"]
+```
+
+- Raw realtime observations, hundreds of millions of rows, live in
+  ClickHouse. The daily `analyze` step turns them into per-day aggregates, so
+  default reports read those rather than scanning the raw history.
+- Each observation is judged against the timetable in force on its service
+  day, kept in a schedule archive, so loading a new timetable does not
+  re-judge past days against it.
+- Postgres holds the aggregates, the static GTFS (PostGIS) and application
+  data. FastAPI serves the API and the built SPA from one origin.
+
+**Stack.** Python, FastAPI, asyncpg, ClickHouse, Postgres with PostGIS and
+pgvector, Cloudflare R2 · React 19 with the React Compiler, TanStack Query,
+React Router, MapLibre GL, i18next · Docker, GitHub Actions.
+
+**Engineering practices.**
+
+- Hundreds of backend and frontend test files. CI runs the backend suite in
+  parallel shards against real Postgres and ClickHouse, and gates frontend
+  coverage, i18n key parity, entry-chunk size and React Compiler coverage.
+- A written [methodology](docs/methodology.en.md) defines every figure, and
+  what the app refuses to compute.
+- Feature kill switches, an audit log of every admin action, and a record of
+  every pipeline run.
+- Secret scanning on every pull request, and across the full history.
+
 ## Start Here
 
 ### Requirements
@@ -175,8 +251,9 @@ FastAPI + React SPA  <-------------------------------------------------+
   the same timetable's stops. It builds the rest in Postgres; of those, dwell
   and running time take each stop visit's scheduled times from the same
   archive, through the ClickHouse scan that pairs its arrival with its
-  departure. A ClickHouse that predates one of those tables needs
-  `make ch-bootstrap` before the next `analyze`.
+  departure. A ClickHouse that predates one of those tables needs its schema
+  applied (`make ch-bootstrap`; a deploy's schema step applies it) before the
+  next `analyze`.
 - Every timetable an agency loads is kept in ClickHouse under its content
   hash: its stop times in `static_stop_times_archive` and its schedule as
   ingest stamps it in `static_schedule_archive`. `static_version_map` records
@@ -192,7 +269,8 @@ FastAPI + React SPA  <-------------------------------------------------+
   version name and content (a calendar-only refetch under the same name keeps
   the first calendar), and `--calendars` keeps it, from the same zips, for
   timetables archived before it was. A ClickHouse that predates these
-  tables needs `make ch-bootstrap` before the next `load_static` or `analyze`.
+  tables needs its schema applied (`make ch-bootstrap`; a deploy's schema step
+  applies it) before the next `load_static` or `analyze`.
   Where the version in force on a date has other content than the one its
   rows were ingested against, `analyze` writes that date's rows filed under
   it to `updates_filed` (`pipeline/refiled.py`), and its own reads and the
@@ -222,7 +300,7 @@ FastAPI + React SPA  <-------------------------------------------------+
 - The Ask tab uses deterministic SQL tools first. Only the long-tail fallback
   calls an LLM, and optional LLM features have kill switches.
 
-See the [deployment guide](docs/deploy-railway.md) for production setup and
+See the [deployment guide](docs/deploy-standalone.en.md) for production setup and
 the [feature guides](docs/features/) for user-facing behavior.
 
 ## Commands
@@ -441,23 +519,27 @@ and CI's `secrets-scan.yml` runs it again on every pull request and push to
 
 ## Deployment
 
-Production uses Railway services for the app, Postgres, and the scheduled
-ingest job. The Docker image builds the React SPA and serves it from FastAPI.
-The database remains on Railway's private network, and migrations run through
-the deployment configuration.
-
-Read [docs/deploy-railway.md](docs/deploy-railway.md) before deploying. It
-covers service creation, variables, data loading, custom domains, backups, and
-the Oracle-to-R2 archive path.
+Production runs from the `standalone` Compose profile on one host, the same
+path anyone else deploys with. The Docker image builds the React SPA and serves
+it from FastAPI.
 
 ### Standalone
 
 One machine with Docker runs the whole app for your own feeds, with no Oracle
 collector, R2, VPS or LLM key. [docs/deploy-standalone.en.md](docs/deploy-standalone.en.md) (日本語:
 [docs/deploy-standalone.md](docs/deploy-standalone.md)) is the one page for it:
-clone, `.env`, `docker compose --profile standalone up -d --build app poller`, adding an agency with `add_agency` and reading its verdicts, signing in as
-administrator, backups, upgrades and what is not automated.
+clone, `.env`, `GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build app poller`, adding an agency with `add_agency` and reading its verdicts, signing in as
+administrator, backups, upgrades and their cadence, starting from an R2
+archive, and what is not automated. Its schema step applies the migrations and
+the ClickHouse schema on every start, so a deploy needs no manual schema step.
 [`feeds/`](feeds/README.en.md) is the catalogue of known feeds.
+
+### Railway
+
+[docs/deploy-railway.md](docs/deploy-railway.md) covers the Railway deployment
+production ran on before: service creation, variables, data loading, custom
+domains, backups, and the Oracle-to-R2 archive path. It is the fallback when a
+public URL is needed and no host is available.
 
 ## Repository Map
 
@@ -465,7 +547,7 @@ administrator, backups, upgrades and what is not automated.
 api/                    FastAPI app, auth, routers, middleware
 pipeline/               ingest, static loading, aggregation, reports, Ask
 db/                     Postgres/PostGIS and ClickHouse schemas
-deploy/                 systemd units and log rotation for ops monitoring and drift checks
+deploy/                 systemd units and log rotation for ops monitoring
 frontend/               React SPA and translations
 oracle_cloud/           Oracle VM collector agent (v3): archive fetch, R2 sync, health checks, alerting
 scripts/                operational tools and review helpers

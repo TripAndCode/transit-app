@@ -9,20 +9,29 @@ stops of different operators are one place.
 The map carries every stop of every operator, so it sends each operator's
 stops as columns (one array per field, no repeated keys) with only what the
 map draws; a stop's name and its first and last departure come from the stop
-read (read_supply_stop) when one is opened.
+read (read_supply_stop) when one is opened, with each hour's observed
+departures and riders' waits beside its planned ones.
 """
 
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable, Mapping
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 from enum import Enum
-from typing import Any
+from fractions import Fraction
+from typing import Any, NamedTuple
 
 from pipeline import static_archive
 from pipeline.cache import async_lru_cache
+from pipeline.day_types import fallback_day_type, public_holidays_between
+from pipeline.histogram import on_time_from_columns
+from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC, _pct1
 from pipeline.service_day import SERVICE_DAY_CUTOVER_HOURS
+from pipeline.stats import pct_is_uncertain
 from pipeline.stop_supply import DAY_TYPES, HourCell, SupplyDayType, band_supply
+from pipeline.stop_wait import HourWait, hour_waits
 
 # The service-day hours a band may span: from the cutover to the next one,
 # whose after-midnight hours are 24 and later.
@@ -30,6 +39,10 @@ FIRST_HOUR = SERVICE_DAY_CUTOVER_HOURS
 LAST_HOUR = FIRST_HOUR + 24
 # Five decimals of a degree are about a metre, finer than a stop pole.
 _COORD_DECIMALS = 5
+# An opened stop's observed departures are pooled over the service days, among
+# the last OBSERVED_DAYS up to the newest one observed, that ran the same
+# timetable version on the same day type.
+OBSERVED_DAYS = 30
 
 
 class AgencyStatus(str, Enum):
@@ -215,20 +228,176 @@ _STOP_KNOWN_SQL = """
 """
 
 
+# The service days the agency was observed on: a day the feed was silent has
+# no row, so it neither counts as a day nor reads as one with no departure.
+_OBSERVED_DATES_SQL = """
+    WITH newest AS (SELECT max(date) AS d FROM agg_hour_daily WHERE agency_id = $1 AND date <= $2)
+    SELECT DISTINCT h.date
+    FROM agg_hour_daily h, newest
+    WHERE h.agency_id = $1 AND h.date > newest.d - $3::int AND h.date <= newest.d
+    ORDER BY h.date
+"""
+_OBSERVED_SQL = """
+    SELECT hour, SUM(samples)::int, SUM(sum_delay_sec)::bigint, SUM(on_time_count)::int,
+           SUM(late5_count)::int, SUM(early_count)::int
+    FROM agg_stop_hour_daily
+    WHERE agency_id = $1 AND stop_id = $2 AND date = ANY($3::date[]) AND hour >= $4 AND hour < $5
+    GROUP BY hour
+"""
+_DEPARTURES_SQL = """
+    SELECT scheduled_secs, dep_delays
+    FROM agg_stop_departures_daily
+    WHERE agency_id = $1 AND stop_id = $2 AND date = ANY($3::date[])
+"""
+
+
+class ObservedHour(NamedTuple):
+    """One stop's observed departures in one service-day hour, pooled over
+    the window's days: agg_stop_hour_daily's columns summed."""
+
+    samples: int
+    sum_delay_sec: int
+    on_time_count: int
+    late5_count: int
+    early_count: int
+
+
+def matching_days(
+    dates: Iterable[date], segments: list[tuple[date, date, str, str]], version: tuple[str, str], day_type: str
+) -> list[date]:
+    """The *dates* on which *version* was in force and which are *day_type*
+    by the weekday rule, the rule the typical day was chosen by
+    (pipeline.timetable_sampling)."""
+    dates = sorted(dates)
+    if not dates:
+        return []
+    holidays = set(public_holidays_between(dates[0], dates[-1]))
+    return [d for d in dates if fallback_day_type(d, holidays) == day_type and version_on(segments, d) == version]
+
+
+def _tenth(numerator: int, denominator: int) -> Decimal:
+    """*numerator* / *denominator* to one decimal, half-up, exactly."""
+    return (Decimal(numerator) / denominator).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+
+
+def _minutes(sec: Fraction) -> Decimal:
+    return _tenth(sec.numerator, 60 * sec.denominator)
+
+
+def _wait(wait: HourWait | None) -> dict[str, Any] | None:
+    if wait is None:
+        return None
+    return {
+        "days": wait.days,
+        "p50_min": _minutes(wait.p50_sec),
+        "p90_min": _minutes(wait.p90_sec),
+        "scheduled_p50_min": _minutes(wait.scheduled_p50_sec),
+        "scheduled_p90_min": _minutes(wait.scheduled_p90_sec),
+    }
+
+
+def hour_rows(
+    planned: Mapping[int, HourCell],
+    observed: Mapping[int, ObservedHour] | None,
+    waits: Mapping[int, HourWait],
+    days: int,
+    from_hour: int,
+    to_hour: int,
+) -> list[dict[str, Any]]:
+    """Each hour of [*from_hour*, *to_hour*) with a planned or an observed
+    departure: its planned departures on the typical day and, with an
+    observed window of *days* days, what was observed. On time is the
+    default window's, of the departures observed: one not observed is not
+    counted late, since a feed that missed it says nothing of its running.
+    The percentage comes however few departures back it, flagged uncertain
+    when its 95% interval is wider than five points either way. Beside them
+    stand the *waits* of riders arriving at a random moment of the hour, as
+    run and as timetabled (pipeline.stop_wait), None with no day counted."""
+    rows = []
+    for hour in range(from_hour, to_hour):
+        cell = planned.get(hour)
+        seen = None if observed is None else observed.get(hour)
+        if cell is None and seen is None:
+            continue
+        row: dict[str, Any] = {"hour": hour, "departures": 0 if cell is None else cell.departures, "observed": None}
+        if observed is not None:
+            seen = seen or ObservedHour(0, 0, 0, 0, 0)
+            n = seen.samples
+            on_time = on_time_from_columns(
+                DEFAULT_EARLY_TOLERANCE_SEC,
+                DEFAULT_LATE_TOLERANCE_SEC,
+                samples=n,
+                on_time_count=seen.on_time_count,
+                late5_count=seen.late5_count,
+                early_count=seen.early_count,
+            )
+            row["observed"] = {
+                "departures": n,
+                "per_day": _tenth(n, days),
+                "on_time": on_time,
+                "on_time_pct": _pct1(on_time, n) if n else None,
+                "uncertain": pct_is_uncertain(on_time, n),
+                "avg_delay_min": _tenth(seen.sum_delay_sec, 60 * n) if n else None,
+                "wait": _wait(waits.get(hour)),
+            }
+        rows.append(row)
+    return rows
+
+
+class Observed(NamedTuple):
+    """An opened stop's observed window: its days, the pooled departures of
+    each hour and the waits of each hour with a day counted for it."""
+
+    days: list[date]
+    by_hour: dict[int, ObservedHour]
+    waits: dict[int, HourWait]
+
+
+async def _observed(
+    conn,
+    agency_id: int,
+    stop_id: str,
+    day: date,
+    segments,
+    version: tuple[str, str],
+    day_type: str,
+    cells: Mapping[int, HourCell],
+    hours: range,
+) -> Observed | None:
+    """The days an opened stop's observed departures are pooled over and, in
+    each hour of *hours*, the departures and waits over them, set against the
+    typical day's *cells*; None with no such day."""
+    dates = [r[0] for r in await conn.fetch(_OBSERVED_DATES_SQL, agency_id, day, OBSERVED_DAYS)]
+    days = matching_days(dates, segments, version, day_type)
+    if not days:
+        return None
+    rows = await conn.fetch(_OBSERVED_SQL, agency_id, stop_id, days, hours.start, hours.stop)
+    departures = await conn.fetch(_DEPARTURES_SQL, agency_id, stop_id, days)
+    planned = {hour: cell.departures for hour, cell in cells.items()}
+    # A hub's weeks of departures take a while to sweep, off the event loop.
+    waits = await asyncio.to_thread(
+        hour_waits, [(r["scheduled_secs"], r["dep_delays"]) for r in departures], planned, hours
+    )
+    return Observed(days, {r[0]: ObservedHour(*r[1:]) for r in rows}, waits)
+
+
 async def read_supply_stop(
     conn, ch, agency_id: int, stop_id: str, day: date, day_type: SupplyDayType, from_hour: int, to_hour: int
 ) -> dict | None:
-    """One stop of the map, opened: its name, its supply over the band, and
-    the day's first and last departure in service-day seconds (None with no
-    departure on the day type). None when the operator is not an active one,
-    as the map lists only those, or its version in force on *day* has no such
-    stop or cannot be read for *day_type*."""
+    """One stop of the map, opened: its name, its supply over the band, the
+    day's first and last departure in service-day seconds (None with no
+    departure on the day type), and each hour of the band set beside what was
+    observed (hour_rows) over the window's days, None with no observed day.
+    None when the operator is not an active one, as the map lists only those,
+    or its version in force on *day* has no such stop or cannot be read for
+    *day_type*."""
     _check(day_type, from_hour, to_hour)
     if not await conn.fetchval(
         "SELECT EXISTS (SELECT 1 FROM agencies WHERE agency_id = $1 AND deleted_at IS NULL)", agency_id
     ):
         return None
-    version = version_on(await _in_force(ch, agency_id), day)
+    segments = await _in_force(ch, agency_id)
+    version = version_on(segments, day)
     if version is None:
         return None
     args = (agency_id, *version, day_type, stop_id)
@@ -238,6 +407,14 @@ async def read_supply_stop(
     hours = await conn.fetch(_STOP_SQL, *args)
     cells = {r["hour"]: HourCell(r["departures"], r["first_sec"], r["last_sec"], r["max_gap_sec"]) for r in hours}
     supply = band_supply(cells, from_hour, to_hour)
+    observed = await _observed(
+        conn, agency_id, stop_id, day, segments, version, day_type, cells, range(from_hour, to_hour)
+    )
+    if observed is None:
+        rows, window = hour_rows(cells, None, {}, 0, from_hour, to_hour), None
+    else:
+        rows = hour_rows(cells, observed.by_hour, observed.waits, len(observed.days), from_hour, to_hour)
+        window = {"first": observed.days[0], "last": observed.days[-1], "days": len(observed.days)}
     return {
         "agency_id": agency_id,
         "stop_id": stop_id,
@@ -247,4 +424,6 @@ async def read_supply_stop(
         "longest_gap_min": round(supply.longest_gap_sec / 60, 1),
         "first_sec": min((c.first_sec for c in cells.values()), default=None),
         "last_sec": max((c.last_sec for c in cells.values()), default=None),
+        "hours": rows,
+        "observed_window": window,
     }

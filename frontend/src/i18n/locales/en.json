@@ -1831,7 +1831,14 @@
       "age_hours": "{{h}} h ago",
       "age_minutes": "{{m}} min ago",
       "unknown": "Unknown",
-      "network_link": "To compare delay across agencies, open Day types & agencies and choose Agencies."
+      "network_link": "To compare delay across agencies, open Day types & agencies and choose Agencies.",
+      "deploy_at": "Last deploy {{when}}",
+      "deploy_none": "No deploy recorded yet",
+      "deploy_unknown": "Deploy record unavailable",
+      "deploy_compare": "commit {{sha}}: compare with main",
+      "deploy_commit_unknown": "commit unknown",
+      "deploy_migrations_one": "{{count}} migration applied",
+      "deploy_migrations_other": "{{count}} migrations applied"
     },
     "agencies": {
       "title": "Agencies",
@@ -2736,7 +2743,22 @@
     },
     "routes_none": "No route runs on this day type under either timetable.",
     "routes_title": "Routes",
-    "show_all_routes": "Show all {{count}} routes"
+    "show_all_routes": "Show all {{count}} routes",
+    "new_gaps": {
+      "title": "New service gaps",
+      "from": "Band from",
+      "to": "Band to",
+      "threshold": "Gap over",
+      "minutes": "{{count}} min",
+      "band_invalid": "The end must be after the start.",
+      "gap_too_long": "The gap must be shorter than the band.",
+      "lead": "Stops where the longest stretch from {{from}} to {{to}} with no departure was {{gap}} min or less before the revision and is over {{gap}} min after it.",
+      "count": "{{value}} stops on this day type.",
+      "none": "There are none on this day type.",
+      "col_gap": "Longest gap",
+      "col_departures": "Departures in the band",
+      "note": "Hours are service-day hours, 24:00 being midnight. The CSV lists all three day types."
+    }
   },
   "why": {
     "mode_segments": "Slow segments"
@@ -2822,7 +2844,22 @@
     "note": "Planned departures from each operator's timetable, read on a typical day of the day type. A trip's last stop is not a departure, and the stops of different operators are not added together.",
     "empty": "No operator's stops can be read for this date and day type.",
     "unplaced_one": "{{count}} stop has no position in the current timetable and is not drawn.",
-    "unplaced_other": "{{count}} stops have no position in the current timetable and are not drawn."
+    "unplaced_other": "{{count}} stops have no position in the current timetable and are not drawn.",
+    "hours": {
+      "caption": "Each hour: planned departures on the typical day, beside those observed",
+      "col_hour": "Hour",
+      "col_planned": "Planned",
+      "col_observed": "Observed a day",
+      "col_on_time": "On time",
+      "col_delay": "Mean delay",
+      "window": "Observed on the {{days}} days of this day type on the same timetable between {{range}}. The definition below covers that whole period.",
+      "no_window": "Nothing observed: the last 30 days with this operator's data hold no day of this day type on the same timetable.",
+      "pooled": "{{observed}} observed over {{days}} days, {{onTime}} on time",
+      "note": "On time counts the observed departures only: one the feed did not report is counted neither on time nor late.",
+      "col_wait": "Wait (min)",
+      "wait_title": "As run on {{days}} days: half of riders waited {{p50}} min or less, 9 in 10 waited {{p90}} min or less. As timetabled: {{scheduledP50}} and {{scheduledP90}} min.",
+      "wait_note": "Wait is how long a rider arriving at a random moment of the hour waits for the next departure of any route here: half wait no longer than the first figure, 9 in 10 no longer than the second, with the same departures as timetabled in brackets. It describes frequent service, which riders use without checking the times. An hour counts only the days the feed saw every departure that could serve it."
+    }
   },
   "transfers": {
     "pick": "Transfer",
@@ -2953,5 +2990,30 @@
       "no_high_frequency_routes": "no high-frequency timetable"
     },
     "missing_figure": "{{metric}} ({{reason}})"
+  },
+  "timetable_fit": {
+    "estimate_note": "These are estimates from the delays the operator's feed predicted, not observed passages. Until the predictions are validated, no timetable change is recommended from them.",
+    "summary": "Under the timetable in force on {{date}} ({{version}}); days read: {{days}}.",
+    "summary_unversioned": "Under the timetable in force on {{date}}; days read: {{days}}.",
+    "hour_not_applied": "The hour filter does not apply here: segments are read by time band.",
+    "none": "No segment of this route was observed in this period.",
+    "band_label": "Departure time band",
+    "band_only": "Departure time band: {{band}}",
+    "table_label": "Running time per segment, {{band}}",
+    "col": {
+      "segment": "Segment",
+      "strip": "Observed vs timetable",
+      "scheduled": "Timetable (s)",
+      "p50": "Median (s)",
+      "p85": "85th percentile (s)",
+      "padding": "Padding (s)",
+      "held": "Held for schedule",
+      "runs": "Runs"
+    },
+    "strip_legend": "Bar: median to 85th percentile running time. Tick: the timetable's running time.",
+    "rule": "Padding is the timetable's running time minus the median: positive is slack, negative too tight. Held for schedule is the share of trips reaching the segment's first stop on time or early that stayed more than 60 s beyond the scheduled dwell.",
+    "untimed": "Segments without a scheduled departure time, not shown: {{n}}",
+    "terminus": "At the last stop, {{rate}} of {{arrivals}} arrivals were 60 s or more ahead of the timetable.",
+    "none_timed": "Segments of this route were observed, but none has a scheduled departure time to compare with."
   }
 }

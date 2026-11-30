@@ -221,6 +221,8 @@ Each day is judged by the timetable in force that day, not by the one loaded now
 
 When a period spans a timetable revision, only the days of the timetable in force on its last day are read, and that timetable is named. The values are feed-based estimates ([Value basis and validation status](#value-basis-and-validation-status)); no timetable recommendation is made from them while they rest on predictions.
 
+A route's page shows these in its "Timetable fit" tab, one time band at a time, with the segments in the route's order rather than ranked. Each run of consecutive stops, such as one direction or one branch, is listed apart from the others.
+
 **Slow segments** (**Why**, "Slow segments"): the running time per segment above, taken per stop pair of the agency over every route through it. It is read per time band (of the scheduled departure from the first stop) and per day type (weekdays, or weekends and holidays, by the calendar).
 
 - The period is the newest 8 complete weeks (Monday to Sunday). A week is complete once the Monday after it has closed too: a Sunday service day's runs after midnight arrive with Monday's. A week not yet over is not read.
@@ -273,6 +275,16 @@ Each timetable revision is compared stop by stop, the timetable before it agains
 - **Stops left with none**: stops with departures before and none after. On Saturday or Sunday & holiday, these are the stops that lost their weekend service.
 - Stops are compared by the timetable's stop ID. A stop whose ID a revision changed reads as losing every departure under the old ID and gaining them under the new one. Stop names are the loaded timetable's, so a stop it no longer has shows its ID.
 
+### New service gaps
+
+The stops a timetable revision left with a long stretch without service in a band of hours (**Reports**, “Timetable revisions”, “New service gaps”). The list also downloads as CSV, for monitoring gaps in local transport. Day types and typical days are those of [Comparing timetable revisions](#comparing-timetable-revisions).
+
+- **Band and gap**: a band of hours (10:00 to 16:00 by default) and a gap (60 minutes by default). Hours are service-day hours, 24:00 being midnight. The gap must be shorter than the band.
+- **New gap**: a stop whose [longest gap](#planned-departures-at-stops) over the band was at most the gap on the typical day before the revision and exceeds it on the one after. A gap exactly equal to it does not exceed it. A stop left with no departure in the band has the whole band as its gap. A stop with no departure in the band before the revision already exceeded the gap, so it is not listed.
+- **Order**: the longest gap after the revision first, then the gap that grew most.
+- **CSV**: every day type's stops, after lines naming the versions, the typical days, the band and the gap. Gaps are in minutes, and departures are those within the band. A day type without a typical day under either timetable is not compared.
+- Stops are compared by the timetable's stop ID. A stop whose ID a revision changed reads as losing every departure under its old ID, so it can be listed with the whole band as its gap.
+
 ### Routes before and after a revision
 
 For each timetable revision, each route's timetable change is set beside how its trips ran before and after (**Reports**, “Timetable revisions”, **Routes**). Day types and typical days are those of [Comparing timetable revisions](#comparing-timetable-revisions).
@@ -289,7 +301,7 @@ For each timetable revision, each route's timetable change is set beside how its
 
 ### Planned departures at stops
 
-How much service each stop is planned to get, from the timetables alone, with no realtime data (from method `2026.11.19`).
+How much service each stop is planned to get, from the timetables alone (from method `2026.11.19`). An opened stop sets each hour's planned departures beside the departures observed in it (from method `2026.11.21`) and how long riders waited (from method `2026.11.22`).
 
 - **Timetable**: each operator's timetable version in force on the chosen date (today's service day by default). It is read from the kept timetables, so a version a later load replaced can still be read. An operator with no version in force that day is shown as such.
 - **Typical day**: as in [A timetable's typical day](#a-timetables-typical-day), taken on from the first day the version is in force, so a tie goes to the earliest day. A day type whose typical day runs nothing has no departures.
@@ -297,6 +309,14 @@ How much service each stop is planned to get, from the timetables alone, with no
 - **Longest gap**: the longest time in the band with no departure: between two consecutive departures within the band, from the band's start to its first departure, or from its last departure to the band's end, whichever is longest, and the whole band when there is no departure in it. Departures outside the band do not stretch a gap, so it never exceeds the band, and a gap that straddles the band's edge counts only its part inside the band.
 - **First and last departure**: the stop's first and last departure on the typical day. The last can be at 24:00 or later.
 - **Stops of several operators**: each operator's stops are shown on their own. The departures of different operators' stops at one place are not added together.
+- **Observed departures**: for each hour of the band (on the service day's clock, so 24:00 and later included), the stop's departures the feed reported a delay for. A departure counts in the hour of its scheduled time, matched against the timetable in force that day ([Matching the timetable](#matching-the-timetable)), so it lines up on the same clock as the planned departures.
+- **Days observed**: of the 30 days up to the newest day with the operator's aggregates on or before the chosen date, those of the day type shown on which the same timetable version as on the chosen date was in force. The day type follows the date alone, as in [A timetable's typical day](#a-timetables-typical-day). A day with no aggregates (the feed did not arrive) is not counted as a day, so it never reads as one with no departures. Departures per day are the observed departures over those days divided by their number. The definition shown beside them (timetables, sources, completeness) covers the whole period from the first of those days to the last, the other days in it included.
+- **On-time rate and mean delay**: the share of the observed departures that were on time, and their mean delay. On time always follows the industry standard (`standard_m1_p5`). A planned departure that was not observed counts neither as on time nor as late ([What is not observed](#what-is-not-observed)): a feed that did not report it says nothing of whether it ran. So when fewer departures are observed than planned, the on-time rate covers the observed ones alone.
+- The on-time rate is shown however few departures are observed, and carries “wide margin” when its 95% Wilson interval is more than 5 points either side. The observations at one stop in one hour are different trips or a trip on different days, so the sample size is the number of observations. An hour with no observation shows a dash.
+- **Waits**: how long a rider who reaches the stop at a random moment of the hour waits for the next departure of any route there, as run and as timetabled. As run, a departure leaves at its scheduled time plus the delay the feed last reported for it; as timetabled, the same departures leave at their scheduled times, so the two differ only by how they ran. Each day's riders arrive evenly through the hour, up to the earlier of that day's last departure as run and as timetabled, so both sides count the same riders, and a rider after the last departure, who has none to wait for, counts on neither. The waits of every day judged are pooled, and their median and 90th percentile are taken exactly, rounded to a tenth of a minute.
+- **Days judged for an hour**: a day counts for an hour only when the feed observed at least the typical day's planned departures in the hour, in the hour before (a late departure can serve its riders) and in the next hour with a planned departure. A departure the feed missed would merge two gaps into one and make the wait look longer than it was. An hour with no day judged, or none whose last departure left after the hour began both as run and as timetabled, shows a dash. The check compares counts, so a day that missed one departure but saw an unplanned one in the same hour is still judged. A departure the operator cancelled is never observed, so a day with a cancellation in those hours is not judged rather than counted as a longer wait: the waits describe the departures that ran.
+- **Random arrival**: the waits assume riders arrive without checking the times, as they do for frequent service. Riders of infrequent service time their arrival, so there the figures describe the gaps between departures rather than what riders wait. The waits carry no grade: Excess Waiting Time's bands describe frequent service (a median scheduled headway of 12 minutes or less), and a stop's waits pool every route there.
+- A terminal stop shows no observed departures, since feeds report no departure from the last stop.
 
 ### Connections at transfer hubs
 
@@ -355,7 +375,7 @@ Early in development, the perspectives a cross-operator delay analysis was missi
 | Transfers and total travel time | Partial | Connection reliability for the hub transfers an administrator defines, from feed predictions. Total travel time and origin-destination journeys are not computed: passengers are not the Service's primary users |
 | Policy KPIs and report formats | Done | The council report and the delay record. No Excel or PowerPoint formats yet |
 | Data coverage | Partial | The Hiroshima Bus Association's thirteen operators and Aomori City Bus. 中国バス and 井笠バスカンパニー, on the association's list, are not ingested |
-| Timetable slack and holding | Partial | Only an analysis on the Notebook screen, against the current timetable. No aggregate and no route-page panel |
+| Timetable slack and holding | Partial | Padding, the held-for-schedule rate and the terminus early-arrival rate per segment are aggregated daily and shown in the route page's "Timetable fit" tab and on the Notebook screen. They are feed-based estimates, and no timetable recommendation is made from them |
 | Supply: planned trips, vehicle-km, timetable changes | Partial | Planned trips and vehicle-km per timetable version, and the change dates, exist. Only the current version is shown, with no comparison of which routes lost trips between versions. Vehicle-km delivered is approximated from the trip ratio |
 | Contracts and incentives | Partial | Per-route standards (on-time rate, EWT, service delivered, vehicle-km delivered) with an achievement and bonus/deduction simulation. Service-delivered and vehicle-km standards are judged on the route's own service delivered |
 
@@ -496,10 +516,12 @@ What each version changed is described in [DELAY_ANALYSIS.md's "Method versions"
 <!-- method-changelog:start -->
 <!-- Written by poetry run python scripts/render_method_changelog.py from METHOD_VERSIONS. Do not edit by hand. -->
 
-The current method is `2026.11.20`. Newest first, each version with the inputs it set.
+The current method is `2026.11.22`. Newest first, each version with the inputs it set.
 
 | Version | Inputs set |
 |---|---|
+| `2026.11.22` | `agg_stop_departures_daily` = 1 |
+| `2026.11.21` | `agg_stop_hour_daily` = 1 |
 | `2026.11.20` | `agg_route_headway_daily` 6 → 7 |
 | `2026.11.19` | `agg_stop_supply_days` = 1, `agg_stop_supply_hourly` = 1 |
 | `2026.11.18` | `agg_route_daily_dwell_run` 5 → 6, `agg_route_segment_runtime` = 1 |
