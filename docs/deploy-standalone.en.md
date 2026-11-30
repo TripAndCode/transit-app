@@ -199,7 +199,7 @@ This section is for an operator whose feeds a collector already archives into an
 
 The first day holds only its hours from 09:00 JST, and the day the poller starts lacks the hours before its first poll.
 
-## 9. Watch the site from outside
+## 10. Watch the site from outside
 
 `/health/ready` answers 200 when the app can query both databases. When it cannot, it answers 503 and names the one that failed:
 
