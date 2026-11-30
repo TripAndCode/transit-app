@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 import api.main
 from api.main import app
+from api.middleware.session import SESSION_COOKIE_NAME
 
 
 class _Pool:
@@ -83,7 +84,7 @@ def test_the_schema_lists_only_the_get():
 def test_a_session_cookie_does_not_reach_the_database(stores):
     # The stub pool has no fetchrow, so a session lookup would fail the request.
     client = stores(_answer, _answer)
-    client.cookies.set("sid", "a-session")
+    client.cookies.set(SESSION_COOKIE_NAME, "a-session")
     assert client.get("/health/ready").status_code == 200
 
 
