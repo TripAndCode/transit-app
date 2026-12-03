@@ -606,6 +606,19 @@ def cmd_analyze_all(args):
     logger.info(f"analyze-all: all {len(agency_ids)} agencies analyzed.")
 
 
+def cmd_rebuild_places(args):
+    """Rebuild the places over every live agency's stops now, rather than at
+    the next analyze run; ``--force`` rewrites them even when neither the
+    stops nor the rule moved."""
+    from pipeline import stop_places
+
+    conn = _get_conn()
+    rewritten = stop_places.rebuild(conn, force=args.force)
+    conn.commit()
+    conn.close()
+    logger.info("rebuild_places: rewritten." if rewritten else "rebuild_places: stops unchanged, nothing written.")
+
+
 def cmd_restamp_archive(args):
     """Restamp archive-ingested `updates` rows with the time archive ingest
     assigns today (pipeline.restamp_archive). Prints the plan and writes
@@ -1188,6 +1201,8 @@ def main():
     p_analyze_all = sub.add_parser("analyze_all", help="Analyze every agency; nonzero exit if any fails")
     p_analyze_all.add_argument("--full", action="store_true", help=full_help)
     sub.add_parser("check_aggs", help="Report agencies with stale aggregates; nonzero exit if any")
+    p_places = sub.add_parser("rebuild_places", help="Rebuild the cross-operator places from every agency's stops")
+    p_places.add_argument("--force", action="store_true", help="Rewrite them even when the stops did not move")
     p_restamp = sub.add_parser(
         "restamp_archive", help="Restamp archive-ingested updates rows with the time archive ingest assigns today"
     )
@@ -1302,6 +1317,8 @@ def main():
         cmd_analyze_all(args)
     elif args.command == "check_aggs":
         cmd_check_aggs(args)
+    elif args.command == "rebuild_places":
+        cmd_rebuild_places(args)
     elif args.command == "restamp_archive":
         cmd_restamp_archive(args)
     elif args.command == "check_migrations":

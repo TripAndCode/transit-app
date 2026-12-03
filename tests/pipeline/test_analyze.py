@@ -3039,3 +3039,18 @@ def test_agg_stop_routes_skips_a_stop_served_only_by_no_route_keys(pg_conn, agen
     with pg_conn.cursor() as cur:
         cur.execute("SELECT stop_id, route_codes FROM agg_stop_routes WHERE agency_id=%s", (agency_id,))
         assert cur.fetchall() == [("s1", "R1")]
+
+
+def test_analyze_brings_the_places_to_the_stops_once_it_has_committed(pg_conn, agency_id, ch_client):
+    _seed_updates(pg_conn, agency_id)
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO static_stops (agency_id, stop_id, stop_name, stop_lat, stop_lon, geom) "
+            "VALUES (%s, 'K1', '紙屋町', 34.3955, 132.4558, ST_SetSRID(ST_MakePoint(132.4558, 34.3955), 4326))",
+            (agency_id,),
+        )
+    pg_conn.commit()
+    _analyze(agency_id, pg_conn, ch_client)
+    with pg_conn.cursor() as cur:
+        cur.execute("SELECT p.name_ja FROM stop_place_members m JOIN stop_places p USING (place_id)")
+        assert cur.fetchall() == [("紙屋町",)]

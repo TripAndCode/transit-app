@@ -18,7 +18,21 @@ rebuilds every agency's rows; otherwise the heatmap mixes old and new rules.
 #: a kilometre-scale cell chains unrelated same-named stops across a city.
 STOP_CLUSTER_EPS_DEG = 0.005
 
-_NAME_KEY_SQL = "CASE WHEN NULLIF(stop_name, '') IS NOT NULL THEN stop_name ELSE 'unnamed:' || stop_id END"
+#: The start of the key an unnamed stop gets, unique to that stop, so it never
+#: merges by name with another.
+UNNAMED_PREFIX = "unnamed:"
+
+
+def name_key_sql(*, across_agencies: bool = False) -> str:
+    """A stop's name key over ``static_stops`` columns: its ``stop_name``, or
+    a key unique to the stop when it has none. Unique within one agency by
+    ``stop_id``; *across_agencies* adds the agency, since two operators can
+    use the same stop_id (pipeline.stop_places)."""
+    unique = "agency_id || ':' || stop_id" if across_agencies else "stop_id"
+    return f"CASE WHEN NULLIF(stop_name, '') IS NOT NULL THEN stop_name ELSE '{UNNAMED_PREFIX}' || {unique} END"
+
+
+_NAME_KEY_SQL = name_key_sql()
 
 
 def stop_clusters_statements(param: str) -> tuple[str, str]:

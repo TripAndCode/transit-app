@@ -21,6 +21,8 @@ EXPECTED_TABLES = [
     "login_events",
     "rt_field_coverage_probes",
     "stop_clusters",
+    "stop_places",
+    "stop_place_members",
 ]
 
 
