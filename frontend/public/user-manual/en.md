@@ -379,6 +379,16 @@ A stop several operators serve, such as 紙屋町 or 八丁堀, read as one plac
 - An operator whose figures fail a comparability condition, too few observations or low coverage for example, has them withheld with **Not shown** and the reason.
 - **Stops at this place** lists each operator’s stops with a small map. Stops sharing a name close by are one place; the methodology gives the rule.
 
+### 8-6. Corridors — a run of places, every operator
+
+A corridor an administrator has defined, such as 広島駅 → 紙屋町, read across every operator running along it. Open one from **Corridors** in the sidebar or from **Corridors through this place** on a place’s screen. Like a place, the screen belongs to no one agency, and the scope bar shows the period alone.
+
+- **Places along the corridor** lists its places in order, each linked to its own screen, with a small map. A trip runs along the corridor when it calls at two or more neighbouring places in a row, in either direction.
+- **Planned trips along the corridor by hour** counts, for the day type chosen, each operator’s trips along the corridor once each, every operator’s together, and lists each operator’s routes. An operator whose timetable cannot be read is left out of the total and named with the reason.
+- **Between neighbouring places**: choose a stretch and a direction for every operator’s departures there by hour, the average interval, the longest wait within each hour, and the median planned running time.
+- **Observed, by place and operator** gives, at each place, the same figures as the place’s screen for each operator whose corridor trips call there: every departure of that operator at the place. Nothing combines operators or places into one figure.
+- A place that can no longer be found after the places are rebuilt is marked, and the corridor breaks there.
+
 ---
 
 ## 9. Live — the trips running now
