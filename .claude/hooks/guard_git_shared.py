@@ -27,12 +27,14 @@ substitution, a shell `-c` script or `eval` is read the same way, and a statemen
 continued over a backslash-newline is read whole, while the words inside a commit
 message, a grep pattern, an echo or a `#` comment are prose and pass. A comment
 opens only at a `#` that starts a word and ends at its newline, a backslash before
-it notwithstanding, as in the shell. A command shlex cannot tokenize (an unbalanced
-quote, usually an apostrophe) is read line by line for the same shapes instead. Its
-quoting is unknown there, so a push's arguments end where a statement does or at a
-`#` that starts a word, a push written after such a `#` is still read, and a push of
-the checked-out branch is refused when the text holds a `cd` or `-C`, because the
-directory it runs in is then unknown.
+it notwithstanding, as in the shell. A redirect (`2>&1`, `&>log`, `>/dev/null`) is
+no argument on either path: its operator, target and descriptor are dropped and
+the words after it still belong to the command. A command shlex cannot tokenize (an
+unbalanced quote, usually an apostrophe) is read line by line for the same shapes
+instead. Its quoting is unknown there, so a push's arguments end where a statement
+does or at a `#` that starts a word, a push written after such a `#` is still read,
+and a push of the checked-out branch is refused when the text holds a `cd` or `-C`,
+because the directory it runs in is then unknown.
 
 Known gaps, still allowed: a destination that is computed (`git push origin
 "$BRANCH"`) or written as `heads/main` rather than `main` or `refs/heads/main`, a
@@ -41,10 +43,9 @@ computed, bare or `-` (home and the previous directory), or inside a subshell, a
 a git alias, and a command substitution inside double quotes
 (`echo "$(git push origin main)"`), which is left unread because a commit message
 built with `"$(cat <<'EOF' ...)"` names forbidden commands as prose. A heredoc body
-line is read as a statement
-like any other, so prose there can block instead; put such text in a file. A crash
-inside this module blocks rather than allows, since an unchecked command is the
-failure this hook exists to prevent.
+line is read as a statement like any other, so prose there can block instead; put
+such text in a file. A crash inside this module blocks rather than allows, since an
+unchecked command is the failure this hook exists to prevent.
 """
 
 from __future__ import annotations
@@ -102,10 +103,11 @@ STASH_REWRITES = {"pop", "drop", "clear"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 # A backtick opens or closes a command substitution, whose command runs.
 OPERATOR_CHARS = "();<>|&`\n"
-# An operator run that ends a statement. A redirect run that carries `&` (`2>&1`)
-# ends one too, which only shortens a statement that is scanned for every `git` in
-# it anyway.
+# Characters that end a statement. A redirect that carries one of them (`2>&1`,
+# `&>`, `>|`) ends none, so the arguments written after it still belong to the
+# command before it.
 _STATEMENT_END = set(";|&()`\n")
+_REDIRECT_OPS = re.compile(r">&|<&|&>|>\|")
 
 # For text shlex cannot tokenize: git, optional global options (with a value that is
 # not itself the subcommand), then the subcommand.
@@ -115,8 +117,9 @@ RAW_STASH = re.compile(_RAW_GIT + r"\s+stash\s+(?:-\S+\s+)*['\"]?(pop|drop|clear
 # `statements`, or at a `#` that starts a word.
 _RAW_STATEMENT_END = "[" + re.escape("".join(sorted(_STATEMENT_END))) + "]"
 RAW_PUSH = re.compile(_RAW_GIT + r"\s+push\b(.*?)(?=\s*" + _RAW_STATEMENT_END + r"|\s+#|$)")
-# A redirect splits a word in the shell (`main>/dev/null`) without ending the statement.
-_RAW_REDIRECT = re.compile(r"[<>]")
+# A redirect on an unlexed line: a descriptor number that starts a word, the operator,
+# and the file or descriptor it names (`2>&1`, `&>log`, `main>/dev/null`).
+_RAW_REDIRECTION = re.compile(r"(?:(?<=\s)\d+)?(?:&>>?|[<>]+[&|]?)\s*[^\s;&|()<>`]*")
 # A `cd` or `-C` in unlexed text moves where a push runs to a directory left unread.
 RAW_MOVES = re.compile(r"(?:^|[\s;&|(`])cd\b|\s-C")
 # Characters after which a `#` starts a word, and so a comment.
@@ -172,21 +175,38 @@ def shell_tokens(text: str) -> list[str]:
 
 
 def _ends_statement(token: str) -> bool:
-    return bool(token) and set(token) <= set(OPERATOR_CHARS) and bool(set(token) & _STATEMENT_END)
+    if not token or not set(token) <= set(OPERATOR_CHARS):
+        return False
+    return bool(set(_REDIRECT_OPS.sub("", token)) & _STATEMENT_END)
+
+
+def _without_redirects(statement: list[str]) -> list[str]:
+    """`statement` with each redirect taken out: the operator, the file or
+    descriptor it names, and a descriptor number written before it (`2>&1`), none of
+    which is an argument of the command."""
+    out: list[str] = []
+    tokens = iter(statement)
+    for token in tokens:
+        if set(token) <= set(OPERATOR_CHARS) and set(token) & set("<>"):
+            if out and out[-1].isdigit():
+                out.pop()
+            next(tokens, None)
+            continue
+        out.append(token)
+    return out
 
 
 def statements(tokens: list[str]) -> list[list[str]]:
     out: list[list[str]] = []
     current: list[str] = []
-    for token in tokens:
+    for token in [*tokens, ";"]:
         if _ends_statement(token):
-            if current:
-                out.append(current)
-                current = []
+            words = _without_redirects(current)
+            if words:
+                out.append(words)
+            current = []
         else:
             current.append(token)
-    if current:
-        out.append(current)
     return out
 
 
@@ -378,13 +398,12 @@ def raw_verdict(command: str, cwd: str) -> str | None:
     # The quote that made the text unlexable leaves its quoting unknown, so every
     # backslash-newline is read as a continuation.
     where = None if RAW_MOVES.search(command) else cwd
-    for line in command.replace("\\\n", "").splitlines():
+    for line in _RAW_REDIRECTION.sub(" ", command.replace("\\\n", "")).splitlines():
         stash = RAW_STASH.search(line)
         if stash:
             return stash_verdict([stash.group(1)])
         for push in RAW_PUSH.finditer(line):
-            words = _RAW_REDIRECT.sub(" ", push.group(1)).split()
-            reason = push_verdict([word.strip("'\"") for word in words], where)
+            reason = push_verdict([word.strip("'\"") for word in push.group(1).split()], where)
             if reason:
                 return reason
     return None

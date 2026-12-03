@@ -89,6 +89,14 @@ BLOCKED = [
     pytest.param("echo it's; git push origin main&", id="push-main-backgrounded-unlexable"),
     pytest.param("echo it's; git push origin main>/dev/null", id="push-main-redirected-unlexable"),
     pytest.param("echo it's; git push >/dev/null origin main", id="push-main-after-redirect-unlexable"),
+    # A redirect is no argument: a refspec after it is read, and its target and
+    # descriptor are not refspecs.
+    pytest.param("git push origin feature 2>&1 main", id="push-main-after-dup-redirect"),
+    pytest.param("git push 2>&1 origin main", id="push-main-after-leading-dup-redirect"),
+    pytest.param("git push origin feature &>/dev/null main", id="push-main-after-amp-redirect"),
+    pytest.param("git push origin feature >| log main", id="push-main-after-clobber-redirect"),
+    pytest.param("echo it's; git push origin feature 2>&1 main", id="push-main-after-dup-redirect-unlexable"),
+    pytest.param("echo it's; git push origin feature &>/dev/null main", id="push-main-after-amp-redirect-unlexable"),
     # An unlexed line's quoting is unknown, so a push after a `#` there is still read.
     pytest.param("echo don't; git push origin feature # git push origin main", id="push-main-after-hash-unlexable"),
     # A comment ends at its newline, a backslash before it notwithstanding.
@@ -156,6 +164,8 @@ ALLOWED = [
     pytest.param("git push origin feature && echo it's main", id="unbalanced-quote-prose-after-push"),
     pytest.param("echo don't; git push origin feature # main", id="unbalanced-quote-comment-after-push"),
     pytest.param("echo it's; git push origin feature 2>&1 | tail -3", id="unbalanced-quote-push-branch-piped"),
+    pytest.param("git push origin feature &>/dev/null && git status", id="push-branch-amp-redirect-then-and"),
+    pytest.param("git push origin feature 2>&1; echo main", id="push-branch-dup-redirect-then-prose"),
     pytest.param("make check", id="no-git"),
     pytest.param("", id="empty"),
 ]
@@ -220,6 +230,22 @@ def test_bare_push_to_a_named_remote_while_on_main_is_blocked(clone):
     repo, _ = clone
     result = _run("git push origin", cwd=repo)
     assert result.returncode == 2
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push origin 2>&1 | tail -3",
+        "git push origin >/dev/null",
+        "git push 2>/dev/null",
+        "echo it's; git push origin 2>&1 | tail -3",
+        "echo it's; git push origin >/dev/null",
+    ],
+)
+def test_a_redirect_is_not_a_refspec(clone, command):
+    repo, feature = clone
+    assert _run(command, cwd=repo).returncode == 2
+    assert _run(command, cwd=feature).returncode == 0
 
 
 def test_bare_push_from_a_feature_worktree_is_allowed(clone):
