@@ -131,7 +131,8 @@ export function CouncilCorridors({ section, period }: { section: Section; period
             <Corridor key={c.id} corridor={c} context={context} comparability={section.comparability} />
           ))}
           <p style={MUTED}>{t("reports.council.corridors.planned_note")}</p>
-          <p style={MUTED}>{t("reports.council.corridors.observed_note")}</p>
+          <p style={MUTED}>{t("corridors.observed.note")}</p>
+          <p style={MUTED}>{t("reports.council.corridors.definition_note")}</p>
           <p style={MUTED}>{t("reports.council.corridors.not_pooled")}</p>
           {section.definition && (
             <details style={MUTED}>

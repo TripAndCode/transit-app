@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
+import i18n from "../../i18n";
 import type { CouncilCorridor, CouncilCorridors, DefinitionMeta, ReportResponse } from "../../api/types";
 import type { OperatorObserved } from "../../pages/places/placesApi";
 import { renderWithProviders } from "../../test/renderWithProviders";
@@ -114,7 +115,8 @@ describe("CouncilSummaryBlock's corridors", () => {
     expect(within(station).getAllByRole("cell")[0].textContent).toBe("広島駅");
     expect(station.textContent).toContain("80.0%");
     expect(within(corridors).getByText("Other operators running along it: B電鉄")).toBeTruthy();
-    expect(within(corridors).getByText(/its routes that do not run along the corridor included/)).toBeTruthy();
+    // Labelled in the corridor screen's own words.
+    expect(within(corridors).getByText(i18n.t("corridors.observed.note"))).toBeTruthy();
   });
 
   it("says no corridor is run along in one line, and an unread section is not that", () => {

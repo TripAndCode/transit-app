@@ -1581,9 +1581,9 @@
         "others": "Other operators running along it: {{names}}",
         "others_none": "Other operators running along it: none (by the timetables read)",
         "planned_note": "Each trip counts once along the corridor. Trips come from the timetables and may be added across operators; an operator whose timetable cannot be read is left out of the total and never counted as zero.",
-        "observed_note": "These are each place's own figures, the same as on the place's screen: every departure of this operator there, its routes that do not run along the corridor included. No figure is kept for the corridor's routes alone. They read every departure of the period under the standard on-time definition, whatever tolerance or filter is chosen above.",
         "not_pooled": "Other operators' figures are not given and nothing is ranked: each figure is the delay that operator's feed predicted, and how far a feed's predictions differ from its buses' actual running differs by operator.",
-        "definition": "How the corridor figures were made"
+        "definition": "How the corridor figures were made",
+        "definition_note": "They read every departure of the period under the standard on-time definition, whatever tolerance or filter is chosen above."
       }
     },
     "print": "Print / Save as PDF",
