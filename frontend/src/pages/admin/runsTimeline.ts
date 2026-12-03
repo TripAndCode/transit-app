@@ -41,6 +41,7 @@ const KIND_ORDER: readonly PipelineRun["kind"][] = [
   "ingest",
   "promote",
   "analyze",
+  "places",
   "weather",
   "probe",
   "static",

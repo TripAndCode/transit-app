@@ -125,6 +125,7 @@ DESTRUCTIVE_SUBCOMMANDS = {
     "prune-pipeline-runs": {"pg"},
     "prune-updates": {"pg", "ch"},
     "prune_query_log": {"pg"},
+    "rebuild_places": {"pg"},
     "refresh-static": {"pg", "ch"},
     "reprobe_rt_coverage": {"pg"},
     "restamp_archive": {"pg", "ch"},

@@ -4,7 +4,8 @@ import type { TierState } from "../api/useCapabilityTier";
 import { fixedTenth, formatNumber } from "../utils/format";
 
 /** The figures a reason reads: an agencies board row has them all, and the
- *  council report's verdict carries the same ones from the board's row. */
+ *  council report's verdict carries the same ones from the board's row. A
+ *  place's operator has no planned count when its plan cannot be read. */
 type GateFigures = Pick<
   NetworkAgencyRow,
   | "comparable_reason"
@@ -14,8 +15,7 @@ type GateFigures = Pick<
   | "ci_high"
   | "clamp_pct"
   | "delivered_missing"
-  | "planned_trips"
-> & { capability_tier?: TierState };
+> & { planned_trips: number | null; capability_tier?: TierState };
 
 /** Half an on-time interval's width, rounded up to a tenth, so an interval
  *  the gate found wider than its limit never prints at the limit. The inner

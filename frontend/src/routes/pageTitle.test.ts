@@ -10,6 +10,8 @@ describe("pageTitleKey", () => {
     ["/agencies/3/ask", "nav.ask"],
     ["/me", "account.title"],
     ["/help", "nav.help"],
+    ["/places", "nav.places"],
+    ["/places/86319b5721cea2b6", "nav.places"],
     ["/admin/flags", "account.admin_link"],
   ])("names %s by its screen", (path, key) => {
     expect(pageTitleKey(path)).toBe(key);

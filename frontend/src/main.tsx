@@ -58,6 +58,8 @@ const LandingPage = lazy(() => import("./pages/LandingPage").then((m) => ({ defa
 const LoginPage = lazy(() => import("./pages/LoginPage").then((m) => ({ default: m.LoginPage })));
 const AccountPage = lazy(() => import("./pages/AccountPage").then((m) => ({ default: m.AccountPage })));
 const HelpPage = lazy(() => import("./pages/HelpPage").then((m) => ({ default: m.HelpPage })));
+const PlaceSearchPage = lazy(() => import("./pages/places/PlaceSearchPage").then((m) => ({ default: m.PlaceSearchPage })));
+const PlacePage = lazy(() => import("./pages/places/PlacePage").then((m) => ({ default: m.PlacePage })));
 const ModelPage = lazy(() => import("./pages/ModelPage").then((m) => ({ default: m.ModelPage })));
 const LegalPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default: m.LegalPage })));
 const SnapshotPage = lazy(() => import("./pages/SnapshotPage").then((m) => ({ default: m.SnapshotPage })));
@@ -164,6 +166,9 @@ const router = createBrowserRouter([
       { path: "network", element: <RedirectNetworkToAgencyNetwork /> },
       { path: "me", element: <AccountPage /> },
       { path: "help", element: <HelpPage /> },
+      // A place belongs to no one agency: every operator serving it is read there.
+      { path: "places", element: <PlaceSearchPage /> },
+      { path: "places/:placeId", element: <PlacePage /> },
       { path: "model", element: <RequireAdmin><ModelPage /></RequireAdmin> },
       {
         path: "admin",

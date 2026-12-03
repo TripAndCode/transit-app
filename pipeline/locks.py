@@ -99,6 +99,11 @@ INGEST_ANALYZE_LOCK_KEY = 72710001
 # holds that one for its whole run, and a press would wait for it.
 AGENCY_RUN_REQUEST_LOCK_KEY = 72710002
 
+# Held, transaction-scoped, by a rebuild of the places table
+# (pipeline.stop_places), which reads every agency's stops: two rebuilds
+# committing in turn must not each write what the other read.
+STOP_PLACES_LOCK_KEY = 72710003
+
 
 def try_lock_ingest_analyze_timed(conn) -> tuple[bool, int]:
     """:func:`try_lock_ingest_analyze`, plus what the attempt cost in ms.

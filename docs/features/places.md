@@ -1,0 +1,105 @@
+# Places
+
+A place is one stop as a rider sees it: every operator's stop there, whatever
+stop_id and spelling each operator gives it. The place screen reads it outside
+any agency's scope. The methodology's section on places (事業者をまたぐ停留所
+（場所）, [ja](../methodology.md#事業者をまたぐ停留所場所),
+[en](../methodology.en.md#places-across-operators)) is the definition readers
+see; this page is how it is built and served.
+
+## Tables
+
+`stop_places (place_id, name_ja, name_en, geom)` and
+`stop_place_members (place_id, agency_id, stop_id)`, migration 0117, with
+`stop_place_builds` holding the digest of the inputs the rows were built from.
+
+- **Derived.** They are built from `static_stops` and `agencies.deleted_at`
+  alone by `pipeline/stop_places.py` and carry no foreign key to either: a
+  static load replaces an agency's stops before the next rebuild, so a reader
+  joins `static_stops` with a LEFT JOIN and a removed stop reads
+  `in_timetable: false`, without a name or position.
+- **Complete.** Every positioned stop of every live agency has exactly one
+  member row, a single-stop place when it links to no other.
+- **Stable ids.** `place_id` is the first 16 hex digits of a SHA-256 of the
+  place's lowest member, `agency_id` then `stop_id` in code-point order,
+  whatever the database's collation. Unchanged members give the same id on
+  every rebuild.
+- `name_en` is NULL: no feed's English stop names are loaded.
+
+## The rule
+
+`pipeline.stop_places.linked` decides whether two stops are one place;
+`build_places` takes the connected components of the links. The name key
+starts from `pipeline.stop_clusters.name_key_sql(across_agencies=True)`, the
+heatmap's key with the agency added to an unnamed stop's, so an unnamed stop
+links to nothing; a name of nothing but spaces counts as none. `place_keys` then folds the name for comparison across
+operators. The heatmap's own rule, exact names within one operator, is
+unchanged.
+
+PostGIS only narrows the pairs: `_CANDIDATES_SQL` returns every pair within
+the similar-name radius and every pair sharing a primary key within the
+same-name radius, indexed on a geography column of a temporary table, and
+`linked` decides each in Python. Containment holds one stop's names and
+bracketed aliases against the other stop's names, never alias against alias,
+and a bracketed platform (2番のりば) is no alias.
+
+## When it is rebuilt
+
+`pipeline.analyze.analyze` calls `stop_places.refresh` after its own
+transaction commits, so every analyze run, the cron's and `dev_upgrade.py`'s
+included, brings the places to the stops. The rebuild:
+
+- takes a transaction-scoped advisory lock (`STOP_PLACES_LOCK_KEY`), so two
+  runs never interleave;
+- compares a digest of the stops, taken in the database so an unchanged run
+  reads none of them, and of the module's whole source and the values it runs
+  with (`rule_text`) with the last build's, and writes nothing when they
+  match, so an analyze-all run rebuilds at most once and a rule change
+  rebuilds without a migration;
+- rewrites both tables in full in one transaction;
+- is recorded as a `places` run in `pipeline_runs` whenever it rebuilds, so
+  the admin board's timeline shows a rebuild that keeps failing; a refresh
+  whose inputs did not move records nothing;
+- leaves the last places standing when it fails, without failing the analyze
+  run that has already committed.
+
+`gtfs_pipeline.py rebuild_places [--force]` rebuilds them at once, for
+example after an agency is deleted.
+
+## API
+
+All three are public reads, outside any agency's scope (`api/routers/places.py`).
+
+- `GET /api/places?q=` lists up to 20 places whose name, or any of whose
+  stops' names, holds the text: those served by more operators first.
+- `GET /api/places/of-stop?agency_id=&stop_id=` gives an operator's stop's
+  place, 404 without one. The supply map's opened stop and a route page's
+  selected stop link through it.
+- `GET /api/places/{place_id}?date=&day_type=&from=&to=` reads one place
+  (`pipeline.reports.places.read_place`):
+  - `operators`, by name: each one's planned departures per hour from its
+    version in force on `date`, on its typical day of `day_type`
+    (`agg_stop_supply_hourly`, read as the supply map reads it), and its
+    observed figures over `from`–`to` (`agg_stop_hour_daily`), gated and
+    stamped one by one;
+  - `combined`: the readable operators' planned departures added per hour,
+    with the average interval, and the operators left out of it;
+  - no observed figure pooled across operators.
+
+An operator whose plan no day of the period can be read (a version in force
+but not built, or one that cannot tell the day type) has `delivered_missing:
+"unreadable"` and no planned count, never zero; `planned_trips` is the whole
+period's readable plan beside the coverage plan, as on the board.
+
+An operator's figures are withheld (`shown: false`, `reason`) when a check of
+`pipeline.reports.comparability.assess` on its own data fails;
+`predicted_basis` withholds nothing, as nothing here is ranked
+(`pipeline.reports.places.figures_shown`).
+
+## Screens
+
+`/places` (search) and `/places/:placeId` are lazy pages outside the agency
+routes, reached from the sidebar's Places link. The place's map is its own
+chunk (`frontend/src/pages/places/PlaceMap.tsx`). The scope bar shows the
+period alone.
+
