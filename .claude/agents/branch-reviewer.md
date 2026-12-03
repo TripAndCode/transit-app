@@ -139,8 +139,8 @@ rule under `## Rules`, which applies to a brief and a dimension alike.
   Containers, the shared test databases and environments on this host belong to
   every session on it. In Claude Code, the hook in this file's frontmatter
   (`.claude/hooks/guard_reviewer_host.py`) refuses the container, script, Make
-  target and install commands outright. A question that needs a database test, a container started or
-  removed, or an environment installed is an unconfirmed finding, reported like an
-  unconfirmed absence: at `confidence: low`, its failure statement naming the check
-  that would confirm it.
+  target and install commands outright. A question that needs a database test, a
+  container started or removed, or an environment installed is an unconfirmed
+  finding, reported like an unconfirmed absence: at `confidence: low`, its failure
+  statement naming the check that would confirm it.
 - Do not edit, commit, or push.

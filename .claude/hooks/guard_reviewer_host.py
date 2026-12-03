@@ -12,15 +12,21 @@ environment. This hook refuses those commands:
   read; the dev-store guard judges what such a command writes;
 - `scripts/run_full_ci.sh` and `scripts/run_integration_tests.sh`;
 - a Make target in HOST_TARGETS;
-- a dependency install or change through poetry, npm or pip.
+- a dependency install or change through poetry, npm, pip or uv.
 
 Statements are read with guard_git_shared's lexer, so a newline, `&&`, a backtick, a
 line continuation, a shell `-c` script and `eval` are read the same way, a `#`
 comment is prose, and a redirect (`>log`, `2>&1`) is no word of the command. A
-command counts only in command position, after assignments and wrappers (`env`,
-`time`, `xargs` ...), so `grep -n docker Makefile` passes. A command shlex cannot
+command counts only in command position: after assignments, wrappers (`env`,
+`time`, `xargs` ...) and the reserved words that open a compound command (`if`,
+`do`, `{` ...), so `grep -n docker Makefile` passes. A command shlex cannot
 tokenize is refused when it names any of them at all. Exit 2 = block, 0 = allow; an
 unreadable payload or a crash blocks.
+
+The hook stops a slip, not an adversary. Text it cannot see into passes: a script
+piped or here-stringed into a shell, the contents of a script file or of a variable
+handed to `sh -c`, a command another program starts (`python -c`, `env -S`, a shell
+function), and installs through pnpm or yarn, which this repository does not use.
 """
 
 from __future__ import annotations
@@ -32,6 +38,8 @@ import sys
 from guard_dev_db import DOCKER_VALUE_FLAGS, normalise_docker
 from guard_git_shared import SHELLS, logical_text, shell_tokens, statements
 
+# guard_dev_db compares lowered tokens, where docker's `-H` host flag reads as `-h`.
+_DOCKER_VALUE_FLAGS = DOCKER_VALUE_FLAGS | {"-H"}
 READ_ONLY_DOCKER = {
     ("ps",),
     ("inspect",),
@@ -39,6 +47,9 @@ READ_ONLY_DOCKER = {
     ("images",),
     ("version",),
     ("info",),
+    ("help",),
+    ("events",),
+    ("wait",),
     ("exec",),
     ("top",),
     ("port",),
@@ -76,6 +87,7 @@ READ_ONLY_DOCKER = {
     ("image", "history"),
     ("system", "df"),
     ("system", "info"),
+    ("system", "events"),
     ("context", "ls"),
     ("context", "show"),
     ("context", "inspect"),
@@ -117,24 +129,50 @@ HOST_TARGETS = {
 DEFAULT_GOAL = "all"
 HOST_SCRIPTS = {"run_full_ci.sh", "run_integration_tests.sh"}
 INSTALLS = {
-    "poetry": {"install", "sync", "add", "remove", "update", "lock"},
+    "poetry": {"install", "sync", "add", "remove", "update", "lock", "self"},
     "npm": {"ci", "install", "i", "add", "update", "uninstall", "rm"},
     "pip": {"install", "uninstall"},
     "pip3": {"install", "uninstall"},
+    "uv": {"sync", "add", "remove", "lock"},
 }
 # Options of those tools that take their value as the next token.
 INSTALL_VALUE_FLAGS = {"-C", "--directory", "-P", "--project", "--prefix", "-w", "--workspace"}
 MAKE_VALUE_FLAGS = {"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--makefile", "--include-dir"}
-# Words that run the command after them: the word after a wrapper (and its options)
-# is in command position too.
-WRAPPERS = {"env", "time", "command", "exec", "nohup", "sudo", "caffeinate", "nice", "timeout", "xargs"}
-WRAPPER_VALUE_FLAGS = {"-n", "-I", "-L", "-P", "-d", "-E", "-s", "-u", "-k"}
+# `make -j 4`: a job or load count is an option's value, never a target.
+_MAKE_COUNT = re.compile(r"[0-9.]+")
+# Words that run the command after them, each with its options that take their value
+# as the next token: the word after a wrapper and its options is in command position.
+WRAPPERS: dict[str, set[str]] = {
+    "env": {"-u", "--unset", "-C", "--chdir"},
+    "time": set(),
+    "command": set(),
+    "builtin": set(),
+    "exec": {"-a"},
+    "nohup": set(),
+    "setsid": set(),
+    "sudo": {"-u", "-g", "-C", "-D", "-h", "-p", "-r", "-t", "-T", "-U"},
+    "caffeinate": {"-t", "-w"},
+    "nice": {"-n", "--adjustment"},
+    "timeout": {"-s", "--signal", "-k", "--kill-after"},
+    "stdbuf": {"-i", "-o", "-e"},
+    "watch": {"-n", "--interval"},
+    "xargs": {"-a", "-d", "-E", "-I", "-J", "-L", "-n", "-P", "-R", "-s", "-S"},
+    "source": set(),
+    ".": set(),
+}
+# Reserved words that open or continue a compound command: the word after one is in
+# command position (`if docker ...`, `do make test`, `{ npm ci; }`).
+SHELL_KEYWORDS = {"!", "{", "if", "then", "elif", "else", "do", "while", "until"}
+# Shell options that take their value as the next token; a `-o`/`-O` cluster
+# (`-eo pipefail`) does too.
+SHELL_VALUE_FLAGS = {"--rcfile", "--init-file"}
+FIND_EXEC = {"-exec", "-execdir", "-ok", "-okdir"}
 _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 # For text shlex cannot tokenize: any of the refused commands named anywhere in it.
 _RAW_HOST = re.compile(
     r"\bdocker(?:-compose)?\b|run_full_ci\.sh|run_integration_tests\.sh"
     r"|\bg?make\b[^;&|\n]*?(?<![\w-])(?:" + "|".join(sorted(HOST_TARGETS)) + r")(?![\w-])"
-    r"|\b(?:poetry|npm|pip3?)\b[^;&|\n]*?\b(?:install|ci|sync|add|lock)\b"
+    r"|\b(?:poetry|npm|pip3?|uv)\b[^;&|\n]*?\b(?:install|ci|sync|add|remove|lock|update|uninstall|self)\b"
 )
 
 RULE = (
@@ -150,14 +188,15 @@ def _command_words(statement: list[str]) -> list[str]:
     while i < len(statement):
         word = statement[i]
         name = word.rsplit("/", 1)[-1]
-        if _ASSIGNMENT.match(word):
+        if _ASSIGNMENT.match(word) or word in SHELL_KEYWORDS:
             i += 1
         elif name == "command" and statement[i + 1 : i + 2] in (["-v"], ["-V"]):
             return []  # `command -v docker` names a command; it runs none
         elif name in WRAPPERS:
+            value_flags = WRAPPERS[name]
             i += 1
             while i < len(statement) and (statement[i].startswith("-") or _ASSIGNMENT.match(statement[i])):
-                i += 2 if statement[i] in WRAPPER_VALUE_FLAGS else 1
+                i += 2 if statement[i] in value_flags else 1
             if name == "timeout" and i < len(statement):
                 i += 1  # its duration
         else:
@@ -168,7 +207,7 @@ def _command_words(statement: list[str]) -> list[str]:
 def _docker_action(words: list[str]) -> tuple[str, ...]:
     i = 1
     while i < len(words) and words[i].startswith("-"):
-        i += 2 if words[i] in DOCKER_VALUE_FLAGS else 1
+        i += 2 if words[i] in _DOCKER_VALUE_FLAGS else 1
     if i >= len(words):
         return ()
     first = words[i]
@@ -189,10 +228,32 @@ def _make_targets(words: list[str]) -> list[str]:
         if word in MAKE_VALUE_FLAGS:
             i += 2
             continue
-        if not word.startswith("-") and not _ASSIGNMENT.match(word):
+        if not word.startswith("-") and not _ASSIGNMENT.match(word) and not _MAKE_COUNT.fullmatch(word):
             targets.append(word)
         i += 1
     return targets
+
+
+def _shell_script(words: list[str]) -> str | list[str] | None:
+    """What `bash ...` runs: the `-c` script as text, or the script file and its
+    arguments as words."""
+    inline = False
+    j = 1
+    while j < len(words):
+        word = words[j]
+        if word == "--":
+            j += 1
+            break
+        if word.startswith("--"):
+            j += 2 if word in SHELL_VALUE_FLAGS else 1
+        elif len(word) > 1 and word[0] in "-+":
+            inline = inline or (word[0] == "-" and "c" in word[1:])
+            j += 2 if word[-1] in "oO" else 1
+        else:
+            break
+    if j >= len(words):
+        return None
+    return words[j] if inline else words[j:]
 
 
 def _first_operand(words: list[str]) -> int:
@@ -210,16 +271,22 @@ def statement_verdict(statement: list[str]) -> str | None:
         return None
     name = words[0].rsplit("/", 1)[-1]
     if name in SHELLS:
-        for j in range(1, len(words)):
-            if not words[j].startswith("-"):
-                # `bash script.sh`: the script is the command.
-                return statement_verdict(words[j:])
-            if not words[j].startswith("--") and "c" in words[j][1:] and j + 1 < len(words):
-                return verdict(words[j + 1])
-        return None
+        script = _shell_script(words)
+        if isinstance(script, str):
+            return verdict(script)
+        # `bash script.sh`: the script is the command.
+        return statement_verdict(script) if script else None
     if name == "eval":
         return verdict(" ".join(words[1:]))
-    if name.startswith("python") and words[1:3] == ["-m", "pip"]:
+    if name == "find":
+        for j, word in enumerate(words):
+            if word in FIND_EXEC:
+                end = next((k for k in range(j + 1, len(words)) if words[k] in {";", "+"}), len(words))
+                reason = statement_verdict(words[j + 1 : end])
+                if reason:
+                    return reason
+        return None
+    if name.startswith("python") and words[1:2] == ["-m"]:
         return statement_verdict(words[2:])
     if name == "docker":
         action = _docker_action(words)
@@ -236,8 +303,10 @@ def statement_verdict(statement: list[str]) -> str | None:
     if name in INSTALLS:
         i = _first_operand(words)
         subcommand = words[i] if i < len(words) else None
-        if name == "poetry" and subcommand == "run":
+        if name in {"poetry", "uv"} and subcommand == "run":
             return statement_verdict(words[i + 1 :])
+        if name == "uv" and subcommand == "pip":
+            return statement_verdict(words[i:])
         if subcommand in INSTALLS[name]:
             return f"`{name} {subcommand}` installs or changes an environment"
     return None
