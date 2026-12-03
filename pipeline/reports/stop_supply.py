@@ -2,9 +2,9 @@
 of hours, from the timetable version in force on a service date, read on that
 version's typical day of a day type (pipeline.stop_supply).
 
-Each operator's stops stand alone: two operators' stops at one place are two
-stops, their departures not added together, since nothing yet tells which
-stops of different operators are one place.
+Each operator's stops stand alone on the map: two operators' stops at one
+place are two stops, their departures not added together. The place screen
+(pipeline.reports.places) sets them side by side.
 
 The map carries every stop of every operator, so it sends each operator's
 stops as columns (one array per field, no repeated keys) with only what the

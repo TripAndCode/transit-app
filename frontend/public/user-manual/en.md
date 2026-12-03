@@ -356,7 +356,7 @@ A map of every operator’s stops by the departures their timetables plan, for a
 - **Longest gap** brings forward the stops whose longest stretch of the band without a departure is over the threshold chosen under **Highlight gaps over** (60 min by default). A band with no departure at a stop is one gap the length of the band.
 - Hours after midnight read 24:00 and later, so a band can run into the night. Click a stop for its departures, longest gap and first and last departure of the day.
 - An operator whose timetable cannot be read for the date and day type is listed under **Operators not shown** with the reason, never drawn as a stop without service. A stop the current timetable gives no position is counted below the map.
-- A trip’s last stop is not counted as a departure. Each operator’s stops are shown on their own: two operators’ stops at one place are not added together.
+- A trip’s last stop is not counted as a departure. Each operator’s stops are shown on their own: two operators’ stops at one place are not added together. **All operators at this place** on an opened stop sets every operator there side by side (8-5).
 
 ### 8-4. Transfers
 
@@ -369,6 +369,15 @@ For a transfer at a hub, riders leaving one route and boarding another, often of
 - **Days with the most missed connections** lists the worst days.
 - **Download CSV** saves each day's counts, with the definition and the data source in its notes: a monitoring list.
 - Below 21 observed connections, the share and the buffer are not given; below 21 known waits, neither are the waits. Days a timetable does not plan are left out and counted under the figures. The definitions are in the methodology.
+
+### 8-5. Places — one stop, every operator
+
+A stop several operators serve, such as 紙屋町 or 八丁堀, read as one place whoever runs the buses. Find one by name under **Places** in the sidebar, or open it from **All operators at this place** on a stop opened on the planned-departures map or on a route’s page. The screen belongs to no one agency, so its heading says **All operators** with the period, and the scope bar (chapter 3) shows the period alone.
+
+- **Planned departures by hour** shows, for the day type chosen, each operator’s departures on its typical day, every operator’s together, and the average interval those give in each hour. An operator whose timetable cannot be read is left out of the total and named with the reason.
+- **Observed, by operator** gives each operator’s departures observed at the place over the period, its on-time rate with a 95% interval, its mean delay and its observation coverage, listed by operator name. Nothing combines the operators into one figure or ranks them: each figure rests on that operator’s feed predictions, which differ from the actual running by a different amount for each operator.
+- An operator whose figures fail a comparability condition, too few observations or low coverage for example, has them withheld with **Not shown** and the reason.
+- **Stops at this place** lists each operator’s stops with a small map. Stops sharing a name close by are one place; the methodology gives the rule.
 
 ---
 
