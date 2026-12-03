@@ -108,6 +108,41 @@ agency routes, reached from the sidebar's Corridors link and from a place's
 screen. The corridor's map is its own chunk
 (`frontend/src/pages/corridors/CorridorMap.tsx`).
 
+## Council report
+
+The council report (`council_summary`, [reports-tab.md](reports-tab.md))
+carries a `corridors` section built by
+`pipeline.reports.corridors.council_corridors` from the same reads as the
+screen (`_resolved`, `_planned`, `_observed`), in the JSON, the text after
+the report's only blank line, the CSV after the report's row, and the
+report's screen and print (`CouncilCorridors.tsx`).
+
+- **Which corridors.** Active ones, by name and never by a figure, where the
+  report's agency has stops at both ends of a pair of neighbouring points
+  now, or, for a broken corridor, had them when it was written. A corridor
+  stays only when, on some day type, the agency's trips run along it, its
+  timetable cannot be read (so whether it runs there is unknown), or the
+  corridor is broken (`broken`). A corridor whose every read day type has
+  none of the agency's trips is left out.
+- **Planned trips.** Each operator's version in force on the period's last
+  day, read on its weekday, Saturday and Sunday & holiday typical days: the
+  screen's own counting, three times. A figure summed over the period's days
+  would need each version's typical days and calendar across the period for
+  every operator on every corridor, so the typical days are stated as they
+  are. `own_share_pct` is withheld (null) while the agency's plan or that of
+  any operator with stops at two neighbouring places is unread, since the
+  total leaves their trips out; such operators are named per day type
+  (`not_read`).
+- **Observed figures.** The agency's own, at each place its trips along the
+  corridor call at on any day type, exactly as the screen reads them, judged
+  through the newest day any operator at the place was observed, and stamped
+  once for the agency. Other operators running along it are named in
+  `others` and nothing of theirs is read.
+- **Failure.** A failed read leaves the report standing with `corridors:
+  null`, which the text and screen state as "could not be read", never as
+  "none". A snapshot stores the section in both languages; one taken before
+  the section existed has no `corridors` key and shows nothing of corridors.
+
 ## Example: 広島駅–紙屋町
 
 Along 相生通り, by stop names as a place search finds them:
@@ -124,6 +159,5 @@ fixtures and reads its combined departures. No environment is seeded with it.
   rebuild of it, and a figure across places must count each trip-day once.
   Until then each place's own figures stand, labelled as including the
   operator's routes off the corridor;
-- the council report's corridor section;
 - slow segments across operators;
 - a corridor's planned trips across timetable versions over time.

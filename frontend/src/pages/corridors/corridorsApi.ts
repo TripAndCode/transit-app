@@ -1,4 +1,5 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { apiGet } from "../../api/client";
 import type { ComparabilityThresholds, DefinitionMeta } from "../../api/types";
 import type { SupplyDayType } from "../../tabs/supply/supplyApi";
@@ -30,7 +31,7 @@ export type PlannedStatus = "ok" | "no_timetable" | "not_built" | "unknown_day" 
 
 /** An operator with stops here whose plan is not read, so whether it runs
  *  along the corridor is unknown. */
-interface NotRead {
+export interface NotRead {
   agency_id: number;
   agency_name: string;
   status: PlannedStatus;
@@ -136,4 +137,10 @@ export function corridorHref(id: number, context: CorridorContext = {}): string 
   const params = new URLSearchParams(Object.entries(context).filter((entry): entry is [string, string] => !!entry[1]));
   const search = params.toString();
   return `/corridors/${id}${search ? `?${search}` : ""}`;
+}
+
+/** Why an operator's plan is not read, naming it. */
+export function statusText(status: PlannedStatus, name: string, t: TFunction): string {
+  const key = status === "read_failed" || status === "calendar_missing" ? `corridors.status.${status}` : `supply.status.${status}`;
+  return t(key, { name });
 }

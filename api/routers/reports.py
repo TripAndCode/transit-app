@@ -21,15 +21,20 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from api.csv_cells import inert
 from api.deps import get_agency, get_agency_range_ctx, get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
 from api.range import RangeCtx, ctx_payload, get_range_ctx
+from api.routers.corridors import CouncilCorridors
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
+from api.routers.places import observed_definition
 from api.scope_applied import ALL_SIX, scope_applied
 from pipeline.data_sources import credit_line
 from pipeline.day_types import DayType
 from pipeline.flags import aflag
 from pipeline.query.formatter import (
+    format_council_corridors,
+    format_council_corridors_csv,
     format_council_summary_footnotes,
     format_council_summary_text,
     format_delay_certificate_footnotes,
@@ -70,6 +75,7 @@ from pipeline.reports import (
     stamp_build,
 )
 from pipeline.reports.comparability import ComparableReason
+from pipeline.reports.corridors import MIN_CONSECUTIVE_PLACES, council_corridors
 from pipeline.reports.council import DELIVERED_HONOURS as COUNCIL_DELIVERED_HONOURS
 from pipeline.reports.council import ON_TIME_HONOURS as COUNCIL_ON_TIME_HONOURS
 from pipeline.reports.delay_record import compute_record_stops, compute_record_trips
@@ -508,6 +514,10 @@ class ReportResponse(BaseModel):
     # board does not list the agency yet or the board cannot be built):
     # whether the board ranks this agency over the same dates.
     comparability: CouncilComparability | None = None
+    # council_summary only (None elsewhere): the active corridors the agency
+    # runs along, read over the period alone, whatever the filter or
+    # tolerance, and a snapshot taken before the section existed has none.
+    corridors: CouncilCorridors | None = None
     # How many routes (delay_certificate: trips) qualified before `limit` cut
     # the list (route_table, ranking, ranking_best, on_time, compare_ranking
     # and delay_certificate; None elsewhere), and, for route_table, ranking and
@@ -1354,6 +1364,7 @@ def _csv_response(
     unavailable_message: str | None = None,
     extra_footnotes: list[str] | None = None,
     reference: dict | None = None,
+    after_rows: list[list] | None = None,
 ) -> StreamingResponse:
     """Stream a UTF-8 BOM CSV (BOM lets Excel auto-detect Japanese encoding).
 
@@ -1387,6 +1398,10 @@ def _csv_response(
 
     `reference`, the route table's (``RouteReferences``), adds each route's
     reference rate and why it has none as the last two columns.
+
+    `after_rows` follow the data rows after one blank row: the council
+    report's corridor section. Like every preamble row, they name corridors,
+    places and operators, so each text cell is written inert.
     """
     with_reference = reference if report_type == "route_table" else None
     cols = _REPORT_CSV_COLUMNS.get(report_type, []) + (_reference_csv_columns(with_reference) if with_reference else [])
@@ -1395,7 +1410,7 @@ def _csv_response(
     w = csv.writer(buf)
     w.writerow([format_definition_csv_line(definition)])
     for line in extra_footnotes or []:
-        w.writerow([line])
+        w.writerow([inert(line)])
     if credit is not None:
         w.writerow([credit])
     w.writerow(cols)
@@ -1432,6 +1447,10 @@ def _csv_response(
     else:
         for r in rows:
             w.writerow(list(r))
+    if after_rows:
+        w.writerow([])
+        for r in after_rows:
+            w.writerow([inert(cell) for cell in r])
     buf.seek(0)
     fname = f"{_CSV_FILE_STEMS.get(report_type, report_type)}_{ctx.from_date}_{ctx.to_date}.csv"
     return StreamingResponse(
@@ -1574,6 +1593,28 @@ async def _listed_references(
         _log.exception("route references: could not read agency %s's trailing window", agency_id)
         return None
     return route_references_for(references, [r[0] for r in rows])
+
+
+async def _council_corridors(conn: asyncpg.Connection, ch: AsyncClient, agency_id: int, ctx: RangeCtx) -> dict:
+    """The council report's corridor section over ``ctx``'s dates, the
+    timetables those in force on its last day. A failed read leaves the
+    report standing with ``corridors`` None, which says they could not be
+    read rather than that the agency runs along none."""
+    section: dict[str, Any] = {
+        "date": ctx.to_date.isoformat(),
+        "min_consecutive_places": MIN_CONSECUTIVE_PLACES,
+        "corridors": None,
+        "definition": None,
+    }
+    try:
+        found = await council_corridors(conn, ch, agency_id, ctx.to_date, ctx.from_date, ctx.to_date)
+        if any(row["observed"]["days"] for corridor in found for row in corridor["observed"]):
+            section["definition"] = await observed_definition(conn, agency_id, ctx.from_date, ctx.to_date)
+    except Exception:
+        _log.warning("council summary: corridors unavailable for agency %s", agency_id, exc_info=True)
+        return section
+    section["corridors"] = found
+    return section
 
 
 async def render_report(
@@ -1872,6 +1913,7 @@ async def render_report(
             else await compute_agency_feed_quality(conn, agency_id, ctx.from_date, ctx.to_date)
         )
         definition = definition.model_copy(update={"feed_quality": None if quality is None else [quality]})
+        corridors = await _council_corridors(conn, ch, agency_id, ctx)
         if format == "csv":
             # The CSV's caveat rows stay Japanese-only (see _csv_response's own
             # docstring), matching format_definition_csv_line's existing
@@ -1884,8 +1926,19 @@ async def render_report(
                 verdict = (comparable, gate["reason"] or "", gate["coverage_pct"], gate["ci_low"], gate["ci_high"])
             csv_row = (*row, *verdict)
             footnotes = format_council_summary_footnotes(definition, payload, locale="ja")
-            return _csv_response(report_type, [csv_row], ctx, definition, extra_footnotes=footnotes, credit=credit)
-        text = format_council_summary_text(payload, definition, agency_name, ctx.from_date, ctx.to_date, locale=locale)
+            footnotes += format_council_corridors(corridors, definition, payload, locale="ja")[1]
+            return _csv_response(
+                report_type,
+                [csv_row],
+                ctx,
+                definition,
+                extra_footnotes=footnotes,
+                credit=credit,
+                after_rows=format_council_corridors_csv(corridors, locale="ja"),
+            )
+        text = format_council_summary_text(
+            payload, definition, agency_name, ctx.from_date, ctx.to_date, locale=locale, corridors=corridors
+        )
         return ReportResponse(
             report_type=report_type,
             rendered_at=datetime.now(timezone.utc),
@@ -1899,6 +1952,7 @@ async def render_report(
             window_days=payload["window_days"],
             delivered_missing=payload["delivered_missing"],
             comparability=CouncilComparability(**gate, thresholds=COMPARABILITY_THRESHOLDS) if gate else None,
+            corridors=CouncilCorridors.model_validate(corridors),
         )
     elif report_type == "delay_certificate":
         threshold = DEFAULT_DELAY_CERTIFICATE_THRESHOLD_SEC if threshold_sec is None else threshold_sec

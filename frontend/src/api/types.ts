@@ -1,3 +1,6 @@
+import type { CorridorPoint, NotRead } from "../pages/corridors/corridorsApi";
+import type { OperatorObserved } from "../pages/places/placesApi";
+import type { SupplyDayType } from "../tabs/supply/supplyApi";
 import type { RouteTableOrder, RouteTableSort } from "../routes/destinations";
 import type { DowFilter, TimeBand } from "./scope";
 import type { Band } from "./timeBands";
@@ -649,6 +652,10 @@ type ReportEnvelope<T extends ReportType, Row> = {
    *  the same dates. Null for every other report, while the board's cached
    *  result does not list the agency yet, and when the board cannot be built. */
   comparability?: CouncilComparability | null;
+  /** council_summary only: the corridors the agency runs along. Absent from
+   *  a snapshot taken before the report had the section, which therefore
+   *  says nothing of corridors. */
+  corridors?: CouncilCorridors | null;
   report_type: T;
   rendered_at: string;
   text: string;
@@ -1747,3 +1754,38 @@ export interface TimetableRevisionRoutes {
   classes: RevisionClassRow[];
   definition: DefinitionMeta | null;
 }
+
+/** One day type of a corridor in the council report: every readable
+ *  operator's trips along it and the agency's own on that day type's typical
+ *  day, null where unknown, never zero. */
+type CouncilCorridorDay = {
+  day_type: SupplyDayType;
+  trips: number | null;
+  own_trips: number | null;
+  /** Null while the agency's plan or that of any operator in `not_read` is unread. */
+  own_share_pct: number | null;
+  not_read: NotRead[];
+};
+
+/** A corridor the agency runs along: its own figures at each place its
+ *  trips along it call at, and the other operators by name alone. */
+export type CouncilCorridor = {
+  id: number;
+  name: string;
+  points: CorridorPoint[];
+  broken: boolean;
+  planned: CouncilCorridorDay[];
+  observed: { position: number; place_id: string; observed: OperatorObserved }[];
+  others: { agency_id: number; agency_name: string }[];
+};
+
+/** The council report's corridor section: `corridors` by name, null when
+ *  they could not be read, read on each operator's timetable in force on
+ *  `date`. */
+export type CouncilCorridors = {
+  date: string;
+  min_consecutive_places: number;
+  corridors: CouncilCorridor[] | null;
+  definition: DefinitionMeta | null;
+  comparability: ComparabilityThresholds;
+};

@@ -13,11 +13,9 @@ from api.deps import get_ch, get_conn
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
 from api.range import clamp_range_ctx
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
-from api.routers.places import PLACE_ID_MAX_LEN, OperatorObserved
+from api.routers.places import PLACE_ID_MAX_LEN, OperatorObserved, observed_definition
 from pipeline.reports.corridors import list_corridors, read_corridor
-from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
-from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC
-from pipeline.reports.schedule_revision import read_schedule_days
+from pipeline.reports.definition import DefinitionMeta, forget_stale_builds
 from pipeline.service_day import service_date_of
 from pipeline.stop_supply import SupplyDayType
 
@@ -173,6 +171,65 @@ class CorridorResponse(BaseModel):
     comparability: ComparabilityThresholds
 
 
+class CouncilCorridorDay(BaseModel):
+    day_type: SupplyDayType
+    # Every readable operator's trips along the corridor on its typical day;
+    # None when none can be read: unknown, not zero.
+    trips: int | None
+    # The report's agency's own; None when its timetable cannot be read.
+    own_trips: int | None
+    # own_trips of trips; None while the agency's or any operator's in
+    # not_read leaves the total short of trips no one could read.
+    own_share_pct: float | None
+    # Operators with stops at two neighbouring places whose plan is not
+    # read, the report's agency included.
+    not_read: list[NotRead]
+
+
+class CouncilCorridorObserved(BaseModel):
+    position: int
+    place_id: str
+    # The report's agency's own figures at the place, as the corridor screen
+    # reads them: every departure of its there, its other routes included.
+    observed: OperatorObserved
+
+
+class OperatorName(BaseModel):
+    agency_id: int
+    agency_name: str
+
+
+class CouncilCorridor(BaseModel):
+    id: int
+    name: str
+    points: list[CorridorPoint]
+    # A point unresolved or repeated, which breaks the corridor there.
+    broken: bool
+    # In weekday, saturday, sunday_holiday order.
+    planned: list[CouncilCorridorDay]
+    # Each place the agency's trips along the corridor call at.
+    observed: list[CouncilCorridorObserved]
+    # The other operators whose trips run along it, by name and nothing else.
+    others: list[OperatorName]
+
+
+class CouncilCorridors(BaseModel):
+    """The council report's corridor section
+    (pipeline.reports.corridors.council_corridors)."""
+
+    # Each operator's timetable version in force on this date is read on its
+    # typical day of each day type.
+    date: str
+    min_consecutive_places: int
+    # By name, never by a figure; None when they could not be read, which
+    # says nothing of whether the agency runs along any.
+    corridors: list[CouncilCorridor] | None
+    # The stamp of the agency's observed figures here, which read the
+    # default on-time window; None without an observed day at any place.
+    definition: DefinitionMeta | None = None
+    comparability: ComparabilityThresholds = COMPARABILITY_THRESHOLDS
+
+
 @router.get("", response_model=CorridorList)
 @limiter.limit(DEFAULT_LIMIT)
 async def corridors(
@@ -209,11 +266,9 @@ async def corridor(
     found = await read_corridor(conn, ch, corridor_id, day, day_type, ctx.from_date, ctx.to_date)
     if found is None:
         raise HTTPException(status_code=404, detail="no such corridor")
-    meta = resolve_definition_meta("on_time", DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC)
     seen = {o["agency_id"] for place in found["observed"] for o in place["operators"] if o["observed"]["days"]}
     for operator in found["operators"]:
         if operator["agency_id"] in seen:
-            schedule = await read_schedule_days(conn, operator["agency_id"], ctx.from_date, ctx.to_date)
-            operator["definition"] = await stamp_build(conn, meta, operator["agency_id"], schedule)
+            operator["definition"] = await observed_definition(conn, operator["agency_id"], ctx.from_date, ctx.to_date)
     found["from_"] = found.pop("from")
     return CorridorResponse(**found, comparability=COMPARABILITY_THRESHOLDS)

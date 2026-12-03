@@ -192,6 +192,10 @@ combined CSV always carries it.
     code), 観測カバー率(%) and the interval's 下限/上限 after the six on-time and
     delivery columns (定時率 through 運行実績率). The Japanese footnote rows put
     the reason in words.
+- After its figures and prose, the council document lists the corridors the
+  agency runs along, by name, with every operator's planned trips, the
+  agency's share and its own figures per place
+  ([corridors.md](corridors.md#council-report)).
 - The document is called 協議会向け報告 / "Council report" wherever it is
   named: its tab, its subtitle, the report list and the printed header.
 - An admin's print of the council report takes a frozen snapshot of it and

@@ -5,6 +5,7 @@ import type { TierState } from "../../api/useCapabilityTier";
 import { EM_DASH, fmtPct, formatDuration, formatMinutes, formatNumber } from "../../utils/format";
 import { unrankedReason } from "../comparabilityReason";
 import type { CouncilMark } from "../snapshotCompare";
+import { CouncilCorridors } from "./CouncilCorridors";
 import { CouncilPrint } from "./CouncilPrint";
 import { councilTiles, gateFigures, type CouncilTile } from "./councilTiles";
 import "./CouncilSummaryBlock.css";
@@ -132,7 +133,9 @@ function comparedFigures(own: Figure[], compare: CouncilComparison, t: TFn, tier
  *  snapshot compared with today marks each tile whose figures moved. Given
  *  `snapshot`, the live screen's query, its print carries a snapshot of the
  *  figures (CouncilPrint). Given the agency's `tier`, a basic-tier agency's
- *  missing rate and unmeasurable coverage are stated as outside its tier. */
+ *  missing rate and unmeasurable coverage are stated as outside its tier.
+ *  The corridors the agency runs along follow (CouncilCorridors), where the
+ *  response has them. */
 export function CouncilSummaryBlock({
   report,
   compare,
@@ -147,7 +150,10 @@ export function CouncilSummaryBlock({
   const { t } = useTranslation();
   const own = councilFigures(report, t, tier ?? null);
   const figures = compare ? comparedFigures(own, compare, t, tier ?? null) : own;
-  const lines = report.text.split("\n").filter((line) => line.trim() !== "");
+  // The server's corridor section follows the report's only blank line; it
+  // is shown below from its figures instead.
+  const [head = ""] = report.text.split("\n\n");
+  const lines = head.split("\n").filter((line) => line.trim() !== "");
   const footnotes = lines.filter((line) => FOOTNOTE_MARK.test(line));
   const prose = lines.filter((line) => !FOOTNOTE_MARK.test(line));
   return (
@@ -177,6 +183,7 @@ export function CouncilSummaryBlock({
           {line}
         </p>
       ))}
+      {report.corridors && <CouncilCorridors section={report.corridors} period={{ from: report.ctx?.from, to: report.ctx?.to }} />}
       <CouncilPrint report={report} snapshot={snapshot} />
     </div>
   );

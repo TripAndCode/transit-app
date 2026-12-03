@@ -1,7 +1,6 @@
 import { Suspense, lazy, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import type { TFunction } from "i18next";
 import { useScope } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
@@ -15,7 +14,7 @@ import { hourLabel } from "../../tabs/supply/supplyModel";
 import { EM_DASH, fixedTenth, formatDateRange } from "../../utils/format";
 import { ObservedRow } from "../places/ObservedRow";
 import { placeHref } from "../places/placesApi";
-import { useCorridor, type CorridorPoint, type CorridorResponse, type Direction, type PlannedStatus } from "./corridorsApi";
+import { statusText, useCorridor, type CorridorPoint, type CorridorResponse, type Direction } from "./corridorsApi";
 
 const CorridorMap = lazy(() => import("./CorridorMap").then((m) => ({ default: m.CorridorMap })));
 
@@ -75,11 +74,6 @@ export function CorridorPage() {
 }
 
 /** Why an operator's plan is not read, in the supply map's words where it has them. */
-function statusText(status: PlannedStatus, name: string, t: TFunction): string {
-  const key = status === "read_failed" || status === "calendar_missing" ? `corridors.status.${status}` : `supply.status.${status}`;
-  return t(key, { name });
-}
-
 function pointName(point: CorridorPoint | undefined, t: (key: string) => string): string {
   return point?.name ?? t("places.unnamed");
 }
