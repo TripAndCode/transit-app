@@ -40,7 +40,7 @@ the repository's review, verification, and publication requirements.
   Keep pushes and DB maintenance outside this helper so their guards see them.
 - While a check runs, do useful independent work or yield for its notification.
   Inspect status on a user request, a failure, or an overdue/missing notification;
-  do not repeatedly tail logs, sleep, send status messages, or check unchanged CI.
+  do not repeatedly tail logs, sleep, or check unchanged CI.
   When native notifications are unavailable, wait for the command once and consume
   its exit result. Never infer success from log text or elapsed time.
 - After completion, read the result summary; inspect only the relevant failure
