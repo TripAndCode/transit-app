@@ -268,6 +268,10 @@ tier routing, the high-risk overlay and the fix cap.
     when proven recoverable from `main` or from a merged PR's permanent head ref: the
     tip is that head or an ancestor of it.
   - Remote branches, `production`, and unique post-merge commits stay.
+  - A `DELETE` row on a branch another session created stays too, unless the owner
+    asked for a full sweep. Instead of the Make target, run the script's `--apply`
+    with one `--protect <branch>` per such branch, then the `--venvs-only` pair.
+    `/cleanup-merged` step 3 owns the procedure, including detached-HEAD rows.
 
 ## Process rules
 

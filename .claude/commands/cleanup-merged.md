@@ -35,13 +35,25 @@ Run from the target repository:
 
 ```bash
 python3 scripts/cleanup_git_state.py
-python3 scripts/cleanup_git_state.py --apply
+python3 scripts/cleanup_git_state.py --apply --protect <peer-branch> ...
 python3 scripts/daily_git_hygiene.py --venvs-only
 python3 scripts/daily_git_hygiene.py --venvs-only --apply
 ```
 
-Each pair is a dry run followed by its apply. The applies may run without another
-interactive confirmation when cleanup was the requested task: the first rechecks each
+Each pair is a dry run followed by its apply. Before the first apply, read every
+`DELETE` row. The apply repeats `--protect <branch>`, once per branch, for each row
+whose branch this session did not create or cannot show it created. The exception is
+an owner request in this turn to sweep every merged worktree. A merged, recoverable tip
+proves the commits are safe, not that the worktree is unowned. Another session may
+still be working in it, and AGENTS.md forbids touching another session's worktree.
+`--protect` takes branch names only, so a detached-HEAD `DELETE` row cannot be
+protected. When such a row is not this session's, skip the `cleanup_git_state.py`
+apply. Remove only this session's own rows with `git worktree remove` (no `--force`)
+and `git branch -D`, stopping on any error. Then run the `--venvs-only` pair, so its
+recheck sees those worktrees gone, and report the detached row.
+
+The applies may run without another interactive confirmation when cleanup was the
+requested task: the first rechecks each
 tip and worktree immediately before deletion, and the second removes only poetry venvs
 that no remaining worktree owns, after the same recheck. Stop on any error; never substitute
 `--force` worktree removal or hand-delete a directory or venv.
@@ -59,7 +71,10 @@ remote clone must already contain `scripts/cleanup_git_state.py`; if it does not
 ## Boundaries
 
 - Delete only entries marked `DELETE` by `cleanup_git_state.py` or by
-  `daily_git_hygiene.py --venvs-only`.
+  `daily_git_hygiene.py --venvs-only`. Of the first, delete only this session's own
+  branches unless the owner asked for a full sweep (Step 3). The owner's scheduled
+  `daily_git_hygiene.py` run is such a sweep, configured by the owner. This rule binds
+  applies an agent runs.
 - Never delete remote/GitHub branches, push, force-push, reset, stash, or discard files.
 - `main`, `production`, the invoking and primary worktrees, a branch checked out in
   more than one worktree, `/review-pr` worktrees (`.worktrees/review-*`), open PRs,
