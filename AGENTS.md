@@ -7,8 +7,10 @@ to rediscover. Architecture, setup and feature walkthroughs live in `README.md` 
 
 Every rule applies whether or not a tool enforces it for you. Claude Code loads this
 file through `CLAUDE.md`; local Codex reads it directly. Claude's hooks live in
-`.claude/settings.json`; local Codex loads `.codex/hooks.json` when the project is
-trusted. Agents in sessions without active hooks must apply the same rules by hand.
+`.claude/settings.json`, and a hook that runs only inside one subagent lives in that
+agent's frontmatter (`.claude/agents/*.md`); local Codex loads `.codex/hooks.json`
+when the project is trusted. Agents in sessions without active hooks must apply the
+same rules by hand.
 
 Longer reference notes live in `.claude/skills/*/SKILL.md`; `.agents/skills/` links
 the four below to the same files for Codex discovery. They are plain Markdown any
