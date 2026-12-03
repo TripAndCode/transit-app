@@ -4,8 +4,9 @@ The corridor runs 広島駅 → 八丁堀 → 紙屋町. Under a weekday timetab
 over 2026:
 
 - A交通 runs route R1 along all three every quarter hour from 07:00 to 08:45
-  (eight trips), five minutes between places, and back from 紙屋町 at 05 and
-  35 past 07 and 08 (four trips). Its route X1 runs from a stop of its own
+  (eight trips), reaching 八丁堀 five minutes on, waiting there a minute and
+  reaching 紙屋町 four minutes later, and back from 紙屋町 at 05 and 35 past
+  07 and 08 (four trips) five minutes between places. Its route X1 runs from a stop of its own
   into 紙屋町 and ends there, calling at one corridor place only.
 - B電鉄 runs 広島駅 → 八丁堀 at 07:02 and 07:32.
 - C観光 has a stop at 紙屋町 and no timetable at all.
@@ -37,8 +38,9 @@ def _clock(minutes: int) -> str:
     return f"{minutes // 60:02d}:{minutes % 60:02d}:00"
 
 
-def _zip(tmp_path, stem: str, stops, trips: list[tuple[str, str, list[tuple[str, int]]]]) -> str:
-    """A weekday timetable of *trips* (trip_id, route_id, [(stop_id, minutes)])."""
+def _zip(tmp_path, stem: str, stops, trips: list[tuple[str, str, list[tuple]]]) -> str:
+    """A weekday timetable of *trips* (trip_id, route_id, [(stop_id, minutes)
+    or (stop_id, arrival minutes, departure minutes)])."""
     routes = sorted({route for _, route, _ in trips})
     files = {
         "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\n" + "\n".join(",".join(map(str, s)) for s in stops),
@@ -46,7 +48,9 @@ def _zip(tmp_path, stem: str, stops, trips: list[tuple[str, str, list[tuple[str,
         "trips.txt": "trip_id,route_id,service_id\n" + "\n".join(f"{t},{r},平日" for t, r, _ in trips),
         "stop_times.txt": "trip_id,stop_sequence,stop_id,arrival_time,departure_time\n"
         + "\n".join(
-            f"{t},{i + 1},{stop},{_clock(m)},{_clock(m)}" for t, _, calls in trips for i, (stop, m) in enumerate(calls)
+            f"{t},{i + 1},{call[0]},{_clock(call[1])},{_clock(call[-1])}"
+            for t, _, calls in trips
+            for i, call in enumerate(calls)
         ),
         "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
         f"平日,1,1,1,1,1,0,0,{FIRST:%Y%m%d},{LAST:%Y%m%d}",
@@ -73,7 +77,9 @@ def _new_agency(pg_conn, name: str) -> int:
 
 
 def _a_trips() -> list[tuple[str, str, list[tuple[str, int]]]]:
-    forward = [(f"f{i}", "R1", [("SA", m), ("HA", m + 5), ("KA", m + 10)]) for i, m in enumerate(range(420, 540, 15))]
+    forward = [
+        (f"f{i}", "R1", [("SA", m), ("HA", m + 5, m + 6), ("KA", m + 10)]) for i, m in enumerate(range(420, 540, 15))
+    ]
     back = [(f"b{i}", "R1", [("KA", m), ("HA", m + 5), ("SA", m + 10)]) for i, m in enumerate((425, 455, 485, 515))]
     crossing = [(f"x{i}", "X1", [("XA", m), ("KA", m + 4)]) for i, m in enumerate((430, 460, 490, 520))]
     return forward + back + crossing
@@ -224,9 +230,12 @@ async def test_each_pair_merges_every_operators_departures_one_direction_at_a_ti
         (corridor["a"], 8),
         (corridor["b"], 2),
     ]
+    # Running time ends at the arrival: A reaches 八丁堀 at five past and leaves at six.
     assert forward["run_min_median"] == 5.0
+    assert [o["run_min_median"] for o in forward["operators"]] == [5.0, 5.0]
     assert station_hatchobori["directions"]["reverse"]["departures"] == 4
     assert hatchobori_kamiyacho["directions"]["forward"]["departures"] == 8
+    assert hatchobori_kamiyacho["directions"]["forward"]["run_min_median"] == 4.0
     # X1's trips end at 紙屋町 from a stop off the corridor: no pass.
     assert hatchobori_kamiyacho["directions"]["reverse"]["departures"] == 4
 
@@ -263,3 +272,22 @@ async def test_a_corridor_lists_by_name_and_an_inactive_one_is_not_found(corrido
     pg_conn.commit()
     assert (await api.get(f"/api/corridors/{corridor['id']}", params=_params())).status_code == 404
     assert (await api.get("/api/corridors/999999", params=_params())).status_code == 404
+
+
+async def test_one_operators_failed_read_leaves_the_others_standing(corridor, api, monkeypatch):
+    from pipeline.reports import corridors
+
+    real = corridors._trip_calls
+
+    async def failing_for_b(ch, agency_id, *args):
+        if agency_id == corridor["b"]:
+            raise RuntimeError("archive unavailable")
+        return await real(ch, agency_id, *args)
+
+    monkeypatch.setattr(corridors, "_trip_calls", failing_for_b)
+    body = await _read(api, corridor["id"])
+    a, b, _ = body["operators"]
+    assert (a["planned"]["status"], a["planned"]["trips"]) == ("ok", 12)
+    assert (b["planned"]["status"], b["planned"]["trips"]) == ("read_failed", None)
+    assert body["combined"]["excluded"] == [corridor["b"], corridor["c"]]
+    assert body["combined"]["trips"] == 12

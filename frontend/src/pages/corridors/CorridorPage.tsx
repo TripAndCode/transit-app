@@ -172,7 +172,11 @@ function Planned({
           </li>
         ))}
         {excluded.map((o) => (
-          <li key={o.agency_id}>{t(`supply.status.${o.planned.status}`, { name: o.agency_name })}</li>
+          <li key={o.agency_id}>
+            {t(o.planned.status === "read_failed" ? "corridors.status.read_failed" : `supply.status.${o.planned.status}`, {
+              name: o.agency_name,
+            })}
+          </li>
         ))}
       </ul>
       {readable.length > 0 && (
@@ -214,6 +218,8 @@ function Pairs({ corridor }: { corridor: CorridorResponse }) {
       ? t("corridors.pairs.option", { from: name(p.from_position), to: name(p.to_position) })
       : t("corridors.pairs.option", { from: name(p.to_position), to: name(p.from_position) });
   const plan = pair.directions[direction];
+  // Passes with no time on this stretch count in no hour.
+  const untimedPasses = plan.departures == null ? 0 : plan.departures - plan.hours.reduce((n, h) => n + h.departures, 0);
   const names = new Map(corridor.operators.map((o) => [o.agency_id, o.agency_name]));
   const byOperator = new Map(plan.operators.map((o) => [o.agency_id, new Map(o.hours.map((h) => [h.hour, h.departures]))]));
   return (
@@ -272,6 +278,7 @@ function Pairs({ corridor }: { corridor: CorridorResponse }) {
           </tbody>
         </table>
       )}
+      {untimedPasses > 0 && <p style={MUTED}>{t("corridors.pairs.untimed", { count: untimedPasses })}</p>}
       {plan.run_min_median != null && (
         <p style={MUTED}>
           {t("corridors.pairs.running", {

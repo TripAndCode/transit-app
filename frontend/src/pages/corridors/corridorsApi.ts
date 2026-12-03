@@ -23,7 +23,9 @@ export interface CorridorSummary {
   points: CorridorPoint[];
 }
 
-type PlannedStatus = "ok" | "no_timetable" | "not_built" | "unknown_day";
+/** The supply map's statuses, and `read_failed` for a timetable whose
+ *  reading failed; only "ok" has trips. */
+type PlannedStatus = "ok" | "no_timetable" | "not_built" | "unknown_day" | "read_failed";
 
 interface CorridorOperator {
   agency_id: number;

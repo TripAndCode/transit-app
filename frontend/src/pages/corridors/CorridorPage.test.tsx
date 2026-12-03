@@ -214,4 +214,28 @@ describe("CorridorPage", () => {
     renderPage();
     expect(screen.getByText("The timetables read plan no trip along the corridor on this day type.")).toBeInTheDocument();
   });
+
+  it("counts a stretch's passes with no time, beside the table or without one", () => {
+    const [first, second] = corridor.pairs;
+    const untimed = { ...forward, departures: 12 };
+    const allUntimed = { departures: 3, hours: [], run_min_median: null, operators: [] };
+    stubCorridor({
+      ...corridor,
+      pairs: [{ ...first, directions: { forward: untimed, reverse: allUntimed } }, second],
+    });
+    renderPage();
+    expect(screen.getByRole("table", { name: /Departures 広島駅 → 八丁堀 by hour/ })).toBeInTheDocument();
+    expect(screen.getByText("2 of these departures have no time on this stretch and are counted in no hour.")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Stretch and direction"), { target: { value: "0:reverse" } });
+    expect(screen.getByText("3 of these departures have no time on this stretch and are counted in no hour.")).toBeInTheDocument();
+    expect(screen.queryByText(/plan no departure/)).not.toBeInTheDocument();
+  });
+
+  it("names an operator whose timetable could not be read just now", () => {
+    const [a, b, c] = corridor.operators;
+    const failed = { ...b, planned: { ...b.planned, status: "read_failed" as const, trips: null, untimed: null, hours: null, routes: null } };
+    stubCorridor({ ...corridor, operators: [a, failed, c], combined: { ...corridor.combined, excluded: [2, 3] } });
+    renderPage();
+    expect(screen.getByText("B電鉄: its timetable could not be read just now")).toBeInTheDocument();
+  });
 });

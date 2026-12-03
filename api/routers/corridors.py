@@ -2,7 +2,7 @@
 (pipeline.reports.corridors). Outside any agency's scope, read-only."""
 
 from datetime import date, datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 import asyncpg
 from clickhouse_connect.driver.asyncclient import AsyncClient
@@ -18,7 +18,6 @@ from pipeline.reports.corridors import list_corridors, read_corridor
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC
 from pipeline.reports.schedule_revision import read_schedule_days
-from pipeline.reports.stop_supply import AgencyStatus
 from pipeline.service_day import service_date_of
 from pipeline.stop_supply import SupplyDayType
 
@@ -52,10 +51,11 @@ class TripHour(BaseModel):
 
 
 class CorridorPlanned(BaseModel):
-    # Whether its timetable can be read for the date and day type; only "ok"
-    # has trips, and an operator that is "ok" with no trip along the
-    # corridor has trips 0.
-    status: AgencyStatus
+    # Whether its timetable can be read for the date and day type
+    # (pipeline.reports.stop_supply.AgencyStatus), or "read_failed" when
+    # reading it failed; only "ok" has trips, and an operator that is "ok"
+    # with no trip along the corridor has trips 0.
+    status: Literal["ok", "no_timetable", "not_built", "unknown_day", "read_failed"]
     static_version_id: str | None
     typical_day: str | None
     trips: int | None

@@ -3137,13 +3137,17 @@
       "col_longest": "Longest wait (min)",
       "running": "Planned running time, median: {{minutes}} min ({{operators}})",
       "running_operator": "{{name}} {{minutes}} min",
-      "note": "Every operator's departures in one direction are set on one timeline. The average interval is sixty minutes over the hour's departures; the longest wait is the longest gap between two of them within the hour."
+      "note": "Every operator's departures in one direction are set on one timeline. The average interval is sixty minutes over the hour's departures; the longest wait is the longest gap between two of them within the hour.",
+      "untimed": "{{count}} of these departures have no time on this stretch and are counted in no hour."
     },
     "observed": {
       "title": "Observed, by place and operator",
       "none": "No operator with a trip along the corridor can be read at its places.",
       "caption": "At each place, each operator whose trips along the corridor call there: every departure of that operator at the place, {{range}}",
       "note": "These are each place's own figures, the same as on the place's screen: every departure of the operator there, its routes that do not run along the corridor included. No figure is kept for the corridor's routes alone."
+    },
+    "status": {
+      "read_failed": "{{name}}: its timetable could not be read just now"
     }
   }
 }

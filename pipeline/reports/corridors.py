@@ -44,6 +44,7 @@ place's id leaves the corridor on its place (:func:`points`).
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -60,6 +61,8 @@ from pipeline.stop_supply import SupplyDayType, hour_cells
 from pipeline.strategies._time import parse_departure_time
 from pipeline.timetable_sampling import service_calendar
 
+logger = logging.getLogger(__name__)
+
 #: How many neighbouring places a trip must call at in a row to serve a corridor.
 MIN_CONSECUTIVE_PLACES = 2
 
@@ -68,6 +71,11 @@ MAX_POINTS = 30
 
 Direction = Literal["forward", "reverse"]
 PointState = Literal["ok", "merged", "repeated", "unresolved"]
+
+#: The status of an operator whose timetable could be read but whose reading
+#: failed: left out of every combined figure, like an unreadable one, and
+#: named, so one operator's failure leaves the others standing.
+READ_FAILED = "read_failed"
 
 
 class Call(NamedTuple):
@@ -388,7 +396,7 @@ _TRIP_CALLS_SQL = f"""
     FROM {static_archive.SCHEDULE} AS s
     INNER JOIN ({_AT_THE_STOPS}) AS st ON st.trip_id = s.trip_id AND st.stop_sequence = s.stop_sequence
     WHERE s.agency_id = {{agency:Int32}} AND s.content_hash = {{content:String}}
-      AND s.trip_id IN (SELECT trip_id FROM ({_AT_THE_STOPS}))
+      AND s.trip_id IN (SELECT DISTINCT trip_id FROM ({_AT_THE_STOPS}))
       AND s.service_type IS NOT NULL AND has({{services:Array(String)}}, assumeNotNull(s.service_type))
     GROUP BY s.trip_id
     HAVING count() >= 2
@@ -520,24 +528,30 @@ async def read_corridor(
     statuses, readable = await agency_statuses(conn, ch, day, day_type, list(agencies))
     status_of = {s["agency_id"]: s for s in statuses}
 
-    async def plan_of(agency_id: int) -> OperatorPlan | None:
-        """None when the operator's kept calendar cannot be read for its services."""
+    async def plan_of(agency_id: int) -> OperatorPlan | str:
+        """The operator's plan, UNKNOWN_DAY when its kept calendar cannot be
+        read for its services, or READ_FAILED when reading it failed."""
         version = readable[agency_id]
-        services = await _services(ch, agency_id, version, date.fromisoformat(status_of[agency_id]["typical_day"]))
-        if services is None:
-            return None
-        return operator_plan(await _trip_calls(ch, agency_id, version[1], services, stops[agency_id]))
+        try:
+            day_of_type = date.fromisoformat(status_of[agency_id]["typical_day"])
+            services = await _services(ch, agency_id, version, day_of_type)
+            if services is None:
+                return AgencyStatus.UNKNOWN_DAY.value
+            return operator_plan(await _trip_calls(ch, agency_id, version[1], services, stops[agency_id]))
+        except Exception:
+            logger.exception(f"corridor {corridor_id}: agency {agency_id}'s timetable could not be read")
+            return READ_FAILED
 
     # Only the ClickHouse reads run together; members' order is kept below.
     read = [a for a in agencies if a in readable]
     found_plans = dict(zip(read, await asyncio.gather(*(plan_of(a) for a in read)), strict=True))
-    plans: dict[int, OperatorPlan] = {a: p for a in agencies if (p := found_plans.get(a)) is not None}
+    plans: dict[int, OperatorPlan] = {a: p for a in agencies if isinstance(p := found_plans.get(a), OperatorPlan)}
     operators = []
     for agency_id, (name, _strategy) in agencies.items():
         status = dict(status_of[agency_id])
         plan = plans.get(agency_id)
-        if agency_id in readable and plan is None:
-            status["status"] = AgencyStatus.UNKNOWN_DAY.value
+        if isinstance(failed := found_plans.get(agency_id), str):
+            status["status"] = failed
         operators.append(
             {
                 "agency_id": agency_id,
