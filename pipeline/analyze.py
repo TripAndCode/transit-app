@@ -112,6 +112,7 @@ from pipeline import (
     retention,
     static_archive,
     static_headways,
+    stop_places,
     stop_supply,
 )
 from pipeline.agg_registry import ArchivedInput, Kind, Timetable
@@ -1597,10 +1598,17 @@ def analyze(agency_id: int, conn, ch_client, *, db_url: str | None = None) -> di
     history because a method version or fingerprint moved returns the
     agency's headline before and after it (:mod:`pipeline.rebuild_headline`),
     for its pipeline_runs row. Every other run returns None.
+
+    Once the run has committed, the places are brought to every agency's
+    stops (:func:`pipeline.stop_places.refresh`), in a transaction of their
+    own: the screens read them beside the aggregates analyze builds, and a
+    run whose stops did not move leaves them untouched.
     """
     capture_planned_trips(conn, agency_id)
     with agency_ingest_lock(conn, agency_id):
-        return _analyze_locked(agency_id, conn, ch_client, db_url)
+        headline = _analyze_locked(agency_id, conn, ch_client, db_url)
+    stop_places.refresh(conn)
+    return headline
 
 
 def _analyze_locked(agency_id: int, conn, ch_client, db_url: str | None) -> dict | None:

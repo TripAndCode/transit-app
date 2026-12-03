@@ -371,6 +371,29 @@ with the row before and after). The Transfers board under Compare reads the
 active pairs through `/api/{agency_id}/transfer-pairs`
 (`api/routers/transfers.py`, `pipeline/reports/transfers.py`).
 
+## Corridors
+
+Route: `/admin/corridors`, backed by `AdminCorridorsPage`.
+
+Endpoints:
+- `GET /api/admin/corridors` — every corridor, inactive ones included, with its
+  points as read now.
+- `POST /api/admin/corridors` — create a corridor; refused with 409 past
+  `MAX_CORRIDORS`.
+- `PATCH /api/admin/corridors/{id}` — replace a corridor's whole definition.
+- `DELETE /api/admin/corridors/{id}` — delete a corridor.
+
+A corridor names two to thirty distinct places in order, found by the page's
+place search. A write is refused with 422 when a place has no stop now, naming
+it. The form edits a corridor's places as they read now, so a place a rebuild
+moved is saved under its new id ([corridors.md](corridors.md)).
+
+Tables: reads and writes `corridors` and `corridor_points`. Every write records
+an `admin_audit` entry in its own transaction (`corridor.create`, `.update`,
+`.delete`, with the row before and after). The corridor screen reads the active
+corridors through `/api/corridors` (`api/routers/corridors.py`,
+`pipeline/reports/corridors.py`).
+
 ## Snapshots
 
 No page of its own: an admin takes a snapshot from the Export menu of the

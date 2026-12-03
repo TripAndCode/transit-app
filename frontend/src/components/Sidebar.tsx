@@ -7,11 +7,13 @@ import {
   Gauge,
   HelpCircle,
   Info,
+  MapPin,
   MessageSquare,
   ChevronLeft,
   ChevronRight,
   MoreHorizontal,
   NotebookPen,
+  Route,
   Shield,
   X,
 } from "lucide-react";
@@ -275,6 +277,28 @@ export function Sidebar() {
               </PendingNavLink>
             </RailTooltip>
           )}
+          <RailTooltip collapsed={collapsedFlag} label={t("nav.places")}>
+            <PendingNavLink
+              to="/places"
+              aria-label={collapsedFlag ? t("nav.places") : undefined}
+              onClick={() => onNavigate?.()}
+              {...otherNav}
+            >
+              <MapPin size={18} strokeWidth={1.5} aria-hidden="true" style={{ marginTop: collapsedFlag ? 0 : 2, flexShrink: 0 }} />
+              {!collapsedFlag && <span>{t("nav.places")}</span>}
+            </PendingNavLink>
+          </RailTooltip>
+          <RailTooltip collapsed={collapsedFlag} label={t("nav.corridors")}>
+            <PendingNavLink
+              to="/corridors"
+              aria-label={collapsedFlag ? t("nav.corridors") : undefined}
+              onClick={() => onNavigate?.()}
+              {...otherNav}
+            >
+              <Route size={18} strokeWidth={1.5} aria-hidden="true" style={{ marginTop: collapsedFlag ? 0 : 2, flexShrink: 0 }} />
+              {!collapsedFlag && <span>{t("nav.corridors")}</span>}
+            </PendingNavLink>
+          </RailTooltip>
           <RailTooltip collapsed={collapsedFlag} label={t("nav.help")}>
             <PendingNavLink
               to="/help"

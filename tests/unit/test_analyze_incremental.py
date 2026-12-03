@@ -151,7 +151,7 @@ class FakeConn:
         return FakeCursor(self)
 
     def commit(self):
-        pass
+        self.commits = getattr(self, "commits", 0) + 1
 
     def rollback(self):
         pass
@@ -197,6 +197,21 @@ class FakeConn:
 
 
 LEDGER_TOTAL = 50  # 41 rows with a dep_delay + 9 without
+
+
+@pytest.fixture(autouse=True)
+def refreshes(monkeypatch):
+    """The places refresh analyze runs after its commit, stood in for: it reads
+    every agency's stops, which FakeConn does not answer. Each call records
+    how many commits the connection had seen."""
+    calls: list[int] = []
+    monkeypatch.setattr(analyze_mod.stop_places, "refresh", lambda conn: calls.append(conn.commits) or False)
+    return calls
+
+
+def test_analyze_refreshes_the_places_once_after_its_own_commit(refreshes):
+    _noop_run()
+    assert len(refreshes) == 1 and refreshes[0] >= 1
 
 
 def _run(

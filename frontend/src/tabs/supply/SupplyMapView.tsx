@@ -11,6 +11,8 @@ import { whenStyleReady } from "../map/styleReady";
 import { repaintLayer } from "../map/repaintLayer";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
+import { PlaceLink } from "../../components/PlaceLink";
+import type { PlaceContext } from "../../pages/places/placesApi";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { EM_DASH, fixedTenth, formatDateRange, formatMinutes } from "../../utils/format";
 import {
@@ -284,7 +286,7 @@ export function SupplyMapView() {
               })}
         </p>
       )}
-      {data && detail.data && <StopDetail stop={detail.data} />}
+      {data && detail.data && <StopDetail stop={detail.data} context={{ date, day_type: dayType }} />}
       {data && summary.unplaced > 0 && <p style={MUTED}>{t("supply.unplaced", { count: summary.unplaced })}</p>}
       {notShown.length > 0 && (
         <div style={MUTED}>
@@ -313,7 +315,7 @@ export function SupplyMapView() {
   );
 }
 
-function StopDetail({ stop }: { stop: SupplyStopDetail }) {
+function StopDetail({ stop, context }: { stop: SupplyStopDetail; context: PlaceContext }) {
   const { t } = useTranslation();
   const none = t("supply.no_departure_day");
   const observedWindow = stop.observed_window;
@@ -329,6 +331,7 @@ function StopDetail({ stop }: { stop: SupplyStopDetail }) {
           last: stop.last_sec == null ? none : serviceClock(stop.last_sec),
         })}
       </p>
+      <PlaceLink agencyId={stop.agency_id} stopId={stop.stop_id} context={context} />
       {stop.hours.length > 0 && <HourTable hours={stop.hours} days={observedWindow?.days ?? 0} />}
       <p style={MUTED}>
         {observedWindow == null

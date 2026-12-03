@@ -2,9 +2,9 @@
 of hours, from the timetable version in force on a service date, read on that
 version's typical day of a day type (pipeline.stop_supply).
 
-Each operator's stops stand alone: two operators' stops at one place are two
-stops, their departures not added together, since nothing yet tells which
-stops of different operators are one place.
+Each operator's stops stand alone on the map: two operators' stops at one
+place are two stops, their departures not added together. The place screen
+(pipeline.reports.places) sets them side by side.
 
 The map carries every stop of every operator, so it sends each operator's
 stops as columns (one array per field, no repeated keys) with only what the
@@ -59,7 +59,7 @@ class AgencyStatus(str, Enum):
 
 
 @async_lru_cache(maxsize=64, ttl_seconds=300, agency_arg="agency_id")
-async def _in_force(ch, agency_id: int) -> list[tuple[date, date, str, str]]:
+async def in_force(ch, agency_id: int) -> list[tuple[date, date, str, str]]:
     join = await static_archive.schedule_join_async(ch, agency_id, None, by_service_date=True)
     return join.in_force()
 
@@ -85,13 +85,17 @@ _DAYS_SQL = """
 """
 
 
-async def _statuses(conn, ch, day: date, day_type: str) -> tuple[list[dict[str, Any]], dict[int, tuple[str, str]]]:
+async def agency_statuses(
+    conn, ch, day: date, day_type: str, agency_ids: list[int] | None = None
+) -> tuple[list[dict[str, Any]], dict[int, tuple[str, str]]]:
     """Each active operator's status for *day* and *day_type*, and the version
-    of each that can be read."""
+    of each that can be read; only those of *agency_ids* when given."""
     agencies = await conn.fetch(
-        "SELECT agency_id, agency_name FROM agencies WHERE deleted_at IS NULL ORDER BY agency_id"
+        "SELECT agency_id, agency_name FROM agencies WHERE deleted_at IS NULL "
+        "AND ($1::int[] IS NULL OR agency_id = ANY($1::int[])) ORDER BY agency_id",
+        agency_ids,
     )
-    segments = await asyncio.gather(*(_in_force(ch, row["agency_id"]) for row in agencies))
+    segments = await asyncio.gather(*(in_force(ch, row["agency_id"]) for row in agencies))
     chosen = {
         row["agency_id"]: version
         for row, found in zip(agencies, segments, strict=True)
@@ -178,7 +182,7 @@ async def read_supply_map(conn, ch, day: date, day_type: SupplyDayType, from_hou
     dropped by every analyze rebuild; the result is shared by every caller and
     must not be modified."""
     _check(day_type, from_hour, to_hour)
-    agencies, readable = await _statuses(conn, ch, day, day_type)
+    agencies, readable = await agency_statuses(conn, ch, day, day_type)
     ids = list(readable)
     rows = await conn.fetch(
         _STOPS_SQL,
@@ -396,7 +400,7 @@ async def read_supply_stop(
         "SELECT EXISTS (SELECT 1 FROM agencies WHERE agency_id = $1 AND deleted_at IS NULL)", agency_id
     ):
         return None
-    segments = await _in_force(ch, agency_id)
+    segments = await in_force(ch, agency_id)
     version = version_on(segments, day)
     if version is None:
         return None
