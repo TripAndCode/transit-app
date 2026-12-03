@@ -15,11 +15,12 @@ environment. This hook refuses those commands:
 - a dependency install or change through poetry, npm or pip.
 
 Statements are read with guard_git_shared's lexer, so a newline, `&&`, a backtick, a
-line continuation, a shell `-c` script and `eval` are read the same way. A command
-counts only in command position, after assignments and wrappers (`env`, `time`,
-`xargs` ...), so `grep -n docker Makefile` passes. A command shlex cannot tokenize is
-refused when it names any of them at all. Exit 2 = block, 0 = allow; an unreadable
-payload or a crash blocks.
+line continuation, a shell `-c` script and `eval` are read the same way, a `#`
+comment is prose, and a redirect (`>log`, `2>&1`) is no word of the command. A
+command counts only in command position, after assignments and wrappers (`env`,
+`time`, `xargs` ...), so `grep -n docker Makefile` passes. A command shlex cannot
+tokenize is refused when it names any of them at all. Exit 2 = block, 0 = allow; an
+unreadable payload or a crash blocks.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ import re
 import sys
 
 from guard_dev_db import DOCKER_VALUE_FLAGS, normalise_docker
-from guard_git_shared import SHELLS, join_continued_lines, shell_tokens, statements
+from guard_git_shared import SHELLS, logical_text, shell_tokens, statements
 
 READ_ONLY_DOCKER = {
     ("ps",),
@@ -243,7 +244,7 @@ def statement_verdict(statement: list[str]) -> str | None:
 
 
 def verdict(command: str) -> str | None:
-    command = join_continued_lines(command)
+    command = logical_text(command)
     try:
         tokens = shell_tokens(command)
     except ValueError:

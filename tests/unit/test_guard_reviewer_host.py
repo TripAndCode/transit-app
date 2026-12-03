@@ -67,6 +67,10 @@ BLOCKED = [
     pytest.param("npm --prefix frontend install", id="npm-install-prefix"),
     pytest.param("npm i -D vitest", id="npm-i"),
     pytest.param("echo don't && docker stop probe", id="unlexable-docker"),
+    pytest.param(">/tmp/out docker rm -f probe", id="docker-after-leading-redirect"),
+    pytest.param("2>/dev/null docker stop probe", id="docker-after-leading-fd-redirect"),
+    pytest.param("make test 2>&1 | tail -3", id="make-test-redirected"),
+    pytest.param("# note \\\ndocker stop probe", id="docker-after-comment-with-backslash"),
 ]
 
 ALLOWED = [
@@ -93,6 +97,8 @@ ALLOWED = [
     pytest.param("npm ls vitest", id="npm-ls"),
     pytest.param("python3 -m pytest tests/unit/test_x.py", id="python-m-pytest"),
     pytest.param("sed -n 1,40p scripts/run_full_ci.sh", id="read-run-full-ci"),
+    pytest.param("make lint 2>&1 | tail -3", id="make-other-target-redirected"),
+    pytest.param("ls  # then docker stop probe", id="docker-in-comment"),
     pytest.param("", id="empty"),
 ]
 
