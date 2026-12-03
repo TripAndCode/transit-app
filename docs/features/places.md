@@ -101,5 +101,7 @@ An operator's figures are withheld (`shown: false`, `reason`) when a check of
 `/places` (search) and `/places/:placeId` are lazy pages outside the agency
 routes, reached from the sidebar's Places link. The place's map is its own
 chunk (`frontend/src/pages/places/PlaceMap.tsx`). The scope bar shows the
-period alone.
+period alone. A place's screen links the corridors with a point there
+([corridors.md](corridors.md)), which read each operator's figures at a place
+through `pipeline.reports.places.observed_at`, as this screen does.
 

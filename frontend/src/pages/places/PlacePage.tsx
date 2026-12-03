@@ -5,15 +5,16 @@ import { useScope } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
-import { unrankedReason } from "../../components/comparabilityReason";
 import { ScopeBar } from "../../components/scope/ScopeBar";
 import type { ScopeApplied } from "../../components/scope/scopePhrases";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { SUPPLY_DAY_TYPES, type SupplyDayType } from "../../tabs/supply/supplyApi";
 import { hourLabel } from "../../tabs/supply/supplyModel";
-import { EM_DASH, fixedTenth, formatDateRange, formatMinutes, formatNumber } from "../../utils/format";
-import { usePlace, type PlaceOperator, type PlaceResponse } from "./placesApi";
+import { fixedTenth, formatDateRange } from "../../utils/format";
+import { ObservedRow } from "./ObservedRow";
+import { corridorHref, useCorridors, type CorridorContext } from "../corridors/corridorsApi";
+import { usePlace, type PlaceResponse } from "./placesApi";
 
 const PlaceMap = lazy(() => import("./PlaceMap").then((m) => ({ default: m.PlaceMap })));
 
@@ -66,6 +67,7 @@ export function PlacePage() {
           <Planned place={place} dayType={dayType} onDayType={setDayType} />
           <Observed place={place} />
           <Members place={place} />
+          <Corridors placeId={place.place_id} context={{ from: scope.from, to: scope.to, date, day_type: dayType }} />
         </>
       )}
     </div>
@@ -177,7 +179,7 @@ function Observed({ place }: { place: PlaceResponse }) {
         </thead>
         <tbody>
           {place.operators.map((o) => (
-            <OperatorRow key={o.agency_id} operator={o} place={place} />
+            <ObservedRow key={o.agency_id} label={o.agency_name} seen={o.observed} comparability={place.comparability} />
           ))}
         </tbody>
       </table>
@@ -191,61 +193,6 @@ function Observed({ place }: { place: PlaceResponse }) {
           </details>
         ))}
     </section>
-  );
-}
-
-function OperatorRow({ operator, place }: { operator: PlaceOperator; place: PlaceResponse }) {
-  const { t } = useTranslation();
-  const seen = operator.observed;
-  const coverage = seen.coverage_pct == null ? EM_DASH : `${fixedTenth(seen.coverage_pct)}%`;
-  if (!seen.shown) {
-    // The bounds are withheld with the figure; the width the gate judged is not.
-    const why =
-      seen.reason === "ci_wide"
-        ? t("network.unranked_reason.ci_wide", {
-            half: seen.ci_half_width == null ? EM_DASH : fixedTenth(seen.ci_half_width),
-            max: formatNumber(place.comparability.max_ci_half_width_pp),
-          })
-        : unrankedReason(
-      {
-        comparable_reason: seen.reason,
-        coverage_pct: seen.coverage_pct,
-        coverage_planned_trips: seen.coverage_planned_trips,
-        planned_trips: seen.planned_trips,
-        ci_low: seen.ci_low,
-        ci_high: seen.ci_high,
-        clamp_pct: seen.clamp_pct,
-        delivered_missing: seen.delivered_missing,
-      },
-            place.comparability,
-            t,
-          );
-    return (
-      <tr>
-        <td style={td()}>{operator.agency_name}</td>
-        <td style={td({ align: "right" })}>{formatNumber(seen.samples)}</td>
-        <td colSpan={2} style={{ ...td(), ...MUTED }}>
-          {t("places.observed.withheld", { why: why ?? EM_DASH })}
-        </td>
-        <td style={td({ align: "right" })}>{coverage}</td>
-      </tr>
-    );
-  }
-  const interval =
-    seen.ci_low == null || seen.ci_high == null
-      ? ""
-      : ` ${t("places.observed.interval", { low: fixedTenth(seen.ci_low), high: fixedTenth(seen.ci_high) })}`;
-  return (
-    <tr>
-      <td style={td()}>{operator.agency_name}</td>
-      <td style={td({ align: "right" })}>{formatNumber(seen.samples)}</td>
-      <td style={td({ align: "right" })}>
-        {seen.on_time_pct == null ? EM_DASH : `${fixedTenth(seen.on_time_pct)}%`}
-        <span className="focus-muted">{interval}</span>
-      </td>
-      <td style={td({ align: "right" })}>{formatMinutes(seen.avg_delay_min)}</td>
-      <td style={td({ align: "right" })}>{coverage}</td>
-    </tr>
   );
 }
 
@@ -268,6 +215,25 @@ function Members({ place }: { place: PlaceResponse }) {
         <PlaceMap members={place.members} />
       </Suspense>
       <p style={MUTED}>{t("places.members.note")}</p>
+    </section>
+  );
+}
+
+/** The corridors with a point at this place, each read across its operators. */
+function Corridors({ placeId, context }: { placeId: string; context: CorridorContext }) {
+  const { t } = useTranslation();
+  const corridors = useCorridors(placeId).data?.corridors ?? [];
+  if (corridors.length === 0) return null;
+  return (
+    <section aria-labelledby="place-corridors" style={SECTION}>
+      <h2 id="place-corridors">{t("places.corridors.title")}</h2>
+      <ul style={{ margin: 0, paddingInlineStart: 18, fontSize: "var(--text-sm)" }}>
+        {corridors.map((c) => (
+          <li key={c.id}>
+            <Link to={corridorHref(c.id, context)}>{c.name}</Link>
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

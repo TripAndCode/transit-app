@@ -33,7 +33,8 @@
     "station_figure_unusual": "{{n}} unusually late today",
     "bus-town": "Bus Town",
     "compare_short": "Days & agencies",
-    "places": "Places"
+    "places": "Places",
+    "corridors": "Corridors"
   },
   "compare": {
     "mode_periods": "Weekdays and weekends/holidays",
@@ -1809,7 +1810,8 @@
       },
       "ask_ops": "Ask ops",
       "usage": "Usage",
-      "transfers": "Transfers"
+      "transfers": "Transfers",
+      "corridors": "Corridors"
     },
     "ops": {
       "title": "Ops",
@@ -2403,6 +2405,40 @@
       "create": "Add",
       "save": "Save",
       "save_error": "The transfer pair could not be saved."
+    },
+    "corridors": {
+      "title": "Corridors",
+      "subtitle": "The runs of places the corridor screen reads across operators, in order.",
+      "table_label": "Corridors",
+      "empty": "No corridor yet.",
+      "col_name": "Name",
+      "col_places": "Places",
+      "col_state": "State",
+      "col_actions": "Actions",
+      "unresolved": "(not found)",
+      "active": "Active",
+      "inactive": "Inactive",
+      "edit": "Edit",
+      "delete": "Delete",
+      "delete_confirm": "Delete the corridor \"{{name}}\"?",
+      "delete_error": "The corridor could not be deleted.",
+      "new_title": "New corridor",
+      "edit_title": "Edit corridor",
+      "name": "Name",
+      "places_legend": "Places in order ({{min}} to {{max}})",
+      "places_label": "The corridor's places",
+      "no_places": "No place chosen yet. Search below and add them in order.",
+      "move_up": "Move {{name}} up",
+      "move_down": "Move {{name}} down",
+      "remove_place": "Remove {{name}}",
+      "remove": "Remove",
+      "search": "Find a place by stop name",
+      "hits_label": "Places found",
+      "add_place": "Add {{name}}",
+      "create": "Add",
+      "save": "Save",
+      "save_error": "The corridor could not be saved.",
+      "dropped": "Points {{positions}} no longer read as a place of their own and are left out of this form; saving drops them."
     }
   },
   "palette": {
@@ -3060,6 +3096,63 @@
     "search_label": "Stop name",
     "search_none": "No place matches that name.",
     "search_hit": "{{operators}} · {{stops}} stops",
-    "list_separator": ", "
+    "list_separator": ", ",
+    "corridors": {
+      "title": "Corridors through this place"
+    }
+  },
+  "corridors": {
+    "title": "Corridor",
+    "eyebrow": "All operators · {{range}}",
+    "subtitle": "{{places}} places in order",
+    "list_link": "All corridors",
+    "list_eyebrow": "All operators",
+    "list_title": "Corridors",
+    "list_subtitle": "A run of places in order, read across every operator serving it.",
+    "list_none": "No corridor has been defined yet.",
+    "arrow": " → ",
+    "map_label": "Map of the corridor's places in order",
+    "points": {
+      "title": "Places along the corridor",
+      "unresolved": "A place that can no longer be found",
+      "merged": "(now one place with the one before)",
+      "repeated": "(now the same place as an earlier point; read as a break)",
+      "note": "A trip runs along the corridor when it calls at {{k}} or more neighbouring places in a row, in either direction. A place that cannot be found breaks the corridor there."
+    },
+    "planned": {
+      "title": "Planned trips along the corridor by hour",
+      "caption": "Each operator's trips along the corridor on a typical day and all operators together, each trip in the hour it leaves its first place on the corridor",
+      "empty": "The timetables read plan no trip along the corridor on this day type.",
+      "none_readable": "No operator's timetable here could be read for this date and day type.",
+      "operator": "{{name}}: {{trips}} trips, routes {{routes}}",
+      "note": "Each trip counts once along the corridor, a loop passing it twice included. Trips come from the timetables and may be added across operators.",
+      "untimed": "({{count}} of them have no time on their stretch and are counted in no hour.)"
+    },
+    "pairs": {
+      "title": "Between neighbouring places",
+      "none": "No two neighbouring places of the corridor can be read.",
+      "label": "Stretch and direction",
+      "option": "{{from}} → {{to}}",
+      "empty": "The timetables read plan no departure on this stretch in this direction.",
+      "caption": "Departures {{pair}} by hour: each operator's, all together, and the interval between them",
+      "col_longest": "Longest wait (min)",
+      "running": "Planned running time, median: {{minutes}} min ({{operators}})",
+      "running_operator": "{{name}} {{minutes}} min",
+      "note": "Every operator's departures in one direction are set on one timeline. The average interval is sixty minutes over the hour's departures; the longest wait is the longest gap between two of them within the hour.",
+      "untimed": "{{count}} of these departures have no time on this stretch and are counted in no hour.",
+      "not_read": "Operators with stops at both places whose timetable could not be read, so their departures here are unknown:"
+    },
+    "observed": {
+      "title": "Observed, by place and operator",
+      "none": "No operator with a trip along the corridor can be read at its places.",
+      "caption": "At each place, each operator whose trips along the corridor call there: every departure of that operator at the place, {{range}}",
+      "note": "These are each place's own figures, the same as on the place's screen: every departure of the operator there, its routes that do not run along the corridor included. No figure is kept for the corridor's routes alone.",
+      "not_read": "Operators with stops at these places whose timetable could not be read, so whether they run along the corridor is unknown:",
+      "not_read_item": "{{place}} — {{reason}}"
+    },
+    "status": {
+      "read_failed": "{{name}}: its timetable could not be read just now",
+      "calendar_missing": "{{name}}: no calendar is kept for its timetable, so the trips of this day type cannot be told"
+    }
   }
 }

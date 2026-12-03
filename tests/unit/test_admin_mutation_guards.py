@@ -214,9 +214,10 @@ def _dummy_value(annotation: Any) -> Any:
     return None
 
 
-# Required fields whose validators constrain more than the annotation shows;
-# filled by name because a shape check on the value is invisible from the type.
-_DUMMY_BY_FIELD_NAME: dict[str, Any] = {"email": "member@example.com"}
+# Required fields whose validators constrain more than the annotation shows (an
+# address's shape, a list's least length); filled by name because the type alone
+# does not say so.
+_DUMMY_BY_FIELD_NAME: dict[str, Any] = {"email": "member@example.com", "place_ids": ["a", "b"]}
 
 
 def _dummy_body(model_cls: type[BaseModel]) -> dict[str, Any]:

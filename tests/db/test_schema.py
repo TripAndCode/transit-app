@@ -23,6 +23,8 @@ EXPECTED_TABLES = [
     "stop_clusters",
     "stop_places",
     "stop_place_members",
+    "corridors",
+    "corridor_points",
 ]
 
 

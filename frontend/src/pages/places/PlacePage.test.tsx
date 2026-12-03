@@ -6,6 +6,7 @@ import { renderWithProviders } from "../../test/renderWithProviders";
 import i18n from "../../i18n";
 import * as hooks from "../../api/hooks";
 import type { DefinitionMeta } from "../../api/types";
+import * as corridorsApi from "../corridors/corridorsApi";
 import * as placesApi from "./placesApi";
 import type { OperatorObserved, PlaceResponse } from "./placesApi";
 import { PlacePage } from "./PlacePage";
@@ -94,6 +95,9 @@ describe("PlacePage", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en");
     vi.spyOn(hooks, "useAgencies").mockReturnValue({ data: [] } as unknown as ReturnType<typeof hooks.useAgencies>);
+    vi.spyOn(corridorsApi, "useCorridors").mockReturnValue({ data: { corridors: [] } } as unknown as ReturnType<
+      typeof corridorsApi.useCorridors
+    >);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -200,6 +204,19 @@ describe("PlacePage", () => {
     expect(rows[1]).toHaveTextContent("Not shown: Observation coverage can't be measured: the plan could not be read");
     expect(rows[3]).toHaveTextContent(
       "Not shown: Observation coverage can't be measured: no timetable plans the days observed",
+    );
+  });
+
+  it("links the corridors through the place, carrying the reader's conditions", () => {
+    stubPlace();
+    const hook = vi.spyOn(corridorsApi, "useCorridors").mockReturnValue({
+      data: { corridors: [{ id: 3, name: "広島駅–紙屋町", points: [] }] },
+    } as unknown as ReturnType<typeof corridorsApi.useCorridors>);
+    renderPage("/places/86319b5721cea2b6?from=2026-02-02&to=2026-02-27&date=2026-02-14");
+    expect(hook).toHaveBeenCalledWith("86319b5721cea2b6");
+    expect(screen.getByRole("link", { name: "広島駅–紙屋町" })).toHaveAttribute(
+      "href",
+      "/corridors/3?from=2026-02-02&to=2026-02-27&date=2026-02-14&day_type=weekday",
     );
   });
 });

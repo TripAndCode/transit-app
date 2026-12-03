@@ -11,6 +11,7 @@ export function pageTitleKey(pathname: string): string | null {
   if (pathname === "/me") return "account.title";
   if (pathname === "/help") return "nav.help";
   if (pathname === "/places" || pathname.startsWith("/places/")) return "nav.places";
+  if (pathname === "/corridors" || pathname.startsWith("/corridors/")) return "nav.corridors";
   if (pathname === "/admin" || pathname.startsWith("/admin/")) return "account.admin_link";
   return null;
 }

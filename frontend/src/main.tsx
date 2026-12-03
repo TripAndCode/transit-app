@@ -60,6 +60,10 @@ const AccountPage = lazy(() => import("./pages/AccountPage").then((m) => ({ defa
 const HelpPage = lazy(() => import("./pages/HelpPage").then((m) => ({ default: m.HelpPage })));
 const PlaceSearchPage = lazy(() => import("./pages/places/PlaceSearchPage").then((m) => ({ default: m.PlaceSearchPage })));
 const PlacePage = lazy(() => import("./pages/places/PlacePage").then((m) => ({ default: m.PlacePage })));
+const CorridorListPage = lazy(() =>
+  import("./pages/corridors/CorridorListPage").then((m) => ({ default: m.CorridorListPage })),
+);
+const CorridorPage = lazy(() => import("./pages/corridors/CorridorPage").then((m) => ({ default: m.CorridorPage })));
 const ModelPage = lazy(() => import("./pages/ModelPage").then((m) => ({ default: m.ModelPage })));
 const LegalPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default: m.LegalPage })));
 const SnapshotPage = lazy(() => import("./pages/SnapshotPage").then((m) => ({ default: m.SnapshotPage })));
@@ -81,6 +85,9 @@ const AdminOpsPage = lazy(() =>
 );
 const AdminFlagsPage = lazy(() =>
   import("./pages/admin/AdminFlagsPage").then((m) => ({ default: m.AdminFlagsPage }))
+);
+const AdminCorridorsPage = lazy(() =>
+  import("./pages/admin/AdminCorridorsPage").then((m) => ({ default: m.AdminCorridorsPage })),
 );
 const AdminTransfersPage = lazy(() =>
   import("./pages/admin/AdminTransfersPage").then((m) => ({ default: m.AdminTransfersPage }))
@@ -169,6 +176,8 @@ const router = createBrowserRouter([
       // A place belongs to no one agency: every operator serving it is read there.
       { path: "places", element: <PlaceSearchPage /> },
       { path: "places/:placeId", element: <PlacePage /> },
+      { path: "corridors", element: <CorridorListPage /> },
+      { path: "corridors/:corridorId", element: <CorridorPage /> },
       { path: "model", element: <RequireAdmin><ModelPage /></RequireAdmin> },
       {
         path: "admin",
@@ -193,6 +202,7 @@ const router = createBrowserRouter([
           { path: "audit", element: <AdminAuditPage /> },
           { path: "flags", element: <AdminFlagsPage /> },
           { path: "transfers", element: <AdminTransfersPage /> },
+          { path: "corridors", element: <AdminCorridorsPage /> },
         ],
       },
       { path: "*", element: <Navigate to="/" replace /> },
