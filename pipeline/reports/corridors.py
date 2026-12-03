@@ -223,10 +223,12 @@ def points(place_ids: Sequence[str | None]) -> list[Point]:
 
 class TripCalls(NamedTuple):
     """A trip of the typical day: its route code (None where the timetable
-    names no route) and its calls at the corridor's stops, in stop order."""
+    names no route), its calls at the corridor's stops, in stop order, and
+    the service it runs on."""
 
     route_code: str | None
     calls: list[Call]
+    service: str | None = None
 
 
 class PairPlan(NamedTuple):
@@ -398,14 +400,14 @@ _AT_THE_STOPS = (
     "WHERE agency_id = {agency:Int32} AND content_hash = {content:String} AND has({stops:Array(String)}, stop_id)"
 )
 
-# Every trip running on the typical day's services that calls two or more
-# times at the stops, one row each: its route code and its calls there, in
+# Every trip running on any of the services that calls two or more times at
+# the stops, one row each: its route code, its service and its calls there, in
 # stop order, as (stop_id, departure in service-day seconds, arrival as the
 # timetable writes it). A trip's every call is read, its last stop's and
 # untimed ones included. The schedule is narrowed to those trips by trip_id,
 # its sort key, before the join.
 _TRIP_CALLS_SQL = f"""
-    SELECT s.trip_id, any({_ROUTE_CODE_CH}) AS route_code,
+    SELECT s.trip_id, any({_ROUTE_CODE_CH}) AS route_code, any(assumeNotNull(s.service_type)) AS service,
            arrayMap(c -> (c.2, c.3, c.4), arraySort(c -> c.1, groupArray((st.stop_sequence, st.stop_id,
                {service_day_offset_ch("s.scheduled_sec")}, st.arrival_time)))) AS calls
     FROM {static_archive.SCHEDULE} AS s
@@ -505,14 +507,10 @@ async def _trip_calls(
                 Call(stops[stop_id], None if sec is None else int(sec), _arrival(arrival))
                 for stop_id, sec, arrival in calls
             ],
+            service,
         )
-        for _trip, route, calls in rows
+        for _trip, route, service, calls in rows
     ]
-
-
-async def _services(ch, agency_id: int, version: tuple[str, str], typical_day: date) -> frozenset[str] | None:
-    kept = await static_archive.archived_calendar_async(ch, agency_id, *version)
-    return None if kept is None else service_calendar(kept).running(typical_day)
 
 
 class _Corridor(NamedTuple):
@@ -550,40 +548,96 @@ async def _resolved(conn, corridor_id: int) -> _Corridor | None:
     return _Corridor(row["id"], row["name"], found, places, list(members), agencies, stops)
 
 
+class _Plans(NamedTuple):
+    """One day type's reading of a corridor: each operator's status row (the
+    supply map's, or CALENDAR_MISSING or READ_FAILED) and the plans read."""
+
+    status_of: dict[int, dict[str, Any]]
+    plans: dict[int, OperatorPlan]
+
+
+async def _read_plans(
+    conn, ch, corridors: Sequence[_Corridor], day: date, day_types: Sequence[SupplyDayType]
+) -> dict[tuple[int, SupplyDayType], _Plans]:
+    """Every operator's plan on each of *corridors* on a typical day of each
+    of *day_types* of its version in force on *day*, keyed (corridor id, day
+    type). Each operator's status is read once per day type and its kept
+    calendar once, whatever the corridors; its trips once per corridor, over
+    every day type's services together, and split by service."""
+    agency_ids = sorted({a for c in corridors for a in c.agencies})
+    status_of: dict[SupplyDayType, dict[int, dict[str, Any]]] = {}
+    readable: dict[SupplyDayType, dict[int, tuple[str, str]]] = {}
+    for day_type in day_types:
+        statuses, readable[day_type] = await agency_statuses(conn, ch, day, day_type, agency_ids)
+        status_of[day_type] = {s["agency_id"]: s for s in statuses}
+    # The version in force on *day* is one whatever the day type; only the
+    # typical day differs.
+    versions = {a: v for found in readable.values() for a, v in found.items()}
+
+    async def services_of(agency_id: int) -> dict[SupplyDayType, frozenset[str]] | str:
+        """The services each readable day type's typical day runs, or
+        CALENDAR_MISSING, or READ_FAILED."""
+        try:
+            kept = await static_archive.archived_calendar_async(ch, agency_id, *versions[agency_id])
+            if kept is None:
+                return CALENDAR_MISSING
+            calendar = service_calendar(kept)
+            return {
+                day_type: calendar.running(date.fromisoformat(status_of[day_type][agency_id]["typical_day"]))
+                for day_type in day_types
+                if agency_id in readable[day_type]
+            }
+        except Exception:
+            logger.exception(f"agency {agency_id}'s kept calendar could not be read")
+            return READ_FAILED
+
+    found_services = dict(zip(versions, await asyncio.gather(*(services_of(a) for a in versions)), strict=True))
+
+    async def trips_of(corridor: _Corridor, agency_id: int) -> list[TripCalls] | str:
+        services = found_services[agency_id]
+        assert not isinstance(services, str)
+        try:
+            union = frozenset().union(*services.values())
+            return await _trip_calls(ch, agency_id, versions[agency_id][1], union, corridor.stops[agency_id])
+        except Exception:
+            logger.exception(f"corridor {corridor.id}: agency {agency_id}'s timetable could not be read")
+            return READ_FAILED
+
+    out: dict[tuple[int, SupplyDayType], _Plans] = {}
+    for corridor in corridors:
+        # Only the ClickHouse reads run together; members' order is kept below.
+        read = [a for a in corridor.agencies if isinstance(found_services.get(a), dict)]
+        found_trips = dict(zip(read, await asyncio.gather(*(trips_of(corridor, a) for a in read)), strict=True))
+        for day_type in day_types:
+            rows: dict[int, dict[str, Any]] = {}
+            plans: dict[int, OperatorPlan] = {}
+            for agency_id in corridor.agencies:
+                status = dict(status_of[day_type][agency_id])
+                services = found_services.get(agency_id)
+                trips = found_trips.get(agency_id)
+                if agency_id in readable[day_type]:
+                    if isinstance(services, str):
+                        status["status"] = services
+                    elif isinstance(trips, str):
+                        status["status"] = trips
+                    elif services is not None and trips is not None:
+                        running = services[day_type]
+                        plans[agency_id] = operator_plan(t for t in trips if t.service in running)
+                rows[agency_id] = status
+            out[(corridor.id, day_type)] = _Plans(rows, plans)
+    return out
+
+
 async def _planned(
     conn, ch, corridor: _Corridor, day: date, day_type: SupplyDayType
 ) -> tuple[list[dict[str, Any]], dict[int, OperatorPlan]]:
     """Each operator's planned row on a typical *day_type* of its version in
     force on *day*, in members' order, and the plans that could be read."""
-    statuses, readable = await agency_statuses(conn, ch, day, day_type, list(corridor.agencies))
-    status_of = {s["agency_id"]: s for s in statuses}
-
-    async def plan_of(agency_id: int) -> OperatorPlan | str:
-        """The operator's plan, CALENDAR_MISSING when no calendar is kept for
-        its version, or READ_FAILED when reading it failed."""
-        version = readable[agency_id]
-        try:
-            day_of_type = date.fromisoformat(status_of[agency_id]["typical_day"])
-            services = await _services(ch, agency_id, version, day_of_type)
-            if services is None:
-                return CALENDAR_MISSING
-            return operator_plan(await _trip_calls(ch, agency_id, version[1], services, corridor.stops[agency_id]))
-        except Exception:
-            logger.exception(f"corridor {corridor.id}: agency {agency_id}'s timetable could not be read")
-            return READ_FAILED
-
-    # Only the ClickHouse reads run together; members' order is kept below.
-    read = [a for a in corridor.agencies if a in readable]
-    found_plans = dict(zip(read, await asyncio.gather(*(plan_of(a) for a in read)), strict=True))
-    plans: dict[int, OperatorPlan] = {
-        a: p for a in corridor.agencies if isinstance(p := found_plans.get(a), OperatorPlan)
-    }
+    found = (await _read_plans(conn, ch, [corridor], day, [day_type]))[(corridor.id, day_type)]
     operators = []
     for agency_id, (name, _strategy) in corridor.agencies.items():
-        status = dict(status_of[agency_id])
-        plan = plans.get(agency_id)
-        if isinstance(failed := found_plans.get(agency_id), str):
-            status["status"] = failed
+        status = found.status_of[agency_id]
+        plan = found.plans.get(agency_id)
         operators.append(
             {
                 "agency_id": agency_id,
@@ -599,7 +653,7 @@ async def _planned(
                 },
             }
         )
-    return operators, plans
+    return operators, found.plans
 
 
 def _combined_trips(plans: PlanByOperator) -> int | None:
@@ -668,11 +722,13 @@ async def read_corridor(
     }
 
 
-async def _touching(conn, agency_id: int) -> list[int]:
+async def _touching(conn, agency_id: int) -> list[tuple[int, bool]]:
     """The active corridors, by name, that *agency_id* has stops at two
-    neighbouring points of: as their places are read now, or, for a corridor
-    a point of which no longer resolves, as the corridor was written, so a
-    break between the operator's places does not hide the corridor."""
+    neighbouring points of now, or had when the corridor was written at two
+    consecutive points one of which no longer resolves or now repeats an
+    earlier one (:data:`BREAKING_STATES`), so a break between the operator's
+    own places does not hide the corridor. Each with whether only such a
+    break keeps it."""
     async with conn.transaction(isolation="repeatable_read", readonly=True):
         rows = await conn.fetch("SELECT id, cardinality(place_ids) AS n FROM corridors WHERE active ORDER BY name, id")
         resolved = await resolve(conn, {r["id"]: r["n"] for r in rows})
@@ -694,10 +750,14 @@ async def _touching(conn, agency_id: int) -> list[int]:
     for r in rows:
         found = points(resolved[r["id"]])
         now = any(a.place_id in held and b.place_id in held for a, b in _pairs(found))
-        broken = any(p.state in BREAKING_STATES for p in found)
-        then = broken and any((cid, position + 1) in written for cid, position in written if cid == r["id"])
+        then = any(
+            (r["id"], p.position) in written
+            and (r["id"], p.position + 1) in written
+            and BREAKING_STATES & {p.state, found[p.position + 1].state}
+            for p in found[:-1]
+        )
         if now or then:
-            out.append(r["id"])
+            out.append((r["id"], then and not now))
     return out
 
 
@@ -706,10 +766,12 @@ async def council_corridors(conn, ch, agency_id: int, day: date, first: date, la
     figure, for its council report.
 
     A corridor is listed when the operator has stops at two neighbouring
-    places of it (:func:`_touching`) and either its trips run along it on a
-    typical day of some day type, its timetable cannot be read on one (so
-    whether it runs there is unknown), or the corridor is broken. For each
-    day type, on the typical day of each operator's version in force on
+    places of it and either its trips run along it on a typical day of some
+    day type or its timetable cannot be read on one (so whether it runs there
+    is unknown); or when a break between two of the operator's own places
+    when the corridor was written leaves it no such pair now
+    (:func:`_touching`), while it still has stops at one of its places. For
+    each day type, on the typical day of each operator's version in force on
     *day*: every readable operator's trips together, the operator's own, and
     its share of them. The share is None, never a guess, while the
     operator's plan or that of any operator with stops at two neighbouring
@@ -718,22 +780,25 @@ async def council_corridors(conn, ch, agency_id: int, day: date, first: date, la
     trips along the corridor call at, as the corridor screen reads them; the
     other operators running along it are named and nothing of theirs is
     read."""
+    touching = await _touching(conn, agency_id)
+    found = [(c, across) for cid, across in touching if (c := await _resolved(conn, cid)) is not None]
+    # With no stop at any of a broken corridor's places now, the operator
+    # runs along none of it as read: there is nothing of its own to show.
+    found = [(c, across) for c, across in found if agency_id in c.agencies]
+    plans_of = await _read_plans(conn, ch, [c for c, _ in found], day, DAY_TYPES)
+    feeds: dict[int, FeedCounts] = {}
     out = []
-    for corridor_id in await _touching(conn, agency_id):
-        corridor = await _resolved(conn, corridor_id)
-        if corridor is None:
-            continue
-        broken = any(p.state in BREAKING_STATES for p in corridor.found)
+    for corridor, across_break in found:
         could_run = _could_run(corridor)
         planned = []
         running: set[int] = set()
         ordinals: frozenset[int] = frozenset()
         unknown = False
         for day_type in DAY_TYPES:
-            operators, plans = await _planned(conn, ch, corridor, day, day_type)
-            status = {o["agency_id"]: o["planned"]["status"] for o in operators}
+            status_of, plans = plans_of[(corridor.id, day_type)]
             own = plans.get(agency_id)
             combined = _combined_trips(plans)
+            status = {a: row["status"] for a, row in status_of.items()}
             not_read = [_unread(a, corridor.agencies, status) for a in could_run if a not in plans]
             share = None
             if own is not None and combined and not not_read:
@@ -752,15 +817,15 @@ async def council_corridors(conn, ch, agency_id: int, day: date, first: date, la
                 unknown = unknown or agency_id in could_run
             else:
                 ordinals |= own.ordinals
-        if not (broken or unknown or agency_id in running):
+        if not (across_break or unknown or agency_id in running):
             continue
-        observed = await _observed(conn, ch, corridor, {agency_id: ordinals}, first, last)
+        observed = await _observed(conn, ch, corridor, {agency_id: ordinals}, first, last, feeds) if ordinals else []
         out.append(
             {
                 "id": corridor.id,
                 "name": corridor.name,
                 "points": _point_rows(corridor.found, corridor.places),
-                "broken": broken,
+                "broken": any(p.state in BREAKING_STATES for p in corridor.found),
                 "planned": planned,
                 "observed": [
                     {"position": point.position, "place_id": point.place_id, "observed": rows[0]["observed"]}
@@ -799,13 +864,16 @@ async def _observed(
     serving: Mapping[int, frozenset[int]],
     first: date,
     last: date,
+    feeds: dict[int, FeedCounts] | None = None,
 ) -> list[tuple[Point, list[dict[str, Any]]]]:
     """For each place, each operator of *serving* (the ordinals its serving
     trips call at) that calls there, with its figures at the place exactly
     as the place's own screen reads them: judged through the newest day any
-    operator at the place was observed, whichever of them are read."""
+    operator at the place was observed, whichever of them are read. *feeds*,
+    each operator's feed counts over the period, is filled as they are read,
+    so a caller reading several corridors reads each operator's once."""
     through_each = await observed_through_each(conn, list(corridor.agencies), first, last)
-    feeds: dict[int, FeedCounts] = {}
+    feeds = {} if feeds is None else feeds
     out: list[tuple[Point, list[dict[str, Any]]]] = []
     for point in (p for p in corridor.found if p.state == "ok"):
         at = [m for m in corridor.members if m["place_id"] == point.place_id]

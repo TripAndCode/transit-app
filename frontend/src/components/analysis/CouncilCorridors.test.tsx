@@ -111,6 +111,7 @@ describe("CouncilSummaryBlock's corridors", () => {
     show(report(section([CORRIDOR])));
     const corridors = screen.getByRole("region", { name: "Corridors this operator runs along" });
     const own = within(corridors).getByRole("table", { name: /This operator's observed figures/ });
+    expect(within(own).getAllByRole("columnheader")[0].textContent).toBe("Place");
     const [, station] = within(own).getAllByRole("row");
     expect(within(station).getAllByRole("cell")[0].textContent).toBe("広島駅");
     expect(station.textContent).toContain("80.0%");

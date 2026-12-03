@@ -1762,7 +1762,8 @@ type CouncilCorridorDay = {
   day_type: SupplyDayType;
   trips: number | null;
   own_trips: number | null;
-  /** Null while the agency's plan or that of any operator in `not_read` is unread. */
+  /** Null while the agency's plan or that of any operator in `not_read` is
+   *  unread, or when no operator has a trip along it that day. */
   own_share_pct: number | null;
   not_read: NotRead[];
 };

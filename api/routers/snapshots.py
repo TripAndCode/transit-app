@@ -50,6 +50,7 @@ from api.routers.overview import render_overview_summary
 from api.routers.reports import (
     REPORT_ROWS_MAX,
     ReportResponse,
+    council_corridor_section,
     render_headway_quality,
     render_performance_standards,
     render_report,
@@ -304,10 +305,13 @@ async def _render(
     conn: asyncpg.Connection,
     ch: AsyncClient,
     locale: str,
+    corridors: dict | None = None,
 ) -> ReportResponse:
     """The screen endpoint's response for ``ctx`` under the screen's
     ``options``: the one computation a snapshot's figures and today's both
-    come from, so the two differ only where the data or the method moved."""
+    come from, so the two differ only where the data or the method moved.
+    ``corridors`` is the council report's section, read once for every
+    language (:func:`api.routers.reports.render_report`)."""
     rendered = await render_report(
         report_type,
         agency_id=agency_id,
@@ -324,6 +328,7 @@ async def _render(
         include_zero_delay=options.include_zero_delay,
         order=options.order,
         sort=options.sort,
+        corridors=corridors,
     )
     assert isinstance(rendered, ReportResponse)  # no format=csv, so never the CSV stream
     return rendered
@@ -390,8 +395,15 @@ async def create_snapshot(
     else:
         report_type = _REPORT_TYPES[body.screen]
         reports: dict[str, dict[str, Any]] = {}
+        # Read once: a timetable read failing in one language's render alone
+        # would otherwise make the two disagree.
+        corridors = (
+            await council_corridor_section(conn, ch, body.agency_id, ctx) if report_type == "council_summary" else None
+        )
         for locale in SUPPORTED_LOCALES:
-            rendered = await _render(report_type, q, agency_id=body.agency_id, ctx=ctx, conn=conn, ch=ch, locale=locale)
+            rendered = await _render(
+                report_type, q, agency_id=body.agency_id, ctx=ctx, conn=conn, ch=ch, locale=locale, corridors=corridors
+            )
             reports[locale] = rendered.model_dump(mode="json", by_alias=True)
         if _disagree([_figures(report) for report in reports.values()]):
             raise HTTPException(status_code=409, detail=_LOCALES_DISAGREE)

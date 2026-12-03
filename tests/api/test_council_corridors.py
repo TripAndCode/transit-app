@@ -199,3 +199,76 @@ async def test_a_council_snapshot_freezes_the_section_in_both_languages(corridor
     stored = (await api.get(f"/api/snapshots/{created.json()['snapshot_id']}")).json()["payloads"]["report"]
     assert stored["ja"]["corridors"] == stored["en"]["corridors"]
     assert [c["name"] for c in stored["ja"]["corridors"]["corridors"]] == ["A 八丁堀–紙屋町", "B 広島駅–紙屋町"]
+
+
+async def test_a_corridor_broken_away_from_the_agencys_places_is_judged_like_any_other(corridors, pg_conn, api):  # noqa: F811
+    # 白島 → 広島駅 → a point whose stop is in no place: broken at its end,
+    # while A交通's own pair 白島–広島駅 still neighbours and no trip of its runs it.
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO corridors (name, place_ids) VALUES ('D 白島–広島駅–?', %s) RETURNING id", (["x", "y", "z"],)
+        )
+        corridor_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO corridor_points VALUES (%s, 0, %s, 'XA'), (%s, 1, %s, 'SA'), (%s, 2, %s, 'GONE')",
+            (corridor_id, corridors["a"], corridor_id, corridors["a"], corridor_id, corridors["b"]),
+        )
+    pg_conn.commit()
+    listed = (await _report(api, corridors["a"]))["corridors"]["corridors"]
+    assert "D 白島–広島駅–?" not in [c["name"] for c in listed]
+
+
+async def test_an_agency_with_no_stop_left_at_a_broken_corridor_is_not_listed_with_it(corridors, pg_conn, api):  # noqa: F811
+    # A交通's stops leave every place, and 八丁堀 loses its other stop too:
+    # the corridors break between A's written places, but none of them is A's now.
+    with pg_conn.cursor() as cur:
+        cur.execute("DELETE FROM stop_place_members WHERE agency_id = %s", (corridors["a"],))
+        cur.execute("DELETE FROM stop_place_members WHERE place_id = %s", (corridors["places"][1],))
+    pg_conn.commit()
+    report = await _report(api, corridors["a"])
+    assert report["corridors"]["corridors"] == []
+    assert "不明" not in report["text"].split("\n\n")[1]
+
+
+async def test_a_failed_stamp_leaves_the_corridors_standing(corridors, pg_conn, api, monkeypatch):  # noqa: F811
+    from api.routers import reports
+
+    _observe(pg_conn, corridors["a"], "SA", per_day=8, on_time=8, delay_sec=30)
+
+    async def failing(*args, **kwargs):
+        raise RuntimeError("stamp unavailable")
+
+    monkeypatch.setattr(reports, "observed_definition", failing)
+    section = (await _report(api, corridors["a"]))["corridors"]
+    assert [c["name"] for c in section["corridors"]] == ["A 八丁堀–紙屋町", "B 広島駅–紙屋町"]
+    assert any(row["observed"]["days"] for c in section["corridors"] for row in c["observed"])
+    assert section["definition"] is None
+
+
+async def test_a_snapshot_reads_the_section_once_for_both_languages(corridors, aconn, api, monkeypatch):  # noqa: F811
+    from api.routers import reports
+
+    real = reports.council_corridors
+    calls = []
+
+    async def failing_once(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:
+            raise RuntimeError("archive unavailable for a moment")
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(reports, "council_corridors", failing_once)
+    sid = (await seed_session(aconn, role="admin")).sid
+    created = await api.post(
+        "/api/admin/snapshots",
+        json={"screen": "council_report", "agency_id": corridors["a"], "query": {"from": _FROM, "to": _TO}},
+        cookies={"sid": sid},
+        headers={"Origin": "http://test"},
+    )
+    # One read, so a moment's failure is the same unread section in both
+    # languages rather than two that disagree.
+    assert created.status_code == 201, created.text
+    assert len(calls) == 1
+    stored = (await api.get(f"/api/snapshots/{created.json()['snapshot_id']}")).json()["payloads"]["report"]
+    assert stored["ja"]["corridors"]["corridors"] is None
+    assert stored["en"]["corridors"] == stored["ja"]["corridors"]

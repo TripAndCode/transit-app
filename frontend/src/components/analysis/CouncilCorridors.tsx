@@ -83,7 +83,7 @@ function Corridor({
           <caption style={CAPTION}>{t("reports.council.corridors.observed_caption")}</caption>
           <thead>
             <tr>
-              <th style={th()}>{t("places.observed.col_operator")}</th>
+              <th style={th()}>{t("reports.council.corridors.col_place")}</th>
               <th style={th({ align: "right" })}>{t("places.observed.col_samples")}</th>
               <th style={th({ align: "right" })}>{t("places.observed.col_on_time")}</th>
               <th style={th({ align: "right" })}>{t("places.observed.col_delay")}</th>

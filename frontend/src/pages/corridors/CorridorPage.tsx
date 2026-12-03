@@ -73,7 +73,6 @@ export function CorridorPage() {
   );
 }
 
-/** Why an operator's plan is not read, in the supply map's words where it has them. */
 function pointName(point: CorridorPoint | undefined, t: (key: string) => string): string {
   return point?.name ?? t("places.unnamed");
 }

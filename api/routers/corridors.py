@@ -179,7 +179,8 @@ class CouncilCorridorDay(BaseModel):
     # The report's agency's own; None when its timetable cannot be read.
     own_trips: int | None
     # own_trips of trips; None while the agency's or any operator's in
-    # not_read leaves the total short of trips no one could read.
+    # not_read leaves the total short of trips no one could read, or when no
+    # operator has a trip along it that day.
     own_share_pct: float | None
     # Operators with stops at two neighbouring places whose plan is not
     # read, the report's agency included.

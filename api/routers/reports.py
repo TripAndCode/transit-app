@@ -1400,8 +1400,9 @@ def _csv_response(
     reference rate and why it has none as the last two columns.
 
     `after_rows` follow the data rows after one blank row: the council
-    report's corridor section. Like every preamble row, they name corridors,
-    places and operators, so each text cell is written inert.
+    report's corridor section. Its cells and every `extra_footnotes` row,
+    the corridor notes among them, are written inert, since they name
+    corridors, places and operators.
     """
     with_reference = reference if report_type == "route_table" else None
     cols = _REPORT_CSV_COLUMNS.get(report_type, []) + (_reference_csv_columns(with_reference) if with_reference else [])
@@ -1595,11 +1596,12 @@ async def _listed_references(
     return route_references_for(references, [r[0] for r in rows])
 
 
-async def _council_corridors(conn: asyncpg.Connection, ch: AsyncClient, agency_id: int, ctx: RangeCtx) -> dict:
+async def council_corridor_section(conn: asyncpg.Connection, ch: AsyncClient, agency_id: int, ctx: RangeCtx) -> dict:
     """The council report's corridor section over ``ctx``'s dates, the
     timetables those in force on its last day. A failed read leaves the
     report standing with ``corridors`` None, which says they could not be
-    read rather than that the agency runs along none."""
+    read rather than that the agency runs along none; a failed stamp leaves
+    the corridors standing without it."""
     section: dict[str, Any] = {
         "date": ctx.to_date.isoformat(),
         "min_consecutive_places": MIN_CONSECUTIVE_PLACES,
@@ -1607,13 +1609,15 @@ async def _council_corridors(conn: asyncpg.Connection, ch: AsyncClient, agency_i
         "definition": None,
     }
     try:
-        found = await council_corridors(conn, ch, agency_id, ctx.to_date, ctx.from_date, ctx.to_date)
-        if any(row["observed"]["days"] for corridor in found for row in corridor["observed"]):
-            section["definition"] = await observed_definition(conn, agency_id, ctx.from_date, ctx.to_date)
+        section["corridors"] = await council_corridors(conn, ch, agency_id, ctx.to_date, ctx.from_date, ctx.to_date)
     except Exception:
         _log.warning("council summary: corridors unavailable for agency %s", agency_id, exc_info=True)
         return section
-    section["corridors"] = found
+    if any(row["observed"]["days"] for corridor in section["corridors"] for row in corridor["observed"]):
+        try:
+            section["definition"] = await observed_definition(conn, agency_id, ctx.from_date, ctx.to_date)
+        except Exception:
+            _log.warning("council summary: corridor stamp unavailable for agency %s", agency_id, exc_info=True)
     return section
 
 
@@ -1639,13 +1643,17 @@ async def render_report(
     order: str | None = None,
     sort: str | None = None,
     lang: str | None = None,
+    corridors: dict | None = None,
 ) -> ReportResponse | StreamingResponse:
     """``GET /reports/{report_type}``'s whole computation, for a caller that
     has resolved the request's parameters itself: a frozen snapshot stores
     exactly what the endpoint would serve. Each argument means what the
     endpoint's parameter of the same name means; the endpoint also bounds
     ``limit``, ``late`` and the ``sort``/``order``/``lang`` values, which a
-    caller of this function checks itself."""
+    caller of this function checks itself. ``corridors``, for
+    ``council_summary`` only, is a :func:`council_corridor_section` the caller
+    read once for several renders, so every language a snapshot stores holds
+    the same section; without it the section is read here."""
     if report_type not in _REPORT_TYPES:
         raise HTTPException(status_code=404, detail=f"Unknown report type '{report_type}'")
 
@@ -1913,7 +1921,8 @@ async def render_report(
             else await compute_agency_feed_quality(conn, agency_id, ctx.from_date, ctx.to_date)
         )
         definition = definition.model_copy(update={"feed_quality": None if quality is None else [quality]})
-        corridors = await _council_corridors(conn, ch, agency_id, ctx)
+        if corridors is None:
+            corridors = await council_corridor_section(conn, ch, agency_id, ctx)
         if format == "csv":
             # The CSV's caveat rows stay Japanese-only (see _csv_response's own
             # docstring), matching format_definition_csv_line's existing
