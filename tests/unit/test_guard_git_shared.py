@@ -84,6 +84,11 @@ BLOCKED = [
     pytest.param('echo don\'t; bash -c "git push origin main"', id="bash-c-push-main-unlexable"),
     pytest.param("echo don't; git stash 'pop'", id="quoted-stash-pop-unlexable"),
     pytest.param("echo don't; git push origin topic#2 main", id="push-main-after-hash-in-word-unlexable"),
+    pytest.param("echo it's; (git push origin main)", id="push-main-in-subshell-unlexable"),
+    pytest.param("echo it's; echo $(git push origin main)", id="push-main-in-substitution-unlexable"),
+    pytest.param("echo it's; git push origin main&", id="push-main-backgrounded-unlexable"),
+    pytest.param("echo it's; git push origin main>/dev/null", id="push-main-redirected-unlexable"),
+    pytest.param("echo it's; git push >/dev/null origin main", id="push-main-after-redirect-unlexable"),
     # An unlexed line's quoting is unknown, so a push after a `#` there is still read.
     pytest.param("echo don't; git push origin feature # git push origin main", id="push-main-after-hash-unlexable"),
     # A comment ends at its newline, a backslash before it notwithstanding.
@@ -150,6 +155,7 @@ ALLOWED = [
     pytest.param("echo don't && git status", id="unbalanced-quote-no-git-write"),
     pytest.param("git push origin feature && echo it's main", id="unbalanced-quote-prose-after-push"),
     pytest.param("echo don't; git push origin feature # main", id="unbalanced-quote-comment-after-push"),
+    pytest.param("echo it's; git push origin feature 2>&1 | tail -3", id="unbalanced-quote-push-branch-piped"),
     pytest.param("make check", id="no-git"),
     pytest.param("", id="empty"),
 ]

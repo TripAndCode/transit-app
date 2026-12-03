@@ -29,7 +29,7 @@ message, a grep pattern, an echo or a `#` comment are prose and pass. A comment
 opens only at a `#` that starts a word and ends at its newline, a backslash before
 it notwithstanding, as in the shell. A command shlex cannot tokenize (an unbalanced
 quote, usually an apostrophe) is read line by line for the same shapes instead. Its
-quoting is unknown there, so a push's arguments end at the next separator or at a
+quoting is unknown there, so a push's arguments end where a statement does or at a
 `#` that starts a word, a push written after such a `#` is still read, and a push of
 the checked-out branch is refused when the text holds a `cd` or `-C`, because the
 directory it runs in is then unknown.
@@ -111,9 +111,12 @@ _STATEMENT_END = set(";|&()`\n")
 # not itself the subcommand), then the subcommand.
 _RAW_GIT = r"\bgit\b(?:\s+-\S+(?:\s+(?!push\b|stash\b)[^-\s]\S*)?)*"
 RAW_STASH = re.compile(_RAW_GIT + r"\s+stash\s+(?:-\S+\s+)*['\"]?(pop|drop|clear)\b")
-# A push's own arguments on an unlexed line end at the next statement or at a `#`
-# that starts a word.
-RAW_PUSH = re.compile(_RAW_GIT + r"\s+push\b(.*?)(?=\s*(?:;|&&|\|\||\||`)|\s+#|$)")
+# A push's own arguments on an unlexed line end where a statement does, as in
+# `statements`, or at a `#` that starts a word.
+_RAW_STATEMENT_END = "[" + re.escape("".join(sorted(_STATEMENT_END))) + "]"
+RAW_PUSH = re.compile(_RAW_GIT + r"\s+push\b(.*?)(?=\s*" + _RAW_STATEMENT_END + r"|\s+#|$)")
+# A redirect splits a word in the shell (`main>/dev/null`) without ending the statement.
+_RAW_REDIRECT = re.compile(r"[<>]")
 # A `cd` or `-C` in unlexed text moves where a push runs to a directory left unread.
 RAW_MOVES = re.compile(r"(?:^|[\s;&|(`])cd\b|\s-C")
 # Characters after which a `#` starts a word, and so a comment.
@@ -380,7 +383,8 @@ def raw_verdict(command: str, cwd: str) -> str | None:
         if stash:
             return stash_verdict([stash.group(1)])
         for push in RAW_PUSH.finditer(line):
-            reason = push_verdict([word.strip("'\"") for word in push.group(1).split()], where)
+            words = _RAW_REDIRECT.sub(" ", push.group(1)).split()
+            reason = push_verdict([word.strip("'\"") for word in words], where)
             if reason:
                 return reason
     return None
