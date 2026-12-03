@@ -42,10 +42,13 @@ script runner outside sh/bash/zsh/dash/ksh `-c` and `eval`, a `cd` whose target 
 computed, bare or `-` (home and the previous directory), or inside a subshell, and
 a git alias, and a command substitution inside double quotes
 (`echo "$(git push origin main)"`), which is left unread because a commit message
-built with `"$(cat <<'EOF' ...)"` names forbidden commands as prose. A heredoc body
-line is read as a statement like any other, so prose there can block instead; put
-such text in a file. A crash inside this module blocks rather than allows, since an
-unchecked command is the failure this hook exists to prevent.
+built with `"$(cat <<'EOF' ...)"` names forbidden commands as prose. shlex keeps no
+trace of quoting, so a quoted argument made only of redirect characters (`'>'`) is
+taken for a redirect and hides the word after it, and a digit-only word just before
+a redirect is taken for its descriptor. A heredoc body line is read as a statement
+like any other, so prose there can block instead; put such text in a file. A crash
+inside this module blocks rather than allows, since an unchecked command is the
+failure this hook exists to prevent.
 """
 
 from __future__ import annotations

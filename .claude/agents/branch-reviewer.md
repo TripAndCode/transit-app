@@ -95,7 +95,8 @@ rule under `## Rules`, which applies to a brief and a dimension alike.
   (`pipeline/service_day.py`) in Japan time, and a metric reads `updates` through the
   dedup in `pipeline/db.py`, so a figure labelled as measured, a date bucketed on
   `toDate(captured_at)`, an hour parsed from `scheduled_time`, or an aggregate reading
-  raw polls is a `bugs` finding; an on-time or late figure shown without its
+  raw polls (`agg_stop_routes` is the one deliberate exception, which `postgres-perf`
+  explains) is a `bugs` finding; an on-time or late figure shown without its
   `DefinitionMeta` is a `consistency` finding.
 - Report findings that affect correctness, security, performance, enforcement, or
   the objective, plus whatever an assigned dimension or brief names as its own
