@@ -16,15 +16,23 @@ export function PlaceSearchPage() {
   const { t } = useTranslation();
   const [text, setText] = useUrlState<string>("q", "");
   // What the reader is typing, asked for once it settles; a word still being
-  // composed in an input method is not asked for at all.
-  const [draft, setDraft] = useState<string | null>(null);
+  // composed in an input method is not asked for at all. A draft belongs to
+  // the URL text it was typed against: a navigation to another one, such as
+  // the sidebar's link or Back, drops it and the box shows the URL's.
+  const [draft, setDraft] = useState<{ base: string; value: string } | null>(null);
   const [composing, setComposing] = useState(false);
-  const commit = useEffectEvent((value: string) => setText(value.trim()));
+  const typed = draft != null && draft.base === text ? draft.value : null;
+  const pending = typed != null && typed.trim() !== text ? typed : null;
+  const commit = useEffectEvent((value: string) => {
+    const settled = value.trim();
+    setText(settled);
+    setDraft({ base: settled, value });
+  });
   useEffect(() => {
-    if (draft == null || composing) return;
-    const id = setTimeout(() => commit(draft), SEARCH_DEBOUNCE_MS);
+    if (pending == null || composing) return;
+    const id = setTimeout(() => commit(pending), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(id);
-  }, [draft, composing]);
+  }, [pending, composing]);
   const query = usePlaceSearch(text);
   const asked = text.trim().length > 0;
   const places = asked ? (query.data?.places ?? []) : [];
@@ -35,9 +43,9 @@ export function PlaceSearchPage() {
         {t("places.search_label")}
         <input
           type="search"
-          value={draft ?? text}
+          value={typed ?? text}
           maxLength={SEARCH_MAX_LENGTH}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => setDraft({ base: text, value: e.target.value })}
           onCompositionStart={() => setComposing(true)}
           onCompositionEnd={() => setComposing(false)}
           autoComplete="off"
