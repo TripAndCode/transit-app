@@ -31,7 +31,8 @@ const definition: DefinitionMeta = {
 function observed(over: Partial<OperatorObserved>): OperatorObserved {
   return {
     samples: 1080, days: 18, shown: true, reason: "predicted_basis", on_time: 864, on_time_pct: 80, ci_low: 77.5,
-    ci_high: 82.4, ci_half_width: 2.5, avg_delay_min: 1, observed_trips: 1080, planned_trips: 1080, coverage_pct: 100, clamp_pct: 0,
+    ci_high: 82.4, ci_half_width: 2.5, avg_delay_min: 1, observed_trips: 1080, coverage_planned_trips: 1080, planned_trips: 1080,
+    delivered_missing: null, coverage_pct: 100, clamp_pct: 0,
     ...over,
   };
 }
@@ -61,7 +62,7 @@ const place: PlaceResponse = {
     {
       agency_id: 2, agency_name: "B電鉄", stop_ids: ["50020 0"],
       planned: { status: "ok", static_version_id: "gtfs_b", typical_day: "2026-02-02", departures: 2, hours: [{ hour: 7, departures: 2 }] },
-      observed: observed({ shown: false, reason: "coverage_unknown", on_time: null, on_time_pct: null, ci_low: null, ci_high: null, avg_delay_min: null, observed_trips: null, planned_trips: null, coverage_pct: null }),
+      observed: observed({ shown: false, reason: "coverage_unknown", on_time: null, on_time_pct: null, ci_low: null, ci_high: null, avg_delay_min: null, observed_trips: null, coverage_planned_trips: null, planned_trips: 1080, coverage_pct: null }),
       definition: null,
     },
     {
@@ -163,9 +164,42 @@ describe("PlacePage", () => {
     expect(await screen.findByRole("img", { name: "Map of the stops at this place" })).toBeInTheDocument();
   });
 
-  it("says when no operator plans a departure on the day type", () => {
-    stubPlace({ ...place, combined: { hours: [], excluded: [] } });
+  it("says when the timetables read plan no departure on the day type", () => {
+    stubPlace({ ...place, combined: { hours: [], excluded: [3] } });
     renderPage();
-    expect(screen.getByText("No operator's timetable plans a departure here on this day type.")).toBeInTheDocument();
+    expect(screen.getByText("The timetables read plan no departure here on this day type.")).toBeInTheDocument();
+  });
+
+  it("never reads operators whose timetables could not be read as planning nothing", () => {
+    const unread = place.operators.map((o) => ({
+      ...o,
+      planned: { status: "no_timetable" as const, static_version_id: null, typical_day: null, departures: null, hours: null },
+    }));
+    stubPlace({ ...place, operators: unread, combined: { hours: [], excluded: [1, 2, 3] } });
+    renderPage();
+    expect(screen.getByText("No operator's timetable here could be read for this date and day type.")).toBeInTheDocument();
+    expect(screen.queryByText(/plan no departure/)).not.toBeInTheDocument();
+    expect(screen.getByText("A交通: no timetable in force on this date")).toBeInTheDocument();
+  });
+
+  it("tells a plan that could not be read from one that plans none of the days observed", () => {
+    const [a, b, c] = place.operators;
+    const withheld = {
+      ...a.observed, shown: false, reason: "coverage_unknown" as const, on_time: null, on_time_pct: null,
+      ci_low: null, ci_high: null, avg_delay_min: null, coverage_pct: null,
+    };
+    const unreadable = {
+      ...a,
+      observed: { ...withheld, coverage_planned_trips: null, planned_trips: null, delivered_missing: "unreadable" as const },
+    };
+    const later = { ...c, observed: { ...withheld, coverage_planned_trips: 0, planned_trips: 300 } };
+    stubPlace({ ...place, operators: [unreadable, b, later] });
+    renderPage();
+    const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
+    const rows = within(table).getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("Not shown: Observation coverage can't be measured: the plan could not be read");
+    expect(rows[3]).toHaveTextContent(
+      "Not shown: Observation coverage can't be measured: no timetable plans the days observed",
+    );
   });
 });

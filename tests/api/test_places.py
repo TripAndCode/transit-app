@@ -184,6 +184,21 @@ async def test_an_operator_short_of_its_plan_is_withheld(two_operators, pg_conn,
     assert a_seen["on_time_pct"] is None
 
 
+async def test_a_version_in_force_with_no_built_plan_is_unknown_coverage_never_none_planned(
+    two_operators, pg_conn, api
+):
+    a, _ = two_operators
+    _observe(pg_conn, a, "K1", per_day=60, on_time=48, delay_sec=60)
+    with pg_conn.cursor() as cur:
+        cur.execute("DELETE FROM agg_stop_supply_days WHERE agency_id = %s", (a,))
+    pg_conn.commit()
+    a_row = (await _place(api, a, "K1"))["operators"][0]
+    seen = a_row["observed"]
+    assert (seen["shown"], seen["reason"], seen["delivered_missing"]) == (False, "coverage_unknown", "unreadable")
+    assert (seen["coverage_planned_trips"], seen["planned_trips"]) == (None, None)
+    assert a_row["planned"]["status"] == "not_built"
+
+
 async def test_an_operator_without_a_timetable_is_left_out_of_the_combined_count(two_operators, api):
     a, b = two_operators
     params = {**_params(), "date": "2027-02-10"}

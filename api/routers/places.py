@@ -2,7 +2,7 @@
 (pipeline.reports.places). Outside any agency's scope, read-only."""
 
 from datetime import date, datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 import asyncpg
 from clickhouse_connect.driver.asyncclient import AsyncClient
@@ -87,7 +87,12 @@ class OperatorObserved(BaseModel):
     ci_half_width: float | None
     avg_delay_min: float | None
     observed_trips: int | None
+    # The plan coverage divides by (the readable days through the newest day
+    # observed at the place) and the whole period's readable plan, both None
+    # when no day's plan can be read, which delivered_missing then says.
+    coverage_planned_trips: int | None
     planned_trips: int | None
+    delivered_missing: Literal["unreadable"] | None
     coverage_pct: float | None
     clamp_pct: float | None
 

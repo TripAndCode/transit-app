@@ -37,3 +37,10 @@ CREATE TABLE IF NOT EXISTS stop_place_builds (
     digest   TEXT        NOT NULL,
     built_at TIMESTAMPTZ NOT NULL
 );
+
+-- `places` records a rebuild of the places (pipeline.stop_places.refresh),
+-- which analyze runs after its own commit and which fails without failing
+-- analyze, so the board is where a failing one shows.
+ALTER TABLE pipeline_runs DROP CONSTRAINT IF EXISTS pipeline_runs_kind_check;
+ALTER TABLE pipeline_runs ADD CONSTRAINT pipeline_runs_kind_check
+    CHECK (kind IN ('ingest', 'promote', 'analyze', 'weather', 'static', 'update', 'probe', 'retention', 'places'));

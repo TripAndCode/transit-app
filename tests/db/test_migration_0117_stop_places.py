@@ -23,7 +23,8 @@ def _present(conn) -> list[str]:
 
 
 def test_the_down_is_marked_destructive_and_the_up_loses_nothing():
-    assert sorted(migrate.data_losing_tables(_DOWN.read_text())) == sorted(_TABLES)
+    # pipeline_runs: its `places` rows go with the wider kind CHECK.
+    assert sorted(migrate.data_losing_tables(_DOWN.read_text())) == sorted([*_TABLES, "pipeline_runs"])
     assert migrate.is_destructive_down(_DOWN.read_text())
     assert migrate.data_losing_tables(_UP.read_text()) == []
 

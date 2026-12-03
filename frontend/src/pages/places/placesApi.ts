@@ -49,7 +49,11 @@ export interface OperatorObserved {
   ci_half_width: number | null;
   avg_delay_min: number | null;
   observed_trips: number | null;
+  /** The plan coverage divides by, and the whole period's; both null when no
+   *  day's plan can be read, which `delivered_missing` then says. */
+  coverage_planned_trips: number | null;
   planned_trips: number | null;
+  delivered_missing: "unreadable" | null;
   coverage_pct: number | null;
   clamp_pct: number | null;
 }

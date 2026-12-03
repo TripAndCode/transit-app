@@ -329,7 +329,7 @@ export type PipelineRun = {
   run_id: number;
   /** `update` is the agencies page's chained update: its steps are rows of
    *  the other kinds. */
-  kind: "ingest" | "promote" | "analyze" | "weather" | "static" | "update" | "probe" | "retention";
+  kind: "ingest" | "promote" | "analyze" | "weather" | "static" | "update" | "probe" | "retention" | "places";
   /** Null for a fleet-wide job, and for one displaced before it resolved
    *  which agency it was for. */
   agency_id: number | null;

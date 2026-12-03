@@ -199,22 +199,22 @@ def planned_by_day(
     days: Iterable[date],
     segments: list[tuple[date, date, str, str]],
     plans: Mapping[tuple[str, str, str], DayPlan],
-) -> dict[date, int]:
-    """The departures planned on each of *days* whose version in force and
-    day type can be read: its version's typical day of its day type. A day
-    with no version, or whose version cannot tell that day type, has none."""
+) -> dict[date, int | None]:
+    """The departures planned on each of *days* that has a version in force:
+    its version's typical day of its day type, or None when the version is
+    not built for that day type or cannot tell its typical day, which is
+    unknown and never zero. A day with no version in force has no entry."""
     days = sorted(days)
     if not days:
         return {}
     holidays = set(public_holidays_between(days[0], days[-1]))
-    out: dict[date, int] = {}
+    out: dict[date, int | None] = {}
     for day in days:
         version = version_on(segments, day)
         if version is None:
             continue
         plan = plans.get((*version, fallback_day_type(day, holidays)))
-        if plan is not None and plan.typical_day is not None:
-            out[day] = plan.departures
+        out[day] = plan.departures if plan is not None and plan.typical_day is not None else None
     return out
 
 
@@ -230,12 +230,21 @@ def observed_figures(
     *,
     ingest_strategy: str | None,
     observed: Mapping[date, ObservedDay],
-    planned: Mapping[date, int],
+    planned: Mapping[date, int | None],
     through: date | None,
     clamp_pct: float | None,
 ) -> dict[str, Any]:
     """An operator's observed figures at the place over the days of
-    *observed*, judged by the gate, and withheld unless :func:`figures_shown`."""
+    *observed*, judged by the gate, and withheld unless :func:`figures_shown`.
+
+    Coverage counts the days of *planned* whose plan can be read, through
+    *through*. ``planned_trips`` is the whole period's readable plan, as the
+    board sends it beside the coverage plan, so a plan read only after
+    *through* tells "no plan for the days observed" from "no plan". When
+    days have a version in force but none of their plans can be read,
+    ``delivered_missing`` is ``"unreadable"``: the plan is unknown, not zero."""
+    readable = {day: n for day, n in planned.items() if n is not None}
+    unreadable = not readable and any(n is None for n in planned.values())
     samples = sum(d.samples for d in observed.values())
     on_time = sum(
         on_time_from_columns(
@@ -249,11 +258,11 @@ def observed_figures(
         for d in observed.values()
     )
     sum_delay = sum(d.sum_delay_sec for d in observed.values())
-    covered = [day for day in planned if through is not None and day <= through]
+    covered = [day for day in readable if through is not None and day <= through]
     gate: Assessment = assess(
         ingest_strategy=ingest_strategy,
         observed_trips=sum(observed[day].samples for day in covered if day in observed),
-        coverage_planned_trips=sum(planned[day] for day in covered),
+        coverage_planned_trips=None if unreadable else sum(readable[day] for day in covered),
         on_time_count=on_time,
         samples=samples,
         clamp_pct=clamp_pct,
@@ -272,7 +281,9 @@ def observed_figures(
         "ci_half_width": half,
         "avg_delay_min": _tenth(sum_delay, 60 * samples) if shown else None,
         "observed_trips": gate.observed_trips,
-        "planned_trips": gate.coverage_planned_trips,
+        "coverage_planned_trips": gate.coverage_planned_trips,
+        "planned_trips": None if unreadable else sum(readable.values()),
+        "delivered_missing": "unreadable" if unreadable else None,
         "coverage_pct": gate.coverage_pct,
         "clamp_pct": clamp_pct,
     }
@@ -309,8 +320,11 @@ async def read_place(
     *day*, and its observed figures over [*first*, *last*]; with every
     readable operator's planned departures combined. None for no such place,
     or one whose operators are all deleted."""
-    place = await conn.fetchrow(_PLACE_SQL, place_id)
-    members = await conn.fetch(_MEMBERS_SQL, place_id)
+    # One snapshot, so a rebuild committing between the reads cannot pair a
+    # place with another build's members.
+    async with conn.transaction(isolation="repeatable_read", readonly=True):
+        place = await conn.fetchrow(_PLACE_SQL, place_id)
+        members = await conn.fetch(_MEMBERS_SQL, place_id)
     if place is None or not members:
         return None
     agency_ids = list(dict.fromkeys(m["agency_id"] for m in members))

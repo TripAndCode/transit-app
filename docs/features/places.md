@@ -57,8 +57,11 @@ included, brings the places to the stops. The rebuild:
   match, so an analyze-all run rebuilds at most once and a rule change
   rebuilds without a migration;
 - rewrites both tables in full in one transaction;
-- leaves the last places standing when it fails, logging the error, without
-  failing the analyze run that has already committed.
+- is recorded as a `places` run in `pipeline_runs` whenever it rebuilds, so
+  the admin board's timeline shows a rebuild that keeps failing; a refresh
+  whose inputs did not move records nothing;
+- leaves the last places standing when it fails, without failing the analyze
+  run that has already committed.
 
 `gtfs_pipeline.py rebuild_places [--force]` rebuilds them at once, for
 example after an agency is deleted.
@@ -82,6 +85,11 @@ All three are public reads, outside any agency's scope (`api/routers/places.py`)
   - `combined`: the readable operators' planned departures added per hour,
     with the average interval, and the operators left out of it;
   - no observed figure pooled across operators.
+
+An operator whose plan no day of the period can be read (a version in force
+but not built, or one that cannot tell the day type) has `delivered_missing:
+"unreadable"` and no planned count, never zero; `planned_trips` is the whole
+period's readable plan beside the coverage plan, as on the board.
 
 An operator's figures are withheld (`shown: false`, `reason`) when a check of
 `pipeline.reports.comparability.assess` on its own data fails;

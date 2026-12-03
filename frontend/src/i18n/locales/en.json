@@ -2196,7 +2196,8 @@
         "probe": "RT field probe",
         "static": "Static",
         "update": "Update",
-        "retention": "Retention prune"
+        "retention": "Retention prune",
+        "places": "Places rebuild"
       },
       "run_status": {
         "running": "Running",
@@ -3029,8 +3030,9 @@
       "caption": "Each operator's planned departures on a typical day, all operators together, and the average interval between them",
       "col_all": "All operators",
       "col_interval": "Average interval (min)",
-      "empty": "No operator's timetable plans a departure here on this day type.",
-      "note": "Planned departures come from the timetables and may be added across operators. The average interval is sixty minutes over the hour's departures; departures leaving close together make the real wait longer."
+      "empty": "The timetables read plan no departure here on this day type.",
+      "note": "Planned departures come from the timetables and may be added across operators. The average interval is sixty minutes over the hour's departures; departures leaving close together make the real wait longer.",
+      "none_readable": "No operator's timetable here could be read for this date and day type."
     },
     "observed": {
       "title": "Observed, by operator",

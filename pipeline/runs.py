@@ -47,7 +47,17 @@ logger = logging.getLogger(__name__)
 #: Mirrors the ``kind`` CHECK constraint. Validated before the statement is
 #: built so a typo fails here, where the caller's stack still says which job
 #: it was, rather than as a constraint violation swallowed by the guard below.
-RUN_KINDS: tuple[str, ...] = ("ingest", "promote", "analyze", "weather", "static", "update", "probe", "retention")
+RUN_KINDS: tuple[str, ...] = (
+    "ingest",
+    "promote",
+    "analyze",
+    "weather",
+    "static",
+    "update",
+    "probe",
+    "retention",
+    "places",
+)
 
 #: Mirrors the ``status`` CHECK constraint. ``unchanged`` closes a job that
 #: ran and found nothing newer to do (a timetable check that loaded no zip).

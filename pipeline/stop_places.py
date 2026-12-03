@@ -49,6 +49,7 @@ from typing import NamedTuple
 
 import psycopg2.extras
 
+from pipeline import runs as pipeline_runs
 from pipeline.locks import STOP_PLACES_LOCK_KEY
 from pipeline.stop_clusters import UNNAMED_PREFIX, name_key_sql
 
@@ -249,6 +250,8 @@ def rule_text() -> str:
             inspect.getsource(sys.modules[__name__]),
             name_key_sql(across_agencies=True),
             repr((SAME_NAME_RADIUS_M, SIMILAR_NAME_RADIUS_M, PLACE_ID_HEX_DIGITS, UNNAMED_PREFIX)),
+            # NFKC folds names by the Unicode tables of the running Python.
+            unicodedata.unidata_version,
             repr((_KANJI_DIGITS, _CHOME.pattern, _BRACKETED.pattern, _PLATFORM.pattern, _PLATFORM_NUMBER.pattern)),
             _STOPS_SQL,
             _STOPS_DIGEST_SQL,
@@ -283,6 +286,24 @@ def _candidates(cur, stops: Sequence[Stop]) -> list[tuple[int, int, float]]:
     return candidates
 
 
+def _digests(cur) -> tuple[str, str | None]:
+    """The digest of the stops and the rule now, and the last build's."""
+    cur.execute(_STOPS_DIGEST_SQL)
+    digest = inputs_digest(cur.fetchone()[0])
+    cur.execute("SELECT digest FROM stop_place_builds")
+    built = cur.fetchone()
+    return digest, None if built is None else built[0]
+
+
+def is_stale(conn) -> bool:
+    """Whether the stops or the rule moved since the last build: a read of
+    its own, rolled back, which writes nothing."""
+    with conn.cursor() as cur:
+        digest, built = _digests(cur)
+    conn.rollback()
+    return digest != built
+
+
 def rebuild(conn, *, force: bool = False) -> bool:
     """Bring the places to every live agency's stops, in *conn*'s open
     transaction, without committing; whether they were rewritten. Unless
@@ -290,11 +311,8 @@ def rebuild(conn, *, force: bool = False) -> bool:
     last rebuild read."""
     with conn.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(%s)", (STOP_PLACES_LOCK_KEY,))
-        cur.execute(_STOPS_DIGEST_SQL)
-        digest = inputs_digest(cur.fetchone()[0])
-        cur.execute("SELECT digest FROM stop_place_builds")
-        built = cur.fetchone()
-        if not force and built is not None and built[0] == digest:
+        digest, built = _digests(cur)
+        if not force and built == digest:
             return False
         cur.execute(_STOPS_SQL)
         stops = sorted((Stop(*row) for row in cur.fetchall()), key=lambda s: (s.agency_id, s.stop_id))
@@ -326,12 +344,23 @@ def rebuild(conn, *, force: bool = False) -> bool:
 
 def refresh(conn) -> bool:
     """Rebuild the places if their inputs moved, in a transaction of its own,
-    committed; whether they were rewritten. A failure is logged and rolled
-    back, leaving the last places standing: the caller's own work, already
-    committed, does not depend on them, and the next call retries."""
+    committed; whether they were rewritten. A rebuild is recorded as a
+    ``places`` run, so the admin board shows one that keeps failing; a run
+    whose inputs did not move records nothing. A failure is rolled back,
+    leaving the last places standing: the caller's own work, already
+    committed, does not depend on them, and the next call retries. Call it
+    with nothing uncommitted on *conn*: its first read is rolled back."""
     try:
-        rewritten = rebuild(conn)
-        conn.commit()
+        if not is_stale(conn):
+            return False
+        with pipeline_runs.record_run(conn, "places") as run:
+            rewritten = rebuild(conn)
+            conn.commit()
+            with conn.cursor() as cur:
+                cur.execute("SELECT count(*) FROM stop_places")
+                run.rows = cur.fetchone()[0]
+            conn.rollback()
+            run.status = "ok" if rewritten else "unchanged"
         return rewritten
     except Exception:
         conn.rollback()

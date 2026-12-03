@@ -128,9 +128,26 @@ def test_the_lowest_member_is_lowest_in_code_point_order(pg_conn):
     assert set(_places(pg_conn).values()) == {stop_places.place_id(a, "B1")}
 
 
+def _runs(conn) -> list[tuple[str, int | None]]:
+    with conn.cursor() as cur:
+        cur.execute("SELECT status, rows FROM pipeline_runs WHERE kind = 'places' ORDER BY run_id")
+        return cur.fetchall()
+
+
+def test_a_refresh_that_rebuilds_is_recorded_as_a_places_run_and_one_that_does_not_is_not(pg_conn):
+    a = _agency(pg_conn, "A")
+    _stops(pg_conn, a, [("S1", "江熊", 34.41, 132.73), ("S2", "宝町", 34.39, 132.47)])
+    pg_conn.commit()
+    assert stop_places.refresh(pg_conn)
+    assert stop_places.refresh(pg_conn) is False
+    assert _runs(pg_conn) == [("ok", 2)]
+
+
 def test_refresh_leaves_the_last_places_standing_when_a_rebuild_fails(pg_conn, monkeypatch):
     a = _agency(pg_conn, "A")
     _stops(pg_conn, a, [("S1", "江熊", 34.41, 132.73)])
+    # A refresh runs in a transaction of its own, after the caller's commit.
+    pg_conn.commit()
     assert stop_places.refresh(pg_conn)
     before = _places(pg_conn)
     _stops(pg_conn, a, [("S2", "宝町", 34.39, 132.47)])
@@ -142,6 +159,13 @@ def test_refresh_leaves_the_last_places_standing_when_a_rebuild_fails(pg_conn, m
     monkeypatch.setattr(stop_places, "build_places", broken)
     assert stop_places.refresh(pg_conn) is False
     assert _places(pg_conn) == before
+    # The board shows the failure, not only the log.
+    with pg_conn.cursor() as cur:
+        cur.execute("SELECT status, error FROM pipeline_runs WHERE kind = 'places' ORDER BY run_id")
+        assert [(status, "boom" in (error or "")) for status, error in cur.fetchall()] == [
+            ("ok", False),
+            ("error", True),
+        ]
 
 
 def _load_fixture_stops(conn, name: str) -> int:

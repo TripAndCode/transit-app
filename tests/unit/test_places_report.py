@@ -53,8 +53,14 @@ def test_each_day_reads_its_own_versions_typical_day_of_its_day_type():
         ("v2", "c2", "sunday_holiday"): DayPlan(date(2026, 2, 22), 5),
     }
     days = [date(2026, 2, 13), date(2026, 2, 14), date(2026, 2, 16), date(2026, 2, 23), date(2027, 1, 1)]
-    # 2/14 is a Saturday v1 cannot tell; 2/23 a holiday, read as Sunday; 2027 has no version.
-    assert planned_by_day(days, SEGMENTS, plans) == {date(2026, 2, 13): 60, date(2026, 2, 16): 40, date(2026, 2, 23): 5}
+    # 2/14 is a Saturday v1 cannot tell: unknown, not zero. 2/23 is a holiday, read as
+    # Sunday; 2027 has no version in force.
+    assert planned_by_day(days, SEGMENTS, plans) == {
+        date(2026, 2, 13): 60,
+        date(2026, 2, 14): None,
+        date(2026, 2, 16): 40,
+        date(2026, 2, 23): 5,
+    }
     assert planned_by_day([], SEGMENTS, plans) == {}
 
 
@@ -94,6 +100,26 @@ def test_a_failed_check_withholds_every_figure(observed, planned_per_day, strate
     assert (figures["ci_half_width"] is not None) == (reason in ("ci_wide", "coverage_low", "clamp_high"))
 
 
+def test_a_plan_no_day_can_be_read_is_unknown_never_zero():
+    observed = _days(20, 60, 48)
+    planned: dict[date, int | None] = dict.fromkeys(observed)
+    figures = observed_figures(
+        ingest_strategy="static_join", observed=observed, planned=planned, through=date(2026, 3, 20), clamp_pct=0.0
+    )
+    assert (figures["reason"], figures["delivered_missing"]) == ("coverage_unknown", "unreadable")
+    assert (figures["coverage_planned_trips"], figures["planned_trips"]) == (None, None)
+
+
+def test_a_plan_read_only_after_the_newest_observed_day_is_no_plan_for_the_days_observed():
+    observed = _days(10, 60, 48)
+    planned = {date(2026, 3, 20 + i): 60 for i in range(5)}
+    figures = observed_figures(
+        ingest_strategy="static_join", observed=observed, planned=planned, through=date(2026, 3, 10), clamp_pct=0.0
+    )
+    assert figures["reason"] == "coverage_unknown"
+    assert (figures["coverage_planned_trips"], figures["planned_trips"], figures["delivered_missing"]) == (0, 300, None)
+
+
 def test_days_past_the_newest_observed_one_count_toward_no_coverage():
     observed = _days(10, 60, 48)
     planned = {date(2026, 3, 1 + i): 60 for i in range(20)}
@@ -101,4 +127,5 @@ def test_days_past_the_newest_observed_one_count_toward_no_coverage():
     figures = observed_figures(
         ingest_strategy="static_join", observed=observed, planned=planned, through=through, clamp_pct=0.0
     )
-    assert figures["planned_trips"] == 600 and figures["coverage_pct"] == 100.0
+    assert figures["coverage_planned_trips"] == 600 and figures["coverage_pct"] == 100.0
+    assert figures["planned_trips"] == 1200

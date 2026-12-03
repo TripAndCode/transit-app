@@ -99,7 +99,9 @@ function Planned({
         </select>
       </label>
       {place.combined.hours.length === 0 ? (
-        <p style={MUTED}>{t("places.planned.empty")}</p>
+        // An operator whose timetable cannot be read plans nothing known, so
+        // "no departure" is said only of the ones that were read.
+        <p style={MUTED}>{t(readable.length === 0 ? "places.planned.none_readable" : "places.planned.empty")}</p>
       ) : (
         <table style={SHARED_TABLE}>
           <caption style={{ ...MUTED, textAlign: "left", paddingBottom: 4 }}>{t("places.planned.caption")}</caption>
@@ -208,12 +210,12 @@ function OperatorRow({ operator, place }: { operator: PlaceOperator; place: Plac
       {
         comparable_reason: seen.reason,
         coverage_pct: seen.coverage_pct,
-        coverage_planned_trips: seen.planned_trips,
-        planned_trips: seen.planned_trips ?? 0,
+        coverage_planned_trips: seen.coverage_planned_trips,
+        planned_trips: seen.planned_trips,
         ci_low: seen.ci_low,
         ci_high: seen.ci_high,
         clamp_pct: seen.clamp_pct,
-        delivered_missing: null,
+        delivered_missing: seen.delivered_missing,
       },
             place.comparability,
             t,
