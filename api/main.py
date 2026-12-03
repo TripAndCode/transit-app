@@ -59,6 +59,7 @@ from api.routers.me import router as me_router
 from api.routers.ml import router as ml_router
 from api.routers.network import router as network_router
 from api.routers.overview import router as overview_router
+from api.routers.places import router as places_router
 from api.routers.replay import router as replay_router
 from api.routers.report_cards import router as report_cards_router
 from api.routers.reports import router as reports_router
@@ -398,6 +399,7 @@ app.include_router(ml_router)
 app.include_router(me_router)
 app.include_router(network_router)
 app.include_router(overview_router)
+app.include_router(places_router)
 app.include_router(replay_router)
 app.include_router(reports_router)
 app.include_router(scope_summary_router)
