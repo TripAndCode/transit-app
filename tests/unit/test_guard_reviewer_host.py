@@ -91,6 +91,13 @@ BLOCKED = [
     pytest.param("poetry self update", id="poetry-self-update"),
     pytest.param("uv pip install requests", id="uv-pip-install"),
     pytest.param("uv sync", id="uv-sync"),
+    pytest.param("python3 -u -m pip install requests", id="python-option-before-m-pip"),
+    pytest.param("python3 -mpip install requests", id="python-attached-m-pip"),
+    pytest.param("watch 'docker kill probe'", id="docker-quoted-under-watch"),
+    pytest.param("cd frontend && npm ic", id="npm-ci-alias"),
+    pytest.param("npm rebuild esbuild", id="npm-rebuild"),
+    pytest.param("uv run -- make test", id="make-test-after-uv-run-dashdash"),
+    pytest.param("uv run --with pytest make check", id="make-check-after-uv-run-option"),
 ]
 
 ALLOWED = [
@@ -129,6 +136,10 @@ ALLOWED = [
     pytest.param("make -j 4 lint", id="make-other-target-with-job-count"),
     pytest.param("caffeinate -i python3 -m pytest tests/unit", id="python-m-pytest-under-caffeinate"),
     pytest.param("uv pip list", id="uv-pip-list"),
+    pytest.param("python3 -X dev -m pytest tests/unit", id="python-option-before-m-pytest"),
+    pytest.param("python3 -c 'import sys' -m pip install x", id="python-c-argv"),
+    pytest.param("watch -n 5 'docker ps'", id="docker-ps-under-watch"),
+    pytest.param("uv run -- pytest tests/unit", id="pytest-after-uv-run-dashdash"),
     pytest.param("", id="empty"),
 ]
 

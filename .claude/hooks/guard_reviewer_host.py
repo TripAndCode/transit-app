@@ -128,15 +128,25 @@ HOST_TARGETS = {
 # `make` with no target runs the Makefile's first one.
 DEFAULT_GOAL = "all"
 HOST_SCRIPTS = {"run_full_ci.sh", "run_integration_tests.sh"}
+# npm's subcommands that change node_modules, with their aliases. A worktree's
+# node_modules is often a link to the main checkout's.
+_NPM_CHANGES = set(
+    "ci ic clean-install install-clean isntall-clean install i in ins inst insta instal isnt isnta isntal "
+    "isntall add install-test it install-ci-test cit clean-install-test sit uninstall unlink remove rm r un "
+    "update up upgrade udpate rebuild rb link ln dedupe ddp prune".split()
+)
 INSTALLS = {
     "poetry": {"install", "sync", "add", "remove", "update", "lock", "self"},
-    "npm": {"ci", "install", "i", "add", "update", "uninstall", "rm"},
+    "npm": _NPM_CHANGES,
     "pip": {"install", "uninstall"},
     "pip3": {"install", "uninstall"},
     "uv": {"sync", "add", "remove", "lock"},
 }
 # Options of those tools that take their value as the next token.
 INSTALL_VALUE_FLAGS = {"-C", "--directory", "-P", "--project", "--prefix", "-w", "--workspace"}
+RUN_VALUE_FLAGS = {"--with", "--with-editable", "--with-requirements", "--python", "-p", "--package", "--extra"}
+RUN_VALUE_FLAGS |= {"--group", "--env-file", "--index", "--directory", "--project"}
+PYTHON_VALUE_FLAGS = {"-W", "-X"}
 MAKE_VALUE_FLAGS = {"-C", "-f", "-I", "-o", "-W", "--directory", "--file", "--makefile", "--include-dir"}
 # `make -j 4`: a job or load count is an option's value, never a target.
 _MAKE_COUNT = re.compile(r"[0-9.]+")
@@ -199,6 +209,9 @@ def _command_words(statement: list[str]) -> list[str]:
                 i += 2 if statement[i] in value_flags else 1
             if name == "timeout" and i < len(statement):
                 i += 1  # its duration
+            if name == "watch":
+                # watch joins its operands and hands them to `sh -c`.
+                return ["sh", "-c", " ".join(statement[i:])] if i < len(statement) else []
         else:
             return statement[i:]
     return []
@@ -256,6 +269,31 @@ def _shell_script(words: list[str]) -> str | list[str] | None:
     return words[j] if inline else words[j:]
 
 
+def _python_module(words: list[str]) -> list[str] | None:
+    """`python [options] -m module args`: the module and its arguments."""
+    j = 1
+    while j < len(words) and words[j].startswith("-"):
+        word = words[j]
+        if word == "-m":
+            return words[j + 1 :]
+        if word.startswith("-m"):
+            return [word[2:], *words[j + 1 :]]
+        if word.startswith("-c"):
+            return None  # the rest is the inline program's argv
+        j += 2 if word in PYTHON_VALUE_FLAGS else 1
+    return None
+
+
+def _run_command(words: list[str]) -> list[str]:
+    """The command after `poetry run`/`uv run` and their options."""
+    j = 0
+    while j < len(words) and words[j].startswith("-"):
+        if words[j] == "--":
+            return words[j + 1 :]
+        j += 2 if words[j] in RUN_VALUE_FLAGS else 1
+    return words[j:]
+
+
 def _first_operand(words: list[str]) -> int:
     """The index of the first word after `words[0]` that is not an option or an
     option's value."""
@@ -286,8 +324,9 @@ def statement_verdict(statement: list[str]) -> str | None:
                 if reason:
                     return reason
         return None
-    if name.startswith("python") and words[1:2] == ["-m"]:
-        return statement_verdict(words[2:])
+    if name.startswith("python"):
+        module = _python_module(words)
+        return statement_verdict(module) if module else None
     if name == "docker":
         action = _docker_action(words)
         if action and action not in READ_ONLY_DOCKER:
@@ -304,7 +343,7 @@ def statement_verdict(statement: list[str]) -> str | None:
         i = _first_operand(words)
         subcommand = words[i] if i < len(words) else None
         if name in {"poetry", "uv"} and subcommand == "run":
-            return statement_verdict(words[i + 1 :])
+            return statement_verdict(_run_command(words[i + 1 :]))
         if name == "uv" and subcommand == "pip":
             return statement_verdict(words[i:])
         if subcommand in INSTALLS[name]:
