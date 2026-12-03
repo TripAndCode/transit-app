@@ -47,12 +47,13 @@ an owner request in this turn to sweep every merged worktree. A merged, recovera
 proves the commits are safe, not that the worktree is unowned. Another session may
 still be working in it, and AGENTS.md forbids touching another session's worktree.
 `--protect` takes branch names only, so a detached-HEAD `DELETE` row cannot be
-protected. When such a row is not this session's, skip the apply. Remove only this
-session's own rows with `git worktree remove` (no `--force`) and `git branch -D`, and
-report the detached row.
+protected. When such a row is not this session's, skip the `cleanup_git_state.py`
+apply. Remove only this session's own rows with `git worktree remove` (no `--force`)
+and `git branch -D`, stopping on any error. Then run the `--venvs-only` pair, so its
+recheck sees those worktrees gone, and report the detached row.
 
-The applies may run without another
-interactive confirmation when cleanup was the requested task: the first rechecks each
+The applies may run without another interactive confirmation when cleanup was the
+requested task: the first rechecks each
 tip and worktree immediately before deletion, and the second removes only poetry venvs
 that no remaining worktree owns, after the same recheck. Stop on any error; never substitute
 `--force` worktree removal or hand-delete a directory or venv.
