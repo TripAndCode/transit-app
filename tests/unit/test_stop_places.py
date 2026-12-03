@@ -1,6 +1,8 @@
 """The place rule on its own: which names and distances make one place, and
 that a place's id and name follow from its members alone."""
 
+import inspect
+
 import pytest
 
 from pipeline import stop_places
@@ -8,7 +10,7 @@ from pipeline.stop_places import Stop, build_places, components, linked, place_i
 
 
 def _keys(name: str):
-    return place_keys(name)
+    return place_keys(name, f"1:{name}")
 
 
 @pytest.mark.parametrize(
@@ -41,10 +43,19 @@ def test_a_name_inside_another_links_only_within_the_similar_name_radius(a, b):
 
 @pytest.mark.parametrize(
     ("a", "b"),
-    [("八丁堀", "立町"), ("横川3丁目", "横川駅前"), ("上勝木", "下勝木勝木台団地"), ("広島", "広島バスセンター")],
+    [
+        ("八丁堀", "立町"),
+        ("横川3丁目", "横川駅前"),
+        ("上勝木", "下勝木勝木台団地"),
+        ("広島", "広島バスセンター"),
+        ("八丁堀（南口）", "立町（南口）"),
+        ("八丁堀（2番のりば）", "立町（2番のりば）"),
+        ("八丁堀（3番）", "立町（3番）"),
+    ],
 )
 def test_unrelated_names_never_link_however_close(a, b):
     assert not linked(_keys(a), _keys(b), 0)
+    assert not linked(_keys(a), _keys(b), 40)
 
 
 def test_same_names_beyond_the_same_name_radius_are_two_places():
@@ -62,6 +73,13 @@ def test_an_unnamed_stop_matches_nothing_even_another_unnamed_one():
     a, b = _keys("unnamed:1:S1"), _keys("unnamed:1:S10")
     assert not linked(a, b, 0)
     assert linked(a, a, 0)
+
+
+def test_a_name_of_only_spaces_is_no_name():
+    a, b = place_keys("   ", "1:S1"), place_keys("\u3000", "2:S1")
+    assert a.primary == {"unnamed:1:S1"} and not a.aliases
+    assert not linked(a, b, 0)
+    assert place_name([_stop(1, "a", "  "), _stop(1, "b", "八丁堀")]) == "八丁堀"
 
 
 def test_components_ignore_the_order_of_links():
@@ -98,10 +116,26 @@ def test_every_stop_gets_a_place_and_the_id_follows_the_lowest_member():
     assert grown[0].place_id == places[0].place_id
 
 
-def test_the_digest_moves_with_a_stop_and_with_the_rule(monkeypatch):
-    stops = [_stop(1, "a", "紙屋町")]
-    first = stop_places.inputs_digest(stops)
-    assert stop_places.inputs_digest(stops) == first
-    assert stop_places.inputs_digest([_stop(1, "a", "紙屋町", lat=34.4)]) != first
-    monkeypatch.setattr(stop_places, "SIMILAR_NAME_RADIUS_M", 60)
-    assert stop_places.inputs_digest(stops) != first
+def test_the_digest_moves_with_the_stops():
+    first = stop_places.inputs_digest("d41d8cd98f00b204e9800998ecf8427e")
+    assert stop_places.inputs_digest("d41d8cd98f00b204e9800998ecf8427e") == first
+    assert stop_places.inputs_digest("0cc175b9c0f1b6a831c399e269772661") != first
+
+
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("SIMILAR_NAME_RADIUS_M", 60),
+        ("SAME_NAME_RADIUS_M", 250),
+        ("_CANDIDATES_SQL", stop_places._CANDIDATES_SQL.replace("%(similar)s", "%(same)s")),
+        ("_STOPS_DIGEST_SQL", stop_places._STOPS_DIGEST_SQL + " "),
+    ],
+)
+def test_the_digest_moves_with_every_part_of_the_rule(monkeypatch, name, value):
+    first = stop_places.inputs_digest("x")
+    monkeypatch.setattr(stop_places, name, value)
+    assert stop_places.inputs_digest("x") != first
+
+
+def test_the_digest_reads_the_whole_module_source():
+    assert inspect.getsource(stop_places.components) in stop_places.rule_text()

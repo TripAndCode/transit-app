@@ -109,6 +109,25 @@ def test_every_stop_with_a_position_has_one_place_and_a_deleted_agency_none(pg_c
     assert set(_places(pg_conn)) == {(a, "S1"), (a, "S2")}
 
 
+def test_stops_named_only_with_spaces_are_unnamed_and_merge_with_nothing(pg_conn):
+    a, b = _agency(pg_conn, "A"), _agency(pg_conn, "B")
+    _stops(pg_conn, a, [("W1", "  ", 34.41, 132.73)])
+    _stops(pg_conn, b, [("W2", "\u3000", 34.41 + _NORTH_40M / 4, 132.73)])
+    _rebuilt(pg_conn)
+    places = _places(pg_conn)
+    assert places[(a, "W1")] != places[(b, "W2")]
+    with pg_conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM stop_places WHERE name_ja IS NULL")
+        assert cur.fetchone()[0] == 2
+
+
+def test_the_lowest_member_is_lowest_in_code_point_order(pg_conn):
+    a = _agency(pg_conn, "A")
+    _stops(pg_conn, a, [("a1", "紙屋町", 34.3955, 132.4558), ("B1", "紙屋町", 34.3956, 132.4558)])
+    _rebuilt(pg_conn)
+    assert set(_places(pg_conn).values()) == {stop_places.place_id(a, "B1")}
+
+
 def test_refresh_leaves_the_last_places_standing_when_a_rebuild_fails(pg_conn, monkeypatch):
     a = _agency(pg_conn, "A")
     _stops(pg_conn, a, [("S1", "江熊", 34.41, 132.73)])

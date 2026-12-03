@@ -12,7 +12,10 @@ const stop = { stop_sequence: 1, stop_name: "紙屋町", stop_id: "K1", lon: 132
 function renderAside(agencyId: number | null) {
   renderWithProviders(
     <MemoryRouter>
-      <SelectedStopAside agencyId={agencyId} stops={[stop]} selected={stop} onSelect={() => undefined} />
+      <SelectedStopAside
+        agencyId={agencyId}
+        placeContext={{ from: "2026-02-02", to: "2026-02-27" }}
+        stops={[stop]} selected={stop} onSelect={() => undefined} />
     </MemoryRouter>,
   );
 }
@@ -26,7 +29,10 @@ describe("SelectedStopAside", () => {
     } as unknown as UseQueryResult<{ place_id: string } | null>);
     renderAside(3);
     expect(hook).toHaveBeenCalledWith(3, "K1");
-    expect(screen.getByRole("link", { name: "All operators at this place →" })).toHaveAttribute("href", "/places/86319b5721cea2b6");
+    expect(screen.getByRole("link", { name: "All operators at this place →" })).toHaveAttribute(
+      "href",
+      "/places/86319b5721cea2b6?from=2026-02-02&to=2026-02-27",
+    );
   });
 
   it("leaves a frozen page without the link", () => {

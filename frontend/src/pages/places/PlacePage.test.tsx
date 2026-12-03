@@ -31,7 +31,7 @@ const definition: DefinitionMeta = {
 function observed(over: Partial<OperatorObserved>): OperatorObserved {
   return {
     samples: 1080, days: 18, shown: true, reason: "predicted_basis", on_time: 864, on_time_pct: 80, ci_low: 77.5,
-    ci_high: 82.4, avg_delay_min: 1, observed_trips: 1080, planned_trips: 1080, coverage_pct: 100, clamp_pct: 0,
+    ci_high: 82.4, ci_half_width: 2.5, avg_delay_min: 1, observed_trips: 1080, planned_trips: 1080, coverage_pct: 100, clamp_pct: 0,
     ...over,
   };
 }
@@ -48,9 +48,9 @@ const place: PlaceResponse = {
   to: "2026-02-27",
   observed_through: "2026-02-27",
   members: [
-    { agency_id: 1, agency_name: "A交通", stop_id: "K1", stop_name: "紙屋町", lat: 34.3955, lon: 132.4558 },
-    { agency_id: 2, agency_name: "B電鉄", stop_id: "50020 0", stop_name: "紙屋町", lat: 34.3959, lon: 132.4558 },
-    { agency_id: 3, agency_name: "C観光", stop_id: "X", stop_name: null, lat: null, lon: null },
+    { agency_id: 1, agency_name: "A交通", stop_id: "K1", in_timetable: true, stop_name: "紙屋町", lat: 34.3955, lon: 132.4558 },
+    { agency_id: 2, agency_name: "B電鉄", stop_id: "50020 0", in_timetable: true, stop_name: "紙屋町", lat: 34.3959, lon: 132.4558 },
+    { agency_id: 3, agency_name: "C観光", stop_id: "X", in_timetable: false, stop_name: null, lat: null, lon: null },
   ],
   operators: [
     {
@@ -96,10 +96,15 @@ describe("PlacePage", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
-  it("asks for the URL's place, day type and period", () => {
+  it("asks for the URL's place, date, day type and period", () => {
     const hook = stubPlace();
-    renderPage("/places/86319b5721cea2b6?from=2026-02-02&to=2026-02-27&day_type=saturday");
-    expect(hook).toHaveBeenCalledWith("86319b5721cea2b6", { dayType: "saturday", from: "2026-02-02", to: "2026-02-27" });
+    renderPage("/places/86319b5721cea2b6?from=2026-02-02&to=2026-02-27&day_type=saturday&date=2026-02-14");
+    expect(hook).toHaveBeenCalledWith("86319b5721cea2b6", {
+      date: "2026-02-14",
+      dayType: "saturday",
+      from: "2026-02-02",
+      to: "2026-02-27",
+    });
     expect(screen.getByRole("heading", { level: 1, name: "紙屋町" })).toBeInTheDocument();
     expect(screen.getByText("3 stops of 3 operators")).toBeInTheDocument();
   });
@@ -129,6 +134,25 @@ describe("PlacePage", () => {
     expect(within(table).getAllByRole("row")).toHaveLength(4);
     expect(screen.getByText(/not combined into one figure/)).toBeInTheDocument();
     expect(screen.getByText("How A交通's figures were made")).toBeInTheDocument();
+  });
+
+  it("quotes the width of an interval too wide to show beside the others", () => {
+    const [a, b, c] = place.operators;
+    const wide = { ...b, observed: { ...b.observed, reason: "ci_wide" as const, ci_half_width: 4.2, coverage_pct: 91 } };
+    stubPlace({ ...place, operators: [a, wide, c] });
+    renderPage();
+    const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
+    expect(within(table).getAllByRole("row")[2]).toHaveTextContent(
+      "Not shown: On-time % interval ±4.2 points (wider than ±3)",
+    );
+  });
+
+  it("names a stop still in the timetable but unnamed apart from one a load removed", () => {
+    const [a, b, c] = place.members;
+    stubPlace({ ...place, members: [a, { ...b, stop_name: null }, c] });
+    renderPage();
+    expect(screen.getByText("B電鉄: Unnamed stop")).toBeInTheDocument();
+    expect(screen.getByText("C観光: no longer in the timetable")).toBeInTheDocument();
   });
 
   it("lists the place's stops and draws those with a position", async () => {

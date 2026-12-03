@@ -14,7 +14,9 @@ export interface PlaceMember {
   agency_id: number;
   agency_name: string;
   stop_id: string;
-  /** Null for a stop a timetable load has removed since the places were built. */
+  /** False for a stop a timetable load has removed since the places were
+   *  built, which then has no name or position. */
+  in_timetable: boolean;
   stop_name: string | null;
   lat: number | null;
   lon: number | null;
@@ -32,7 +34,8 @@ interface OperatorPlanned {
 }
 
 /** One operator's own figures over the period. When `shown` is false the
- *  gate's first failed check is `reason` and every figure is null. */
+ *  gate's first failed check is `reason` and the on-time and delay figures
+ *  are null. */
 export interface OperatorObserved {
   samples: number;
   days: number;
@@ -42,6 +45,8 @@ export interface OperatorObserved {
   on_time_pct: number | null;
   ci_low: number | null;
   ci_high: number | null;
+  /** The interval's half-width as printed, kept when the figures are withheld. */
+  ci_half_width: number | null;
   avg_delay_min: number | null;
   observed_trips: number | null;
   planned_trips: number | null;
@@ -79,19 +84,22 @@ export interface PlaceResponse {
 }
 
 export interface PlaceQuery {
+  /** The date whose timetables are read; empty for the server's today. */
+  date: string;
   dayType: SupplyDayType;
   from: string;
   to: string;
 }
 
-export function placePath(placeId: string, { dayType, from, to }: PlaceQuery): string {
+export function placePath(placeId: string, { date, dayType, from, to }: PlaceQuery): string {
   const params = new URLSearchParams({ day_type: dayType, from, to });
+  if (date) params.set("date", date);
   return `/api/places/${encodeURIComponent(placeId)}?${params.toString()}`;
 }
 
 export function usePlace(placeId: string, query: PlaceQuery): UseQueryResult<PlaceResponse> {
   return useQuery({
-    queryKey: ["place", placeId, query.dayType, query.from, query.to],
+    queryKey: ["place", placeId, query.date, query.dayType, query.from, query.to],
     queryFn: ({ signal }) => apiGet<PlaceResponse>(placePath(placeId, query), { signal }),
     staleTime: 5 * 60 * 1000,
     placeholderData: keepPreviousData,
@@ -126,6 +134,12 @@ export function usePlaceOfStop(agencyId: number, stopId: string): UseQueryResult
   });
 }
 
-export function placeHref(placeId: string): string {
-  return `/places/${encodeURIComponent(placeId)}`;
+/** The conditions a link to a place carries from the screen it leaves: the
+ *  period of a route page, the date and day type of the supply map. */
+export type PlaceContext = Partial<Record<"from" | "to" | "date" | "day_type", string>>;
+
+export function placeHref(placeId: string, context: PlaceContext = {}): string {
+  const params = new URLSearchParams(Object.entries(context).filter((entry): entry is [string, string] => !!entry[1]));
+  const search = params.toString();
+  return `/places/${encodeURIComponent(placeId)}${search ? `?${search}` : ""}`;
 }

@@ -47,7 +47,7 @@ from typing import Any, NamedTuple
 from pipeline.day_types import fallback_day_type, public_holidays_between
 from pipeline.histogram import on_time_from_columns
 from pipeline.reports import comparability
-from pipeline.reports.comparability import Assessment, ComparableReason, assess
+from pipeline.reports.comparability import Assessment, ComparableReason, assess, ci_half_width_as_printed
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC, _pct1
 from pipeline.reports.stop_supply import AgencyStatus, agency_statuses, in_force, version_on
 from pipeline.stop_supply import SupplyDayType
@@ -61,9 +61,10 @@ _PLACE_SQL = """
 """
 
 # A member whose stop a static load has since removed keeps its row until the
-# next rebuild, with no name or position.
+# next rebuild, out of the timetable and with no name or position.
 _MEMBERS_SQL = """
-    SELECT m.agency_id, a.agency_name, m.stop_id, s.stop_name, s.stop_lat, s.stop_lon
+    SELECT m.agency_id, a.agency_name, m.stop_id, s.stop_id IS NOT NULL AS in_timetable,
+           s.stop_name, s.stop_lat, s.stop_lon
     FROM stop_place_members m
     JOIN agencies a ON a.agency_id = m.agency_id AND a.deleted_at IS NULL
     LEFT JOIN static_stops s ON s.agency_id = m.agency_id AND s.stop_id = m.stop_id
@@ -101,16 +102,20 @@ _PLANNED_SQL = """
     GROUP BY hour
 """
 
-# Every version and day type built for the agency: its typical day, NULL
-# when the version cannot tell it, and the departures it plans at the stops.
+# Each version in force over the period and day type built for the agency:
+# its typical day, NULL when the version cannot tell it, and the departures it
+# plans at the stops.
 _DAILY_PLANS_SQL = """
     SELECT d.static_version_id, d.content_hash, d.day_type, d.typical_day,
-           COALESCE((SELECT SUM(h.departures) FROM agg_stop_supply_hourly h
-                     WHERE h.agency_id = d.agency_id AND h.static_version_id = d.static_version_id
-                       AND h.content_hash = d.content_hash AND h.day_type = d.day_type
-                       AND h.stop_id = ANY($2::text[])), 0)::int AS departures
+           COALESCE(SUM(h.departures), 0)::int AS departures
     FROM agg_stop_supply_days d
+    JOIN unnest($2::text[], $3::text[]) AS v(stem, content)
+      ON v.stem = d.static_version_id AND v.content = d.content_hash
+    LEFT JOIN agg_stop_supply_hourly h
+      ON h.agency_id = d.agency_id AND h.static_version_id = d.static_version_id
+     AND h.content_hash = d.content_hash AND h.day_type = d.day_type AND h.stop_id = ANY($4::text[])
     WHERE d.agency_id = $1
+    GROUP BY d.static_version_id, d.content_hash, d.day_type, d.typical_day
 """
 
 _OBSERVED_SQL = """
@@ -254,6 +259,7 @@ def observed_figures(
         clamp_pct=clamp_pct,
     )
     shown = figures_shown(gate.comparable_reason)
+    half = None if gate.ci_low is None or gate.ci_high is None else ci_half_width_as_printed(gate.ci_low, gate.ci_high)
     return {
         "samples": samples,
         "days": len(observed),
@@ -263,6 +269,7 @@ def observed_figures(
         "on_time_pct": _pct1(on_time, samples) if shown else None,
         "ci_low": gate.ci_low if shown else None,
         "ci_high": gate.ci_high if shown else None,
+        "ci_half_width": half,
         "avg_delay_min": _tenth(sum_delay, 60 * samples) if shown else None,
         "observed_trips": gate.observed_trips,
         "planned_trips": gate.coverage_planned_trips,
@@ -276,11 +283,13 @@ async def _observed(
 ) -> dict[str, Any]:
     rows = await conn.fetch(_OBSERVED_SQL, agency_id, stops, first, last)
     observed = {r[0]: ObservedDay(*r[1:]) for r in rows}
+    segments = await in_force(ch, agency_id)
+    versions = sorted({(stem, content) for start, end, stem, content in segments if start <= last and end >= first})
+    stems, contents = [v[0] for v in versions], [v[1] for v in versions]
     plans = {
         (r["static_version_id"], r["content_hash"], r["day_type"]): DayPlan(r["typical_day"], r["departures"])
-        for r in await conn.fetch(_DAILY_PLANS_SQL, agency_id, stops)
+        for r in await conn.fetch(_DAILY_PLANS_SQL, agency_id, stems, contents, stops)
     }
-    segments = await in_force(ch, agency_id)
     days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
     raw, clamp = await conn.fetchrow(_FEED_SQL, agency_id, first, last)
     return observed_figures(
@@ -306,7 +315,7 @@ async def read_place(
         return None
     agency_ids = list(dict.fromkeys(m["agency_id"] for m in members))
     stops: dict[int, list[str]] = {a: [m["stop_id"] for m in members if m["agency_id"] == a] for a in agency_ids}
-    statuses, readable = await agency_statuses(conn, ch, day, day_type)
+    statuses, readable = await agency_statuses(conn, ch, day, day_type, agency_ids)
     status_of = {s["agency_id"]: s for s in statuses}
     strategies = {
         r[0]: r[1]
@@ -358,6 +367,7 @@ async def read_place(
                 "agency_id": m["agency_id"],
                 "agency_name": m["agency_name"],
                 "stop_id": m["stop_id"],
+                "in_timetable": m["in_timetable"],
                 "stop_name": m["stop_name"],
                 "lat": m["stop_lat"],
                 "lon": m["stop_lon"],

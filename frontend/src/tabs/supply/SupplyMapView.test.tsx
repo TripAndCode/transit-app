@@ -193,7 +193,11 @@ describe("SupplyMapView", () => {
     );
     act(() => maps[0].handlers.click[0]({ features: [{ properties: { key: "1:S1" } }] }));
     expect(placeOf).toHaveBeenLastCalledWith(1, "S1");
-    expect(screen.getByRole("link", { name: "All operators at this place →" })).toHaveAttribute("href", "/places/86319b5721cea2b6");
+    // The weekday read on the server's today: the day type goes along, no date.
+    expect(screen.getByRole("link", { name: "All operators at this place →" })).toHaveAttribute(
+      "href",
+      "/places/86319b5721cea2b6?day_type=weekday",
+    );
   });
 
   it("sets dashes beside each hour's planned departures when no day of its day type ran on the same timetable", () => {

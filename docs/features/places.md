@@ -16,13 +16,14 @@ see; this page is how it is built and served.
 - **Derived.** They are built from `static_stops` and `agencies.deleted_at`
   alone by `pipeline/stop_places.py` and carry no foreign key to either: a
   static load replaces an agency's stops before the next rebuild, so a reader
-  joins `static_stops` with a LEFT JOIN and a removed stop reads without a
-  name or position.
+  joins `static_stops` with a LEFT JOIN and a removed stop reads
+  `in_timetable: false`, without a name or position.
 - **Complete.** Every positioned stop of every live agency has exactly one
   member row, a single-stop place when it links to no other.
 - **Stable ids.** `place_id` is the first 16 hex digits of a SHA-256 of the
-  place's lowest member, `agency_id` then `stop_id`. Unchanged members give
-  the same id on every rebuild.
+  place's lowest member, `agency_id` then `stop_id` in code-point order,
+  whatever the database's collation. Unchanged members give the same id on
+  every rebuild.
 - `name_en` is NULL: no feed's English stop names are loaded.
 
 ## The rule
@@ -31,14 +32,16 @@ see; this page is how it is built and served.
 `build_places` takes the connected components of the links. The name key
 starts from `pipeline.stop_clusters.name_key_sql(across_agencies=True)`, the
 heatmap's key with the agency added to an unnamed stop's, so an unnamed stop
-links to nothing. `place_keys` then folds the name for comparison across
+links to nothing; a name of nothing but spaces counts as none. `place_keys` then folds the name for comparison across
 operators. The heatmap's own rule, exact names within one operator, is
 unchanged.
 
 PostGIS only narrows the pairs: `_CANDIDATES_SQL` returns every pair within
 the similar-name radius and every pair sharing a primary key within the
 same-name radius, indexed on a geography column of a temporary table, and
-`linked` decides each in Python.
+`linked` decides each in Python. Containment holds one stop's names and
+bracketed aliases against the other stop's names, never alias against alias,
+and a bracketed platform (2番のりば) is no alias.
 
 ## When it is rebuilt
 
@@ -48,10 +51,11 @@ included, brings the places to the stops. The rebuild:
 
 - takes a transaction-scoped advisory lock (`STOP_PLACES_LOCK_KEY`), so two
   runs never interleave;
-- compares a digest of the stops it reads and of the rule's source
-  (`rule_text`) with the last build's, and writes nothing when they match, so
-  an analyze-all run rebuilds at most once and a rule change rebuilds without
-  a migration;
+- compares a digest of the stops, taken in the database so an unchanged run
+  reads none of them, and of the module's whole source and the values it runs
+  with (`rule_text`) with the last build's, and writes nothing when they
+  match, so an analyze-all run rebuilds at most once and a rule change
+  rebuilds without a migration;
 - rewrites both tables in full in one transaction;
 - leaves the last places standing when it fails, logging the error, without
   failing the analyze run that has already committed.

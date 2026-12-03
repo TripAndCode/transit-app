@@ -47,7 +47,9 @@ class PlaceMember(BaseModel):
     agency_id: int
     agency_name: str
     stop_id: str
-    # None for a stop a static load has removed since the places were built.
+    # False for a stop a static load has removed since the places were built,
+    # which then has no name or position.
+    in_timetable: bool
     stop_name: str | None
     lat: float | None
     lon: float | None
@@ -80,6 +82,9 @@ class OperatorObserved(BaseModel):
     on_time_pct: float | None
     ci_low: float | None
     ci_high: float | None
+    # The on-time interval's half-width as printed, shown with the figures
+    # withheld too, so a ci_wide reason quotes it without the bounds.
+    ci_half_width: float | None
     avg_delay_min: float | None
     observed_trips: int | None
     planned_trips: int | None

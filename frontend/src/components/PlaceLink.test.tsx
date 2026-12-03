@@ -24,6 +24,16 @@ describe("PlaceLink", () => {
     expect(screen.getByRole("link", { name: "All operators at this place →" })).toHaveAttribute("href", "/places/86319b5721cea2b6");
   });
 
+  it("carries the context the reader set to the place", () => {
+    stubPlaceOf({ place_id: "86319b5721cea2b6" });
+    renderWithProviders(
+      <MemoryRouter>
+        <PlaceLink agencyId={1} stopId="K1" context={{ from: "2026-02-02", to: "2026-02-27", date: "" }} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/places/86319b5721cea2b6?from=2026-02-02&to=2026-02-27");
+  });
+
   it("shows nothing for a stop with no place", () => {
     stubPlaceOf(null);
     renderWithProviders(

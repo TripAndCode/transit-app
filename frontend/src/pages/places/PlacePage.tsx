@@ -43,7 +43,10 @@ export function PlacePage() {
   const { placeId = "" } = useParams();
   const [scope] = useScope();
   const [dayType, setDayType] = useUrlState<SupplyDayType>("day_type", "weekday", SUPPLY_DAY_TYPES);
-  const query = usePlace(placeId, { dayType, from: scope.from, to: scope.to });
+  // The date whose timetables are read, carried from the supply map; the
+  // server's today without one.
+  const [date] = useUrlState<string>("date", "");
+  const query = usePlace(placeId, { date, dayType, from: scope.from, to: scope.to });
   const place = query.data;
   const operators = new Set(place?.members.map((m) => m.agency_id)).size;
   return (
@@ -194,7 +197,14 @@ function OperatorRow({ operator, place }: { operator: PlaceOperator; place: Plac
   const seen = operator.observed;
   const coverage = seen.coverage_pct == null ? EM_DASH : `${fixedTenth(seen.coverage_pct)}%`;
   if (!seen.shown) {
-    const why = unrankedReason(
+    // The bounds are withheld with the figure; the width the gate judged is not.
+    const why =
+      seen.reason === "ci_wide"
+        ? t("network.unranked_reason.ci_wide", {
+            half: seen.ci_half_width == null ? EM_DASH : fixedTenth(seen.ci_half_width),
+            max: formatNumber(place.comparability.max_ci_half_width_pp),
+          })
+        : unrankedReason(
       {
         comparable_reason: seen.reason,
         coverage_pct: seen.coverage_pct,
@@ -205,9 +215,9 @@ function OperatorRow({ operator, place }: { operator: PlaceOperator; place: Plac
         clamp_pct: seen.clamp_pct,
         delivered_missing: null,
       },
-      place.comparability,
-      t,
-    );
+            place.comparability,
+            t,
+          );
     return (
       <tr>
         <td style={td()}>{operator.agency_name}</td>
@@ -245,7 +255,10 @@ function Members({ place }: { place: PlaceResponse }) {
       <ul style={{ margin: 0, paddingInlineStart: 18, fontSize: "var(--text-sm)" }}>
         {place.members.map((m) => (
           <li key={`${m.agency_id}:${m.stop_id}`}>
-            {t("places.members.item", { operator: m.agency_name, name: m.stop_name ?? t("places.members.removed") })}
+            {t("places.members.item", {
+              operator: m.agency_name,
+              name: m.in_timetable ? (m.stop_name ?? t("places.unnamed")) : t("places.members.removed"),
+            })}
           </li>
         ))}
       </ul>

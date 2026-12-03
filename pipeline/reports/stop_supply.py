@@ -86,12 +86,14 @@ _DAYS_SQL = """
 
 
 async def agency_statuses(
-    conn, ch, day: date, day_type: str
+    conn, ch, day: date, day_type: str, agency_ids: list[int] | None = None
 ) -> tuple[list[dict[str, Any]], dict[int, tuple[str, str]]]:
     """Each active operator's status for *day* and *day_type*, and the version
-    of each that can be read."""
+    of each that can be read; only those of *agency_ids* when given."""
     agencies = await conn.fetch(
-        "SELECT agency_id, agency_name FROM agencies WHERE deleted_at IS NULL ORDER BY agency_id"
+        "SELECT agency_id, agency_name FROM agencies WHERE deleted_at IS NULL "
+        "AND ($1::int[] IS NULL OR agency_id = ANY($1::int[])) ORDER BY agency_id",
+        agency_ids,
     )
     segments = await asyncio.gather(*(in_force(ch, row["agency_id"]) for row in agencies))
     chosen = {

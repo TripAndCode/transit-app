@@ -90,6 +90,8 @@ def test_a_failed_check_withholds_every_figure(observed, planned_per_day, strate
     assert (figures["shown"], figures["reason"]) == (False, reason)
     withheld = ("on_time", "on_time_pct", "ci_low", "ci_high", "avg_delay_min")
     assert [figures[k] for k in withheld] == [None] * len(withheld)
+    # The interval's width stands, so a ci_wide reason can quote it.
+    assert (figures["ci_half_width"] is not None) == (reason in ("ci_wide", "coverage_low", "clamp_high"))
 
 
 def test_days_past_the_newest_observed_one_count_toward_no_coverage():
