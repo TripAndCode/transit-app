@@ -155,3 +155,12 @@ def test_a_pairs_interval_is_every_operators_departures_in_one_direction_merged(
         (2, 2, Decimal("7.0")),
     ]
     assert pair["directions"]["reverse"]["departures"] == 1
+
+
+def test_with_no_readable_operator_a_pairs_departures_are_unknown_not_zero():
+    [pair] = pair_plans({}, [0])
+    assert pair["directions"]["forward"]["departures"] is None
+    assert pair["directions"]["forward"]["hours"] == []
+    read_none = operator_plan([TripCalls("X", _calls((0, 100)))])
+    [pair] = pair_plans({1: read_none}, [0])
+    assert pair["directions"]["forward"]["departures"] == 0

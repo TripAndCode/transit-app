@@ -43,7 +43,8 @@ interface CorridorOperator {
 }
 
 export interface PairDirection {
-  departures: number;
+  /** Null when no operator's timetable can be read: unknown, not zero. */
+  departures: number | null;
   hours: { hour: number; departures: number; interval_min: number; longest_gap_min: number | null }[];
   run_min_median: number | null;
   operators: { agency_id: number; departures: number; hours: { hour: number; departures: number }[]; run_min_median: number | null }[];
@@ -70,7 +71,7 @@ export interface CorridorResponse {
   operators: CorridorOperator[];
   /** Every readable operator's serving trips; `excluded` are those whose
    *  timetable cannot be read, never counted as zero. */
-  combined: { hours: { hour: number; trips: number }[]; trips: number; excluded: number[] };
+  combined: { hours: { hour: number; trips: number }[]; trips: number | null; excluded: number[] };
   pairs: CorridorPair[];
   /** Per place, each operator a serving trip of which calls there, with the
    *  place screen's own figures: never pooled across operators or places. */

@@ -227,7 +227,9 @@ function Pairs({ corridor }: { corridor: CorridorResponse }) {
         </select>
       </label>
       {plan.hours.length === 0 ? (
-        <p style={MUTED}>{t("corridors.pairs.empty")}</p>
+        // An operator whose timetable cannot be read plans nothing known, so
+        // "no departure" is said only of the ones that were read.
+        <p style={MUTED}>{t(plan.departures == null ? "corridors.planned.none_readable" : "corridors.pairs.empty")}</p>
       ) : (
         <table style={SHARED_TABLE}>
           <caption style={{ ...MUTED, textAlign: "left", paddingBottom: 4 }}>

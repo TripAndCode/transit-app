@@ -70,7 +70,8 @@ class CorridorOperator(BaseModel):
 
 class CorridorCombined(BaseModel):
     hours: list[TripHour]
-    trips: int
+    # None when no operator's timetable can be read: unknown, not zero.
+    trips: int | None
     # Operators whose timetable cannot be read for the date and day type,
     # left out of every combined figure rather than counted as zero.
     excluded: list[int]
@@ -96,7 +97,8 @@ class PairOperator(BaseModel):
 
 
 class PairDirection(BaseModel):
-    departures: int
+    # None when no operator's timetable can be read: unknown, not zero.
+    departures: int | None
     hours: list[PairHour]
     run_min_median: float | None
     operators: list[PairOperator]

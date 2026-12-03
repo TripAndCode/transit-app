@@ -181,9 +181,16 @@ describe("CorridorPage", () => {
       ...o,
       planned: { ...o.planned, status: "no_timetable" as const, trips: null, hours: null, routes: null, typical_day: null },
     }));
-    stubCorridor({ ...corridor, operators: unread, combined: { hours: [], trips: 0, excluded: [1, 2, 3] } });
+    const unknown = { departures: null, hours: [], run_min_median: null, operators: [] };
+    stubCorridor({
+      ...corridor,
+      operators: unread,
+      combined: { hours: [], trips: null, excluded: [1, 2, 3] },
+      pairs: corridor.pairs.map((p) => ({ ...p, directions: { forward: unknown, reverse: unknown } })),
+    });
     renderPage();
-    expect(screen.getByText("No operator's timetable here could be read for this date and day type.")).toBeInTheDocument();
+    expect(screen.getAllByText("No operator's timetable here could be read for this date and day type.")).toHaveLength(2);
     expect(screen.queryByText(/plan no trip/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/plan no departure/)).not.toBeInTheDocument();
   });
 });

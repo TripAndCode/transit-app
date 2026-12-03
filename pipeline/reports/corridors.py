@@ -290,7 +290,8 @@ def _merged_hours(departures: Sequence[int]) -> list[dict[str, Any]]:
 def pair_plans(plans: PlanByOperator, lows: Iterable[int]) -> list[dict[str, Any]]:
     """For each pair of neighbouring places starting at ordinal *lows*, each
     direction's passes by every readable operator merged into one timeline,
-    and each operator's own, with the median planned running time."""
+    and each operator's own, with the median planned running time. With no
+    readable operator the count of passes is None, never zero."""
     out = []
     for low in lows:
         directions: dict[str, Any] = {}
@@ -299,7 +300,10 @@ def pair_plans(plans: PlanByOperator, lows: Iterable[int]) -> list[dict[str, Any
             merged = sorted(sec for pair in mine.values() if pair is not None for sec in pair.departures)
             runs = sorted(sec for pair in mine.values() if pair is not None for sec in pair.runs)
             directions[direction] = {
-                "departures": sum(len(p.departures) + p.untimed for p in mine.values() if p is not None),
+                # Unknown, not zero, when no operator's timetable could be read.
+                "departures": None
+                if not plans
+                else sum(len(p.departures) + p.untimed for p in mine.values() if p is not None),
                 "hours": _merged_hours(merged),
                 "run_min_median": _median_min(runs),
                 "operators": [
@@ -520,7 +524,7 @@ async def read_corridor(
         "operators": operators,
         "combined": {
             "hours": corridor_hours(plans),
-            "trips": sum(p.trips for p in plans.values()),
+            "trips": sum(p.trips for p in plans.values()) if plans else None,
             "excluded": [o["agency_id"] for o in operators if o["agency_id"] not in plans],
         },
         "pairs": pairs,

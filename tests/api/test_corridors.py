@@ -208,7 +208,8 @@ async def test_an_operator_without_a_timetable_is_listed_and_never_counted_as_ze
     # On a date no timetable is in force on, nothing is counted, not zero trips.
     later = await _read(api, corridor["id"], date="2027-02-10")
     assert [o["planned"]["trips"] for o in later["operators"]] == [None, None, None]
-    assert later["combined"] == {"hours": [], "trips": 0, "excluded": [corridor["a"], corridor["b"], corridor["c"]]}
+    assert later["combined"] == {"hours": [], "trips": None, "excluded": [corridor["a"], corridor["b"], corridor["c"]]}
+    assert {d["departures"] for p in later["pairs"] for d in p["directions"].values()} == {None}
 
 
 async def test_each_pair_merges_every_operators_departures_one_direction_at_a_time(corridor, api):
