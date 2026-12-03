@@ -193,4 +193,25 @@ describe("CorridorPage", () => {
     expect(screen.queryByText(/plan no trip/)).not.toBeInTheDocument();
     expect(screen.queryByText(/plan no departure/)).not.toBeInTheDocument();
   });
+
+  it("counts a trip with no time on its stretch, never saying there is no trip", () => {
+    const [a, b, c] = corridor.operators;
+    const untimed = { ...a, planned: { ...a.planned, trips: 1, untimed: 1, hours: [], routes: ["R9"] } };
+    stubCorridor({
+      ...corridor,
+      operators: [untimed, { ...b, planned: { ...b.planned, trips: 0, hours: [], routes: [] } }, c],
+      combined: { hours: [], trips: 1, excluded: [3] },
+    });
+    renderPage();
+    expect(screen.queryByText(/plan no trip/)).not.toBeInTheDocument();
+    expect(screen.getByText(/A交通: 1 trips, routes R9/)).toHaveTextContent("1 of them have no time on their stretch");
+  });
+
+  it("says there is no trip when the timetables read plan none", () => {
+    const [a, b, c] = corridor.operators;
+    const none = (o: typeof a) => ({ ...o, planned: { ...o.planned, trips: 0, untimed: 0, hours: [], routes: [] } });
+    stubCorridor({ ...corridor, operators: [none(a), none(b), c], combined: { hours: [], trips: 0, excluded: [3] } });
+    renderPage();
+    expect(screen.getByText("The timetables read plan no trip along the corridor on this day type.")).toBeInTheDocument();
+  });
 });

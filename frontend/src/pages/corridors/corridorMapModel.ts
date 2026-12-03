@@ -9,7 +9,7 @@ export function placedPoints(points: CorridorPoint[]): Placed[] {
 }
 
 /** The corridor's places as numbered points, and the line joining each to
- *  the next where they are neighbours (no unresolved point between them). */
+ *  the next where they are neighbours (only merged points between them). */
 export function corridorFeatures(points: CorridorPoint[]): GeoJSON.FeatureCollection<GeoJSON.Point | GeoJSON.LineString> {
   const placed = placedPoints(points);
   const lines: GeoJSON.Feature<GeoJSON.LineString>[] = [];

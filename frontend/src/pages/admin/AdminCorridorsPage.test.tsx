@@ -97,4 +97,16 @@ describe("AdminCorridorsPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     await waitFor(() => expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith("/api/admin/corridors/3"))).toBe(true));
   });
+
+  it("leaves the form when the corridor it edits is deleted", async () => {
+    stub(204, null);
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    open();
+    await screen.findByText("Station to Kamiyacho");
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    expect(screen.getByRole("form", { name: "Edit corridor" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    expect(await screen.findByRole("form", { name: "New corridor" })).toBeInTheDocument();
+    expect(within(screen.getByRole("form", { name: "New corridor" })).getByLabelText("Name")).toHaveValue("");
+  });
 });

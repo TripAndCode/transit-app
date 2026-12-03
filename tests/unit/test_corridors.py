@@ -37,7 +37,6 @@ def test_a_trip_between_two_neighbours_serves_from_its_departure_at_the_first():
     trip = trip_on_corridor(_calls((0, 7 * 3600 + 60), (1, 7 * 3600 + 400)))
     assert trip is not None
     assert trip.start_sec == 7 * 3600 + 60
-    assert trip.direction == "forward"
     assert trip.ordinals == frozenset({0, 1})
     assert [(t.low, t.direction, t.depart_sec, t.run_sec) for t in trip.traversals] == [
         (0, "forward", 7 * 3600 + 60, 340)
@@ -47,7 +46,6 @@ def test_a_trip_between_two_neighbours_serves_from_its_departure_at_the_first():
 def test_a_trip_against_the_corridors_order_runs_in_reverse():
     trip = trip_on_corridor(_calls((3, 100), (2, 200), (1, 300)))
     assert trip is not None
-    assert trip.direction == "reverse"
     assert [(t.low, t.direction) for t in trip.traversals] == [(2, "reverse"), (1, "reverse")]
 
 
@@ -164,3 +162,17 @@ def test_with_no_readable_operator_a_pairs_departures_are_unknown_not_zero():
     read_none = operator_plan([TripCalls("X", _calls((0, 100)))])
     [pair] = pair_plans({1: read_none}, [0])
     assert pair["directions"]["forward"]["departures"] == 0
+
+
+def test_an_untimed_second_stop_of_a_place_keeps_the_departure_from_the_first():
+    trip = trip_on_corridor([Call(4, 1000), Call(4, None), Call(3, 7300)])
+    assert trip is not None
+    assert trip.start_sec == 1000
+    assert [(t.depart_sec, t.run_sec) for t in trip.traversals] == [(1000, 6300)]
+
+
+def test_the_running_time_ends_at_the_arrival_not_the_departure_after_a_dwell():
+    # Leaves 八丁堀 at 1000, reaches 紙屋町 at 1240 and waits there till 1300.
+    trip = trip_on_corridor([Call(3, 1000), Call(4, 1300, arrive_sec=1240)])
+    assert trip is not None
+    assert [t.run_sec for t in trip.traversals] == [240]

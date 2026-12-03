@@ -130,6 +130,12 @@ _LAST_OBSERVED_SQL = """
     SELECT max(date) FROM agg_hour_daily WHERE agency_id = ANY($1::int[]) AND date BETWEEN $2 AND $3
 """
 
+_LAST_OBSERVED_EACH_SQL = """
+    SELECT agency_id, max(date) AS through FROM agg_hour_daily
+    WHERE agency_id = ANY($1::int[]) AND date BETWEEN $2 AND $3
+    GROUP BY agency_id
+"""
+
 _FEED_SQL = """
     SELECT COALESCE(SUM(raw_samples), 0)::bigint, COALESCE(SUM(clamp_count), 0)::bigint
     FROM agg_feed_health WHERE agency_id = $1 AND date BETWEEN $2 AND $3
@@ -295,7 +301,25 @@ async def observed_through(conn, agency_ids: list[int], first: date, last: date)
     return await conn.fetchval(_LAST_OBSERVED_SQL, agency_ids, first, last)
 
 
-Segments = list[tuple[date, date, str, str]]
+async def observed_through_each(conn, agency_ids: list[int], first: date, last: date) -> dict[int, date]:
+    """The newest day of [*first*, *last*] each of *agency_ids* was observed,
+    for those observed at all: a place's :func:`observed_through` is the
+    latest of its operators'."""
+    rows = await conn.fetch(_LAST_OBSERVED_EACH_SQL, agency_ids, first, last)
+    return {r["agency_id"]: r["through"] for r in rows}
+
+
+class FeedCounts(NamedTuple):
+    """An operator's whole feed's readings over a period, and how many of
+    them were clamped as implausible."""
+
+    raw: int
+    clamped: int
+
+
+async def feed_counts(conn, agency_id: int, first: date, last: date) -> FeedCounts:
+    raw, clamped = await conn.fetchrow(_FEED_SQL, agency_id, first, last)
+    return FeedCounts(int(raw), int(clamped))
 
 
 async def observed_at(
@@ -307,16 +331,15 @@ async def observed_at(
     first: date,
     last: date,
     through: date | None,
-    segments: Segments | None = None,
+    feed: FeedCounts | None = None,
 ) -> dict[str, Any]:
     """The operator's observed figures at its *stops* of one place over
     [*first*, *last*], judged through *through* (:func:`observed_through` of
-    every operator at the place). *segments*, the operator's versions in
-    force, are read when not given."""
+    every operator at the place). *feed*, the operator's :func:`feed_counts`
+    over the period, is read when not given."""
     rows = await conn.fetch(_OBSERVED_SQL, agency_id, stops, first, last)
     observed = {r[0]: ObservedDay(*r[1:]) for r in rows}
-    if segments is None:
-        segments = await in_force(ch, agency_id)
+    segments = await in_force(ch, agency_id)
     versions = sorted({(stem, content) for start, end, stem, content in segments if start <= last and end >= first})
     stems, contents = [v[0] for v in versions], [v[1] for v in versions]
     plans = {
@@ -324,13 +347,14 @@ async def observed_at(
         for r in await conn.fetch(_DAILY_PLANS_SQL, agency_id, stems, contents, stops)
     }
     days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
-    raw, clamp = await conn.fetchrow(_FEED_SQL, agency_id, first, last)
+    if feed is None:
+        feed = await feed_counts(conn, agency_id, first, last)
     return observed_figures(
         ingest_strategy=ingest_strategy,
         observed=observed,
         planned=planned_by_day(days, segments, plans),
         through=through,
-        clamp_pct=comparability.clamp_pct(int(clamp), int(raw)),
+        clamp_pct=comparability.clamp_pct(feed.clamped, feed.raw),
     )
 
 

@@ -59,6 +59,10 @@ trip or route, so the trips come from that version's archived stop times
 `static_schedule_archive`) on the services its kept calendar runs on the
 typical day. A trip's every call is read, its last stop's and untimed ones
 included, so a trip ending at a corridor place still runs the last stretch.
+A pass's planned running time runs from its departure at the first place to
+its arrival at the second (the stop time's `arrival_time`, its departure where
+it gives none), so a dwell at the second place is not in it. Two calls in a row
+at one place's stops leave at the last timed departure.
 
 An operator whose timetable cannot be read is listed with its status and left
 out of every combined figure, never counted as zero.
@@ -105,6 +109,11 @@ fixtures and reads its combined departures. No environment is seeded with it.
 
 ## Not here yet
 
+- observed figures of the serving routes alone at the corridor's places: they
+  need on-time, late and early counts in `agg_route_stop_daily` and a full
+  rebuild of it, and a figure across places must count each trip-day once.
+  Until then each place's own figures stand, labelled as including the
+  operator's routes off the corridor;
 - the council report's corridor section;
 - slow segments across operators;
 - a corridor's planned trips across timetable versions over time.

@@ -43,6 +43,7 @@ place's id leaves the corridor on its place (:func:`points`).
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Iterable, Mapping, Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
@@ -51,11 +52,12 @@ from statistics import median
 from typing import Any, Literal, NamedTuple
 
 from pipeline import static_archive
-from pipeline.reports.places import observed_at, observed_through
-from pipeline.reports.stop_supply import AgencyStatus, agency_statuses, in_force
+from pipeline.reports.places import FeedCounts, feed_counts, observed_at, observed_through_each
+from pipeline.reports.stop_supply import AgencyStatus, agency_statuses
 from pipeline.route_catalog import ROUTE_CODE_PATTERN, ROUTE_CODE_REPLACEMENT
-from pipeline.service_day import service_day_offset_ch
+from pipeline.service_day import service_day_offset, service_day_offset_ch
 from pipeline.stop_supply import SupplyDayType, hour_cells
+from pipeline.strategies._time import parse_departure_time
 from pipeline.timetable_sampling import service_calendar
 
 #: How many neighbouring places a trip must call at in a row to serve a corridor.
@@ -69,11 +71,17 @@ PointState = Literal["ok", "merged", "repeated", "unresolved"]
 
 
 class Call(NamedTuple):
-    """A trip's call at a stop of the corridor: its point's ordinal and its
-    departure in service-day seconds, None where the timetable gives none."""
+    """A trip's call at a stop of the corridor: its point's ordinal, its
+    departure in service-day seconds, None where the timetable gives none,
+    and its arrival, the departure where the timetable gives no arrival."""
 
     ordinal: int
     sec: int | None
+    arrive_sec: int | None = None
+
+    @property
+    def arrival(self) -> int | None:
+        return self.sec if self.arrive_sec is None else self.arrive_sec
 
 
 class _Visit(NamedTuple):
@@ -95,20 +103,24 @@ class Traversal(NamedTuple):
 
 class TripOnCorridor(NamedTuple):
     start_sec: int | None
-    direction: Direction
     ordinals: frozenset[int]
     traversals: tuple[Traversal, ...]
 
 
 def _visits(calls: Iterable[Call]) -> list[_Visit]:
     """*calls* with each run of calls at one place made one visit, arriving
-    at the first and leaving from the last."""
+    at its first timed arrival and leaving at its last timed departure: an
+    untimed call at a place's second stop says nothing of when the bus left."""
     out: list[_Visit] = []
     for call in calls:
         if out and out[-1].ordinal == call.ordinal:
-            out[-1] = out[-1]._replace(depart_sec=call.sec)
+            visit = out[-1]
+            out[-1] = visit._replace(
+                arrive_sec=visit.arrive_sec if visit.arrive_sec is not None else call.arrival,
+                depart_sec=call.sec if call.sec is not None else visit.depart_sec,
+            )
         else:
-            out.append(_Visit(call.ordinal, call.sec, call.sec))
+            out.append(_Visit(call.ordinal, call.arrival, call.sec))
     return out
 
 
@@ -138,7 +150,7 @@ def trip_on_corridor(calls: Sequence[Call], k: int = MIN_CONSECUTIVE_PLACES) -> 
     serving = [(run, step) for run, step in _runs(_visits(calls)) if len(run) >= k]
     if not serving:
         return None
-    first, first_step = serving[0]
+    first, _ = serving[0]
     traversals = []
     for run, step in serving:
         direction: Direction = "forward" if step > 0 else "reverse"
@@ -147,7 +159,6 @@ def trip_on_corridor(calls: Sequence[Call], k: int = MIN_CONSECUTIVE_PLACES) -> 
             traversals.append(Traversal(min(a.ordinal, b.ordinal), direction, a.depart_sec, run_sec))
     return TripOnCorridor(
         start_sec=next((v.depart_sec for v in first if v.depart_sec is not None), None),
-        direction="forward" if first_step > 0 else "reverse",
         ordinals=frozenset(v.ordinal for run, _ in serving for v in run),
         traversals=tuple(traversals),
     )
@@ -224,7 +235,9 @@ def operator_plan(trips: Iterable[TripCalls], k: int = MIN_CONSECUTIVE_PLACES) -
     hours: dict[int, int] = {}
     routes: set[str] = set()
     ordinals: set[int] = set()
-    passes: dict[tuple[int, Direction], tuple[list[int], list[int], list[int]]] = {}
+    departures: dict[tuple[int, Direction], list[int]] = {}
+    untimed_passes: dict[tuple[int, Direction], int] = {}
+    runs: dict[tuple[int, Direction], list[int]] = {}
     for trip in trips:
         found = trip_on_corridor(trip.calls, k)
         if found is None:
@@ -238,20 +251,25 @@ def operator_plan(trips: Iterable[TripCalls], k: int = MIN_CONSECUTIVE_PLACES) -
             routes.add(trip.route_code)
         ordinals |= found.ordinals
         for t in found.traversals:
-            departures, missing, runs = passes.setdefault((t.low, t.direction), ([], [], []))
+            key = (t.low, t.direction)
+            departures.setdefault(key, [])
+            runs.setdefault(key, [])
             if t.depart_sec is None:
-                missing.append(1)
+                untimed_passes[key] = untimed_passes.get(key, 0) + 1
             else:
-                departures.append(t.depart_sec)
+                departures[key].append(t.depart_sec)
             if t.run_sec is not None:
-                runs.append(t.run_sec)
+                runs[key].append(t.run_sec)
     return OperatorPlan(
         trips=count,
         hours=dict(sorted(hours.items())),
         untimed=untimed,
         routes=sorted(routes),
         ordinals=frozenset(ordinals),
-        pairs={key: PairPlan(sorted(d), len(m), sorted(r)) for key, (d, m, r) in sorted(passes.items())},
+        pairs={
+            key: PairPlan(sorted(departures[key]), untimed_passes.get(key, 0), sorted(runs[key]))
+            for key in sorted(departures)
+        },
     )
 
 
@@ -352,25 +370,35 @@ _ROUTE_CODE_CH = (
     "if(s.route_id IS NULL, NULL, replaceRegexpOne(assumeNotNull(s.route_id), {pattern:String}, {replacement:String}))"
 )
 
-# Every trip running on the typical day's services that calls at two or more
-# of the stops, one row each: its route code and its calls there, in stop
-# order, as (stop_id, departure in service-day seconds). A trip's every call
-# is read, its last stop's and untimed ones included.
+_AT_THE_STOPS = (
+    f"SELECT trip_id, stop_sequence, stop_id, arrival_time FROM {static_archive.ARCHIVE} "
+    "WHERE agency_id = {agency:Int32} AND content_hash = {content:String} AND has({stops:Array(String)}, stop_id)"
+)
+
+# Every trip running on the typical day's services that calls two or more
+# times at the stops, one row each: its route code and its calls there, in
+# stop order, as (stop_id, departure in service-day seconds, arrival as the
+# timetable writes it). A trip's every call is read, its last stop's and
+# untimed ones included. The schedule is narrowed to those trips by trip_id,
+# its sort key, before the join.
 _TRIP_CALLS_SQL = f"""
     SELECT s.trip_id, any({_ROUTE_CODE_CH}) AS route_code,
-           arrayMap(c -> (c.2, c.3), arraySort(c -> c.1, groupArray((st.stop_sequence, st.stop_id,
-               {service_day_offset_ch("s.scheduled_sec")})))) AS calls
+           arrayMap(c -> (c.2, c.3, c.4), arraySort(c -> c.1, groupArray((st.stop_sequence, st.stop_id,
+               {service_day_offset_ch("s.scheduled_sec")}, st.arrival_time)))) AS calls
     FROM {static_archive.SCHEDULE} AS s
-    INNER JOIN (
-        SELECT trip_id, stop_sequence, stop_id FROM {static_archive.ARCHIVE}
-        WHERE agency_id = {{agency:Int32}} AND content_hash = {{content:String}}
-          AND has({{stops:Array(String)}}, stop_id)
-    ) AS st ON st.trip_id = s.trip_id AND st.stop_sequence = s.stop_sequence
+    INNER JOIN ({_AT_THE_STOPS}) AS st ON st.trip_id = s.trip_id AND st.stop_sequence = s.stop_sequence
     WHERE s.agency_id = {{agency:Int32}} AND s.content_hash = {{content:String}}
+      AND s.trip_id IN (SELECT trip_id FROM ({_AT_THE_STOPS}))
       AND s.service_type IS NOT NULL AND has({{services:Array(String)}}, assumeNotNull(s.service_type))
     GROUP BY s.trip_id
     HAVING count() >= 2
 """
+
+
+def _arrival(raw: str | None) -> int | None:
+    """A timetable's arrival as ingest parses a departure, in service-day seconds."""
+    sec = parse_departure_time(raw)[2]
+    return None if sec is None else service_day_offset(sec)
 
 
 async def resolve(conn, corridors: Mapping[int, int]) -> dict[int, list[str | None]]:
@@ -401,6 +429,14 @@ def _point_rows(found: list[Point], places: Mapping[str, Mapping[str, Any]]) -> 
             }
         )
     return out
+
+
+async def points_now(conn, corridors: Mapping[int, int]) -> dict[int, list[dict[str, Any]]]:
+    """Each of *corridors* {id: number of points}'s points as read now, in one snapshot."""
+    async with conn.transaction(isolation="repeatable_read", readonly=True):
+        resolved = await resolve(conn, corridors)
+        places = await _place_names(conn, (p for ids in resolved.values() for p in ids if p is not None))
+    return {cid: _point_rows(points(ids), places) for cid, ids in resolved.items()}
 
 
 async def list_corridors(conn, *, place_id: str | None = None, active_only: bool = True) -> list[dict[str, Any]]:
@@ -440,7 +476,13 @@ async def _trip_calls(
     }
     rows = (await ch.query(_TRIP_CALLS_SQL, parameters=parameters)).result_rows
     return [
-        TripCalls(route, [Call(stops[stop_id], None if sec is None else int(sec)) for stop_id, sec in calls])
+        TripCalls(
+            route,
+            [
+                Call(stops[stop_id], None if sec is None else int(sec), _arrival(arrival))
+                for stop_id, sec, arrival in calls
+            ],
+        )
         for _trip, route, calls in rows
     ]
 
@@ -477,19 +519,25 @@ async def read_corridor(
         stops.setdefault(m["agency_id"], {})[m["stop_id"]] = ordinal_of[m["place_id"]]
     statuses, readable = await agency_statuses(conn, ch, day, day_type, list(agencies))
     status_of = {s["agency_id"]: s for s in statuses}
-    plans: dict[int, OperatorPlan] = {}
+
+    async def plan_of(agency_id: int) -> OperatorPlan | None:
+        """None when the operator's kept calendar cannot be read for its services."""
+        version = readable[agency_id]
+        services = await _services(ch, agency_id, version, date.fromisoformat(status_of[agency_id]["typical_day"]))
+        if services is None:
+            return None
+        return operator_plan(await _trip_calls(ch, agency_id, version[1], services, stops[agency_id]))
+
+    # Only the ClickHouse reads run together; members' order is kept below.
+    read = [a for a in agencies if a in readable]
+    found_plans = dict(zip(read, await asyncio.gather(*(plan_of(a) for a in read)), strict=True))
+    plans: dict[int, OperatorPlan] = {a: p for a in agencies if (p := found_plans.get(a)) is not None}
     operators = []
     for agency_id, (name, _strategy) in agencies.items():
         status = dict(status_of[agency_id])
-        version = readable.get(agency_id)
-        plan = None
-        if version is not None:
-            services = await _services(ch, agency_id, version, date.fromisoformat(status["typical_day"]))
-            if services is None:
-                status["status"] = AgencyStatus.UNKNOWN_DAY.value
-            else:
-                plan = operator_plan(await _trip_calls(ch, agency_id, version[1], services, stops[agency_id]))
-                plans[agency_id] = plan
+        plan = plans.get(agency_id)
+        if agency_id in readable and plan is None:
+            status["status"] = AgencyStatus.UNKNOWN_DAY.value
         operators.append(
             {
                 "agency_id": agency_id,
@@ -555,7 +603,8 @@ async def _observed(
 ) -> list[dict[str, Any]]:
     """For each place, each operator a serving trip of which calls there, its
     figures at the place exactly as the place's own screen reads them."""
-    segments: dict[int, Any] = {}
+    through_each = await observed_through_each(conn, list(agencies), first, last)
+    feeds: dict[int, FeedCounts] = {}
     out: list[dict[str, Any]] = []
     for point in (p for p in found if p.state == "ok"):
         at = [m for m in members if m["place_id"] == point.place_id]
@@ -564,15 +613,15 @@ async def _observed(
         if not serving:
             out.append({"position": point.position, "place_id": point.place_id, "operators": []})
             continue
-        through = await observed_through(conn, here, first, last)
+        through = max((through_each[a] for a in here if a in through_each), default=None)
         rows = []
         for agency_id in serving:
-            if agency_id not in segments:
-                segments[agency_id] = await in_force(ch, agency_id)
+            if agency_id not in feeds:
+                feeds[agency_id] = await feed_counts(conn, agency_id, first, last)
             name, strategy = agencies[agency_id]
             agency_stops = [m["stop_id"] for m in at if m["agency_id"] == agency_id]
             figures = await observed_at(
-                conn, ch, agency_id, strategy, agency_stops, first, last, through, segments[agency_id]
+                conn, ch, agency_id, strategy, agency_stops, first, last, through, feeds[agency_id]
             )
             rows.append({"agency_id": agency_id, "agency_name": name, "observed": figures})
         out.append({"position": point.position, "place_id": point.place_id, "operators": rows})

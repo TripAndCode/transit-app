@@ -3124,7 +3124,8 @@
       "empty": "The timetables read plan no trip along the corridor on this day type.",
       "none_readable": "No operator's timetable here could be read for this date and day type.",
       "operator": "{{name}}: {{trips}} trips, routes {{routes}}",
-      "note": "Each trip counts once along the corridor, a loop passing it twice included. Trips come from the timetables and may be added across operators."
+      "note": "Each trip counts once along the corridor, a loop passing it twice included. Trips come from the timetables and may be added across operators.",
+      "untimed": "({{count}} of them have no time on their stretch and are counted in no hour.)"
     },
     "pairs": {
       "title": "Between neighbouring places",

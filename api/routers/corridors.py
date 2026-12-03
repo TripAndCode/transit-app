@@ -12,9 +12,8 @@ from pydantic import BaseModel, Field
 from api.deps import get_ch, get_conn
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
 from api.range import clamp_range_ctx
-from api.routers.admin_corridors import CorridorPoint
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
-from api.routers.places import OperatorObserved
+from api.routers.places import PLACE_ID_MAX_LEN, OperatorObserved
 from pipeline.reports.corridors import list_corridors, read_corridor
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC
@@ -25,7 +24,16 @@ from pipeline.stop_supply import SupplyDayType
 
 router = APIRouter(prefix="/api/corridors", tags=["corridors"])
 
-_PLACE_ID_LEN = 64
+
+class CorridorPoint(BaseModel):
+    position: int
+    # The place the point's stops are in now; None when none is
+    # (pipeline.reports.corridors.points names the states).
+    place_id: str | None
+    state: str
+    name: str | None
+    lat: float | None
+    lon: float | None
 
 
 class CorridorSummary(BaseModel):
@@ -152,7 +160,7 @@ class CorridorResponse(BaseModel):
 @limiter.limit(DEFAULT_LIMIT)
 async def corridors(
     request: Request,
-    place_id: Annotated[str | None, Query(max_length=_PLACE_ID_LEN)] = None,
+    place_id: Annotated[str | None, Query(max_length=PLACE_ID_MAX_LEN)] = None,
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> CorridorList:
     """The active corridors by name; only those with a point at *place_id* when given."""

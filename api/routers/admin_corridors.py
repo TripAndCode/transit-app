@@ -20,15 +20,16 @@ from pydantic import BaseModel, Field, field_validator
 
 from api.admin_audit import record_admin_action
 from api.deps import get_conn
+from api.routers.corridors import CorridorPoint
+from api.routers.places import PLACE_ID_MAX_LEN
 from api.security import User, csrf_guard, require_admin
-from pipeline.reports.corridors import MAX_POINTS, list_corridors
+from pipeline.reports.corridors import MAX_POINTS, points_now
 
 router = APIRouter(prefix="/api/admin/corridors", tags=["admin"])
 
 # Each corridor is read live across every operator at its places, so the
 # list stays a set of corridors a council names rather than a network catalogue.
 MAX_CORRIDORS = 50
-_PLACE_ID_LEN = 64
 
 _COLUMNS = "id, name, place_ids, active, created_at, updated_at"
 
@@ -61,8 +62,8 @@ class CorridorIn(BaseModel):
     @classmethod
     def _distinct_places(cls, v: list[str]) -> list[str]:
         places = [p.strip() for p in v]
-        if any(not p or len(p) > _PLACE_ID_LEN for p in places):
-            raise ValueError(f"place ids must be 1-{_PLACE_ID_LEN} characters")
+        if any(not p or len(p) > PLACE_ID_MAX_LEN for p in places):
+            raise ValueError(f"place ids must be 1-{PLACE_ID_MAX_LEN} characters")
         if len(set(places)) != len(places):
             raise ValueError("a place may appear once in a corridor")
         return places
@@ -75,23 +76,13 @@ class CorridorReplace(CorridorIn):
     active: bool
 
 
-class CorridorPoint(BaseModel):
-    position: int
-    # The place the point's stops are in now; None when none is.
-    place_id: str | None
-    state: str
-    name: str | None
-    lat: float | None
-    lon: float | None
-
-
 class CorridorOut(CorridorIn):
     id: int
     created_at: datetime
     updated_at: datetime
     # The points as read now: place_ids is the list as last written, which a
     # rebuild of the places can leave behind.
-    points: list[CorridorPoint] = []
+    points: list[CorridorPoint]
 
 
 def _row(record: asyncpg.Record) -> dict[str, Any]:
@@ -116,8 +107,8 @@ async def list_all(
 ) -> list[dict[str, Any]]:
     """Every corridor, inactive ones included, oldest first, with its points as read now."""
     rows = [_row(r) for r in await conn.fetch(f"SELECT {_COLUMNS} FROM corridors ORDER BY id")]
-    read = {c["id"]: c["points"] for c in await list_corridors(conn, active_only=False)}
-    return [{**r, "points": read.get(r["id"], [])} for r in rows]
+    read = await points_now(conn, {r["id"]: len(r["place_ids"]) for r in rows})
+    return [{**r, "points": read[r["id"]]} for r in rows]
 
 
 @router.post("", response_model=CorridorOut, status_code=201)
@@ -150,7 +141,7 @@ async def create_corridor(
             after=after,
             ip=_client_ip(request),
         )
-    return after
+    return {**after, "points": (await points_now(conn, {after["id"]: len(body.place_ids)}))[after["id"]]}
 
 
 @router.patch("/{corridor_id}", response_model=CorridorOut)
@@ -188,7 +179,7 @@ async def replace_corridor(
             after=after,
             ip=_client_ip(request),
         )
-    return after
+    return {**after, "points": (await points_now(conn, {corridor_id: len(body.place_ids)}))[corridor_id]}
 
 
 @router.delete("/{corridor_id}", status_code=204)

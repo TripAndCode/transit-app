@@ -122,6 +122,7 @@ async def test_create_update_delete_each_write_an_audit_row_and_keep_every_stop_
     assert created.status_code == 201, created.text
     corridor = created.json()
     assert corridor["place_ids"] == _body(places)["place_ids"]
+    assert [p["name"] for p in corridor["points"]] == ["広島駅", "八丁堀", "紙屋町"]
     kept = await aconn.fetch(
         "SELECT position, agency_id, stop_id FROM corridor_points WHERE corridor_id = $1 ORDER BY 1, 2", corridor["id"]
     )
@@ -141,6 +142,7 @@ async def test_create_update_delete_each_write_an_audit_row_and_keep_every_stop_
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["active"] is False
+    assert [p["name"] for p in updated.json()["points"]] == ["八丁堀", "紙屋町"]
     positions = await aconn.fetch(
         "SELECT DISTINCT position FROM corridor_points WHERE corridor_id = $1 ORDER BY 1", corridor["id"]
     )

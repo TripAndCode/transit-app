@@ -88,7 +88,9 @@ export function AdminCorridorsPage() {
             variant="secondary"
             disabled={remove.isPending}
             onClick={() => {
-              if (window.confirm(t("admin.corridors.delete_confirm", { name: c.name }))) remove.mutate({ id: c.id });
+              if (!window.confirm(t("admin.corridors.delete_confirm", { name: c.name }))) return;
+              // A corridor deleted while its form is open leaves nothing to save.
+              remove.mutate({ id: c.id }, { onSuccess: () => (editing === c.id ? reset() : undefined) });
             }}
           >
             {t("admin.corridors.delete")}

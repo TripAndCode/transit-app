@@ -27,4 +27,9 @@ describe("corridorFeatures", () => {
     // 1–2 and 2–3 across the merged point; none across the unresolved one.
     expect(lines).toHaveLength(2);
   });
+
+  it("joins no line across a point repeating an earlier place", () => {
+    const features = corridorFeatures([point(0, "ok", 132.47), point(1, "repeated", 132.47), point(2, "ok", 132.45)]).features;
+    expect(features.filter((f) => f.geometry.type === "LineString")).toHaveLength(0);
+  });
 });

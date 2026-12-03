@@ -125,9 +125,13 @@ function Planned({
           ))}
         </select>
       </label>
-      {corridor.combined.hours.length === 0 ? (
-        <p style={MUTED}>{t(readable.length === 0 ? "corridors.planned.none_readable" : "corridors.planned.empty")}</p>
-      ) : (
+      {/* "No trip" is said only on a count of trips read as zero: a trip with
+          no time on its stretch counts in no hour. */}
+      {readable.length === 0 ? (
+        <p style={MUTED}>{t("corridors.planned.none_readable")}</p>
+      ) : corridor.combined.trips === 0 ? (
+        <p style={MUTED}>{t("corridors.planned.empty")}</p>
+      ) : corridor.combined.hours.length === 0 ? null : (
         <table style={SHARED_TABLE}>
           <caption style={{ ...MUTED, textAlign: "left", paddingBottom: 4 }}>{t("corridors.planned.caption")}</caption>
           <thead>
@@ -164,6 +168,7 @@ function Planned({
               trips: o.planned.trips,
               routes: o.planned.routes?.length ? o.planned.routes.join(t("places.list_separator")) : EM_DASH,
             })}
+            {(o.planned.untimed ?? 0) > 0 && ` ${t("corridors.planned.untimed", { count: o.planned.untimed ?? 0 })}`}
           </li>
         ))}
         {excluded.map((o) => (
@@ -226,11 +231,13 @@ function Pairs({ corridor }: { corridor: CorridorResponse }) {
           )}
         </select>
       </label>
-      {plan.hours.length === 0 ? (
-        // An operator whose timetable cannot be read plans nothing known, so
-        // "no departure" is said only of the ones that were read.
-        <p style={MUTED}>{t(plan.departures == null ? "corridors.planned.none_readable" : "corridors.pairs.empty")}</p>
-      ) : (
+      {/* An operator whose timetable cannot be read plans nothing known, so
+          "no departure" is said only of a count read as zero. */}
+      {plan.departures == null ? (
+        <p style={MUTED}>{t("corridors.planned.none_readable")}</p>
+      ) : plan.departures === 0 ? (
+        <p style={MUTED}>{t("corridors.pairs.empty")}</p>
+      ) : plan.hours.length === 0 ? null : (
         <table style={SHARED_TABLE}>
           <caption style={{ ...MUTED, textAlign: "left", paddingBottom: 4 }}>
             {t("corridors.pairs.caption", { pair: label(pair, direction) })}

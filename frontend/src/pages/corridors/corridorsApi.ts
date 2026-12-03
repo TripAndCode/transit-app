@@ -7,7 +7,7 @@ import type { OperatorObserved } from "../places/placesApi";
 /** A corridor point as read now. `merged` is a point whose place its
  *  neighbour before it has merged into; `repeated` one whose place an
  *  earlier point already has; `unresolved` one none of whose stops is in a
- *  place now. Only `ok` and `merged` points have a place. */
+ *  place now. Only `unresolved` points lack a place. */
 export interface CorridorPoint {
   position: number;
   place_id: string | null;

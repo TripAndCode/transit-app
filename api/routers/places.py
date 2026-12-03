@@ -24,7 +24,9 @@ from pipeline.stop_supply import SupplyDayType
 
 router = APIRouter(prefix="/api/places", tags=["places"])
 
-_PLACE_ID_LEN = 64
+# The longest place id a request may name, well above the ids
+# pipeline.stop_places makes, so a malformed one is refused before a query.
+PLACE_ID_MAX_LEN = 64
 _SEARCH_LEN = 64
 
 
@@ -179,7 +181,7 @@ async def place_of_a_stop(
 @limiter.limit(DEFAULT_LIMIT)
 async def place(
     request: Request,
-    place_id: Annotated[str, Path(max_length=_PLACE_ID_LEN)],
+    place_id: Annotated[str, Path(max_length=PLACE_ID_MAX_LEN)],
     conn: asyncpg.Connection = Depends(get_conn),
     ch: AsyncClient = Depends(get_ch),
     day: date | None = Query(None, alias="date"),
