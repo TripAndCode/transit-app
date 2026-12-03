@@ -55,6 +55,17 @@ def test_two_operators_stops_forty_metres_apart_with_one_name_are_one_place(pg_c
     assert places[(a, "K1")] == places[(b, "50020 0")] == stop_places.place_id(a, "K1")
 
 
+def test_one_name_joins_platforms_across_a_junction_but_not_the_next_stop_down_the_road(pg_conn):
+    a, b = _agency(pg_conn, "A"), _agency(pg_conn, "B")
+    _stops(pg_conn, a, [("K1", "紙屋町", 34.3955, 132.4558), ("H1", "八丁堀", 34.3940, 132.4617)])
+    _stops(pg_conn, b, [("K2", "紙屋町", 34.3955 + 5 * _NORTH_40M, 132.4558)])
+    _stops(pg_conn, b, [("H2", "八丁堀", 34.3940 + 10 * _NORTH_40M, 132.4617)])
+    _rebuilt(pg_conn)
+    places = _places(pg_conn)
+    assert places[(a, "K1")] == places[(b, "K2")]
+    assert places[(a, "H1")] != places[(b, "H2")]
+
+
 def test_two_operators_stops_forty_metres_apart_with_unrelated_names_are_two_places(pg_conn):
     a, b = _agency(pg_conn, "A"), _agency(pg_conn, "B")
     _stops(pg_conn, a, [("H1", "八丁堀", 34.3940, 132.4617)])
