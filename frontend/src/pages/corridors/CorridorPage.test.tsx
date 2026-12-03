@@ -23,6 +23,7 @@ function observed(over: Partial<OperatorObserved>): OperatorObserved {
 
 const forward: PairDirection = {
   departures: 10,
+  not_read: [],
   hours: [
     { hour: 7, departures: 6, interval_min: 10, longest_gap_min: 15 },
     { hour: 8, departures: 4, interval_min: 15, longest_gap_min: 15 },
@@ -35,6 +36,7 @@ const forward: PairDirection = {
 };
 const reverse: PairDirection = {
   departures: 4,
+  not_read: [],
   hours: [{ hour: 7, departures: 2, interval_min: 30, longest_gap_min: 30 }, { hour: 8, departures: 2, interval_min: 30, longest_gap_min: 30 }],
   run_min_median: 5,
   operators: [{ agency_id: 1, departures: 4, hours: [{ hour: 7, departures: 2 }, { hour: 8, departures: 2 }], run_min_median: 5 }],
@@ -82,9 +84,10 @@ const corridor: CorridorResponse = {
         { agency_id: 1, agency_name: "A交通", observed: observed({}) },
         { agency_id: 2, agency_name: "B電鉄", observed: observed({ samples: 36, shown: false, reason: "coverage_unknown", on_time: null, on_time_pct: null, ci_low: null, ci_high: null, avg_delay_min: null, coverage_pct: null }) },
       ],
+      not_read: [],
     },
-    { position: 1, place_id: "p1", operators: [] },
-    { position: 2, place_id: "p2", operators: [{ agency_id: 1, agency_name: "A交通", observed: observed({ on_time_pct: 70, ci_low: 66, ci_high: 74 }) }] },
+    { position: 1, place_id: "p1", operators: [], not_read: [] },
+    { position: 2, place_id: "p2", operators: [{ agency_id: 1, agency_name: "A交通", observed: observed({ on_time_pct: 70, ci_low: 66, ci_high: 74 }) }], not_read: [] },
   ],
   comparability: { min_coverage_pct: 70, max_ci_half_width_pp: 3, max_clamp_pct: 5 },
 };
@@ -181,7 +184,7 @@ describe("CorridorPage", () => {
       ...o,
       planned: { ...o.planned, status: "no_timetable" as const, trips: null, hours: null, routes: null, typical_day: null },
     }));
-    const unknown = { departures: null, hours: [], run_min_median: null, operators: [] };
+    const unknown = { departures: null, hours: [], run_min_median: null, operators: [], not_read: [] };
     stubCorridor({
       ...corridor,
       operators: unread,
@@ -218,7 +221,7 @@ describe("CorridorPage", () => {
   it("counts a stretch's passes with no time, beside the table or without one", () => {
     const [first, second] = corridor.pairs;
     const untimed = { ...forward, departures: 12 };
-    const allUntimed = { departures: 3, hours: [], run_min_median: null, operators: [] };
+    const allUntimed = { departures: 3, hours: [], run_min_median: null, operators: [], not_read: [] };
     stubCorridor({
       ...corridor,
       pairs: [{ ...first, directions: { forward: untimed, reverse: allUntimed } }, second],
@@ -237,5 +240,23 @@ describe("CorridorPage", () => {
     stubCorridor({ ...corridor, operators: [a, failed, c], combined: { ...corridor.combined, excluded: [2, 3] } });
     renderPage();
     expect(screen.getByText("B電鉄: its timetable could not be read just now")).toBeInTheDocument();
+  });
+
+  it("names the operators whose plan is not read at each place and on each stretch, never as running nothing", () => {
+    const b = { agency_id: 2, agency_name: "B電鉄", status: "read_failed" as const };
+    const [first, second] = corridor.pairs;
+    const unknown = { departures: null, hours: [], run_min_median: null, operators: [], not_read: [b] };
+    const [station, hatchobori, kamiyacho] = corridor.observed;
+    stubCorridor({
+      ...corridor,
+      pairs: [first, { ...second, directions: { forward: unknown, reverse: unknown } }],
+      observed: [{ ...station, operators: [station.operators[0]], not_read: [b] }, { ...hatchobori, not_read: [b] }, kamiyacho],
+    });
+    renderPage();
+    expect(screen.getByText("広島駅 — B電鉄: its timetable could not be read just now")).toBeInTheDocument();
+    expect(screen.getByText("八丁堀 — B電鉄: its timetable could not be read just now")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Stretch and direction"), { target: { value: "1:forward" } });
+    expect(screen.queryByText(/plan no departure/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Operators with stops at both places whose timetable could not be read/)).toBeInTheDocument();
   });
 });

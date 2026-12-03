@@ -23,9 +23,18 @@ export interface CorridorSummary {
   points: CorridorPoint[];
 }
 
-/** The supply map's statuses, and `read_failed` for a timetable whose
- *  reading failed; only "ok" has trips. */
-type PlannedStatus = "ok" | "no_timetable" | "not_built" | "unknown_day" | "read_failed";
+/** The supply map's statuses, `calendar_missing` for a version that keeps no
+ *  calendar and `read_failed` for a timetable whose reading failed; only
+ *  "ok" has trips. */
+export type PlannedStatus = "ok" | "no_timetable" | "not_built" | "unknown_day" | "calendar_missing" | "read_failed";
+
+/** An operator with stops here whose plan is not read, so whether it runs
+ *  along the corridor is unknown. */
+interface NotRead {
+  agency_id: number;
+  agency_name: string;
+  status: PlannedStatus;
+}
 
 interface CorridorOperator {
   agency_id: number;
@@ -45,8 +54,9 @@ interface CorridorOperator {
 }
 
 export interface PairDirection {
-  /** Null when no operator's timetable can be read: unknown, not zero. */
+  /** Null when no operator with stops at both places can be read: unknown, not zero. */
   departures: number | null;
+  not_read: NotRead[];
   hours: { hour: number; departures: number; interval_min: number; longest_gap_min: number | null }[];
   run_min_median: number | null;
   operators: { agency_id: number; departures: number; hours: { hour: number; departures: number }[]; run_min_median: number | null }[];
@@ -81,6 +91,7 @@ export interface CorridorResponse {
     position: number;
     place_id: string;
     operators: { agency_id: number; agency_name: string; observed: OperatorObserved }[];
+    not_read: NotRead[];
   }[];
   comparability: ComparabilityThresholds;
 }

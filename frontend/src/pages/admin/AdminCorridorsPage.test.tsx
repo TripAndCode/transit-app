@@ -109,4 +109,33 @@ describe("AdminCorridorsPage", () => {
     expect(await screen.findByRole("form", { name: "New corridor" })).toBeInTheDocument();
     expect(within(screen.getByRole("form", { name: "New corridor" })).getByLabelText("Name")).toHaveValue("");
   });
+
+  it("names the points an edit leaves out, but not a merged one", async () => {
+    const corridor: AdminCorridor = {
+      ...CORRIDOR,
+      points: [
+        { position: 0, place_id: "p0", state: "ok", name: "Station" },
+        { position: 1, place_id: "p0", state: "merged", name: "Station" },
+        { position: 2, place_id: "p0", state: "repeated", name: "Station" },
+        { position: 3, place_id: null, state: "unresolved", name: null },
+        { position: 4, place_id: "p4", state: "ok", name: "Kamiyacho" },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          new Response(JSON.stringify(String(url).includes("/api/places?") ? HITS : [corridor]), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          }),
+        ),
+      ),
+    );
+    open();
+    await screen.findByText("Station to Kamiyacho");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
+    expect(screen.getByRole("status")).toHaveTextContent("Points 3, 4 no longer read as a place of their own");
+  });
 });

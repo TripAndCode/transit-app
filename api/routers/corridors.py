@@ -50,12 +50,24 @@ class TripHour(BaseModel):
     trips: int
 
 
+CorridorStatus = Literal["ok", "no_timetable", "not_built", "unknown_day", "calendar_missing", "read_failed"]
+
+
+class NotRead(BaseModel):
+    """An operator with stops here whose plan is not read, by its status."""
+
+    agency_id: int
+    agency_name: str
+    status: CorridorStatus
+
+
 class CorridorPlanned(BaseModel):
     # Whether its timetable can be read for the date and day type
-    # (pipeline.reports.stop_supply.AgencyStatus), or "read_failed" when
-    # reading it failed; only "ok" has trips, and an operator that is "ok"
+    # (pipeline.reports.stop_supply.AgencyStatus), "calendar_missing" when no
+    # calendar is kept for its version, or "read_failed" when reading it
+    # failed; only "ok" has trips, and an operator that is "ok"
     # with no trip along the corridor has trips 0.
-    status: Literal["ok", "no_timetable", "not_built", "unknown_day", "read_failed"]
+    status: CorridorStatus
     static_version_id: str | None
     typical_day: str | None
     trips: int | None
@@ -105,8 +117,10 @@ class PairOperator(BaseModel):
 
 
 class PairDirection(BaseModel):
-    # None when no operator's timetable can be read: unknown, not zero.
+    # None when no operator with stops at both places can be read: unknown, not zero.
     departures: int | None
+    # Operators with stops at both places whose plan is not read.
+    not_read: list[NotRead]
     hours: list[PairHour]
     run_min_median: float | None
     operators: list[PairOperator]
@@ -137,6 +151,9 @@ class PlaceObserved(BaseModel):
     # By operator name: each one a serving trip of which calls at the place,
     # with every departure of its at the place, as the place's screen reads it.
     operators: list[PlaceOperatorObserved]
+    # Operators with stops at the place whose plan is not read, so whether
+    # their trips run along the corridor is unknown.
+    not_read: list[NotRead]
 
 
 class CorridorResponse(BaseModel):

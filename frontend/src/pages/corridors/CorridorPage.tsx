@@ -1,6 +1,7 @@
 import { Suspense, lazy, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { useScope } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
@@ -14,7 +15,7 @@ import { hourLabel } from "../../tabs/supply/supplyModel";
 import { EM_DASH, fixedTenth, formatDateRange } from "../../utils/format";
 import { ObservedRow } from "../places/ObservedRow";
 import { placeHref } from "../places/placesApi";
-import { useCorridor, type CorridorPoint, type CorridorResponse, type Direction } from "./corridorsApi";
+import { useCorridor, type CorridorPoint, type CorridorResponse, type Direction, type PlannedStatus } from "./corridorsApi";
 
 const CorridorMap = lazy(() => import("./CorridorMap").then((m) => ({ default: m.CorridorMap })));
 
@@ -71,6 +72,12 @@ export function CorridorPage() {
       )}
     </div>
   );
+}
+
+/** Why an operator's plan is not read, in the supply map's words where it has them. */
+function statusText(status: PlannedStatus, name: string, t: TFunction): string {
+  const key = status === "read_failed" || status === "calendar_missing" ? `corridors.status.${status}` : `supply.status.${status}`;
+  return t(key, { name });
 }
 
 function pointName(point: CorridorPoint | undefined, t: (key: string) => string): string {
@@ -172,11 +179,7 @@ function Planned({
           </li>
         ))}
         {excluded.map((o) => (
-          <li key={o.agency_id}>
-            {t(o.planned.status === "read_failed" ? "corridors.status.read_failed" : `supply.status.${o.planned.status}`, {
-              name: o.agency_name,
-            })}
-          </li>
+          <li key={o.agency_id}>{statusText(o.planned.status, o.agency_name, t)}</li>
         ))}
       </ul>
       {readable.length > 0 && (
@@ -279,6 +282,16 @@ function Pairs({ corridor }: { corridor: CorridorResponse }) {
         </table>
       )}
       {untimedPasses > 0 && <p style={MUTED}>{t("corridors.pairs.untimed", { count: untimedPasses })}</p>}
+      {plan.not_read.length > 0 && (
+        <div style={MUTED}>
+          {t("corridors.pairs.not_read")}
+          <ul style={{ margin: "2px 0 0", paddingInlineStart: 18 }}>
+            {plan.not_read.map((o) => (
+              <li key={o.agency_id}>{statusText(o.status, o.agency_name, t)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {plan.run_min_median != null && (
         <p style={MUTED}>
           {t("corridors.pairs.running", {
@@ -330,6 +343,23 @@ function Observed({ corridor }: { corridor: CorridorResponse }) {
             </tbody>
           ))}
         </table>
+      )}
+      {corridor.observed.some((p) => p.not_read.length > 0) && (
+        <div style={MUTED}>
+          {t("corridors.observed.not_read")}
+          <ul style={{ margin: "2px 0 0", paddingInlineStart: 18 }}>
+            {corridor.observed.flatMap((p) =>
+              p.not_read.map((o) => (
+                <li key={`${p.position}:${o.agency_id}`}>
+                  {t("corridors.observed.not_read_item", {
+                    place: pointName(corridor.points[p.position], t),
+                    reason: statusText(o.status, o.agency_name, t),
+                  })}
+                </li>
+              )),
+            )}
+          </ul>
+        </div>
       )}
       <p style={MUTED}>{t("corridors.observed.note")}</p>
       <p style={MUTED}>{t("places.observed.not_pooled")}</p>

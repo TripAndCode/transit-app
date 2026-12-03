@@ -2437,7 +2437,8 @@
       "add_place": "Add {{name}}",
       "create": "Add",
       "save": "Save",
-      "save_error": "The corridor could not be saved."
+      "save_error": "The corridor could not be saved.",
+      "dropped": "Points {{positions}} no longer read as a place of their own and are left out of this form; saving drops them."
     }
   },
   "palette": {
@@ -3138,16 +3139,20 @@
       "running": "Planned running time, median: {{minutes}} min ({{operators}})",
       "running_operator": "{{name}} {{minutes}} min",
       "note": "Every operator's departures in one direction are set on one timeline. The average interval is sixty minutes over the hour's departures; the longest wait is the longest gap between two of them within the hour.",
-      "untimed": "{{count}} of these departures have no time on this stretch and are counted in no hour."
+      "untimed": "{{count}} of these departures have no time on this stretch and are counted in no hour.",
+      "not_read": "Operators with stops at both places whose timetable could not be read, so their departures here are unknown:"
     },
     "observed": {
       "title": "Observed, by place and operator",
       "none": "No operator with a trip along the corridor can be read at its places.",
       "caption": "At each place, each operator whose trips along the corridor call there: every departure of that operator at the place, {{range}}",
-      "note": "These are each place's own figures, the same as on the place's screen: every departure of the operator there, its routes that do not run along the corridor included. No figure is kept for the corridor's routes alone."
+      "note": "These are each place's own figures, the same as on the place's screen: every departure of the operator there, its routes that do not run along the corridor included. No figure is kept for the corridor's routes alone.",
+      "not_read": "Operators with stops at these places whose timetable could not be read, so whether they run along the corridor is unknown:",
+      "not_read_item": "{{place}} — {{reason}}"
     },
     "status": {
-      "read_failed": "{{name}}: its timetable could not be read just now"
+      "read_failed": "{{name}}: its timetable could not be read just now",
+      "calendar_missing": "{{name}}: no calendar is kept for its timetable, so the trips of this day type cannot be told"
     }
   }
 }

@@ -44,9 +44,13 @@ one that runs a single stretch of it; it is also the most a two-place corridor
 allows.
 
 Each serving trip counts once along the corridor, in the service-day hour of
-its departure from the first place of its first serving run. Between two
+its departure from the first place of its first serving run; with no time
+there, in the hour of its first timed departure along that run. Between two
 neighbouring places every pass is a departure there in its direction:
-`forward` in the corridor's order, `reverse` against it.
+`forward` in the corridor's order, `reverse` against it. A trip or pass with
+no time at all counts in the totals and in no hour, and the screen says how
+many there are. A pass whose arrival reads earlier than its departure (a clock
+written at face value across the 04:00 cutover) has no running time.
 
 ## Reading the timetables
 
@@ -65,7 +69,13 @@ it gives none), so a dwell at the second place is not in it. Two calls in a row
 at one place's stops leave at the last timed departure.
 
 An operator whose timetable cannot be read is listed with its status and left
-out of every combined figure, never counted as zero.
+out of every combined figure, never counted as zero. Besides the supply map's
+statuses there are two of its own: `calendar_missing`, a version that keeps no
+calendar to tell the typical day's services, and `read_failed`, a read that
+failed, which leaves the other operators standing. Such an operator is also
+named at each place it has stops at (`observed[].not_read`) and on each
+stretch it has stops at both ends of (`pairs[].directions.*.not_read`); a
+stretch whose only operators there are unread has `departures: null`.
 
 ## Observed figures
 

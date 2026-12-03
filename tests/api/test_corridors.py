@@ -291,3 +291,32 @@ async def test_one_operators_failed_read_leaves_the_others_standing(corridor, ap
     assert (b["planned"]["status"], b["planned"]["trips"]) == ("read_failed", None)
     assert body["combined"]["excluded"] == [corridor["b"], corridor["c"]]
     assert body["combined"]["trips"] == 12
+    # B is named wherever it has stops, never dropped as if it served nothing.
+    station, hatchobori, kamiyacho = body["observed"]
+    unread = [("B電鉄", "read_failed")]
+    assert [(o["agency_name"], o["status"]) for o in station["not_read"]] == unread
+    assert [(o["agency_name"], o["status"]) for o in hatchobori["not_read"]] == unread
+    assert [(o["agency_name"], o["status"]) for o in kamiyacho["not_read"]] == [("C観光", "no_timetable")]
+    first, second = body["pairs"]
+    assert [o["agency_name"] for o in first["directions"]["forward"]["not_read"]] == ["B電鉄"]
+    assert first["directions"]["forward"]["departures"] == 8
+    assert second["directions"]["forward"]["not_read"] == []
+
+
+async def test_a_stretch_only_unread_operators_have_stops_at_both_ends_of_has_no_count(corridor, api, monkeypatch):
+    from pipeline.reports import corridors
+
+    real = corridors._trip_calls
+
+    async def failing_for_a(ch, agency_id, *args):
+        if agency_id == corridor["a"]:
+            raise RuntimeError("archive unavailable")
+        return await real(ch, agency_id, *args)
+
+    monkeypatch.setattr(corridors, "_trip_calls", failing_for_a)
+    station_hatchobori, hatchobori_kamiyacho = (await _read(api, corridor["id"]))["pairs"]
+    # B still runs 広島駅–八丁堀; only A has stops at both 八丁堀 and 紙屋町.
+    assert station_hatchobori["directions"]["forward"]["departures"] == 2
+    for direction in hatchobori_kamiyacho["directions"].values():
+        assert direction["departures"] is None
+        assert [o["agency_name"] for o in direction["not_read"]] == ["A交通"]

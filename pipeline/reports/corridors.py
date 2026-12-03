@@ -15,18 +15,24 @@ stretch can take, and it is the most a two-place corridor allows.
 **When a trip is counted.** Each serving trip counts once along the
 corridor, in the service-day hour of its departure from the first place of
 its first serving run, so a loop passing the corridor twice is one trip
-(:func:`trip_on_corridor`). Between two neighbouring places every pass is a
-departure there in its direction, a loop's second pass included: that is
-what a rider waiting at the place sees.
+(:func:`trip_on_corridor`); with no time there, in the hour of its first
+timed departure along that run, and with none along it, in the total and in
+no hour. Between two neighbouring places every pass is a departure there in
+its direction, a loop's second pass included: that is what a rider waiting
+at the place sees. An untimed pass counts likewise in the total alone.
 
 **Planned figures** are each operator's timetable version in force on a
-date, read on its typical day of a day type, the same version, day and
-readability as the place screen and the supply map
-(:func:`pipeline.reports.stop_supply.agency_statuses`); the trips come from
-that version's archived stop times on the services running that day. They
-are counts of timetables, so they may be added across operators. An operator
-whose timetable cannot be read is listed with its reason and never counted
-as zero.
+date, read on its typical day of a day type: the same version and typical
+day as the place screen and the supply map
+(:func:`pipeline.reports.stop_supply.agency_statuses`). The trips come from
+that version's archived stop times on the services its kept calendar runs
+that day, so an operator the place screen reads can still go unread here:
+``calendar_missing`` when no calendar is kept for the version, ``read_failed``
+when reading it failed. They are counts of timetables, so they may be added
+across operators. An operator whose timetable cannot be read is listed with
+its reason, never counted as zero, and named wherever it has stops: at each
+place and on each stretch between two places it has stops at both ends of.
+A stretch only unread operators could run has no count.
 
 **Observed figures** are the place screen's own, operator by operator and
 place by place (:func:`pipeline.reports.places.observed_at`): every
@@ -54,7 +60,7 @@ from typing import Any, Literal, NamedTuple
 
 from pipeline import static_archive
 from pipeline.reports.places import FeedCounts, feed_counts, observed_at, observed_through_each
-from pipeline.reports.stop_supply import AgencyStatus, agency_statuses
+from pipeline.reports.stop_supply import agency_statuses
 from pipeline.route_catalog import ROUTE_CODE_PATTERN, ROUTE_CODE_REPLACEMENT
 from pipeline.service_day import service_day_offset, service_day_offset_ch
 from pipeline.stop_supply import SupplyDayType, hour_cells
@@ -76,6 +82,9 @@ PointState = Literal["ok", "merged", "repeated", "unresolved"]
 #: failed: left out of every combined figure, like an unreadable one, and
 #: named, so one operator's failure leaves the others standing.
 READ_FAILED = "read_failed"
+#: The status of an operator whose version is in force and built but keeps no
+#: calendar, so the services its typical day runs cannot be told.
+CALENDAR_MISSING = "calendar_missing"
 
 
 class Call(NamedTuple):
@@ -163,7 +172,11 @@ def trip_on_corridor(calls: Sequence[Call], k: int = MIN_CONSECUTIVE_PLACES) -> 
     for run, step in serving:
         direction: Direction = "forward" if step > 0 else "reverse"
         for a, b in pairwise(run):
-            run_sec = None if a.depart_sec is None or b.arrive_sec is None else b.arrive_sec - a.depart_sec
+            # A clock written at face value across the 04:00 cutover (03:58
+            # then 04:03) reads as running backwards; it gives no time.
+            run_sec = None
+            if a.depart_sec is not None and b.arrive_sec is not None and b.arrive_sec >= a.depart_sec:
+                run_sec = b.arrive_sec - a.depart_sec
             traversals.append(Traversal(min(a.ordinal, b.ordinal), direction, a.depart_sec, run_sec))
     return TripOnCorridor(
         start_sec=next((v.depart_sec for v in first if v.depart_sec is not None), None),
@@ -529,14 +542,14 @@ async def read_corridor(
     status_of = {s["agency_id"]: s for s in statuses}
 
     async def plan_of(agency_id: int) -> OperatorPlan | str:
-        """The operator's plan, UNKNOWN_DAY when its kept calendar cannot be
-        read for its services, or READ_FAILED when reading it failed."""
+        """The operator's plan, CALENDAR_MISSING when no calendar is kept for
+        its version, or READ_FAILED when reading it failed."""
         version = readable[agency_id]
         try:
             day_of_type = date.fromisoformat(status_of[agency_id]["typical_day"])
             services = await _services(ch, agency_id, version, day_of_type)
             if services is None:
-                return AgencyStatus.UNKNOWN_DAY.value
+                return CALENDAR_MISSING
             return operator_plan(await _trip_calls(ch, agency_id, version[1], services, stops[agency_id]))
         except Exception:
             logger.exception(f"corridor {corridor_id}: agency {agency_id}'s timetable could not be read")
@@ -569,11 +582,18 @@ async def read_corridor(
         )
     neighbours = _pairs(found)
     lows = [a.ordinal for a, _ in neighbours if a.ordinal is not None]
-    pairs = [
-        {"from_position": a.position, "to_position": b.position, **pair}
-        for pair, (a, b) in zip(pair_plans(plans, lows), neighbours, strict=True)
-    ]
-    observed = await _observed(conn, ch, found, members, plans, agencies, first, last)
+    status_now = {o["agency_id"]: o["planned"]["status"] for o in operators}
+    at_ordinal = {a: set(by_stop.values()) for a, by_stop in stops.items()}
+    pairs = []
+    for pair, (a, b) in zip(pair_plans(plans, lows), neighbours, strict=True):
+        both = [x for x in agencies if {a.ordinal, b.ordinal} <= at_ordinal[x]]
+        unread = [_unread(x, agencies, status_now) for x in both if x not in plans]
+        for direction in pair["directions"].values():
+            direction["not_read"] = unread
+            if unread and not any(x in plans for x in both):
+                direction["departures"] = None
+        pairs.append({"from_position": a.position, "to_position": b.position, **pair})
+    observed = await _observed(conn, ch, found, members, plans, agencies, status_now, first, last)
     return {
         "id": row["id"],
         "name": row["name"],
@@ -605,6 +625,10 @@ def _pairs(found: Sequence[Point]) -> list[tuple[Point, Point]]:
     return [(a, b) for a, b in pairwise(ok) if _neighbours(a, b)]
 
 
+def _unread(agency_id: int, agencies: Mapping[int, tuple[str, str | None]], status: Mapping[int, str]) -> dict:
+    return {"agency_id": agency_id, "agency_name": agencies[agency_id][0], "status": status[agency_id]}
+
+
 async def _observed(
     conn,
     ch,
@@ -612,11 +636,14 @@ async def _observed(
     members,
     plans: Mapping[int, OperatorPlan],
     agencies: Mapping[int, tuple[str, str | None]],
+    status: Mapping[int, str],
     first: date,
     last: date,
 ) -> list[dict[str, Any]]:
     """For each place, each operator a serving trip of which calls there, its
-    figures at the place exactly as the place's own screen reads them."""
+    figures at the place exactly as the place's own screen reads them; and
+    the operators with stops there whose plan is not read, which cannot say
+    whether they serve it."""
     through_each = await observed_through_each(conn, list(agencies), first, last)
     feeds: dict[int, FeedCounts] = {}
     out: list[dict[str, Any]] = []
@@ -624,8 +651,9 @@ async def _observed(
         at = [m for m in members if m["place_id"] == point.place_id]
         here = list(dict.fromkeys(m["agency_id"] for m in at))
         serving = [a for a in here if a in plans and point.ordinal in plans[a].ordinals]
+        unread = [_unread(a, agencies, status) for a in here if a not in plans]
         if not serving:
-            out.append({"position": point.position, "place_id": point.place_id, "operators": []})
+            out.append({"position": point.position, "place_id": point.place_id, "operators": [], "not_read": unread})
             continue
         through = max((through_each[a] for a in here if a in through_each), default=None)
         rows = []
@@ -638,5 +666,5 @@ async def _observed(
                 conn, ch, agency_id, strategy, agency_stops, first, last, through, feeds[agency_id]
             )
             rows.append({"agency_id": agency_id, "agency_name": name, "observed": figures})
-        out.append({"position": point.position, "place_id": point.place_id, "operators": rows})
+        out.append({"position": point.position, "place_id": point.place_id, "operators": rows, "not_read": unread})
     return out

@@ -176,3 +176,10 @@ def test_the_running_time_ends_at_the_arrival_not_the_departure_after_a_dwell():
     trip = trip_on_corridor([Call(3, 1000), Call(4, 1300, arrive_sec=1240)])
     assert trip is not None
     assert [t.run_sec for t in trip.traversals] == [240]
+
+
+def test_a_clock_written_at_face_value_across_the_cutover_gives_no_running_time():
+    # Leaves at 03:58 (a night's 27:58 on the service day) and arrives at 04:03.
+    trip = trip_on_corridor([Call(0, 3 * 3600 + 58 * 60 + 86400), Call(1, 4 * 3600 + 3 * 60)])
+    assert trip is not None
+    assert [t.run_sec for t in trip.traversals] == [None]

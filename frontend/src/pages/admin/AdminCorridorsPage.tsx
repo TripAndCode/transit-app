@@ -13,16 +13,19 @@ const MIN_PLACES = 2;
 const MAX_PLACES = 30;
 
 type DraftPlace = { place_id: string; name: string | null };
-type Draft = { name: string; places: DraftPlace[]; active: boolean };
+/** `dropped` is the 1-based positions of the points the form left out. */
+type Draft = { name: string; places: DraftPlace[]; active: boolean; dropped: number[] };
 
-const EMPTY: Draft = { name: "", places: [], active: true };
+const EMPTY: Draft = { name: "", places: [], active: true, dropped: [] };
 
 /** A corridor as its form edits it: the places it reads now, so a place a
- *  rebuild has moved is saved under its current id; a point that reads no
- *  place is left out and must be chosen again. */
+ *  rebuild has moved is saved under its current id. A merged point is its
+ *  neighbour and goes silently; a point that reads no place, or repeats an
+ *  earlier one, is left out and named, since saving drops its stops. */
 function toDraft(c: AdminCorridor): Draft {
   const places = c.points.filter((p) => p.state === "ok" && p.place_id != null).map((p) => ({ place_id: p.place_id as string, name: p.name }));
-  return { name: c.name, places, active: c.active };
+  const dropped = c.points.filter((p) => p.state === "unresolved" || p.state === "repeated").map((p) => p.position + 1);
+  return { name: c.name, places, active: c.active, dropped };
 }
 
 function move<T>(items: T[], from: number, to: number): T[] {
@@ -130,6 +133,11 @@ export function AdminCorridorsPage() {
           {t("admin.corridors.name")}
           <input value={draft.name} onChange={(e) => setDraft((prev) => ({ ...prev, name: e.target.value }))} />
         </label>
+        {draft.dropped.length > 0 && (
+          <p role="status" style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-warning-text)" }}>
+            {t("admin.corridors.dropped", { positions: draft.dropped.join(", ") })}
+          </p>
+        )}
         <fieldset style={{ border: "1px solid var(--border-soft)", borderRadius: "var(--radius)", padding: 12, display: "grid", gap: 8 }}>
           <legend>{t("admin.corridors.places_legend", { min: MIN_PLACES, max: MAX_PLACES })}</legend>
           {draft.places.length === 0 ? (
