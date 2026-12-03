@@ -1,0 +1,131 @@
+import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { ApiError, apiGet } from "../../api/client";
+import type { ComparabilityThresholds, DefinitionMeta, NetworkAgencyRow } from "../../api/types";
+import type { SupplyDayType } from "../../tabs/supply/supplyApi";
+
+export interface PlaceHit {
+  place_id: string;
+  name: string | null;
+  agencies: string[];
+  stops: number;
+}
+
+export interface PlaceMember {
+  agency_id: number;
+  agency_name: string;
+  stop_id: string;
+  /** Null for a stop a timetable load has removed since the places were built. */
+  stop_name: string | null;
+  lat: number | null;
+  lon: number | null;
+}
+
+/** pipeline.reports.stop_supply.AgencyStatus: only "ok" has hours. */
+type PlannedStatus = "ok" | "no_timetable" | "not_built" | "unknown_day";
+
+interface OperatorPlanned {
+  status: PlannedStatus;
+  static_version_id: string | null;
+  typical_day: string | null;
+  departures: number | null;
+  hours: { hour: number; departures: number }[] | null;
+}
+
+/** One operator's own figures over the period. When `shown` is false the
+ *  gate's first failed check is `reason` and every figure is null. */
+export interface OperatorObserved {
+  samples: number;
+  days: number;
+  shown: boolean;
+  reason: NetworkAgencyRow["comparable_reason"];
+  on_time: number | null;
+  on_time_pct: number | null;
+  ci_low: number | null;
+  ci_high: number | null;
+  avg_delay_min: number | null;
+  observed_trips: number | null;
+  planned_trips: number | null;
+  coverage_pct: number | null;
+  clamp_pct: number | null;
+}
+
+export interface PlaceOperator {
+  agency_id: number;
+  agency_name: string;
+  stop_ids: string[];
+  planned: OperatorPlanned;
+  observed: OperatorObserved;
+  definition: DefinitionMeta | null;
+}
+
+export interface PlaceResponse {
+  place_id: string;
+  name: string | null;
+  name_en: string | null;
+  lat: number;
+  lon: number;
+  date: string;
+  day_type: SupplyDayType;
+  from: string;
+  to: string;
+  observed_through: string | null;
+  members: PlaceMember[];
+  /** By operator name, never by a figure. */
+  operators: PlaceOperator[];
+  /** Every readable operator's planned departures together; `excluded` are
+   *  the operators whose timetable cannot be read, never counted as zero. */
+  combined: { hours: { hour: number; departures: number; interval_min: number }[]; excluded: number[] };
+  comparability: ComparabilityThresholds;
+}
+
+export interface PlaceQuery {
+  dayType: SupplyDayType;
+  from: string;
+  to: string;
+}
+
+export function placePath(placeId: string, { dayType, from, to }: PlaceQuery): string {
+  const params = new URLSearchParams({ day_type: dayType, from, to });
+  return `/api/places/${encodeURIComponent(placeId)}?${params.toString()}`;
+}
+
+export function usePlace(placeId: string, query: PlaceQuery): UseQueryResult<PlaceResponse> {
+  return useQuery({
+    queryKey: ["place", placeId, query.dayType, query.from, query.to],
+    queryFn: ({ signal }) => apiGet<PlaceResponse>(placePath(placeId, query), { signal }),
+    staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function usePlaceSearch(text: string): UseQueryResult<{ places: PlaceHit[] }> {
+  const q = text.trim();
+  return useQuery({
+    queryKey: ["place-search", q],
+    queryFn: ({ signal }) => apiGet<{ places: PlaceHit[] }>(`/api/places?${new URLSearchParams({ q }).toString()}`, { signal }),
+    staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
+    enabled: q.length > 0,
+  });
+}
+
+/** The place an operator's stop belongs to; null when it has none. */
+export function usePlaceOfStop(agencyId: number, stopId: string): UseQueryResult<{ place_id: string } | null> {
+  const params = new URLSearchParams({ agency_id: String(agencyId), stop_id: stopId });
+  return useQuery({
+    queryKey: ["place-of-stop", agencyId, stopId],
+    queryFn: async ({ signal }) => {
+      try {
+        return await apiGet<{ place_id: string }>(`/api/places/of-stop?${params.toString()}`, { signal });
+      } catch (e) {
+        if (e instanceof ApiError && e.status === 404) return null;
+        throw e;
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function placeHref(placeId: string): string {
+  return `/places/${encodeURIComponent(placeId)}`;
+}

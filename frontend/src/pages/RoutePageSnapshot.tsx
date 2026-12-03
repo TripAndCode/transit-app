@@ -91,7 +91,7 @@ export function RoutePageSnapshot({
                 <p className="focus-muted">{td("caveat")}</p>
                 <p className="focus-muted focus-route-id">{td("routeId", { id: names.parts.get(route)?.id ?? route })}</p>
               </div>
-              <SelectedStopAside stops={stops} selected={selected} onSelect={setPicked} />
+              <SelectedStopAside agencyId={null} stops={stops} selected={selected} onSelect={setPicked} />
             </div>
           </>
         )}

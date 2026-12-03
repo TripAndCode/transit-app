@@ -11,6 +11,7 @@ import { whenStyleReady } from "../map/styleReady";
 import { repaintLayer } from "../map/repaintLayer";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
+import { PlaceLink } from "../../components/PlaceLink";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { EM_DASH, fixedTenth, formatDateRange, formatMinutes } from "../../utils/format";
 import {
@@ -329,6 +330,7 @@ function StopDetail({ stop }: { stop: SupplyStopDetail }) {
           last: stop.last_sec == null ? none : serviceClock(stop.last_sec),
         })}
       </p>
+      <PlaceLink agencyId={stop.agency_id} stopId={stop.stop_id} />
       {stop.hours.length > 0 && <HourTable hours={stop.hours} days={observedWindow?.days ?? 0} />}
       <p style={MUTED}>
         {observedWindow == null

@@ -248,7 +248,7 @@ def observed_figures(
     gate: Assessment = assess(
         ingest_strategy=ingest_strategy,
         observed_trips=sum(observed[day].samples for day in covered if day in observed),
-        coverage_planned_trips=sum(planned[day] for day in covered) if covered else None,
+        coverage_planned_trips=sum(planned[day] for day in covered),
         on_time_count=on_time,
         samples=samples,
         clamp_pct=clamp_pct,

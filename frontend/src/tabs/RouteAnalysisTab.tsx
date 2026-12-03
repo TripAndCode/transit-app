@@ -280,7 +280,7 @@ export function RouteAnalysisTab() {
                 it, for anyone matching the page against the feed. */}
             <p className="focus-muted focus-route-id">{t("routeId", { id: names.parts.get(route)?.id ?? route })}</p>
           </div>
-          <SelectedStopAside stops={stops} selected={selected} onSelect={(sequence) => setSelection({ route, sequence })} />
+          <SelectedStopAside agencyId={id} stops={stops} selected={selected} onSelect={(sequence) => setSelection({ route, sequence })} />
         </div>
       </>}
     </AsyncSection>}

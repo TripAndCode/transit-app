@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { RouteShapeStop } from "../../api/types";
+import { PlaceLink } from "../PlaceLink";
 import { SHARED_TABLE, td, th } from "../tableStyles";
 import { fixedTenth, formatDateRange, formatNumber } from "../../utils/format";
 import { DelayBandLegend, StopChart } from "./StopChart";
@@ -62,10 +63,12 @@ export function StopDelayTable({ stops }: { stops: RouteShapeStop[] }) {
 
 /** The chosen stop's own mean delay and observations, and a picker for it. */
 export function SelectedStopAside({
+  agencyId,
   stops,
   selected,
   onSelect,
 }: {
+  agencyId: number | null;
   stops: RouteShapeStop[];
   selected: RouteShapeStop | undefined;
   onSelect: (sequence: number) => void;
@@ -73,5 +76,5 @@ export function SelectedStopAside({
   const { t } = useTranslation("design");
   return <aside className="focus-aside"><label>{t("selectedStop")}<select style={{ width: "100%", margin: "12px 0" }} value={selected?.stop_sequence ?? ""} onChange={(e) => onSelect(Number(e.target.value))}>
     {stops.map((s) => <option key={s.stop_sequence} value={s.stop_sequence}>{s.stop_name}</option>)}
-  </select></label><p><strong className="num">{selected?.avg_min == null ? "—" : fixedTenth(selected.avg_min)}</strong> {t("minutes")}</p><p>{t("samples")} {formatNumber(selected?.samples ?? 0)}</p></aside>;
+  </select></label><p><strong className="num">{selected?.avg_min == null ? "—" : fixedTenth(selected.avg_min)}</strong> {t("minutes")}</p><p>{t("samples")} {formatNumber(selected?.samples ?? 0)}</p>{agencyId != null && selected?.stop_id && <PlaceLink agencyId={agencyId} stopId={selected.stop_id} />}</aside>;
 }

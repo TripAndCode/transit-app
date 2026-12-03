@@ -5,6 +5,8 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import i18n from "../../i18n";
 import { formatDateRange } from "../../utils/format";
+import { MemoryRouter } from "react-router-dom";
+import * as placesApi from "../../pages/places/placesApi";
 import * as supplyApi from "./supplyApi";
 import type { SupplyMapResponse, SupplyStopDetail } from "./supplyApi";
 import { SupplyMapView } from "./SupplyMapView";
@@ -110,6 +112,7 @@ const observed: SupplyStopDetail = {
 };
 
 function stubSupply(data: SupplyMapResponse | undefined, opened: SupplyStopDetail = detail) {
+  vi.spyOn(placesApi, "usePlaceOfStop").mockReturnValue({ data: undefined } as unknown as UseQueryResult<{ place_id: string } | null>);
   vi.spyOn(supplyApi, "useSupplyStop").mockImplementation(
     (_query, stop) => ({ data: stop?.stopId === "S1" ? opened : undefined }) as unknown as UseQueryResult<SupplyStopDetail>,
   );
@@ -176,6 +179,21 @@ describe("SupplyMapView", () => {
       { date: "", dayType: "weekday", fromHour: 10, toHour: 16 },
       { agencyId: 1, stopId: "S1" },
     );
+  });
+
+  it("links an opened stop to its place, where every operator serving it is read", () => {
+    stubSupply(response);
+    const placeOf = vi.spyOn(placesApi, "usePlaceOfStop").mockReturnValue({
+      data: { place_id: "86319b5721cea2b6" },
+    } as unknown as UseQueryResult<{ place_id: string } | null>);
+    renderWithProviders(
+      <MemoryRouter>
+        <SupplyMapView />
+      </MemoryRouter>,
+    );
+    act(() => maps[0].handlers.click[0]({ features: [{ properties: { key: "1:S1" } }] }));
+    expect(placeOf).toHaveBeenLastCalledWith(1, "S1");
+    expect(screen.getByRole("link", { name: "All operators at this place →" })).toHaveAttribute("href", "/places/86319b5721cea2b6");
   });
 
   it("sets dashes beside each hour's planned departures when no day of its day type ran on the same timetable", () => {

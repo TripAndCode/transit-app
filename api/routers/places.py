@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from api.deps import get_ch, get_conn
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
 from api.range import MAX_STOP_ID_LEN, clamp_range_ctx
+from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
 from pipeline.reports.comparability import ComparableReason
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
 from pipeline.reports.places import place_of_stop, read_place, search_places
@@ -125,6 +126,9 @@ class PlaceResponse(BaseModel):
     # By operator name, never by a figure.
     operators: list[PlaceOperator]
     combined: PlaceCombined
+    # The thresholds each operator's gate applied, so a withheld figure's
+    # reason quotes the one it missed.
+    comparability: ComparabilityThresholds
 
 
 @router.get("", response_model=PlaceSearch)
@@ -190,4 +194,4 @@ async def place(
             schedule = await read_schedule_days(conn, operator["agency_id"], ctx.from_date, ctx.to_date)
             operator["definition"] = await stamp_build(conn, meta, operator["agency_id"], schedule)
     found["from_"] = found.pop("from")
-    return PlaceResponse(**found)
+    return PlaceResponse(**found, comparability=COMPARABILITY_THRESHOLDS)

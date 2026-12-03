@@ -32,7 +32,8 @@
     "station_figure_mean": "今日の平均 {{delay}}",
     "station_figure_unusual": "今日の要注意 {{n}}",
     "bus-town": "バスタウン",
-    "compare_short": "日種別・事業者"
+    "compare_short": "日種別・事業者",
+    "places": "停留所（全事業者）"
   },
   "compare": {
     "mode_periods": "平日と土日祝",
@@ -3015,5 +3016,48 @@
     "untimed": "時刻表に発車時刻がないため表示していない区間：{{n}}",
     "terminus": "終点では、到着{{arrivals}}件のうち{{rate}}が時刻表より60秒以上早く着きました。",
     "none_timed": "この系統の区間の観測はありますが、比べられる時刻表の発車時刻がある区間はありません。"
+  },
+  "places": {
+    "open_place": "この場所の全事業者を見る →",
+    "title": "停留所",
+    "unnamed": "名称のない停留所",
+    "eyebrow": "全事業者 · {{range}}",
+    "subtitle": "{{operators}}事業者の停留所 {{stops}}か所",
+    "search_link": "ほかの停留所を探す",
+    "planned": {
+      "title": "時刻表の時間ごとの発車本数",
+      "caption": "代表日の事業者ごとの発車本数、全事業者の合計、その平均の間隔",
+      "col_all": "全事業者",
+      "col_interval": "平均の間隔（分）",
+      "empty": "この曜日区分にここから発車する時刻表はありません。",
+      "note": "発車本数は時刻表から求めるので、事業者をまたいで合計できます。平均の間隔は60分をその時の発車本数で割った値です。発車が近い時刻に重なると、実際の待ち時間はこれより長くなります。"
+    },
+    "observed": {
+      "title": "実績（事業者ごと）",
+      "caption": "この場所での事業者ごとの発車、{{range}}",
+      "col_operator": "事業者",
+      "col_samples": "観測した発車",
+      "col_on_time": "定時率（95%区間）",
+      "col_delay": "平均遅延",
+      "col_coverage": "観測カバー率",
+      "interval": "（{{low}}〜{{high}}）",
+      "withheld": "表示しません：{{why}}",
+      "not_pooled": "事業者は名前の順に並べ、一つの値に合算しません。各値はその事業者のフィードが予測した遅延で、予測と実際の運行とのずれは事業者ごとに異なるためです。",
+      "definition": "{{name}}の値の求め方"
+    },
+    "members": {
+      "title": "この場所の停留所",
+      "item": "{{operator}}：{{name}}",
+      "removed": "時刻表から外れた停留所",
+      "note": "近くで同じ名前を持つ停留所を、事業者を問わず一つの場所とします。決め方は算出方法に記しています。"
+    },
+    "map_label": "この場所の停留所の地図",
+    "search_eyebrow": "全事業者",
+    "search_title": "停留所（全事業者）",
+    "search_subtitle": "一つの停留所を、そこに停まるすべての事業者で並べて見ます。",
+    "search_label": "停留所名",
+    "search_none": "その名前の停留所はありません。",
+    "search_hit": "{{operators}} · 停留所 {{stops}}か所",
+    "list_separator": "、"
   }
 }

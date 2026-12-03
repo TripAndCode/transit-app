@@ -32,7 +32,8 @@
     "station_figure_mean": "Today's mean {{delay}}",
     "station_figure_unusual": "{{n}} unusually late today",
     "bus-town": "Bus Town",
-    "compare_short": "Days & agencies"
+    "compare_short": "Days & agencies",
+    "places": "Places"
   },
   "compare": {
     "mode_periods": "Weekdays and weekends/holidays",
@@ -3015,5 +3016,48 @@
     "untimed": "Segments without a scheduled departure time, not shown: {{n}}",
     "terminus": "At the last stop, {{rate}} of {{arrivals}} arrivals were 60 s or more ahead of the timetable.",
     "none_timed": "Segments of this route were observed, but none has a scheduled departure time to compare with."
+  },
+  "places": {
+    "open_place": "All operators at this place →",
+    "title": "Place",
+    "unnamed": "Unnamed stop",
+    "eyebrow": "All operators · {{range}}",
+    "subtitle": "{{stops}} stops of {{operators}} operators",
+    "search_link": "Find another place",
+    "planned": {
+      "title": "Planned departures by hour",
+      "caption": "Each operator's planned departures on a typical day, all operators together, and the average interval between them",
+      "col_all": "All operators",
+      "col_interval": "Average interval (min)",
+      "empty": "No operator's timetable plans a departure here on this day type.",
+      "note": "Planned departures come from the timetables and may be added across operators. The average interval is sixty minutes over the hour's departures; departures leaving close together make the real wait longer."
+    },
+    "observed": {
+      "title": "Observed, by operator",
+      "caption": "Each operator's departures at this place, {{range}}",
+      "col_operator": "Operator",
+      "col_samples": "Departures observed",
+      "col_on_time": "On time (95% interval)",
+      "col_delay": "Mean delay",
+      "col_coverage": "Coverage",
+      "interval": "({{low}}–{{high}})",
+      "withheld": "Not shown: {{why}}",
+      "not_pooled": "Operators are listed by name and not combined into one figure: each figure is the delay that operator's feed predicted, and how far a feed's predictions differ from its buses' actual running differs by operator.",
+      "definition": "How {{name}}'s figures were made"
+    },
+    "members": {
+      "title": "Stops at this place",
+      "item": "{{operator}}: {{name}}",
+      "removed": "no longer in the timetable",
+      "note": "Stops of every operator that share a name close by are one place. The methodology gives the rule."
+    },
+    "map_label": "Map of the stops at this place",
+    "search_eyebrow": "All operators",
+    "search_title": "Places",
+    "search_subtitle": "A stop with every operator serving it, side by side.",
+    "search_label": "Stop name",
+    "search_none": "No place matches that name.",
+    "search_hit": "{{operators}} · {{stops}} stops",
+    "list_separator": ", "
   }
 }
