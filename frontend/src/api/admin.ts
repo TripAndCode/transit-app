@@ -1104,3 +1104,53 @@ export function useDeleteTransferPair() {
     },
   });
 }
+
+/** A corridor's whole definition, as an admin writes it: its places in order. */
+export type CorridorInput = {
+  name: string;
+  place_ids: string[];
+  active: boolean;
+};
+
+export type AdminCorridor = CorridorInput & {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  /** The points as read now; `place_ids` is the list as last written, which
+   *  a rebuild of the places can leave behind. */
+  points: { position: number; place_id: string | null; state: "ok" | "merged" | "repeated" | "unresolved"; name: string | null }[];
+};
+
+/** Every corridor, inactive ones included. */
+export function useAdminCorridors() {
+  return useQuery({
+    queryKey: ["adminCorridors"],
+    queryFn: ({ signal }) => apiGet<AdminCorridor[]>("/api/admin/corridors", { signal }),
+  });
+}
+
+/** Mutation: create a corridor, or replace one's whole definition when `id` is set. */
+export function useSaveCorridor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number | null; body: CorridorInput }) =>
+      id == null ? apiPost<AdminCorridor>("/api/admin/corridors", body) : apiPatch<AdminCorridor>(`/api/admin/corridors/${id}`, body),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adminCorridors"] });
+      qc.invalidateQueries({ queryKey: ["corridors"] });
+      qc.invalidateQueries({ queryKey: ["corridor"] });
+    },
+  });
+}
+
+export function useDeleteCorridor() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: { id: number }) => apiDelete(`/api/admin/corridors/${id}`),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["adminCorridors"] });
+      qc.invalidateQueries({ queryKey: ["corridors"] });
+      qc.invalidateQueries({ queryKey: ["corridor"] });
+    },
+  });
+}

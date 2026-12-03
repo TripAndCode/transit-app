@@ -289,12 +289,34 @@ def observed_figures(
     }
 
 
-async def _observed(
-    conn, ch, agency_id: int, ingest_strategy: str | None, stops: list[str], first: date, last: date, through
+async def observed_through(conn, agency_ids: list[int], first: date, last: date) -> date | None:
+    """The newest day of [*first*, *last*] any of *agency_ids* was observed,
+    through which a place's coverage is judged."""
+    return await conn.fetchval(_LAST_OBSERVED_SQL, agency_ids, first, last)
+
+
+Segments = list[tuple[date, date, str, str]]
+
+
+async def observed_at(
+    conn,
+    ch,
+    agency_id: int,
+    ingest_strategy: str | None,
+    stops: list[str],
+    first: date,
+    last: date,
+    through: date | None,
+    segments: Segments | None = None,
 ) -> dict[str, Any]:
+    """The operator's observed figures at its *stops* of one place over
+    [*first*, *last*], judged through *through* (:func:`observed_through` of
+    every operator at the place). *segments*, the operator's versions in
+    force, are read when not given."""
     rows = await conn.fetch(_OBSERVED_SQL, agency_id, stops, first, last)
     observed = {r[0]: ObservedDay(*r[1:]) for r in rows}
-    segments = await in_force(ch, agency_id)
+    if segments is None:
+        segments = await in_force(ch, agency_id)
     versions = sorted({(stem, content) for start, end, stem, content in segments if start <= last and end >= first})
     stems, contents = [v[0] for v in versions], [v[1] for v in versions]
     plans = {
@@ -337,9 +359,9 @@ async def read_place(
             "SELECT agency_id, ingest_strategy FROM agencies WHERE agency_id = ANY($1::int[])", agency_ids
         )
     }
-    through = await conn.fetchval(_LAST_OBSERVED_SQL, agency_ids, first, last)
+    through = await observed_through(conn, agency_ids, first, last)
     # One connection runs one query at a time, so the operators are read in turn.
-    observed = [await _observed(conn, ch, a, strategies.get(a), stops[a], first, last, through) for a in agency_ids]
+    observed = [await observed_at(conn, ch, a, strategies.get(a), stops[a], first, last, through) for a in agency_ids]
     planned: dict[int, dict[int, int]] = {}
     operators = []
     for agency_id, seen in zip(agency_ids, observed, strict=True):

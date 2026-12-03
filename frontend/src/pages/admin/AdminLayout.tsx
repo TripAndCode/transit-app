@@ -5,6 +5,7 @@ import {
   Building2,
   Users,
   Activity,
+  Route,
   Workflow,
   LayoutDashboard,
   MessageCircle,
@@ -33,6 +34,7 @@ const NAV_GROUPS: readonly { groupKey: string; items: readonly NavItem[] }[] = [
       { to: "/admin/ask", labelKey: "admin.nav.ask_ops", Icon: MessageCircle },
       { to: "/admin/usage", labelKey: "admin.nav.usage", Icon: BarChart3 },
       { to: "/admin/transfers", labelKey: "admin.nav.transfers", Icon: ArrowLeftRight },
+      { to: "/admin/corridors", labelKey: "admin.nav.corridors", Icon: Route },
     ],
   },
   {
