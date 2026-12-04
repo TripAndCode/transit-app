@@ -9,8 +9,9 @@
 -- service_alerts keeps an alert after it leaves the feed: last_seen is the
 -- last poll that carried it, and no row is ever deleted by the ingest. An
 -- alert is keyed by what it says (alert_key, pipeline.service_alerts.
--- ParsedAlert.key), not by its feed entity id: some feeds mint a new id on
--- every fetch for the same alert. entity_id is the id it last carried. The
+-- ParsedAlert.key), not by its feed entity id: some feeds carry the same
+-- alert under a new id from one fetch to the next. entity_id is the id it
+-- last carried. The
 -- text is the operator's, untrusted and public: header and description are
 -- stored as plain text, cut to the lengths below, and rendered escaped.
 --

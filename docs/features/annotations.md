@@ -146,8 +146,9 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
   - An alert naming only the agency, a route type or a stop covers the agency.
 - **Identity:** an alert is keyed by what it says (`alert_key`: a digest of
   its text, cause, effect, periods and informed routes and trips), not by its
-  entity id. Hiroshima's feeds mint a new entity id for the same alert on
-  every fetch, so an id key would add a row per alert per poll. An edited
+  entity id. Hiroshima's feeds carry the same alert under a new entity id
+  from one fetch to the next, so an id key would add a row per alert per
+  poll. An edited
   alert becomes a new row; `entity_id` keeps the id last seen.
 - **History:** every sighting moves `last_seen` and re-resolves the routes;
   `first_seen` stays. An alert that leaves the feed keeps its row, and the

@@ -22,8 +22,8 @@ A body that is not a FeedMessage (an error page, a truncated download) is a
 failed fetch and touches nothing; a valid feed with no alert is "nothing
 now". An alert that leaves the feed keeps its row and its ``last_seen``. An
 alert is identified by what it says (:attr:`ParsedAlert.key`), because some
-feeds, Hiroshima's among them, mint a new entity id for the same alert on
-every fetch.
+feeds, Hiroshima's among them, carry the same alert under a new entity id
+from one fetch to the next.
 """
 
 from __future__ import annotations
