@@ -33,6 +33,7 @@ class AgencyCreate(BaseModel):
     static_strategy: str | None = None
     ingest_strategy: str | None = None
     trip_id_pattern: str | None = None
+    alerts_url: str | None = None
 
 
 class AgencyPatch(BaseModel):
@@ -42,12 +43,17 @@ class AgencyPatch(BaseModel):
     static_strategy: str | None = None
     ingest_strategy: str | None = None
     trip_id_pattern: str | None = None
+    alerts_url: str | None = None
 
 
 #: The columns every admin write answers with, matching ``AdminAgencyOut``.
 _ADMIN_COLS = (
-    "agency_id, agency_name, feed_url, static_url, static_strategy, ingest_strategy, trip_id_pattern, deleted_at"
+    "agency_id, agency_name, feed_url, static_url, static_strategy, ingest_strategy, trip_id_pattern, alerts_url, "
+    "deleted_at"
 )
+
+#: The longest alerts_url the agencies table accepts.
+ALERTS_URL_MAX_LEN = 2048
 
 
 class AgencyOut(BaseModel):
@@ -73,6 +79,7 @@ class AdminAgencyOut(BaseModel):
     static_strategy: str | None
     ingest_strategy: str | None
     trip_id_pattern: str | None
+    alerts_url: str | None
     deleted_at: Any  # datetime | None — Any avoids asyncpg datetime serialization issues
 
 
@@ -96,6 +103,22 @@ async def get_agency(agency_id: int, conn: asyncpg.Connection = Depends(get_conn
         raise HTTPException(status_code=404, detail=f"Agency {agency_id} not found")
     tiers = await capability_tiers(conn, [agency_id])
     return {**_agencies.agency_row_to_dict(row), "capability_tier": tiers[agency_id]}
+
+
+def _checked_alerts_url(value: str | None) -> str | None:
+    """The alerts URL to store: blank is none, and any other value must pass
+    the same SSRF guard as a feed URL, since the server fetches it
+    (pipeline.service_alerts)."""
+    url = (value or "").strip()
+    if not url:
+        return None
+    if len(url) > ALERTS_URL_MAX_LEN:
+        raise HTTPException(status_code=422, detail=f"alerts_url is longer than {ALERTS_URL_MAX_LEN} characters")
+    try:
+        validate_feed_url(url)
+    except FeedURLError as exc:
+        raise HTTPException(status_code=422, detail=f"alerts_url: {exc}") from None
+    return url
 
 
 def _check_strategies(body: AgencyCreate | AgencyPatch, stored: Mapping[str, Any] | None = None) -> None:
@@ -133,11 +156,14 @@ async def create_agency(
         validate_feed_url(body.feed_url)
     except FeedURLError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
+    alerts_url = _checked_alerts_url(body.alerts_url)
     async with conn.transaction():
         row = await conn.fetchrow(
             f"""
-            INSERT INTO agencies (agency_name, feed_url, static_url, static_strategy, ingest_strategy, trip_id_pattern)
-            VALUES ($1, $2, $3, $4, $5, $6)
+            INSERT INTO agencies (
+                agency_name, feed_url, static_url, static_strategy, ingest_strategy, trip_id_pattern, alerts_url
+            )
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
             RETURNING {_ADMIN_COLS}
             """,
             body.agency_name,
@@ -146,6 +172,7 @@ async def create_agency(
             body.static_strategy,
             body.ingest_strategy,
             body.trip_id_pattern,
+            alerts_url,
         )
         aid = row["agency_id"]
         await record_event(
@@ -170,6 +197,7 @@ async def create_agency(
                 "static_strategy": body.static_strategy,
                 "ingest_strategy": body.ingest_strategy,
                 "trip_id_pattern": body.trip_id_pattern,
+                "alerts_url": alerts_url,
             },
             ip=ip,
         )
@@ -207,6 +235,8 @@ async def patch_agency(
             raise HTTPException(status_code=422, detail=str(exc)) from None
 
     updates: dict[str, Any] = {field: getattr(body, field) for field in body.model_fields_set}
+    if "alerts_url" in updates:
+        updates["alerts_url"] = _checked_alerts_url(updates["alerts_url"])
     # Only an actual repoint invalidates: resubmitting the same URL is not a
     # new feed and must not cost the agency its verified coverage.
     repointed = "feed_url" in updates and updates["feed_url"] != row["feed_url"]

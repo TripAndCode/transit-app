@@ -121,6 +121,7 @@ vi.mock("../../api/admin", () => ({
         static_strategy: "aomori_index_scrape",
         ingest_strategy: "aomori_regex",
         trip_id_pattern: null,
+        alerts_url: null,
         deleted_at: null,
       },
       {
@@ -131,6 +132,7 @@ vi.mock("../../api/admin", () => ({
         static_strategy: null,
         ingest_strategy: null,
         trip_id_pattern: null,
+        alerts_url: null,
         deleted_at: "2026-06-01T00:00:00Z",
       },
     ],
@@ -234,6 +236,7 @@ describe("AdminAgenciesPage", () => {
         static_strategy: null,
         ingest_strategy: null,
         trip_id_pattern: null,
+        alerts_url: null,
       })
     );
     expect(updateMutate).not.toHaveBeenCalled();
@@ -277,6 +280,21 @@ describe("AdminAgenciesPage", () => {
     await user.click(dialog.getByRole("button", { name: "Save and set up" }));
     expect(createMutateAsync).not.toHaveBeenCalled();
     expect(updateMutate).not.toHaveBeenCalled();
+  });
+
+  it("edits the alerts feed URL", async () => {
+    const user = userEvent.setup();
+    wrap(<AdminAgenciesPage />);
+    const row = screen.getByText("Aomori Bus").closest("tr") as HTMLElement;
+    await user.click(within(row).getByRole("button", { name: "Edit" }));
+    const dialog = within(screen.getByRole("dialog"));
+    const field = dialog.getByLabelText(/service alerts url/i) as HTMLInputElement;
+    expect(field.value).toBe("");
+    await user.type(field, "https://alerts.example.com/realtime/8/alerts.bin");
+    await user.click(dialog.getByRole("button", { name: "Update" }));
+    expect(patchMutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({ body: expect.objectContaining({ alerts_url: "https://alerts.example.com/realtime/8/alerts.bin" }) }),
+    );
   });
 
   it("keeps a single update button in the edit form", async () => {
@@ -333,6 +351,7 @@ describe("AdminAgenciesPage", () => {
           static_strategy: null,
           ingest_strategy: "aomori_regex",
           trip_id_pattern: null,
+          alerts_url: null,
           deleted_at: null,
         },
       ],

@@ -752,3 +752,69 @@ async def test_the_catalogue_states_each_agencys_capability_tier(agencies_client
     assert listed == {ids["Joined"]: "full", ids["Regex"]: "basic", ids["Refuted"]: "basic"}
     for name, tier in (("Joined", "full"), ("Regex", "basic")):
         assert (await client.get(f"/api/agencies/{ids[name]}")).json()["capability_tier"] == tier
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "alerts_url", ["file:///etc/passwd", "http://127.0.0.1/alerts.bin", "http://169.254.169.254/latest/meta-data"]
+)
+async def test_an_alerts_url_the_ssrf_guard_refuses_is_never_stored(agencies_client_real_validator, alerts_url):
+    client, sid = agencies_client_real_validator
+    kw = {"headers": {"Origin": TEST_ORIGIN}, "cookies": {"sid": sid}}
+    created = await client.post(
+        "/api/agencies",
+        json={"agency_name": "Alerts", "feed_url": "http://example.com", "alerts_url": alerts_url},
+        **kw,
+    )
+    assert created.status_code == 422
+    created = await client.post("/api/agencies", json={"agency_name": "Alerts", "feed_url": "http://example.com"}, **kw)
+    assert created.status_code == 201, created.text
+    aid = created.json()["agency_id"]
+    resp = await client.patch(f"/api/agencies/{aid}", json={"alerts_url": alerts_url}, **kw)
+    assert resp.status_code == 422
+    assert "alerts_url" in resp.json()["detail"]
+    listing = await client.get("/api/admin/agencies", cookies={"sid": sid})
+    assert [a["alerts_url"] for a in listing.json()] == [None]
+
+
+@pytest.mark.asyncio
+async def test_an_admin_sets_and_clears_the_alerts_url_audited_and_only_admins_see_it(agencies_client):
+    from api.main import app
+
+    client, sid = agencies_client
+    kw = {"headers": {"Origin": TEST_ORIGIN}, "cookies": {"sid": sid}}
+    created = await client.post("/api/agencies", json={"agency_name": "A", "feed_url": "http://a.example.com"}, **kw)
+    aid = created.json()["agency_id"]
+    url = "https://alerts.example.com/realtime/8/alerts.bin"
+    resp = await client.patch(f"/api/agencies/{aid}", json={"alerts_url": f"  {url} "}, **kw)
+    assert resp.status_code == 200
+    assert resp.json()["alerts_url"] == url
+    assert [a["alerts_url"] for a in (await client.get("/api/admin/agencies", cookies={"sid": sid})).json()] == [url]
+    assert all("alerts_url" not in a for a in (await client.get("/api/agencies")).json())
+    assert "alerts_url" not in (await client.get(f"/api/agencies/{aid}")).json()
+    cleared = await client.patch(f"/api/agencies/{aid}", json={"alerts_url": ""}, **kw)
+    assert cleared.json()["alerts_url"] is None
+    async with app.state.pool.acquire() as conn:
+        audits = await conn.fetch(
+            "SELECT before->>'alerts_url' AS b, after->>'alerts_url' AS a FROM admin_audit "
+            "WHERE action = 'agency.updated' AND target_id = $1 ORDER BY id",
+            str(aid),
+        )
+    assert [(r["b"], r["a"]) for r in audits] == [(None, url), (url, None)]
+
+
+@pytest.mark.asyncio
+async def test_setting_an_alerts_url_needs_an_admin_and_a_same_site_origin(agencies_client):
+    client, sid = agencies_client
+    kw = {"headers": {"Origin": TEST_ORIGIN}, "cookies": {"sid": sid}}
+    aid = (
+        await client.post("/api/agencies", json={"agency_name": "A", "feed_url": "http://a.example.com"}, **kw)
+    ).json()["agency_id"]
+    body = {"alerts_url": "https://alerts.example.com/a.bin"}
+    anonymous = await client.patch(f"/api/agencies/{aid}", json=body, headers={"Origin": TEST_ORIGIN})
+    assert anonymous.status_code in (401, 403)
+    cross_site = await client.patch(
+        f"/api/agencies/{aid}", json=body, headers={"Origin": "https://evil.example"}, cookies={"sid": sid}
+    )
+    assert cross_site.status_code == 403
+    assert (await client.get("/api/admin/agencies", cookies={"sid": sid})).json()[0]["alerts_url"] is None

@@ -124,6 +124,8 @@ export type AdminAgency = {
   static_strategy: string | null;
   ingest_strategy: string | null;
   trip_id_pattern: string | null;
+  /** The agency's GTFS-RT Service Alerts feed, fetched by the server; null when none. */
+  alerts_url: string | null;
   deleted_at: string | null;
 };
 
@@ -134,6 +136,7 @@ type AgencyCreate = {
   static_strategy?: string | null;
   ingest_strategy?: string | null;
   trip_id_pattern?: string | null;
+  alerts_url?: string | null;
 };
 
 type AgencyPatch = Partial<Omit<AgencyCreate, "agency_name"> & { agency_name: string }>;

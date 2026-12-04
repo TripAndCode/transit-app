@@ -38,6 +38,9 @@ class AnnotationOut(BaseModel):
     body: str | None
     value: float | None
     id: int | None
+    # A service alert's GTFS-RT Cause and Effect enum names; null otherwise.
+    cause: str | None
+    effect: str | None
 
 
 class AnnotationThresholds(BaseModel):

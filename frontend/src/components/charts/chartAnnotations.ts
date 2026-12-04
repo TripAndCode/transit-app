@@ -9,6 +9,7 @@ import { formatDateRange } from "../../utils/format";
  *  equal by tests/unit/test_annotation_rules.py. */
 export const ANNOTATION_KINDS: readonly AnnotationKind[] = [
   "note",
+  "service_alert",
   "timetable_version",
   "holiday",
   "weather_extreme",
@@ -54,10 +55,21 @@ export function explainingAnnotations(annotations: readonly Annotation[], from: 
     .map(({ a }) => a);
 }
 
-/** The annotation's own name: a note's title, a holiday's name, or what an
- *  automatic kind marks with the figure it was judged on. */
+/** A GTFS-RT Cause or Effect enum name as words; a value this build has no
+ *  label for reads as unknown. */
+function alertEnumLabel(group: "cause" | "effect", value: string | null, t: TFunction): string {
+  const fallback = group === "cause" ? "UNKNOWN_CAUSE" : "UNKNOWN_EFFECT";
+  return t(`annotations.alert_${group}.${value ?? fallback}`, {
+    defaultValue: t(`annotations.alert_${group}.${fallback}`),
+  });
+}
+
+/** The annotation's own name: a note's title, an alert's header, a holiday's
+ *  name, or what an automatic kind marks with the figure it was judged on. */
 function annotationName(a: Annotation, t: TFunction): string {
   switch (a.kind) {
+    case "service_alert":
+      return a.title ?? alertEnumLabel("effect", a.effect, t);
     case "note":
     case "holiday":
       return a.title ?? t(`annotations.kind.${a.kind}`);
@@ -73,8 +85,18 @@ function annotationName(a: Annotation, t: TFunction): string {
   }
 }
 
-/** Kind, name and date(s), as the chart's hover reads them. */
+/** Kind, name and date(s), as the chart's hover reads them; a service alert
+ *  also says its cause and effect. */
 export function annotationHover(a: Annotation, t: TFunction): string {
+  if (a.kind === "service_alert") {
+    return t("annotations.hover_alert", {
+      kind: t("annotations.kind.service_alert"),
+      name: annotationName(a, t),
+      cause: alertEnumLabel("cause", a.cause, t),
+      effect: alertEnumLabel("effect", a.effect, t),
+      dates: formatDateRange(a.start_date, a.end_date, { year: false }),
+    });
+  }
   return t("annotations.hover", {
     kind: t(`annotations.kind.${a.kind}`),
     name: annotationName(a, t),

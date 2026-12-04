@@ -35,7 +35,9 @@ a step that stops running, a stage that spends its retries, or an ingest
 skipped for want of a timetable, alerts.
 Once an hour another thread re-probes the RT field-coverage verdicts that are
 due (`pipeline.rt_coverage_reprobe`, which waits for each agency's service
-hours).
+hours). Every `pipeline.service_alerts.ALERTS_INTERVAL_SEC` a third reads each
+agency's Service Alerts feed (`pipeline.service_alerts`), on its own
+connection, so an alerts fetch that fails or hangs never touches a trip poll.
 
 Ingest reads every tarball after the agency's ``.ingested-through`` marker,
 plus the one before it, since a JST day spans two UTC days. The marker moves
@@ -79,6 +81,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from pipeline import poller_schedule as schedule
 from pipeline.collector_push import MAX_POLL_BYTES, UnknownAgency, ingest_pushed_poll, member_name
+from pipeline.service_alerts import ALERTS_INTERVAL_SEC
 from pipeline.stores import Stores, open_stores
 from pipeline.url_guard import redact_url, redact_urls_in_text, safe_urlopen
 
@@ -435,6 +438,12 @@ def run_reprobe() -> None:
         reprobe_due_agencies(stores.conn, stores.db_url)
 
 
+def run_alerts() -> None:
+    from pipeline.service_alerts import run_alerts_ingest
+
+    run_alerts_ingest()
+
+
 def open_poll_stores() -> AbstractContextManager[Stores]:
     return open_stores(send_receive_timeout=POLL_CH_TIMEOUT_SEC)
 
@@ -464,6 +473,7 @@ class Poller:
         stores: StoresFactory = open_poll_stores,
         daily_step: DailyStep = run_daily_step,
         reprobe: Callable[[], None] = run_reprobe,
+        alerts: Callable[[], None] = run_alerts,
         heartbeat: Heartbeat | None = None,
         fetch_workers: int = FETCH_WORKERS,
         fetch_deadline_sec: float = FETCH_DEADLINE_SEC,
@@ -478,6 +488,7 @@ class Poller:
         self._stores = stores
         self._daily_step = daily_step
         self._reprobe = reprobe
+        self._alerts = alerts
         self._heartbeat = heartbeat
         self._fetch_workers = fetch_workers
         self._fetch_deadline_sec = fetch_deadline_sec
@@ -493,6 +504,8 @@ class Poller:
         self._daily_thread: threading.Thread | None = None
         self._reprobe_at: datetime | None = None
         self._reprobe_thread: threading.Thread | None = None
+        self._alerts_at: datetime | None = None
+        self._alerts_thread: threading.Thread | None = None
 
     @property
     def schedule_state(self) -> schedule.State:
@@ -509,6 +522,7 @@ class Poller:
                     self.poll_cycle()
                     self.maybe_start_daily()
                     self.maybe_start_reprobe()
+                    self.maybe_start_alerts()
                 except Exception:
                     logger.exception("poller: cycle failed")
                 self.stop.wait(max(0.0, self.interval_sec - (time.monotonic() - started)))
@@ -703,8 +717,25 @@ class Poller:
         except Exception:
             logger.exception("poller: RT field-coverage re-probe failed")
 
+    def maybe_start_alerts(self) -> bool:
+        if self._alerts_thread is not None and self._alerts_thread.is_alive():
+            return False
+        now = self._clock()
+        if self._alerts_at is not None and now < self._alerts_at:
+            return False
+        self._alerts_at = now + timedelta(seconds=ALERTS_INTERVAL_SEC)
+        self._alerts_thread = threading.Thread(target=self._run_alerts, name="poller-alerts", daemon=True)
+        self._alerts_thread.start()
+        return True
+
+    def _run_alerts(self) -> None:
+        try:
+            self._alerts()
+        except Exception:
+            logger.exception("poller: Service Alerts ingest failed")
+
     def join_background(self, timeout: float | None = None) -> None:
-        for thread in (self._daily_thread, self._reprobe_thread):
+        for thread in (self._daily_thread, self._reprobe_thread, self._alerts_thread):
             if thread is not None:
                 thread.join(timeout)
 

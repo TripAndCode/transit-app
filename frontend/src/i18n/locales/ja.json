@@ -1908,7 +1908,9 @@
       "view_rt_incomplete": "RT 被覆に欠け",
       "rt_summary": "{{present}}/{{total}} 項目",
       "rt_unprobed": "未計測",
-      "health_error": "健全性の取得に失敗しました。基本情報のみ表示しています。"
+      "health_error": "健全性の取得に失敗しました。基本情報のみ表示しています。",
+      "form_alerts_url": "運行情報URL（GTFS-RT Service Alerts・任意）",
+      "form_alerts_url_hint": "数分おきに読み込み、推移グラフに運行情報として表示します。本文は誰でも閲覧できます。配信がない場合は空欄にしてください。"
     },
     "agency_run": {
       "col_timetable": "時刻表 (静的GTFS)",
@@ -3206,7 +3208,8 @@
       "timetable_version": "ダイヤ改正",
       "weather_extreme": "大雨",
       "feed_outage": "欠測のある日",
-      "live_sampled_day": "ライブ取得の日"
+      "live_sampled_day": "ライブ取得の日",
+      "service_alert": "運行情報"
     },
     "name": {
       "timetable_version": "時刻表 {{version}}",
@@ -3221,7 +3224,8 @@
       "timetable_version": "新しい時刻表が適用された最初の日",
       "weather_extreme": "事業者の気象観測地点で日降水量が{{mm}}mm以上の日",
       "feed_outage": "アーカイブから集めた日のうち、同じ日種別のふだんの日（ライブ取得の日を除く）の{{pct}}%未満しか観測できなかった日（フィードまたは収集が一部止まっていた日）。ライブ取得の日はこの判定をしません。",
-      "live_sampled_day": "観測の大半がアーカイブではなくライブ取得による日（観測がまばら）"
+      "live_sampled_day": "観測の大半がアーカイブではなくライブ取得による日（観測がまばら）",
+      "service_alert": "事業者がGTFS-RTで配信した運行情報。掲出された期間（期間の記載がないものは配信を確認した日）に表示します。路線を指定した情報はその路線にだけ表示します。"
     },
     "worst_day": "最も遅い日（{{date}}）: {{names}}",
     "worst_day_week": "最も遅い週（{{date}}〜）: {{names}}",
@@ -3251,6 +3255,35 @@
       "notes_unavailable": "メモをいま表示できないため、ここでは追加・変更できません。しばらくしてからお試しください。"
     },
     "unavailable": "グラフの印（祝日・メモなど）をいま読み込めませんでした。数値には影響ありません。",
-    "partly_unavailable": "一部の印をいま読み込めず、表示していません: {{kinds}}。"
+    "partly_unavailable": "一部の印をいま読み込めず、表示していません: {{kinds}}。",
+    "hover_alert": "{{kind}}: {{name}}（{{cause}}・{{effect}}、{{dates}}）",
+    "alert_cause": {
+      "UNKNOWN_CAUSE": "原因の記載なし",
+      "OTHER_CAUSE": "その他の原因",
+      "TECHNICAL_PROBLEM": "設備・技術的な問題",
+      "STRIKE": "ストライキ",
+      "DEMONSTRATION": "デモ",
+      "ACCIDENT": "事故",
+      "HOLIDAY": "休日",
+      "WEATHER": "気象",
+      "MAINTENANCE": "保守作業",
+      "CONSTRUCTION": "工事",
+      "POLICE_ACTIVITY": "警察活動",
+      "MEDICAL_EMERGENCY": "急病人",
+      "SPECIAL_EVENT": "イベント"
+    },
+    "alert_effect": {
+      "NO_SERVICE": "運休",
+      "REDUCED_SERVICE": "減便",
+      "SIGNIFICANT_DELAYS": "大幅な遅れ",
+      "DETOUR": "迂回",
+      "ADDITIONAL_SERVICE": "増便",
+      "MODIFIED_SERVICE": "運行変更",
+      "OTHER_EFFECT": "その他の影響",
+      "UNKNOWN_EFFECT": "影響の記載なし",
+      "STOP_MOVED": "のりば変更",
+      "NO_EFFECT": "運行への影響なし",
+      "ACCESSIBILITY_ISSUE": "バリアフリー設備の支障"
+    }
   }
 }

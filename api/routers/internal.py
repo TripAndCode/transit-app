@@ -433,6 +433,7 @@ def _ingest_and_analyze_sweep(
         # Fleet-wide like the two passes above, and it fetches the agencies'
         # own feeds rather than a third party's, so run_weather has no say.
         _run_rt_coverage_reprobe(db_url)
+        _run_alerts_ingest(db_url)
     if failed:
         return SweepOutcome("error", "failed: " + ", ".join(failed))
     return SweepOutcome("ok")
@@ -665,6 +666,20 @@ def _run_rt_coverage_reprobe(db_url: str) -> None:
         _log.exception("cron: coverage re-probe failed")
     finally:
         conn.close()
+
+
+def _run_alerts_ingest(db_url: str) -> None:
+    """Read each agency's Service Alerts feed once (:mod:`pipeline.service_alerts`),
+    on its own connection after the lock is released, for the same reason as
+    `_run_weather_ingest`. A deployment without the standalone poller gets
+    one sighting of each alert per poke this way. A failure is logged and
+    never reaches the sweep's outcome."""
+    from pipeline.service_alerts import run_alerts_ingest
+
+    try:
+        run_alerts_ingest(db_url)
+    except Exception:
+        _log.exception("cron: Service Alerts ingest failed")
 
 
 @router.post("/ingest", status_code=202)

@@ -11,7 +11,18 @@ import {
 } from "./chartAnnotations";
 
 function mark(overrides: Partial<Annotation> & Pick<Annotation, "kind" | "start_date">): Annotation {
-  return { end_date: overrides.start_date, scope: "agency", scope_id: null, title: null, body: null, value: null, id: null, ...overrides };
+  return {
+    end_date: overrides.start_date,
+    scope: "agency",
+    scope_id: null,
+    title: null,
+    body: null,
+    value: null,
+    id: null,
+    cause: null,
+    effect: null,
+    ...overrides,
+  };
 }
 
 const t = i18n.getFixedT("en");
@@ -64,6 +75,21 @@ describe("annotation names", () => {
   it("floors a partly collected day's share, so one just under half never reads as half", () => {
     const gap = mark({ kind: "feed_outage", start_date: "2026-08-06", value: 49.6 });
     expect(explanationNames([gap], "2026-08-06", "2026-08-06", t)).toBe("partly collected (49% of a usual day)");
+  });
+});
+
+describe("operator alerts", () => {
+  it("rank after a note and before every automatic kind, and are named by their header", () => {
+    const alert = mark({ kind: "service_alert", start_date: "2026-08-06", title: "運休（呉）", effect: "NO_SERVICE" });
+    const note = mark({ kind: "note", start_date: "2026-08-06", title: "式典" });
+    const holiday = mark({ kind: "holiday", start_date: "2026-08-06", title: "祝日" });
+    expect(explanationNames([holiday, alert, note], "2026-08-06", "2026-08-06", t)).toBe("式典, 運休（呉）");
+    expect(explanationNames([holiday, alert], "2026-08-06", "2026-08-06", t)).toBe("運休（呉）, 祝日");
+  });
+
+  it("without a header are named by their effect", () => {
+    const alert = mark({ kind: "service_alert", start_date: "2026-08-06", effect: "REDUCED_SERVICE" });
+    expect(explanationNames([alert], "2026-08-06", "2026-08-06", t)).toBe("reduced service");
   });
 });
 

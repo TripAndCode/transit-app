@@ -205,3 +205,84 @@ async def test_a_kind_failing_inside_a_transaction_leaves_the_others_and_the_tra
         assert failed == ["weather_extreme"]
         assert {a.kind for a in found} == {"note", "holiday", "timetable_version", "feed_outage", "live_sampled_day"}
         assert await aconn.fetchval("SELECT count(*) FROM annotations") == 4
+
+
+def _seed_service_alerts(agency_id: int) -> None:
+    """The fixture feed, first seen 8/6 10:00 JST and last seen 8/8 10:00 JST,
+    with T1 and T2 running route R1."""
+    import os
+    from datetime import datetime
+    from pathlib import Path
+    from zoneinfo import ZoneInfo
+
+    import psycopg2
+
+    from pipeline import service_alerts as sa
+
+    jst = ZoneInfo("Asia/Tokyo")
+    raw = (Path(__file__).parents[1] / "fixtures" / "service_alerts.pb").read_bytes()
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+    try:
+        with conn, conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO static_trips (agency_id, trip_id, route_id) VALUES (%s, %s, 'R1')",
+                [(agency_id, "T1"), (agency_id, "T2")],
+            )
+        alerts = sa.parse_alerts(raw)
+        sa.store_alerts(conn, agency_id, alerts, datetime(2026, 8, 6, 10, tzinfo=jst))
+        sa.store_alerts(conn, agency_id, alerts, datetime(2026, 8, 8, 10, tzinfo=jst))
+    finally:
+        conn.close()
+
+
+def _alerts(body: dict) -> list[tuple]:
+    return [
+        (a["start_date"], a["end_date"], a["scope"], a["scope_id"], (a["title"] or "")[:12], a["cause"], a["effect"])
+        for a in body["annotations"]
+        if a["kind"] == "service_alert"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_routes_service_alerts_join_the_agencys_and_repeated_notices_collapse(client, agency):
+    _seed_service_alerts(agency)
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
+    assert r.status_code == 200
+    assert _alerts(r.json()) == [
+        ("2026-08-06", "2026-08-06", "route", "R1", "お知らせ（呉）", "OTHER_CAUSE", "OTHER_EFFECT"),
+        ("2026-08-06", "2026-08-08", "route", "R1", "<script>aler", "UNKNOWN_CAUSE", "UNKNOWN_EFFECT"),
+        ("2026-08-06", "2026-08-08", "agency", None, "のりば変更", "UNKNOWN_CAUSE", "STOP_MOVED"),
+        ("2026-08-06", "2026-08-08", "agency", None, "大雨による遅れ", "WEATHER", "SIGNIFICANT_DELAYS"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_without_a_route_only_the_agency_wide_alerts_are_read(client, agency):
+    _seed_service_alerts(agency)
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}")
+    assert {a[2] for a in _alerts(r.json())} == {"agency"}
+    assert len(_alerts(r.json())) == 2
+
+
+@pytest.mark.asyncio
+async def test_each_active_period_is_its_own_mark_and_marks_are_clamped_to_the_range(client, agency):
+    _seed_service_alerts(agency)
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R2")
+    detours = [a[:2] for a in _alerts(r.json()) if a[6] == "DETOUR"]
+    assert detours == [("2026-08-03", "2026-08-03"), ("2026-08-10", "2026-08-11")]
+    r = await client.get(f"/api/{agency}/annotations?from=2026-08-07&to=2026-08-10&route=R2")
+    assert [a[:2] for a in _alerts(r.json()) if a[6] in ("DETOUR", "STOP_MOVED")] == [
+        ("2026-08-07", "2026-08-08"),
+        ("2026-08-10", "2026-08-10"),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_a_failing_service_alert_read_is_named_and_the_rest_still_read(client, agency, monkeypatch):
+    from pipeline.reports import annotations
+
+    _seed_service_alerts(agency)
+    monkeypatch.setattr(annotations, "_SERVICE_ALERTS_SQL", "SELECT * FROM no_such_alerts_table")
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
+    assert r.json()["failed_kinds"] == ["service_alert"]
+    assert "note" in {a["kind"] for a in r.json()["annotations"]}

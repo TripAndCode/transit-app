@@ -82,6 +82,8 @@ docker compose --profile standalone exec app python gtfs_pipeline.py add_agency 
 
 進み具合は `docker compose --profile standalone logs -f poller` で確認できます。
 
+事業者が GTFS-RT の運行情報（Service Alerts）を配信している場合は、管理者が Agencies ページ（4 節）でその URL を事業者の「運行情報URL」に入力できます。ポーラーが 5 分ごとに読み込み、推移グラフに運行情報として表示します。運行情報の取得に失敗してもログに残るだけで、便の取得には影響しません。
+
 ## 6. バックアップ
 
 `scripts/standalone_backup.sh` は、スタックを動かしたまま 2 つのデータベースをバックアップします。Postgres は `pg_dump` で、ClickHouse はそれ自身の `BACKUP` で取ります。実行のたびに `BACKUP_DIR` の下に UTC 時刻を名前にしたディレクトリを作り、新しいものから `BACKUP_KEEP` 個を残します。ホストの crontab（`crontab -e`）から毎晩実行します。

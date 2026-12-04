@@ -30,6 +30,8 @@ const NOTE: Annotation = {
   body: "市中心部",
   value: null,
   id: 7,
+  cause: null,
+  effect: null,
 };
 
 function open(route: string | null, annotations: Annotation[] = [], notesUnavailable = false) {

@@ -120,6 +120,7 @@ const AGENCY = {
   static_strategy: null,
   ingest_strategy: "static_join",
   trip_id_pattern: null,
+  alerts_url: null,
   deleted_at: null,
 };
 
