@@ -1074,6 +1074,22 @@ def cmd_reprobe_rt_coverage(args):
         sys.exit(1)
 
 
+def cmd_ingest_alerts(args):
+    """Read every agency's Service Alerts feed once (`pipeline.service_alerts`).
+    A feed that fails is logged and fails the command after the others ran."""
+    from pipeline.service_alerts import ingest_all_alerts
+
+    conn = _get_conn()
+    try:
+        outcome = ingest_all_alerts(conn)
+    finally:
+        conn.close()
+    logger.info(f"ingest_alerts: stored {sum(outcome.stored.values())} alert(s) for {len(outcome.stored)} agency(ies)")
+    if outcome.failed:
+        logger.error(f"ingest_alerts: {len(outcome.failed)} agency(ies) failed: {outcome.failed}")
+        sys.exit(1)
+
+
 def cmd_ingest_ml(args):
     """Pull the ML workbench's latest published forecast, its weekly evaluation summaries and live scorecards,
     and the daily GTFS-RT validator summaries from R2 (transit-ml) into Postgres.
@@ -1289,6 +1305,7 @@ def main():
             "fetched -- a day in progress cannot be aggregated whole"
         ),
     )
+    sub.add_parser("ingest_alerts", help="Read each agency's GTFS-RT Service Alerts feed (its alerts_url) once")
     sub.add_parser("ingest_ml", help="Pull the latest published ML forecast from R2 into Postgres")
     sub.add_parser(
         "reprobe_rt_coverage",
@@ -1349,6 +1366,8 @@ def main():
         cmd_ingest_weather(args)
     elif args.command == "ingest_ml":
         cmd_ingest_ml(args)
+    elif args.command == "ingest_alerts":
+        cmd_ingest_alerts(args)
     elif args.command == "reprobe_rt_coverage":
         cmd_reprobe_rt_coverage(args)
     else:

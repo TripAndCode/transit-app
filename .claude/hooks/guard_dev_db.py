@@ -114,6 +114,7 @@ DESTRUCTIVE_SUBCOMMANDS = {
     "analyze": {"pg", "ch"},
     "analyze_all": {"pg", "ch"},
     "ingest": {"pg", "ch"},
+    "ingest_alerts": {"pg"},
     "ingest_live": {"pg", "ch"},
     "ingest_ml": {"pg"},
     "ingest_weather": {"pg"},

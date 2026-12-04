@@ -94,6 +94,7 @@ class _Env:
         self.recorded: list[tuple] = []
         self.weather: list[str] = []
         self.reprobes: list[str] = []
+        self.alerts: list[str] = []
         self.conn = _Conn([1])
 
 
@@ -110,6 +111,7 @@ def sweep(monkeypatch) -> _Env:
     monkeypatch.setattr(pipeline.freshness, "check_agg_freshness", lambda *_a, **_k: [])
     monkeypatch.setattr(internal, "_run_weather_ingest", lambda db_url: env.weather.append(db_url))
     monkeypatch.setattr(internal, "_run_rt_coverage_reprobe", lambda db_url: env.reprobes.append(db_url))
+    monkeypatch.setattr(internal, "_run_alerts_ingest", lambda db_url: env.alerts.append(db_url))
 
     def _start_run(_conn, kind, **kwargs):
         env.started.append((kind, kwargs.get("status", "running")))
@@ -263,6 +265,12 @@ def test_a_sweep_without_the_weather_pass_still_renews_coverage_verdicts(sweep):
     agencies' own feeds."""
     internal._ingest_and_analyze_sweep(_DB_URL, run_weather=False)
     assert sweep.reprobes == [_DB_URL]
+    assert sweep.alerts == [_DB_URL]
+
+
+def test_the_scheduled_sweep_reads_the_service_alerts_once(sweep):
+    assert internal._ingest_and_analyze_sweep(_DB_URL).status == "ok"
+    assert sweep.alerts == [_DB_URL]
 
 
 @pytest.mark.parametrize(
@@ -273,6 +281,7 @@ def test_a_sweep_without_the_weather_pass_still_renews_coverage_verdicts(sweep):
 def test_a_scoped_or_analyze_only_sweep_leaves_the_feeds_alone(sweep, kwargs):
     internal._ingest_and_analyze_sweep(_DB_URL, **kwargs)
     assert sweep.reprobes == []
+    assert sweep.alerts == []
 
 
 def test_a_displaced_sweep_does_not_probe(sweep):
@@ -305,6 +314,17 @@ def test_a_failed_reprobe_pass_never_fails_the_sweep(monkeypatch):
 
     monkeypatch.setattr(psycopg2, "connect", _refused)
     internal._run_rt_coverage_reprobe(_DB_URL)
+
+
+def test_a_failed_alerts_pass_never_fails_the_sweep(monkeypatch, caplog):
+    import pipeline.service_alerts as service_alerts
+
+    def _refused(_db_url=None):
+        raise psycopg2.OperationalError("connection refused")
+
+    monkeypatch.setattr(service_alerts, "run_alerts_ingest", _refused)
+    internal._run_alerts_ingest(_DB_URL)
+    assert "Service Alerts ingest failed" in caplog.text
 
 
 def test_the_runner_passes_its_weather_decision_through_to_the_sweep(monkeypatch):

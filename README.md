@@ -234,6 +234,10 @@ FastAPI + React SPA  <-------------------------------------------------+
   rebuilds aggregates; in a standalone deployment the poller does this. An archive ingest that reads a day's complete archive
   later replaces that promoted copy, which holds only the pushed polls.
 - Without collector streaming, `ingest_live` takes one live sample per poke.
+- An agency's GTFS-RT Service Alerts (its optional `alerts_url`) go to Postgres
+  `service_alerts`: every 5 minutes from the standalone poller, once per cron
+  poke, or by hand with `gtfs_pipeline.py ingest_alerts`
+  ([annotations.md](docs/features/annotations.md#service-alerts)).
 - The API normally reads precomputed `agg_*` tables; narrow time-band queries
   may read ClickHouse directly.
 - `analyze` computes the tables in `pipeline/ch_aggregates.py`'s

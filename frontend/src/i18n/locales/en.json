@@ -1908,7 +1908,9 @@
       "view_rt_incomplete": "RT coverage gaps",
       "rt_summary": "{{present}}/{{total}} fields",
       "rt_unprobed": "Not probed",
-      "health_error": "Health data could not be loaded; showing the basic columns only."
+      "health_error": "Health data could not be loaded; showing the basic columns only.",
+      "form_alerts_url": "Service Alerts URL (GTFS-RT, optional)",
+      "form_alerts_url_hint": "Read by the poller every 5 minutes, or once per scheduled ingest, and shown as operator alerts on the trend charts. The alert text is public there. Leave empty if the agency publishes none."
     },
     "agency_run": {
       "col_timetable": "Timetable (static GTFS)",
@@ -3206,7 +3208,8 @@
       "timetable_version": "Schedule change",
       "weather_extreme": "Heavy rain",
       "feed_outage": "Partly collected day",
-      "live_sampled_day": "Live-sampled day"
+      "live_sampled_day": "Live-sampled day",
+      "service_alert": "Operator alert"
     },
     "name": {
       "timetable_version": "timetable {{version}}",
@@ -3221,7 +3224,8 @@
       "timetable_version": "The first day a new timetable is in force.",
       "weather_extreme": "Days with {{mm}} mm of rain or more at the agency's weather station.",
       "feed_outage": "Days collected from the archive but observed at under {{pct}}% of a usual day of the same day type, live-sampled days left out: the feed or its collection was down for part of the day. Live-sampled days are not judged this way.",
-      "live_sampled_day": "Days most of whose observations came from live polling rather than the archive, so they are sparser."
+      "live_sampled_day": "Days most of whose observations came from live polling rather than the archive, so they are sparser.",
+      "service_alert": "Service alerts the operator published in its GTFS-RT feed, over the days each was in effect (or, without stated dates, the days it was seen). Alerts naming a route show on that route only."
     },
     "worst_day": "On the worst day, {{date}}: {{names}}",
     "worst_day_week": "In the worst week, from {{date}}: {{names}}",
@@ -3251,6 +3255,36 @@
       "notes_unavailable": "The notes are not available just now, so they cannot be added or changed here. Try again later."
     },
     "unavailable": "The chart's marks (holidays, notes and so on) could not be read just now; the figures are unaffected.",
-    "partly_unavailable": "Some marks could not be read just now and are not shown: {{kinds}}."
+    "partly_unavailable": "Some marks could not be read just now and are not shown: {{kinds}}.",
+    "hover_alert": "{{kind}}: {{name}}: {{body}} ({{cause}} · {{effect}}; {{dates}})",
+    "alert_cause": {
+      "UNKNOWN_CAUSE": "cause not stated",
+      "OTHER_CAUSE": "other cause",
+      "TECHNICAL_PROBLEM": "technical problem",
+      "STRIKE": "strike",
+      "DEMONSTRATION": "demonstration",
+      "ACCIDENT": "accident",
+      "HOLIDAY": "holiday",
+      "WEATHER": "weather",
+      "MAINTENANCE": "maintenance",
+      "CONSTRUCTION": "construction",
+      "POLICE_ACTIVITY": "police activity",
+      "MEDICAL_EMERGENCY": "medical emergency",
+      "SPECIAL_EVENT": "special event"
+    },
+    "alert_effect": {
+      "NO_SERVICE": "no service",
+      "REDUCED_SERVICE": "reduced service",
+      "SIGNIFICANT_DELAYS": "significant delays",
+      "DETOUR": "detour",
+      "ADDITIONAL_SERVICE": "additional service",
+      "MODIFIED_SERVICE": "modified service",
+      "OTHER_EFFECT": "other effect",
+      "UNKNOWN_EFFECT": "effect not stated",
+      "STOP_MOVED": "stop moved",
+      "NO_EFFECT": "no effect on service",
+      "ACCESSIBILITY_ISSUE": "accessibility issue"
+    },
+    "hover_alert_no_body": "{{kind}}: {{name}} ({{cause}} · {{effect}}; {{dates}})"
   }
 }

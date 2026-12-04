@@ -896,6 +896,7 @@ export type TrendDay = {
  *  or a kind read from its own source when asked for. */
 export type AnnotationKind =
   | "note"
+  | "service_alert"
   | "holiday"
   | "timetable_version"
   | "weather_extreme"
@@ -908,9 +909,11 @@ export type Annotation = {
   start_date: string;
   end_date: string;
   scope: "agency" | "route";
-  /** The route's code for a route note; null for the agency. */
+  /** The route's code for a route-scoped note or service alert; null for the agency. */
   scope_id: string | null;
-  /** A note's title, a holiday's name or the timetable version's name. */
+  /** A note's title, a service alert's header, a holiday's name or the
+   *  timetable version's name. Plain text from an admin or an operator:
+   *  rendered as text, never as markup. */
   title: string | null;
   body: string | null;
   /** Rainfall in mm for weather_extreme; the day's observations as a percent
@@ -918,6 +921,10 @@ export type Annotation = {
   value: number | null;
   /** A note's id; null for an automatic kind. */
   id: number | null;
+  /** A service alert's GTFS-RT Cause and Effect enum names (UNKNOWN_CAUSE,
+   *  DETOUR, …); null for every other kind. */
+  cause: string | null;
+  effect: string | null;
 };
 
 export type AnnotationsResponse = {

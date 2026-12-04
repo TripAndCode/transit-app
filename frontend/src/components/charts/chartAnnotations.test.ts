@@ -11,7 +11,18 @@ import {
 } from "./chartAnnotations";
 
 function mark(overrides: Partial<Annotation> & Pick<Annotation, "kind" | "start_date">): Annotation {
-  return { end_date: overrides.start_date, scope: "agency", scope_id: null, title: null, body: null, value: null, id: null, ...overrides };
+  return {
+    end_date: overrides.start_date,
+    scope: "agency",
+    scope_id: null,
+    title: null,
+    body: null,
+    value: null,
+    id: null,
+    cause: null,
+    effect: null,
+    ...overrides,
+  };
 }
 
 const t = i18n.getFixedT("en");
@@ -64,6 +75,58 @@ describe("annotation names", () => {
   it("floors a partly collected day's share, so one just under half never reads as half", () => {
     const gap = mark({ kind: "feed_outage", start_date: "2026-08-06", value: 49.6 });
     expect(explanationNames([gap], "2026-08-06", "2026-08-06", t)).toBe("partly collected (49% of a usual day)");
+  });
+});
+
+describe("operator alerts", () => {
+  it("rank after a note and before every automatic kind, and are named by their header", () => {
+    const alert = mark({ kind: "service_alert", start_date: "2026-08-06", title: "運休（呉）", effect: "NO_SERVICE" });
+    const note = mark({ kind: "note", start_date: "2026-08-06", title: "式典" });
+    const holiday = mark({ kind: "holiday", start_date: "2026-08-06", title: "祝日" });
+    expect(explanationNames([holiday, alert, note], "2026-08-06", "2026-08-06", t)).toBe("式典, 運休（呉）");
+    expect(explanationNames([holiday, alert], "2026-08-06", "2026-08-06", t)).toBe("運休（呉）, 祝日");
+  });
+
+  it("are named by their description when the header is missing or they state neither cause nor effect", () => {
+    const body = "呉駅の工事に伴い、8番のりばから発車します。";
+    const generic = mark({ kind: "service_alert", start_date: "2026-08-06", title: "お知らせ（広電）", body, cause: "OTHER_CAUSE", effect: "OTHER_EFFECT" });
+    const headless = mark({ kind: "service_alert", start_date: "2026-08-06", body, effect: "DETOUR" });
+    const specific = mark({ kind: "service_alert", start_date: "2026-08-06", title: "運休（呉）", body: "現在、運休中です。", effect: "NO_SERVICE" });
+    expect(explanationNames([generic], "2026-08-06", "2026-08-06", t)).toBe(body);
+    expect(explanationNames([headless], "2026-08-06", "2026-08-06", t)).toBe(body);
+    expect(explanationNames([specific], "2026-08-06", "2026-08-06", t)).toBe("運休（呉）");
+    const long = mark({ ...generic, body: "あ".repeat(80) });
+    expect(explanationNames([long], "2026-08-06", "2026-08-06", t)).toBe(`${"あ".repeat(59)}…`);
+  });
+
+  it("cut their description on whole characters, a surrogate pair or a combining mark at the cut included", () => {
+    const named = (body: string) =>
+      explanationNames(
+        [mark({ kind: "service_alert", start_date: "2026-08-06", title: "お知らせ", body, cause: "OTHER_CAUSE", effect: "OTHER_EFFECT" })],
+        "2026-08-06",
+        "2026-08-06",
+        t,
+      );
+    const lead = "あ".repeat(58);
+    expect(named(`${lead}𠮷${"い".repeat(10)}`)).toBe(`${lead}𠮷…`);
+    expect(named(`${lead}か\u3099${"い".repeat(10)}`)).toBe(`${lead}か\u3099…`);
+  });
+
+  it("cut on code points where Intl.Segmenter is missing, never inside a surrogate pair", () => {
+    const segmenter = Intl.Segmenter;
+    Object.defineProperty(Intl, "Segmenter", { value: undefined, configurable: true, writable: true });
+    try {
+      const body = `${"あ".repeat(58)}𠮷${"い".repeat(10)}`;
+      const alert = mark({ kind: "service_alert", start_date: "2026-08-06", body, cause: "OTHER_CAUSE", effect: "OTHER_EFFECT" });
+      expect(explanationNames([alert], "2026-08-06", "2026-08-06", t)).toBe(`${"あ".repeat(58)}𠮷…`);
+    } finally {
+      Object.defineProperty(Intl, "Segmenter", { value: segmenter, configurable: true, writable: true });
+    }
+  });
+
+  it("without a header or description are named by their effect", () => {
+    const alert = mark({ kind: "service_alert", start_date: "2026-08-06", effect: "REDUCED_SERVICE" });
+    expect(explanationNames([alert], "2026-08-06", "2026-08-06", t)).toBe("reduced service");
   });
 });
 

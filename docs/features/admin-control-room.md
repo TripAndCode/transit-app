@@ -65,6 +65,14 @@ and the run card).
 Endpoints:
 - `GET /api/admin/agencies` — every agency including soft-deleted, for the
   list.
+- `POST /api/agencies` and `PATCH /api/agencies/{agency_id}` — the add and
+  edit forms (admin-only, CSRF-checked, audited as `agency.created` and
+  `agency.updated`). `alerts_url`, the agency's optional GTFS-RT Service
+  Alerts feed, is fetched by the server, so it passes the same SSRF guard as
+  `feed_url` (`pipeline.url_guard.validate_feed_url`) or the request is a 422;
+  a blank one clears it. Only this admin shape carries it; the public agency
+  list does not. What is read from it is in
+  [annotations.md](annotations.md#service-alerts).
 - `GET /api/admin/agencies/health` — fleet-wide health columns, plus each
   agency's timetable load day, whether a job is in flight for it, and its
   latest operator run step by step (`latest_run`). The page polls it every

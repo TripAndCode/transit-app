@@ -82,6 +82,8 @@ Pulse and Reports read daily aggregates, so they show a day only after it closes
 
 Check progress with `docker compose --profile standalone logs -f poller`.
 
+If the operator publishes GTFS-RT Service Alerts, an administrator can enter that feed's URL as the agency's **Service Alerts URL** on the Agencies page (section 4). The poller then reads it every 5 minutes, and the alerts appear as operator alerts on the trend charts. A failing alerts feed is logged and never affects the trip polls.
+
 ## 6. Back up
 
 `scripts/standalone_backup.sh` backs up both databases while the stack runs: Postgres with `pg_dump`, and ClickHouse with its own `BACKUP`. Each run writes a new directory under `BACKUP_DIR`, named for the UTC time, and keeps the newest `BACKUP_KEEP`. Run it nightly from the host's crontab (`crontab -e`):

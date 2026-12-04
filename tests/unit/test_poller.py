@@ -104,6 +104,7 @@ def _poller(tmp_path, *, agencies=_ONE, stores=None, **kwargs):
     kwargs.setdefault("fetch", lambda url: b"poll")
     kwargs.setdefault("daily_step", lambda root, plan: {})
     kwargs.setdefault("reprobe", lambda: None)
+    kwargs.setdefault("alerts", lambda: None)
     return poller.Poller(tmp_path, stores=stores or _stores(agencies), **kwargs)
 
 
@@ -800,6 +801,56 @@ def test_a_failing_re_probe_does_not_stop_the_loop(tmp_path):
     p = _poller(tmp_path, reprobe=broken)
     p.maybe_start_reprobe()
     p.join_background()
+
+
+def test_service_alerts_are_read_at_start_then_every_interval(tmp_path):
+    runs = []
+    clock = _Clock(_utc(2026, 4, 2, 10, 0, 0))
+    p = _poller(tmp_path, clock=clock, alerts=lambda: runs.append(clock.now))
+    assert p.maybe_start_alerts()
+    p.join_background()
+    clock.now += timedelta(seconds=poller.ALERTS_INTERVAL_SEC - 1)
+    assert not p.maybe_start_alerts()
+    clock.now += timedelta(seconds=1)
+    assert p.maybe_start_alerts()
+    p.join_background()
+    assert len(runs) == 2
+
+
+def test_a_failing_or_hung_alerts_read_never_holds_up_the_trip_polls(tmp_path):
+    stop = threading.Event()
+    release = threading.Event()
+    pushes = Counter()
+    calls = []
+
+    def alerts():
+        calls.append(1)
+        if len(calls) >= 10:
+            stop.set()
+        if len(calls) == 1:
+            release.wait(5)
+        raise OSError("alerts feed down")
+
+    def push(agency_id, raw, captured_at, source_file, stores):
+        pushes[agency_id] += 1
+        if pushes[agency_id] == 3:
+            stop.set()
+        return 1
+
+    clock = _Clock(_utc(2026, 4, 2, 10, 0, 0))
+
+    def tick(url):
+        clock.now += timedelta(seconds=poller.ALERTS_INTERVAL_SEC)
+        return b"poll"
+
+    p = _poller(tmp_path, clock=clock, fetch=tick, alerts=alerts, interval_sec=0.001, stop=stop)
+    with patch("pipeline.poller.ingest_pushed_poll", side_effect=push):
+        p.run()
+    release.set()
+    p.join_background(5)
+    assert p.pushed[1] == 3
+    assert p.fetch_failures == {}
+    assert len(calls) == 1
 
 
 def test_a_fetch_back_when_the_cycle_stops_is_still_archived(tmp_path, pollers):

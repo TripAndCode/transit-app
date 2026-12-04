@@ -12,14 +12,18 @@ One endpoint returns every kind, merged and ordered by start date, then by kind:
 | Kind | Source | Rule |
 |---|---|---|
 | `note` | `annotations` table (migration 0119) | An event an admin typed in, for the whole agency or one route. |
+| `service_alert` | `service_alerts` table (migration 0120) | A GTFS-RT Service Alert the operator published, for the agency or the routes it names (Service Alerts, below). |
 | `holiday` | `jpholiday` | Japan's public holidays, substitute and citizens' holidays included, by their Japanese names. |
 | `timetable_version` | `agg_schedule_revision_daily` via `ScheduleDays.boundary_versions` | The first day a new timetable version is in force, by the per-day versions analyze stored. |
 | `weather_extreme` | `weather_daily_observations` at the agency's `agency_weather_stations` station | Observed daily rainfall at or over `HEAVY_RAIN_PRECIP_MM` (20 mm). |
 | `feed_outage` | `agg_daily_trend.samples`, with `agg_feed_health`'s source counts | An archive-sourced day observed at under `FEED_GAP_SHARE` (half) of a usual day of the same day type (the median of the other days, live-sampled days left out). |
 | `live_sampled_day` | `agg_feed_health.archive_rows` / `live_rows` | Most of the day's observations came from the live path, not the collector's archive (`pipeline.clickhouse.majority_source`). |
 
-Each automatic kind is read when it is asked for, through one reader in
-`pipeline/reports/annotations.py`, and none is stored. A stored copy would have
+Each automatic kind other than `service_alert` is read when it is asked for,
+through one reader in `pipeline/reports/annotations.py`, and none is stored.
+A Service Alert is stored because the feed forgets it: once an alert leaves
+the feed nothing else holds it, so its row is the only record. Its marks are
+still built at read time from that row. A stored copy would have
 to be rebuilt whenever its source moved: a reloaded timetable, a revised weather
 observation, a rebuilt feed-health day. The `annotations` table has no kind
 column, so it cannot hold one.
@@ -29,8 +33,9 @@ trend's definition stamp files its days by the versions in force now
 (`ScheduleDays.filed_under`), so after a timetable load or a span change the
 two can name different versions until analyze reruns.
 
-Every automatic kind covers the whole agency. A route note is returned only when
-that route is asked for. The constants are:
+Every automatic kind but `service_alert` covers the whole agency. A route note,
+or an alert scoped to routes, is returned only when one of its routes is asked
+for. The constants are:
 
 - **Heavy rain:** 20 mm or more in the day, from the JMA AMeDAS daily totals
   aggregated here (`pipeline.weather`). The rain-vs-delay comparison's heaviest
@@ -70,8 +75,11 @@ that route is asked for. The constants are:
   reports allow is clamped at its start, and `from` after `to` is a 422.
 - **Response:** `{annotations, from_date, to_date, thresholds, weather_attribution, failed_kinds}`.
   - Each annotation has `kind`, `start_date`, `end_date` (inclusive service
-    dates), `scope` (`agency` | `route`), `scope_id`, `title`, `body`, `value`
-    and `id`.
+    dates), `scope` (`agency` | `route`), `scope_id`, `title`, `body`, `value`,
+    `id`, `cause` and `effect`.
+  - `cause` and `effect` are a service alert's GTFS-RT `Alert.Cause` and
+    `Alert.Effect` enum names (`UNKNOWN_CAUSE`, `DETOUR`, …), null for every
+    other kind; the client turns them into words.
   - `value` holds the figure the kind was judged on: millimetres of rain, or the
     day's observations as a percent of a usual day.
   - `id` is set for notes only. A note's author is not returned.
@@ -100,6 +108,100 @@ Admins write notes through `/api/admin/annotations`
   the agency's charts, and only admins write them. A note is prose for any
   reader, never internal-only content. The note form says so.
 
+## Service Alerts
+
+An agency's GTFS-RT Service Alerts feed, when it has one, is read into
+`service_alerts` and shown as `service_alert` marks.
+
+- **Source:** the agency's `alerts_url` (migration 0120), set by an admin on the
+  agencies page ([admin-control-room.md](admin-control-room.md)). It is empty
+  unless an admin sets it; nothing in the code names an operator's URL. The
+  Hiroshima operators' alerts feeds sit beside their TripUpdates feeds, as
+  `…/realtime/<n>/alerts.bin` on the same host.
+- **Ingest:** `pipeline/service_alerts.py`.
+  - The standalone poller reads every agency's feed every
+    `ALERTS_INTERVAL_SEC` (5 minutes), on its own thread and connection, so an
+    alerts fetch that fails or hangs never holds up a TripUpdates poll.
+  - The cron poke reads them once per poke, after its lock is released.
+  - `gtfs_pipeline.py ingest_alerts` reads them once, for any other scheduler.
+  - A deployment without the poller sees an alert only when one of those runs
+    while the alert is in the feed.
+- **Fetch:** through `pipeline.url_guard.safe_urlopen`: http(s) only, every
+  redirect hop vetted, the body capped at `ALERTS_MAX_BYTES`, the whole fetch
+  within a deadline. A body that is not a FeedMessage (an error page) is a
+  failed fetch and changes nothing.
+- **Gone:** a complete poll marks the agency's alerts it did not carry as gone
+  (`gone_at`, the first such poll), and a later sighting clears the mark. A
+  poll is stamped when its fetch starts, so a slow run overlapping a faster
+  one never marks gone an alert the faster run saw after it, nor clears a
+  mark a later poll set. An
+  empty feed is a complete poll, so it marks every alert gone. A failed fetch
+  marks nothing, and neither does a poll cut short at `MAX_ALERTS`, which the
+  run's outcome reports as truncated.
+- **Parsing:** each Alert entity's id, `active_period`s, cause, effect,
+  `header_text` and `description_text` (Japanese, else English, else the first
+  translation) and `informed_entity`. Deleted entities are skipped.
+- **Scope:**
+  - An alert whose informed entities name a route (`route_id`, or a trip's
+    `route_id`) or a trip (`trip_id`) is route-scoped. Its trips are resolved
+    to their routes in the agency's loaded timetable (`static_trips`), and
+    every route through the route-code rule (`pipeline.route_catalog`).
+  - Hiroshima's feeds name each trip, one alert per trip, so the trip lookup
+    is what scopes their alerts.
+  - A trip the timetable lacks resolves to nothing: the alert stays
+    route-scoped with no route and is shown nowhere, rather than being widened
+    to the agency. A later sighting, after a timetable load, resolves it.
+  - An alert resolving to more than `MAX_ROUTE_CODES` routes, on one sighting
+    or over several, covers the agency instead.
+  - An alert naming only the agency, a route type or a stop covers the agency.
+- **Identity:** an alert is keyed by what it says (`alert_key`: a digest of
+  its text, cause, effect, periods and informed routes and trips), not by its
+  entity id. Hiroshima's feeds carry the same alert under a new entity id
+  from one fetch to the next, so an id key would add a row per alert per
+  poll. An edited alert becomes a new row; `entity_id` keeps the id last seen.
+- **History:** every sighting moves `last_seen`, adds its day in Japan to
+  `seen_days` (the newest `MAX_SEEN_DAYS`, 366, kept) and merges the routes it
+  resolves into those found before, so a timetable rollover that retires some
+  of the alert's trips keeps their routes. `first_seen` stays. An alert that
+  leaves the feed keeps its row, and the ingest never deletes one. All of a
+  poll's alerts are upserted in one transaction.
+- **Reach:** `reach_to` is the latest instant an alert can be drawn on: its
+  latest period end, or, with no period or an open end, the later of that and
+  its last sighting. A range read skips by it, through its index, the alerts
+  that ended before the range.
+- **Bounds:** the text is untrusted and public, so it is stored as plain text:
+  invalid UTF-8 replaced; normalized to NFC; control, format (but the
+  zero-width joiners) and line/paragraph-separator characters replaced by a
+  space; whitespace collapsed; the header cut at 200 characters and the
+  description at 2,000, before any character whose combining marks or joined
+  characters the cut would split off. A
+  feed is read for at most `MAX_ALERTS` alerts, each with at most
+  `MAX_PERIODS` periods and `MAX_ROUTE_CODES` routes. The table's CHECK
+  constraints hold the same lengths. The client renders the text as React
+  text nodes, never as markup.
+- **Span** (`alert_spans`), clamped to the requested range:
+  - An alert with no period is drawn on each run of consecutive days a poll
+    carried it, so one posted again after leaving the feed is two marks, not
+    one span over the days it was absent. The runs follow the days a poll ran:
+    a day no poll ran (the poller down, or only cron pokes on other days)
+    splits a run there.
+  - An alert with periods is drawn as each period states. Periods are read on
+    the civil clock in Japan, not by service day: operators publish whole days
+    from one midnight to the next, which the 04:00 cutover would file under
+    the day before. The end is exclusive, so such a period is one day.
+  - An open start runs from the first day seen and an open end to the last.
+  - Once the alert is gone, no stated period runs past the day of the poll
+    that first found it missing (`gone_at`), so an alert withdrawn early, or
+    edited into a new alert, is not drawn to its old stated end; a period
+    that would then end before it starts is not drawn. The clamp is the day
+    it was found missing, not the last day it was seen, because polls can be
+    a day apart and the alert may have stood for most of that day: an early
+    withdrawal is over-drawn by at most the gap between polls, and never past
+    its stated period.
+- **Collapse:** marks saying the same thing (header, description, cause,
+  effect, scope) over the same days collapse into one, since a feed that names
+  each trip repeats one notice per trip.
+
 ## Charts
 
 `frontend/src/components/charts/DailyChart.tsx` draws them on Time's trend
@@ -114,6 +216,17 @@ Admins write notes through `/api/admin/annotations`
     date labels, one bar per run of days.
   - A note takes the accent tone, and the other kinds take the tertiary text
     tone. No alarm colours.
+  - A service alert's hover gives its header, the first 120 characters of its
+    description, and its cause and effect in words
+    (`annotations.alert_cause.*`, `annotations.alert_effect.*`; a value the
+    client has no label for reads as not stated), so notices sharing one
+    header read apart.
+  - In the worst-day and Pulse sentences (Naming the anomaly day) a service
+    alert is named by its header, unless the header is missing or the alert
+    states neither cause nor effect (`UNKNOWN_*`/`OTHER_*` for both). Then the
+    header is a category label every alert of the feed shares (Hiroshima's
+    「お知らせ（広電）」), so the first 60 characters of the description name
+    it.
 - **Plotted days only:** an annotation on a day the chart has no point for is
   not drawn. A week or month bucket takes every annotation overlapping its days.
 - **Hover:** the day's tooltip lists its annotations by kind, name and dates,
@@ -137,11 +250,11 @@ Deterministic, with no model. `explainingAnnotations`
 (`frontend/src/components/charts/chartAnnotations.ts`) ranks the annotations
 overlapping a window in this order:
 
-1. a route's note before the agency's;
+1. a route's note or alert before the agency's;
 2. then more days overlapped;
 3. then the narrower span;
-4. then kind order (`note`, `timetable_version`, `holiday`, `weather_extreme`,
-   `feed_outage`, `live_sampled_day`);
+4. then kind order (`note`, `service_alert`, `timetable_version`, `holiday`,
+   `weather_extreme`, `feed_outage`, `live_sampled_day`);
 5. then start date.
 
 At most two names are written, because past two a clause lists the calendar
@@ -152,7 +265,8 @@ rather than explaining the day:
 - **Pulse:** when the latest-day note appears (the latest day is among the
   period's slowest), it ends with "On that day: …", from the agency's
   annotations of that day. `feed_outage` is left out there: the note ranks a
-  day only once it has judged the day fully observed.
+  day only once it has judged the day fully observed. An agency-wide service
+  alert is named there like any other kind.
 
 The strings are client-side `t()` keys, so no server sentence (`_LOCALES`) is
 involved.
@@ -161,7 +275,6 @@ involved.
 
 These are deferred to a later slice:
 
-- Service Alerts (GTFS-RT `alerts.pb`) ingest;
-- corridor and place scope;
+- corridor and place scope, for notes and for alerts naming stops;
 - notes in the CSV preamble and the council report;
 - importing public events (city events, home-game schedules).

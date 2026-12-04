@@ -50,6 +50,7 @@ type FormState = {
   static_strategy: string;
   ingest_strategy: string;
   trip_id_pattern: string;
+  alerts_url: string;
 };
 
 const EMPTY_FORM: FormState = {
@@ -59,6 +60,7 @@ const EMPTY_FORM: FormState = {
   static_strategy: "",
   ingest_strategy: "",
   trip_id_pattern: "",
+  alerts_url: "",
 };
 
 function agencyToForm(a: AdminAgency): FormState {
@@ -69,6 +71,7 @@ function agencyToForm(a: AdminAgency): FormState {
     static_strategy: a.static_strategy ?? "",
     ingest_strategy: a.ingest_strategy ?? "",
     trip_id_pattern: a.trip_id_pattern ?? "",
+    alerts_url: a.alerts_url ?? "",
   };
 }
 
@@ -202,6 +205,19 @@ function AgencyFormModal({
             onChange={(e) => set("trip_id_pattern", e.target.value)}
             style={{ width: "100%" }}
           />
+        </Field>
+        <Field label={t("admin.agencies.form_alerts_url")} htmlFor="af-alerts">
+          <input
+            id="af-alerts"
+            type="url"
+            value={form.alerts_url}
+            onChange={(e) => set("alerts_url", e.target.value)}
+            aria-describedby="af-alerts-hint"
+            style={{ width: "100%" }}
+          />
+          <div id="af-alerts-hint" style={{ color: "var(--text-secondary)", fontSize: 12, marginTop: 2 }}>
+            {t("admin.agencies.form_alerts_url_hint")}
+          </div>
         </Field>
         {!!error && (
           <div style={{ color: "var(--color-warning-text)", fontSize: 13 }}>
@@ -464,6 +480,7 @@ export function AdminAgenciesPage() {
       static_strategy: form.static_strategy || null,
       ingest_strategy: form.ingest_strategy || null,
       trip_id_pattern: form.trip_id_pattern || null,
+      alerts_url: form.alerts_url.trim() || null,
     };
     try {
       if (editing === undefined) {
