@@ -289,8 +289,9 @@ class CouncilDocument:
     """The council report laid out for a workbook and a slide deck.
 
     ``header`` is the block of (label, value) rows every sheet starts with;
-    ``footer`` the line every slide ends with. Both carry the method version
-    and, from a snapshot, its id."""
+    ``footer`` the lines every slide ends with: the stamp, then the data
+    credit whole, since its licence must be named. Both carry the method
+    version and, from a snapshot, its id."""
 
     locale: str
     title: str
@@ -300,7 +301,7 @@ class CouncilDocument:
     notes: list[str]
     sheets: list[Sheet]
     corridor_slide: Table | list[str]
-    footer: str
+    footer: list[str]
     file_stem: str
 
 
@@ -391,6 +392,7 @@ def _comparability_sheet(report: dict[str, Any], locale: str) -> Sheet:
         return Sheet("comparability", [[label("comparability_title", locale)], [label("comparability_none", locale)]])
     pct, trips, pt = label("unit_pct", locale), label("unit_trips", locale), label("unit_pt", locale)
     thresholds = gate.get("thresholds") or {}
+    unreadable = gate.get("delivered_missing") == "unreadable"
     rows: list[list[Cell]] = [
         [label("comparable", locale), _yes_no(gate["comparable"], locale), None],
         [label("reason_code", locale), gate.get("reason"), None],
@@ -401,7 +403,8 @@ def _comparability_sheet(report: dict[str, Any], locale: str) -> Sheet:
         [label("ci_low", locale), gate.get("ci_low"), pct],
         [label("ci_high", locale), gate.get("ci_high"), pct],
         [label("clamp_pct", locale), gate.get("clamp_pct"), pct],
-        [label("planned", locale), gate.get("planned_trips"), trips],
+        # A failed plan read leaves 0 here, which is no plan of nothing.
+        [label("planned", locale), None if unreadable else gate.get("planned_trips"), trips],
         [label("delivered_missing", locale), gate.get("delivered_missing"), None],
         [label("min_coverage", locale), thresholds.get("min_coverage_pct"), pct],
         [label("max_ci", locale), thresholds.get("max_ci_half_width_pp"), pt],
@@ -588,8 +591,6 @@ def council_document(
     footer_parts = [f"{label('method_version', locale)}: {definition.method_version}"]
     if snapshot is not None:
         footer_parts.append(f"{label('snapshot_id', locale)}: {snapshot.snapshot_id}")
-    if credit is not None:
-        footer_parts.append(credit)
     stem = f"council_summary_{ctx.get('from')}_{ctx.get('to')}"
     if snapshot is not None:
         stem += f"_snapshot_{snapshot.snapshot_id}"
@@ -602,6 +603,6 @@ def council_document(
         notes=[*notes, *section_notes],
         sheets=sheets,
         corridor_slide=corridor_slide,
-        footer=separator.join(footer_parts),
+        footer=[separator.join(footer_parts), *([] if credit is None else [credit])],
         file_stem=stem,
     )

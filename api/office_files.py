@@ -41,7 +41,6 @@ OFFICE_FORMATS: tuple[OfficeFormat, ...] = ("xlsx", "pptx")
 
 #: The longest text a cell or a slide line keeps.
 MAX_CELL_CHARS = 4000
-MAX_SLIDE_LINE_CHARS = 300
 
 OFFICE_MEDIA_TYPES: dict[OfficeFormat, str] = {
     "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -134,7 +133,7 @@ def _text(slide, left, top, width, height, lines: list[str], size: int, *, color
     for i, line in enumerate(lines):
         paragraph = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
         run = paragraph.add_run()
-        run.text = _clean(line, MAX_SLIDE_LINE_CHARS)
+        run.text = _clean(line, MAX_CELL_CHARS)
         run.font.size = Pt(size)
         run.font.bold = bold
         run.font.color.rgb = color
@@ -162,7 +161,7 @@ def slides_bytes(doc: CouncilDocument, template: Path | None = None) -> bytes:
     def slide(title: str):
         s = prs.slides.add_slide(layout)
         _text(s, margin, Emu(300000), inner, Emu(600000), [title], 24, bold=True)
-        _text(s, margin, height - Emu(500000), inner, Emu(350000), [doc.footer], 9, color=_MUTED)
+        _text(s, margin, height - Emu(650000), inner, Emu(560000), doc.footer, 8, color=_MUTED)
         return s
 
     first = slide(doc.title)
@@ -186,26 +185,26 @@ def slides_bytes(doc: CouncilDocument, template: Path | None = None) -> bytes:
         rows, columns = len(corridor.rows) + 1, len(corridor.header)
         table = second.shapes.add_table(rows, columns, margin, Emu(1100000), inner, Emu(300000 * rows)).table
         for column, name in enumerate(corridor.header):
-            table.cell(0, column).text = _clean(name, MAX_SLIDE_LINE_CHARS)
+            table.cell(0, column).text = _clean(name, MAX_CELL_CHARS)
         for r, cells in enumerate(corridor.rows, start=1):
             for column, value in enumerate(cells):
-                table.cell(r, column).text = _clean(display_figure(value), MAX_SLIDE_LINE_CHARS)
+                table.cell(r, column).text = _clean(display_figure(value), MAX_CELL_CHARS)
         for r in range(rows):
             for column in range(columns):
                 for paragraph in table.cell(r, column).text_frame.paragraphs:
                     for run in paragraph.runs:
                         run.font.size = Pt(10)
         if corridor.notes:
-            _text(second, margin, height - Emu(900000), inner, Emu(350000), corridor.notes, 10, color=_MUTED)
+            _text(second, margin, height - Emu(1050000), inner, Emu(350000), corridor.notes, 10, color=_MUTED)
     else:
         second = slide(corridor[0] if corridor else "")
-        _text(second, margin, Emu(1100000), inner, height - Emu(1800000), corridor[1:SLIDE_NOTE_LINES], 12)
+        _text(second, margin, Emu(1100000), inner, height - Emu(1850000), corridor[1:SLIDE_NOTE_LINES], 12)
 
     third = slide(label("slide_definitions", doc.locale))
     notes = doc.notes[:SLIDE_NOTE_LINES]
     if len(doc.notes) > SLIDE_NOTE_LINES:
         notes.append(label("slide_lines_capped", doc.locale, rest=len(doc.notes) - SLIDE_NOTE_LINES))
-    _text(third, margin, Emu(1000000), inner, height - Emu(1600000), notes, 10)
+    _text(third, margin, Emu(1000000), inner, height - Emu(1700000), notes, 10)
 
     buf = io.BytesIO()
     prs.save(buf)

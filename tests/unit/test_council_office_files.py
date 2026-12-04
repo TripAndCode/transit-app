@@ -12,6 +12,7 @@ from pptx import Presentation
 
 from api.office_files import slides_bytes, workbook_bytes
 from pipeline.agg_registry import METHOD_VERSION
+from pipeline.data_sources import credit_line
 from pipeline.query.formatter import format_council_summary_text
 from pipeline.reports.council_layout import (
     SLIDE_NOTE_LINES,
@@ -215,6 +216,12 @@ def test_the_comparability_sheet_states_the_verdict_and_its_figures():
     assert _find(ws, "判定の基準: 観測カバー率の下限")[1].value == 70.0
 
 
+def test_a_verdict_whose_plan_could_not_be_read_leaves_the_plan_empty():
+    gate = {**_GATE, "reason": "coverage_unknown", "planned_trips": 0, "delivered_missing": "unreadable"}
+    ws = _workbook(_document(_report(comparability=gate)))["comparability"]
+    assert _find(ws, "計画便数")[1].value is None
+
+
 def test_a_report_with_no_verdict_says_so_rather_than_leaving_a_blank_sheet():
     ws = _workbook(_document(_report(comparability=None)))["comparability"]
     assert any("判定はありません" in (row[0] or "") for row in ws.iter_rows(values_only=True))
@@ -265,6 +272,17 @@ def test_a_snapshots_deck_names_its_id_in_every_footer():
     for slide in _deck(_document(snapshot=_STAMP)).slides:
         footer = [text for text in _slide_text(slide) if METHOD_VERSION in text]
         assert footer and _STAMP.snapshot_id in footer[0]
+
+
+@pytest.mark.parametrize("locale", ["ja", "en"])
+def test_every_footer_carries_the_whole_credit_and_its_licence(locale):
+    credit = credit_line("https://aomoricitybus.com/TripUpdate.pb", locale)
+    doc = _document(_report(locale), locale=locale, snapshot=_STAMP, credit=credit)
+    for slide in _deck(doc).slides:
+        footer = next(text for text in _slide_text(slide) if METHOD_VERSION in text)
+        assert _STAMP.snapshot_id in footer
+        assert credit in footer
+        assert "https://creativecommons.org/licenses/by/4.0/" in footer
 
 
 def test_the_first_slide_has_the_headline_and_its_figures():
