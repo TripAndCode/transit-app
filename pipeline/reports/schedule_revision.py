@@ -53,9 +53,13 @@ class ScheduleDays(NamedTuple):
     rows: list
 
     def boundaries(self) -> list[str]:
-        """ISO date strings in ``[from_date, to_date]`` where the static
-        schedule version running that day differs from the previous CALENDAR
-        day's of the same agency.
+        """The days of :meth:`boundary_versions`, as ISO date strings."""
+        return [d.isoformat() for d, _version in self.boundary_versions()]
+
+    def boundary_versions(self) -> list[tuple[date, str | None]]:
+        """Each day in ``[from_date, to_date]`` where the static schedule
+        version running that day differs from the previous CALENDAR day's of
+        the same agency, with the version that starts on it.
 
         A day whose immediately preceding calendar day has no row in
         `agg_schedule_revision_daily` at all (a gap — unknown version) is never
@@ -64,7 +68,7 @@ class ScheduleDays(NamedTuple):
         landing exactly on from_date is still detected against it, not just
         treated as the series' start.
         """
-        boundaries: list[str] = []
+        boundaries: list[tuple[date, str | None]] = []
         prev_agency: int | None = None
         prev_date: date | None = None
         prev_version: str | None = None
@@ -79,7 +83,7 @@ class ScheduleDays(NamedTuple):
                 and version != prev_version
                 and d >= self.from_date
             ):
-                boundaries.append(d.isoformat())
+                boundaries.append((d, version))
             prev_date, prev_version = d, version
         return boundaries
 

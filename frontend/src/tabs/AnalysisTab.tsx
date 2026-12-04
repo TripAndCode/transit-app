@@ -19,6 +19,8 @@ import { ErrorBanner } from "../components/ErrorBanner";
 import { InsightHint } from "../components/InsightHint";
 import { SkeletonChart, SkeletonTable } from "../components/Skeleton";
 import { DailyChart } from "../components/charts/DailyChart";
+import { AnnotationNotePanel } from "../components/charts/AnnotationNotePanel";
+import { useAnnotations } from "../api/annotations";
 import { HourlyHeatmap } from "../components/charts/HourlyHeatmap";
 import { HeatSurface } from "../components/charts/HeatSurface";
 import { TrendFocusProvider } from "../components/charts/TrendFocusContext";
@@ -420,12 +422,17 @@ function TrendBlock({
   ctx: Scope;
 }) {
   const { t } = useTranslation();
-  const routeNames = useRouteNames(useAgencyId());
+  const agencyId = useAgencyId();
+  const routeNames = useRouteNames(agencyId);
+  const isAdmin = useIsAdmin();
+  // A route's notes are read only when the chart is that one route's.
+  const route = ctx.routes.length === 1 ? ctx.routes[0] : null;
+  const annotations = useAnnotations(agencyId, ctx.from, ctx.to, route);
+  const [picked, setPicked] = useState<string | null>(null);
   const payload: TrendPayload = data[0] ?? {
     days: [],
     hourly: [],
     dow_band: { grid: [], worst: null },
-    revision_boundaries: [],
   };
   const rangeDays = Math.max(
     1,
@@ -443,7 +450,23 @@ function TrendBlock({
         ) : (
           <>
             <HeatSurface hourly={payload.hourly} grid={payload.dow_band.grid} worst={payload.dow_band.worst} rangeDays={rangeDays} />
-            <DailyChart days={payload.days} revisionBoundaries={payload.revision_boundaries ?? []} routeName={routeNames.format} />
+            <DailyChart
+              days={payload.days}
+              annotations={annotations.data}
+              onPickDay={isAdmin ? setPicked : undefined}
+              pickedDay={isAdmin ? picked : null}
+              routeName={routeNames.format}
+            />
+            {isAdmin && picked && agencyId != null && (
+              <AnnotationNotePanel
+                key={picked}
+                agencyId={agencyId}
+                date={picked}
+                route={route}
+                annotations={annotations.data?.annotations ?? []}
+                onClose={() => setPicked(null)}
+              />
+            )}
           </>
         )}
         <HourlyHeatmap cells={payload.hourly} />

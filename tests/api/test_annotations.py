@@ -1,0 +1,143 @@
+"""``GET /api/{agency_id}/annotations``: the automatic kinds read from their
+sources at request time, beside the notes admins stored, for an agency's charts."""
+
+from datetime import date, timedelta
+
+import httpx
+import pytest
+from httpx import ASGITransport
+
+from tests.conftest import _test_pool
+
+_FROM, _TO = date(2026, 8, 1), date(2026, 8, 14)
+_RANGE = f"from={_FROM}&to={_TO}"
+
+
+@pytest.fixture
+async def client(apply_schema):
+    from api.main import app
+
+    pool = await _test_pool()
+    app.state.pool = pool
+    async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
+        yield c
+    await pool.close()
+
+
+@pytest.fixture
+async def agency(aconn) -> int:
+    agency_id = await aconn.fetchval(
+        "INSERT INTO agencies (agency_name, feed_url) VALUES ('hiroshima', 'http://h/rt') RETURNING agency_id"
+    )
+    await aconn.execute("INSERT INTO static_routes (agency_id, route_id) VALUES ($1, 'R1')", agency_id)
+    day = _FROM
+    while day <= _TO:
+        version = "gtfs_static_20260701" if day < date(2026, 8, 10) else "gtfs_static_20260805"
+        await aconn.execute(
+            "INSERT INTO agg_schedule_revision_daily (agency_id, date, static_version_id) VALUES ($1, $2, $3)",
+            agency_id,
+            day,
+            version,
+        )
+        day += timedelta(days=1)
+    await aconn.execute(
+        "INSERT INTO agency_weather_stations (agency_id, station_id, station_name) VALUES ($1, '67437', '広島')",
+        agency_id,
+    )
+    await aconn.executemany(
+        "INSERT INTO weather_daily_observations (station_id, obs_date, precip_mm, source) "
+        "VALUES ('67437', $1, $2, 'jma_amedas')",
+        [(date(2026, 8, 6), 32.54), (date(2026, 8, 7), 19.5), (date(2026, 8, 8), None), (date(2026, 8, 9), 20.0)],
+    )
+    feed = []
+    day = _FROM - timedelta(days=28)
+    while day <= _TO:
+        if day == date(2026, 8, 5):
+            feed.append((day, 300, 300, 0))
+        elif day == date(2026, 8, 12):
+            feed.append((day, 1000, 100, 900))
+        else:
+            feed.append((day, 1000, 1000, 0))
+        day += timedelta(days=1)
+    await aconn.executemany(
+        "INSERT INTO agg_feed_health (agency_id, date, raw_samples, clamp_count, archive_rows, live_rows) "
+        "VALUES ($1, $2, $3, 0, $4, $5)",
+        [(agency_id, *row) for row in feed],
+    )
+    await aconn.executemany(
+        "INSERT INTO annotations (agency_id, scope, scope_id, start_date, end_date, title, body) "
+        "VALUES ($1, $2, $3, $4, $5, $6, $7)",
+        [
+            (agency_id, "agency", None, date(2026, 8, 5), date(2026, 8, 7), "平和記念式典 交通規制", "市中心部"),
+            (agency_id, "route", "R1", date(2026, 8, 6), date(2026, 8, 6), "R1 迂回", ""),
+            (agency_id, "route", "R2", date(2026, 8, 6), date(2026, 8, 6), "R2 迂回", ""),
+            (agency_id, "agency", None, date(2026, 7, 1), date(2026, 7, 2), "範囲外", ""),
+        ],
+    )
+    return agency_id
+
+
+def _brief(body: dict) -> list[tuple]:
+    return [
+        (a["kind"], a["start_date"], a["end_date"], a["scope"], a["scope_id"], a["title"], a["value"])
+        for a in body["annotations"]
+    ]
+
+
+@pytest.mark.asyncio
+async def test_every_kind_is_merged_by_start_date_with_the_route_notes_of_the_route_asked_for(client, agency):
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
+    assert r.status_code == 200
+    assert _brief(r.json()) == [
+        ("note", "2026-08-05", "2026-08-07", "agency", None, "平和記念式典 交通規制", None),
+        ("feed_outage", "2026-08-05", "2026-08-05", "agency", None, None, 30.0),
+        ("note", "2026-08-06", "2026-08-06", "route", "R1", "R1 迂回", None),
+        ("weather_extreme", "2026-08-06", "2026-08-06", "agency", None, None, 32.5),
+        ("weather_extreme", "2026-08-09", "2026-08-09", "agency", None, None, 20.0),
+        ("timetable_version", "2026-08-10", "2026-08-10", "agency", None, "gtfs_static_20260805", None),
+        ("holiday", "2026-08-11", "2026-08-11", "agency", None, "山の日", None),
+        ("live_sampled_day", "2026-08-12", "2026-08-12", "agency", None, None, None),
+    ]
+    assert r.json()["thresholds"] == {"heavy_rain_mm": 20.0, "feed_gap_share": 0.5}
+
+
+@pytest.mark.asyncio
+async def test_without_a_route_only_the_agency_notes_are_read(client, agency):
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}")
+    notes = [a["title"] for a in r.json()["annotations"] if a["kind"] == "note"]
+    assert notes == ["平和記念式典 交通規制"]
+
+
+@pytest.mark.asyncio
+async def test_the_automatic_kinds_are_read_from_their_sources_not_stored(client, aconn, agency):
+    await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
+    assert await aconn.fetchval("SELECT count(*) FROM annotations") == 4
+    await aconn.execute("UPDATE weather_daily_observations SET precip_mm = 5 WHERE obs_date = '2026-08-06'")
+    await aconn.execute("UPDATE agg_feed_health SET raw_samples = 1000 WHERE date = '2026-08-05'")
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
+    kinds = {(a["kind"], a["start_date"]) for a in r.json()["annotations"]}
+    assert ("weather_extreme", "2026-08-06") not in kinds
+    assert ("feed_outage", "2026-08-05") not in kinds
+    assert ("weather_extreme", "2026-08-09") in kinds
+
+
+@pytest.mark.asyncio
+async def test_the_weather_attribution_travels_with_a_weather_mark_in_the_request_language(client, aconn, agency):
+    en = await client.get(f"/api/{agency}/annotations?{_RANGE}", headers={"Accept-Language": "en"})
+    assert en.json()["weather_attribution"].startswith("Source: Japan Meteorological Agency")
+    await aconn.execute("DELETE FROM weather_daily_observations")
+    ja = await client.get(f"/api/{agency}/annotations?{_RANGE}", headers={"Accept-Language": "ja"})
+    assert ja.json()["weather_attribution"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_range_ending_before_it_starts_is_refused_and_an_unknown_agency_is_404(client, agency):
+    assert (await client.get(f"/api/{agency}/annotations?from={_TO}&to={_FROM}")).status_code == 422
+    assert (await client.get(f"/api/{agency + 1000}/annotations?{_RANGE}")).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_a_range_wider_than_the_reports_allow_is_clamped_at_its_start(client, agency):
+    r = await client.get(f"/api/{agency}/annotations?from=2020-01-01&to={_TO}")
+    assert r.status_code == 200
+    assert r.json()["from_date"] == str(_TO - timedelta(days=364))

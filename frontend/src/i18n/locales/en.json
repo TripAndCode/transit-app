@@ -577,7 +577,8 @@
       "change": "{{delta}} min",
       "latest_day_1": "The latest day, {{date}}, averaged {{avg}} min: the slowest of the {{days}} days observed in {{range}}.",
       "latest_day_2": "The latest day, {{date}}, averaged {{avg}} min: the second slowest of the {{days}} days observed in {{range}}.",
-      "latest_day_3": "The latest day, {{date}}, averaged {{avg}} min: the third slowest of the {{days}} days observed in {{range}}."
+      "latest_day_3": "The latest day, {{date}}, averaged {{avg}} min: the third slowest of the {{days}} days observed in {{range}}.",
+      "latest_day_annotated": "On that day: {{names}}."
     },
     "reference": {
       "line": "Past {{days}} days ({{range}}): average delay {{value}} min",
@@ -3196,6 +3197,57 @@
       "note": "A stretch is read from the stop pairs of each operator's timetable that run directly between the two places; an operator whose trips call at a stop between them is not read there. The timetable figure here is that of the runs observed, so it can differ from the planned median above, which reads every trip of the typical day.",
       "no_runs_newest_week": "No run observed in the newest week.",
       "no_observed_runs": "No run observed in these weeks on a stop pair running directly between these places, in this band and on these days."
+    }
+  },
+  "annotations": {
+    "kind": {
+      "note": "Note",
+      "holiday": "Public holiday",
+      "timetable_version": "Schedule change",
+      "weather_extreme": "Heavy rain",
+      "feed_outage": "Partly collected day",
+      "live_sampled_day": "Live-sampled day"
+    },
+    "name": {
+      "timetable_version": "timetable {{version}}",
+      "weather_extreme": "heavy rain ({{mm}} mm)",
+      "feed_outage": "partly collected ({{pct}}% of a usual day)"
+    },
+    "hover": "{{kind}}: {{name}} ({{dates}})",
+    "hover_more": "and {{count}} more",
+    "rule": {
+      "note": "Notes an admin added for this agency or route.",
+      "holiday": "Japan's public holidays.",
+      "timetable_version": "The first day a new timetable is in force.",
+      "weather_extreme": "Days with {{mm}} mm of rain or more at the agency's weather station.",
+      "feed_outage": "Days observed at under {{pct}}% of a usual day of the same day type: the feed or its collection was down for part of the day.",
+      "live_sampled_day": "Days most of whose observations came from live polling rather than the archive, so they are sparser."
+    },
+    "worst_day": "On the worst day, {{date}}: {{names}}",
+    "worst_day_week": "In the worst week, from {{date}}: {{names}}",
+    "worst_day_month": "In the worst month, from {{date}}: {{names}}",
+    "pick_hint": "click a day to add a note",
+    "panel": {
+      "aria": "Notes for {{date}}",
+      "title": "Notes · {{date}}",
+      "close": "Close",
+      "add": "Add note",
+      "edit": "Edit",
+      "delete": "Delete",
+      "delete_confirm": "Delete the note “{{title}}”?",
+      "field_title": "Title",
+      "field_body": "Details (optional)",
+      "field_start": "From",
+      "field_end": "To",
+      "field_scope": "Applies to",
+      "scope_agency": "The whole agency",
+      "scope_route": "This route",
+      "scope_route_short": "route",
+      "public_notice": "Notes are shown to every reader of this agency's charts. Do not write internal-only details.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "save_failed": "The note could not be saved.",
+      "delete_failed": "The note could not be deleted."
     }
   }
 }

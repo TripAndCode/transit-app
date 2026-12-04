@@ -12,6 +12,7 @@ import * as hooks from "../api/hooks";
 import * as adminHook from "../api/useIsAdmin";
 import * as config from "../api/config";
 import * as snapshots from "../api/snapshots";
+import * as annotationsApi from "../api/annotations";
 import { AnalysisTab, SingleReportScreen } from "./AnalysisTab";
 import { PrintFootProvider, PrintFrame } from "../components/PrintFrame";
 import { STILL_WORKING_AFTER_MS } from "../components/StillWorking";
@@ -347,11 +348,42 @@ describe("AnalysisTab", () => {
     expect(screen.getByText("Raw (1 row)")).toBeInTheDocument();
   });
 
+  it("draws the trend's annotations for the one route in scope, and lets only an admin write a note from a day", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    const days = ["2026-08-05", "2026-08-06", "2026-08-07"].map((date) => ({ date, avg_min: 2, samples: 40, top_offenders: [] }));
+    const rows: TrendPayload[] = [{ days, hourly: [], dow_band: { grid: [], worst: null } }];
+    vi.spyOn(hooks, "useReport").mockReturnValue({ data: { ...reportResponse("trend"), rows } as ReportResponse, isFetching: false, error: null, refetch: vi.fn() } as never);
+    const annotations = vi.spyOn(annotationsApi, "useAnnotations").mockReturnValue({
+      data: {
+        annotations: [{ kind: "holiday", start_date: "2026-08-06", end_date: "2026-08-06", scope: "agency", scope_id: null, title: "祝日", body: null, value: null, id: null }],
+        from_date: "2026-08-05",
+        to_date: "2026-08-07",
+        thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
+        weather_attribution: null,
+      },
+    } as never);
+    const isAdmin = vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
+    const path = "/agencies/1/analysis/when?report=trend&from=2026-08-05&to=2026-08-07&routes=R1";
+    renderAnalysis(path, ["trend"]);
+    expect(annotations).toHaveBeenLastCalledWith(1, "2026-08-05", "2026-08-07", "R1");
+    expect(screen.getByRole("checkbox", { name: "Public holiday" })).toBeChecked();
+    expect(screen.queryByText(/click a day to add a note/)).toBeNull();
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
+    expect(screen.queryByTestId("annotation-note-panel")).toBeNull();
+    cleanup();
+    isAdmin.mockReturnValue(true);
+    renderAnalysis(path, ["trend"]);
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
+    expect(screen.getByTestId("annotation-note-panel").getAttribute("aria-label")).toBe("Notes for Aug 6, 2026");
+  });
+
   it("says a one-day period has no trend instead of drawing a single dot", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend")], isLoading: false, error: null, refetch: vi.fn() } as never);
     const rows: TrendPayload[] = [
-      { days: [{ date: "2026-09-28", avg_min: 8.3, samples: 40, top_offenders: [] }], hourly: [], dow_band: { grid: [], worst: null }, revision_boundaries: [] },
+      { days: [{ date: "2026-09-28", avg_min: 8.3, samples: 40, top_offenders: [] }], hourly: [], dow_band: { grid: [], worst: null } },
     ];
     const trend = { ...reportResponse("trend"), rows } as ReportResponse;
     vi.spyOn(hooks, "useReport").mockReturnValue({ data: trend, isFetching: false, error: null, refetch: vi.fn() } as never);

@@ -411,6 +411,7 @@ The main endpoints are:
 | `/api/admin/snapshots*`, `GET /api/snapshots/{id}`, `GET /api/snapshots/{id}/today` | Frozen snapshots: admins create, list and delete; anyone with the link reads one and today's figures for its query ([guide](docs/features/snapshots.md)) |
 | `GET /api/places`, `GET /api/places/of-stop`, `GET /api/places/{place_id}` | Places: one stop across every operator serving it, by name or from an operator's stop ([guide](docs/features/places.md)) |
 | `GET /api/corridors`, `GET /api/corridors/{id}`, `/api/admin/corridors*` | Corridors: an admin-defined run of places read across every operator running along it ([guide](docs/features/corridors.md)) |
+| `GET /api/{agency_id}/annotations`, `/api/admin/annotations*` | Annotations on the trend charts: holidays, timetable versions, heavy rain, feed gaps and live-sampled days read from their sources, plus admins' notes ([guide](docs/features/annotations.md)) |
 | `/api/admin/ask/*` | Ask query log and funnel |
 | `/api/admin/architecture/*` | Serves `docs/features/*.md` to the in-product architecture page |
 

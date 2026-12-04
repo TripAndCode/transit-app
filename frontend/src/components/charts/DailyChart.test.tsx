@@ -8,7 +8,31 @@ import { DELAY_THRESHOLDS } from "../../styles/tokens";
 import { formatMinutes, formatShortDate } from "../../utils/format";
 import ja from "../../i18n/locales/ja.json";
 import en from "../../i18n/locales/en.json";
-import type { TrendDay } from "../../api/types";
+import type { Annotation, AnnotationsResponse, TrendDay } from "../../api/types";
+import { resetHiddenKindsForTests } from "./chartAnnotations";
+
+function mark(overrides: Partial<Annotation> & Pick<Annotation, "kind" | "start_date">): Annotation {
+  return {
+    end_date: overrides.start_date,
+    scope: "agency",
+    scope_id: null,
+    title: null,
+    body: null,
+    value: null,
+    id: null,
+    ...overrides,
+  };
+}
+
+function marks(...annotations: Annotation[]): AnnotationsResponse {
+  return {
+    annotations,
+    from_date: "2026-05-01",
+    to_date: "2026-05-31",
+    thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
+    weather_attribution: null,
+  };
+}
 
 function day(overrides: Partial<TrendDay> & { date: string }): TrendDay {
   return {
@@ -36,6 +60,11 @@ function renderChart(ui: React.ReactElement) {
 }
 
 const WEEK_DAYS = ["2026-05-18", "2026-05-19", "2026-05-20", "2026-05-21", "2026-05-22"];
+
+/** The schedule-change rule's label, which the kind's toggle shares a name with. */
+function ruleLabels(container: HTMLElement) {
+  return Array.from(container.querySelectorAll("[data-testid='vertical-marker'][data-variant='context'] text")).map((n) => n.textContent);
+}
 
 function dayRects(container: HTMLElement) {
   return Array.from(container.querySelectorAll("[data-testid='daily-day']"));
@@ -67,23 +96,23 @@ describe("DailyChart", () => {
   });
 
   it("marks a schedule-revision boundary date that appears in days", () => {
-    renderChart(
+    const { container } = renderChart(
       <DailyChart
         days={[day({ date: "2026-05-18" }), day({ date: "2026-05-19" }), day({ date: "2026-05-20" })]}
-        revisionBoundaries={["2026-05-19"]}
+        annotations={marks(mark({ kind: "timetable_version", start_date: "2026-05-19", title: "gtfs_static_20260519" }))}
       />,
     );
-    expect(screen.getByText(i18n.t("reports.daily.revision_boundary_label"))).toBeInTheDocument();
+    expect(ruleLabels(container)).toEqual([i18n.t("reports.daily.revision_boundary_label")]);
   });
 
   it("skips a boundary date absent from days without crashing", () => {
-    renderChart(
+    const { container } = renderChart(
       <DailyChart
         days={[day({ date: "2026-05-18" }), day({ date: "2026-05-19" })]}
-        revisionBoundaries={["2099-01-01"]}
+        annotations={marks(mark({ kind: "timetable_version", start_date: "2099-01-01" }))}
       />,
     );
-    expect(screen.queryByText(i18n.t("reports.daily.revision_boundary_label"))).not.toBeInTheDocument();
+    expect(ruleLabels(container)).toEqual([]);
   });
 
   it("draws the line in via ChartEnter's useDrawOn", () => {
@@ -204,7 +233,7 @@ describe("DailyChart annotations", () => {
     const { container } = renderChart(
       <DailyChart
         days={[day({ date: "2026-05-18", avg_min: 1 }), day({ date: "2026-05-19", avg_min: 9 }), day({ date: "2026-05-20", avg_min: 2 })]}
-        revisionBoundaries={["2026-05-20"]}
+        annotations={marks(mark({ kind: "timetable_version", start_date: "2026-05-20" }))}
       />,
     );
     expect(container.querySelector("[data-variant='highlight']")).not.toBeNull();
@@ -557,5 +586,154 @@ describe("DailyChart wording", () => {
   it("names the bars as an approximate count in the legend", () => {
     expect(ja.reports.daily.legend_samples).toBe("観測数（目安）");
     expect(en.reports.daily.legend_samples).toBe("Observations (approx.)");
+  });
+});
+
+describe("DailyChart annotation layer", () => {
+  afterEach(() => {
+    localStorage.clear();
+    resetHiddenKindsForTests();
+  });
+
+  const week = WEEK_DAYS.map((date) => day({ date }));
+
+  it("draws each lane kind on its own row, a multi-day note as one run", () => {
+    const { container } = renderChart(
+      <DailyChart
+        days={week}
+        annotations={marks(
+          mark({ kind: "note", start_date: "2026-05-19", end_date: "2026-05-21", title: "道路工事", id: 1 }),
+          mark({ kind: "holiday", start_date: "2026-05-22", title: "祝日" }),
+        )}
+      />,
+    );
+    const lanes = Array.from(container.querySelectorAll("[data-testid='annotation-lane']"));
+    expect(lanes.map((l) => l.getAttribute("data-kind"))).toEqual(["note", "holiday"]);
+    expect(lanes[0].querySelectorAll("[data-testid='annotation-run']")).toHaveLength(1);
+    const run = lanes[0].querySelector("[data-testid='annotation-run']")!;
+    const band = Number(dayRects(container)[0].getAttribute("width"));
+    expect(Number(run.getAttribute("width"))).toBeCloseTo(band * 3 - 2);
+  });
+
+  it("draws nothing for an annotation on a day the chart has no point for", () => {
+    const { container } = renderChart(
+      <DailyChart days={week} annotations={marks(mark({ kind: "weather_extreme", start_date: "2026-06-30", value: 31 }))} />,
+    );
+    expect(container.querySelector("[data-testid='annotation-run']")).toBeNull();
+  });
+
+  it("hovering a day lists its annotations by kind, name and date, a route's note first", () => {
+    const { container } = renderChart(
+      <DailyChart
+        days={week}
+        annotations={marks(
+          mark({ kind: "note", start_date: "2026-05-18", end_date: "2026-05-22", title: "平和記念式典 交通規制", id: 1 }),
+          mark({ kind: "note", start_date: "2026-05-19", title: "迂回", scope: "route", scope_id: "R1", id: 2 }),
+          mark({ kind: "weather_extreme", start_date: "2026-05-19", value: 32.5 }),
+        )}
+      />,
+    );
+    fireEvent.mouseEnter(dayRects(container)[1]);
+    const items = Array.from(screen.getByTestId("cursor-annotations").querySelectorAll("li")).map((li) => li.textContent);
+    expect(items).toEqual([
+      "Note: 迂回 (May 19)",
+      "Heavy rain: heavy rain (32.5 mm) (May 19)",
+      "Note: 平和記念式典 交通規制 (May 18 – May 22)",
+    ]);
+  });
+
+  it("names what overlaps the worst day under the chart, and nothing when nothing does", () => {
+    const worst = [day({ date: "2026-05-18", avg_min: 1 }), day({ date: "2026-05-19", avg_min: 9 }), day({ date: "2026-05-20", avg_min: 2 })];
+    const { unmount } = renderChart(
+      <DailyChart
+        days={worst}
+        annotations={marks(
+          mark({ kind: "note", start_date: "2026-05-19", title: "平和記念式典 交通規制", id: 1 }),
+          mark({ kind: "holiday", start_date: "2026-05-20", title: "祝日" }),
+        )}
+      />,
+    );
+    expect(screen.getByTestId("worst-day-annotations")).toHaveTextContent("On the worst day, May 19: 平和記念式典 交通規制");
+    unmount();
+    renderChart(<DailyChart days={worst} annotations={marks(mark({ kind: "holiday", start_date: "2026-05-20", title: "祝日" }))} />);
+    expect(screen.queryByTestId("worst-day-annotations")).toBeNull();
+  });
+
+  it("switches a kind off for this browser, the schedule-change rule included", () => {
+    const annotations = marks(
+      mark({ kind: "timetable_version", start_date: "2026-05-19", title: "v2" }),
+      mark({ kind: "holiday", start_date: "2026-05-20", title: "祝日" }),
+    );
+    const first = renderChart(<DailyChart days={week} annotations={annotations} />);
+    expect(ruleLabels(first.container)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Schedule change" }));
+    expect(ruleLabels(first.container)).toEqual([]);
+    expect(localStorage.getItem("transit.annotationKindsHidden")).toBe("timetable_version");
+    first.unmount();
+    resetHiddenKindsForTests();
+    const { container } = renderChart(<DailyChart days={week} annotations={annotations} />);
+    expect(screen.getByRole("checkbox", { name: "Schedule change" })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "Public holiday" })).toBeChecked();
+    expect(container.querySelector("[data-kind='holiday']")).not.toBeNull();
+  });
+
+  it("keeps every kind on when the browser refuses storage", () => {
+    const spy = vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    try {
+      const { container } = renderChart(
+        <DailyChart days={week} annotations={marks(mark({ kind: "timetable_version", start_date: "2026-05-19" }))} />,
+      );
+      expect(ruleLabels(container)).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("files an annotation under the week bucket whose days it falls on", () => {
+    const { container } = renderChart(
+      <DailyChart
+        granularity="week"
+        days={[day({ date: "2026-05-04" }), day({ date: "2026-05-11" }), day({ date: "2026-05-18" })]}
+        annotations={marks(mark({ kind: "timetable_version", start_date: "2026-05-13" }))}
+      />,
+    );
+    const rule = container.querySelector("[data-variant='context'] line")!;
+    const middle = dayRects(container)[1];
+    const centre = Number(middle.getAttribute("x")) + Number(middle.getAttribute("width")) / 2;
+    expect(Number(rule.getAttribute("x1"))).toBeCloseTo(centre);
+  });
+
+  it("hands a clicked day to the note writer without touching the range", () => {
+    const onPickDay = vi.fn();
+    const { container } = renderChart(<DailyChart days={week} onPickDay={onPickDay} />);
+    fireEvent.mouseDown(dayRects(container)[2]);
+    fireEvent.mouseUp(screen.getByRole("slider"));
+    expect(onPickDay).toHaveBeenCalledWith("2026-05-20");
+    expect(screen.getByTestId("range")).toHaveTextContent("..");
+  });
+
+  it("still brushes a drag when a viewer may pick days, and offers no pick otherwise", () => {
+    const onPickDay = vi.fn();
+    const { container, unmount } = renderChart(<DailyChart days={week} onPickDay={onPickDay} />);
+    fireEvent.mouseDown(dayRects(container)[1]);
+    fireEvent.mouseEnter(dayRects(container)[3]);
+    fireEvent.mouseUp(screen.getByRole("slider"));
+    expect(onPickDay).not.toHaveBeenCalled();
+    expect(screen.getByTestId("range")).toHaveTextContent("2026-05-19..2026-05-21");
+    expect(screen.getByText(/click a day to add a note/)).toBeInTheDocument();
+    unmount();
+    renderChart(<DailyChart days={week} />);
+    expect(screen.queryByText(/click a day to add a note/)).toBeNull();
+  });
+
+  it("picks the cursor's day with Enter when nothing is selected", () => {
+    const onPickDay = vi.fn();
+    renderChart(<DailyChart days={week} onPickDay={onPickDay} />);
+    const slider = screen.getByRole("slider");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    fireEvent.keyDown(slider, { key: "Enter" });
+    expect(onPickDay).toHaveBeenCalledWith("2026-05-19");
   });
 });

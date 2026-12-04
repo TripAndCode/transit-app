@@ -25,6 +25,7 @@ EXPECTED_TABLES = [
     "stop_place_members",
     "corridors",
     "corridor_points",
+    "annotations",
 ]
 
 

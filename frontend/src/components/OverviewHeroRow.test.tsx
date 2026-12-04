@@ -6,6 +6,7 @@ import { renderWithProviders } from "../test/renderWithProviders";
 import { OverviewHeroRow, type HeroFact } from "./OverviewHeroRow";
 import { stubReducedMotion } from "../test/reducedMotion";
 import * as hooks from "../api/hooks";
+import * as annotationsApi from "../api/annotations";
 import type { OverviewConcentration, OverviewHeadline, OverviewPeakHour, OverviewServiceSplitDay } from "../api/types";
 import { formatDate, formatDateRange } from "../utils/format";
 
@@ -264,6 +265,43 @@ describe("OverviewHeroRow", () => {
     expect(container.querySelector(".ov-hero-note")).toHaveTextContent(
       `The latest day, ${date}, averaged 5.0 min: the second slowest of the 8 days observed in ${period}.`,
     );
+  });
+
+  it("names what was in effect on the latest day it notes, and only what overlaps that day", () => {
+    mockFeed(0.1);
+    const daily: OverviewServiceSplitDay[] = Array.from({ length: 8 }, (_, i) => ({
+      date: `2026-06-0${i + 2}`,
+      day_type: "weekday",
+      avg_min: i === 7 ? 9.1 : 3,
+      samples: 1000,
+    }));
+    const note = (start: string, end: string, title: string) => ({
+      kind: "note" as const,
+      start_date: start,
+      end_date: end,
+      scope: "agency" as const,
+      scope_id: null,
+      title,
+      body: null,
+      value: null,
+      id: 1,
+    });
+    const spy = vi.spyOn(annotationsApi, "useAnnotations").mockReturnValue({
+      data: {
+        annotations: [note("2026-06-09", "2026-06-09", "平和記念式典 交通規制"), note("2026-06-02", "2026-06-03", "前の週")],
+        from_date: "2026-06-09",
+        to_date: "2026-06-09",
+        thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
+        weather_attribution: null,
+      },
+    } as never);
+    try {
+      const { container } = renderHero({ daily });
+      expect(spy).toHaveBeenLastCalledWith(1, "2026-06-09", "2026-06-09", null);
+      expect(container.querySelector(".ov-hero-note")?.textContent).toMatch(/averaged 9\.1 min: .* On that day: 平和記念式典 交通規制\.$/);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it("adds no note when the latest day is not among the slowest", () => {

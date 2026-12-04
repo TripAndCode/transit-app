@@ -618,9 +618,6 @@ export type TrendPayload = {
   days: TrendDay[];
   hourly: TrendHourlyCell[];
   dow_band: TrendDowBand;
-  /** Optional for back-compat with responses cached before the field existed;
-   *  the endpoint always sends it (empty when the agency has no coverage). */
-  revision_boundaries?: RevisionBoundaries;
 };
 
 /** Which scope fields the endpoint honoured, keyed by URL param name
@@ -895,12 +892,41 @@ export type TrendDay = {
   top_offenders: { route_code: string; avg_min: number; samples: number }[];
 };
 
-/** ISO dates (within the trend's requested range) where the static feed
- *  version running that day changed from the previous calendar day's --
- *  see pipeline.reports.schedule_revision. Rendered as a boundary marker on
- *  the Trend chart so a metric shift there isn't misread as a
- *  service-quality change. */
-export type RevisionBoundaries = string[];
+/** What an annotation marks (pipeline.reports.annotations): an admin's note,
+ *  or a kind read from its own source when asked for. */
+export type AnnotationKind =
+  | "note"
+  | "holiday"
+  | "timetable_version"
+  | "weather_extreme"
+  | "feed_outage"
+  | "live_sampled_day";
+
+/** One dated mark on an agency's charts, both dates inclusive service dates. */
+export type Annotation = {
+  kind: AnnotationKind;
+  start_date: string;
+  end_date: string;
+  scope: "agency" | "route";
+  /** The route's code for a route note; null for the agency. */
+  scope_id: string | null;
+  /** A note's title, a holiday's name or the timetable version's name. */
+  title: string | null;
+  body: string | null;
+  /** Rainfall in mm for weather_extreme; the day's observations as a percent
+   *  of a usual day for feed_outage. */
+  value: number | null;
+  /** A note's id; null for an automatic kind. */
+  id: number | null;
+};
+
+export type AnnotationsResponse = {
+  annotations: Annotation[];
+  from_date: string;
+  to_date: string;
+  thresholds: { heavy_rain_mm: number; feed_gap_share: number };
+  weather_attribution: string | null;
+};
 
 /** One route over all of its observations. */
 type DwellRunRoute = {

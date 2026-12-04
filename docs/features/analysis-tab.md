@@ -86,7 +86,8 @@ What the user sees/does:
   `pipeline/reports/forecast.py`'s `BANDS` is built from `api/range.py`'s
   `TIME_BAND_RANGES`, and `frontend/src/api/timeBands.ts` mirrors the hours),
   a daily line chart
-  (`frontend/src/components/charts/DailyChart.tsx`), and an hourly heatmap
+  (`frontend/src/components/charts/DailyChart.tsx`) carrying the agency's
+  annotations ([annotations.md](annotations.md)), and an hourly heatmap
   (`frontend/src/components/charts/HourlyHeatmap.tsx`). `dwell_run`
   instead renders `WhyAnalyses`, whose `DwellRunBlock` is a per-route
   dwell-time/running-time table decomposing `arr_delay` (populated only for
@@ -749,7 +750,7 @@ controls show without them.
   analyze recorded.
   The names come from one indexed read per request
   (`pipeline/reports/schedule_revision.py: read_schedule_days`), which also
-  gives the trend chart its timetable-revision markers, and they render in the
+  gives the trend chart its `timetable_version` annotations, and they render in the
   same four places as the method stamp.
 - The stamp then says where each day's observations came from (観測データ).
   `source_mix` lists, per agency, how many of the request's days most of their

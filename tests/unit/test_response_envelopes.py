@@ -18,6 +18,7 @@ ENVELOPED = {
     "GET /api/{agency_id}/delay_record/trips": "trips",
     "GET /api/{agency_id}/delay_record/stops": "stops",
     "GET /api/{agency_id}/today/service-hours": "hours",
+    "GET /api/{agency_id}/annotations": "annotations",
 }
 
 

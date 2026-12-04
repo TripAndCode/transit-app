@@ -1,5 +1,6 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { DELAY_THRESHOLDS, delayColor } from "../../styles/tokens";
 import { formatDate, formatNumber, formatMinutes, formatShortDate } from "../../utils/format";
 import { niceAxis } from "./niceAxis";
@@ -9,7 +10,15 @@ import { useDrawOn } from "./ChartEnter";
 import { ShadedDays, ThresholdBand, VerticalMarker } from "./annotations";
 import { brushIndices, brushRange } from "./brush";
 import { isoDow, useTrendFocus } from "./trendFocus";
-import type { RevisionBoundaries, TrendDay } from "../../api/types";
+import {
+  ANNOTATION_KINDS,
+  annotationHover,
+  explainingAnnotations,
+  explanationNames,
+  useHiddenAnnotationKinds,
+} from "./chartAnnotations";
+import type { Annotation, AnnotationKind, AnnotationsResponse, TrendDay } from "../../api/types";
+import "./chartAnnotations.css";
 
 /** The width drawn at until the container has been measured, and wherever
  *  nothing is laid out (tests, a server render). */
@@ -34,13 +43,39 @@ function dateTickIndices(count: number, stepX: number): number[] {
 /** The width of one bucket in `days`; each entry's `date` is its first day. */
 export type TrendGranularity = "day" | "week" | "month";
 
+/** The last day (ISO) of the bucket starting on `date`. */
+function bucketEnd(date: string, granularity: TrendGranularity): string {
+  if (granularity === "day") return date;
+  const start = new Date(`${date}T00:00:00Z`);
+  const end =
+    granularity === "week"
+      ? new Date(start.getTime() + 6 * 86_400_000)
+      : new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+  return end.toISOString().slice(0, 10);
+}
+
+/** Height of one annotation lane under the plot, gap included. */
+const LANE_STEP = 6;
+/** The automatic kind drawn as a full-height rule rather than in a lane: a
+ *  new timetable changes what every later day is measured against. */
+const RULE_KIND: AnnotationKind = "timetable_version";
+/** How many annotations the hover lists before it counts the rest. */
+const HOVER_MAX = 4;
+
 type Props = {
   days: TrendDay[];
   /** What one entry of `days` spans. Names the chart, its worst marker and the
    *  tooltip's date so a week or month bucket is not read as a single day. */
   granularity?: TrendGranularity;
   height?: number;
-  revisionBoundaries?: RevisionBoundaries;
+  /** Dated context to draw over the days (holidays, timetable versions,
+   *  notes...), each kind switchable by the viewer. */
+  annotations?: AnnotationsResponse | null;
+  /** Called with a day's date when the viewer clicks it, or presses Enter on
+   *  it without a selection. Only set for viewers who may add a note. */
+  onPickDay?: (date: string) => void;
+  /** The day a note is being written for, washed so it stays visible. */
+  pickedDay?: string | null;
   /** Whether dragging across the plot rewrites the shared date range. Off for
    *  embeds (an Ask answer card) where the chart illustrates one reply rather
    *  than driving the page's filters. */
@@ -54,8 +89,18 @@ type Props = {
  *  pointer (or keyboard cursor) is on now. Either may be the larger index. */
 type Drag = { anchor: number; head: number };
 
-export function DailyChart({ days, granularity = "day", height = 240, revisionBoundaries = [], brushable = true, routeName }: Props) {
+export function DailyChart({
+  days,
+  granularity = "day",
+  height = 240,
+  annotations = null,
+  onPickDay,
+  pickedDay = null,
+  brushable = true,
+  routeName,
+}: Props) {
   const { t } = useTranslation();
+  const [hiddenKinds, setKindHidden] = useHiddenAnnotationKinds();
   const suffix = granularity === "day" ? "" : `_${granularity}`;
   const [rawHover, setHover] = useState<number | null>(null);
   const [rawDrag, setDrag] = useState<Drag | null>(null);
@@ -77,12 +122,18 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
   // Drawn at the container's own width, so the latest days are never cut off
   // past a narrow column's edge, and at 1:1 so every label keeps its 12px.
   const W = Math.max(MIN_WIDTH, measuredWidth ?? DEFAULT_WIDTH);
-  const H = height;
+  const allAnnotations: Annotation[] = annotations?.annotations ?? [];
+  const presentKinds = ANNOTATION_KINDS.filter((k) => allAnnotations.some((a) => a.kind === k));
+  const shown = allAnnotations.filter((a) => !hiddenKinds.has(a.kind));
+  const laneKinds = presentKinds.filter((k) => k !== RULE_KIND && !hiddenKinds.has(k));
   const padL = 64;
   // Room past the plot for the observation bars' own axis label.
   const padR = 46;
   const padT = 12;
-  const padB = 28;
+  // The lanes sit between the plot and the date labels, so they never cross
+  // the series, the markers' labels or the bars.
+  const padB = 28 + laneKinds.length * LANE_STEP;
+  const H = height + laneKinds.length * LANE_STEP;
   const innerW = W - padL - padR;
   const innerH = H - padT - padB;
 
@@ -107,13 +158,17 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
 
   /** Apply the current selection to the shared range, or drop it if the
    *  pointer never moved off the day it went down on. */
-  function commitBrush() {
+  function commitBrush(pick = false) {
     // Cleared unconditionally, before the `drag` guard: when the selection
     // was dropped for pointing past a shrunken `days`, the raw value behind
     // it is still set, and leaving it there lets a later hover extend it
     // back into range as a selection the user never drew.
     setDrag(null);
     if (!drag) return;
+    if (drag.anchor === drag.head && pick && onPickDay) {
+      onPickDay(days[drag.anchor].date);
+      return;
+    }
     const selection = drag.anchor === drag.head ? null : brushRange(drag.anchor, drag.head, days);
     if (!selection) return;
     updateRange({ from: selection.from, to: selection.to });
@@ -137,6 +192,10 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
     }
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
+      if (!drag && onPickDay && hover != null) {
+        onPickDay(days[hover].date);
+        return;
+      }
       commitBrush();
       return;
     }
@@ -185,22 +244,32 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
     .filter((p): p is [number, number] => p !== null);
   const hasSmoothed = smoothedPts.length > 0;
 
-  // Schedule-revision boundary markers — a date within `days` where the
-  // static feed version changed from the previous calendar day. A metric
-  // shift at that x position reads as "a timetable revision happened here",
-  // not a service-quality change. A boundary date absent from `days`
-  // (shouldn't happen — the backend derives both from the same range — but a
-  // stale cached response could disagree) is silently skipped rather than
-  // crashing on a -1 index.
-  const boundaryIndices = revisionBoundaries
-    .map((bd) => days.findIndex((d) => d.date === bd))
-    .filter((i) => i >= 0);
+  // Each bucket's own days; an annotation on a day no bucket covers (a day
+  // with no observations) has no x position and is not drawn.
+  const windows = days.map((d) => [d.date, bucketEnd(d.date, granularity)] as const);
+  const coveredBuckets = (a: Annotation) =>
+    windows.flatMap(([from, to], i) => (a.start_date <= to && a.end_date >= from ? [i] : []));
+  // A new timetable's first day: a metric shift there reads as "the
+  // timetable changed here", not a service-quality change.
+  const ruleIndices = Array.from(
+    new Set(
+      shown
+        .filter((a) => a.kind === RULE_KIND)
+        .flatMap((a) => windows.flatMap(([from, to], i) => (a.start_date >= from && a.start_date <= to ? [i] : []))),
+    ),
+  );
+  const lanes = laneKinds.map((kind) => ({
+    kind,
+    buckets: shown.filter((a) => a.kind === kind).flatMap(coveredBuckets),
+  }));
 
   const worstIdx = days.reduce((best, d, i) => {
     const delay = d.avg_min ?? 0;
     return delay > (days[best].avg_min ?? 0) ? i : best;
   }, 0);
   const showWorst = days.length > 1 && (days[worstIdx].avg_min ?? 0) > 0;
+  const worstNames = showWorst ? explanationNames(shown, windows[worstIdx][0], windows[worstIdx][1], t) : null;
+  const pickedIdx = pickedDay ? days.findIndex((d) => d.date === pickedDay) : -1;
   const selected = drag ? brushIndices(drag.anchor, drag.head) : [];
   const cursor = drag ? drag.head : hover;
   const tickIndices = dateTickIndices(days.length, stepX);
@@ -220,6 +289,7 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
         >
           <span style={{ fontSize: "var(--text-xs)", color: "var(--text-tertiary)" }}>
             {t("reports.daily.brush_hint")}
+            {onPickDay && <>{t("common.list_separator")}{t("annotations.pick_hint")}</>}
           </span>
           {brushed && (
             <button
@@ -258,12 +328,12 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
                   })
                 : (days[cursor ?? 0]?.date ?? ""),
               onKeyDown,
-              onMouseUp: commitBrush,
+              onMouseUp: () => commitBrush(true),
               // A release outside the plot still has to resolve the drag;
               // ending it at the last day the pointer was over beats leaving
               // the chart stuck in a selection the user can no longer see
               // themselves making.
-              onMouseLeave: commitBrush,
+              onMouseLeave: () => commitBrush(),
             }
           : {})}
         style={{ overflowX: "auto" }}
@@ -291,7 +361,7 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
             width={innerW}
             label={t("reports.daily.severe_band_label", { min: DELAY_THRESHOLDS.severe })}
           />
-          <ShadedDays days={selected} toX={bandX} bandWidth={stepX} y={padT} height={innerH} />
+          <ShadedDays days={pickedIdx >= 0 ? [...selected, pickedIdx] : selected} toX={bandX} bandWidth={stepX} y={padT} height={innerH} />
           {/* Sample-count bars (lower 30% of chart) */}
           {days.map((d, i) => {
             const x = dayX(i) - Math.max(1, stepX * 0.4);
@@ -318,7 +388,17 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
               />
             );
           })}
-          {boundaryIndices.map((i) => (
+          {lanes.map(({ kind, buckets }, lane) => (
+            <AnnotationLane
+              key={kind}
+              kind={kind}
+              buckets={buckets}
+              toX={bandX}
+              bandWidth={stepX}
+              y={padT + innerH + 3 + lane * LANE_STEP}
+            />
+          ))}
+          {ruleIndices.map((i) => (
             <VerticalMarker
               key={`rev-${i}`}
               x={dayX(i)}
@@ -467,6 +547,29 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
           {t("reports.daily.legend_samples")}
         </span>
       </div>
+      {presentKinds.length > 0 && (
+        <div data-testid="annotation-toggles" className="chart-annotation-toggles">
+          {presentKinds.map((kind) => (
+            <label key={kind} className="chart-annotation-toggle" title={kindRule(kind, annotations, t)}>
+              <input
+                type="checkbox"
+                checked={!hiddenKinds.has(kind)}
+                onChange={(e) => setKindHidden(kind, !e.target.checked)}
+              />
+              <KindGlyph kind={kind} />
+              {t(`annotations.kind.${kind}`)}
+            </label>
+          ))}
+        </div>
+      )}
+      {worstNames && (
+        <p data-testid="worst-day-annotations" className="chart-annotation-note">
+          {t(`annotations.worst_day${suffix}`, { date: formatDate(days[worstIdx].date, { year: false }), names: worstNames })}
+        </p>
+      )}
+      {annotations?.weather_attribution && !hiddenKinds.has("weather_extreme") && (
+        <p className="chart-annotation-note">{annotations.weather_attribution}</p>
+      )}
       {cursor != null && cursor < days.length && (
         <div
           style={{
@@ -506,8 +609,92 @@ export function DailyChart({ days, granularity = "day", height = 240, revisionBo
                 .join(t("common.list_separator"))}
             </div>
           )}
+          <CursorAnnotations annotations={explainingAnnotations(shown, windows[cursor][0], windows[cursor][1])} />
         </div>
       )}
     </div>
+  );
+}
+
+/** What a kind marks and the rule it was judged by, for its toggle's title. */
+function kindRule(kind: AnnotationKind, annotations: AnnotationsResponse | null, t: TFunction): string {
+  if (kind === "weather_extreme" && annotations) return t("annotations.rule.weather_extreme", { mm: annotations.thresholds.heavy_rain_mm });
+  if (kind === "feed_outage" && annotations) {
+    return t("annotations.rule.feed_outage", { pct: Math.round(annotations.thresholds.feed_gap_share * 100) });
+  }
+  return t(`annotations.rule.${kind}`);
+}
+
+/** The fill a kind's lane and glyph share. Neutral throughout: a note an
+ *  admin wrote takes the accent, every reader-made kind the tertiary text tone. */
+function kindFill(kind: AnnotationKind): string {
+  return kind === "note" ? "var(--accent)" : "var(--text-tertiary)";
+}
+
+function KindGlyph({ kind }: { kind: AnnotationKind }) {
+  return (
+    <svg width="12" height="8" aria-hidden="true">
+      {kind === RULE_KIND ? (
+        <line x1="6" x2="6" y1="0" y2="8" stroke="var(--text-tertiary)" strokeDasharray="1 2" />
+      ) : (
+        <rect y="2" width="12" height="4" rx="1" fill={kindFill(kind)} opacity={0.6} />
+      )}
+    </svg>
+  );
+}
+
+/** One kind's row under the plot: a short bar under every run of days the
+ *  kind covers, so a multi-day note reads as one span. */
+function AnnotationLane({
+  kind,
+  buckets,
+  toX,
+  bandWidth,
+  y,
+}: {
+  kind: AnnotationKind;
+  buckets: number[];
+  toX: (index: number) => number;
+  bandWidth: number;
+  y: number;
+}) {
+  const sorted = Array.from(new Set(buckets)).sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (const i of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && i === last[1] + 1) last[1] = i;
+    else runs.push([i, i]);
+  }
+  return (
+    <g data-testid="annotation-lane" data-kind={kind} pointerEvents="none">
+      {runs.map(([start, end]) => (
+        <rect
+          key={start}
+          data-testid="annotation-run"
+          x={toX(start) + 1}
+          y={y}
+          width={Math.max(2, bandWidth * (end - start + 1) - 2)}
+          height={4}
+          rx={1}
+          fill={kindFill(kind)}
+          opacity={0.6}
+        />
+      ))}
+    </g>
+  );
+}
+
+/** The hovered day's annotations, most explanatory first. */
+function CursorAnnotations({ annotations }: { annotations: Annotation[] }) {
+  const { t } = useTranslation();
+  if (annotations.length === 0) return null;
+  const rest = annotations.length - HOVER_MAX;
+  return (
+    <ul data-testid="cursor-annotations" className="chart-annotation-hover">
+      {annotations.slice(0, HOVER_MAX).map((a) => (
+        <li key={`${a.kind}-${a.id ?? ""}-${a.start_date}-${a.title ?? ""}`}>{annotationHover(a, t)}</li>
+      ))}
+      {rest > 0 && <li>{t("annotations.hover_more", { count: rest })}</li>}
+    </ul>
   );
 }
