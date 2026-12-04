@@ -12,12 +12,12 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timezone
 
 from pipeline.delivery import channels as ch
 from pipeline.delivery.ledger import Channel, Kind, claim
 from pipeline.digest.models import DigestData
-from pipeline.flags import get_flag_state
+from pipeline.flags import read_flag_state_on
 
 logger = logging.getLogger(__name__)
 
@@ -32,8 +32,14 @@ class Target:
     send: Send
 
 
-def delivery_enabled() -> bool:
-    return get_flag_state(DELIVERY_FLAG).value
+def delivery_enabled(conn) -> bool:
+    """The switch, its override read on the run's own connection: a failed
+    read raises instead of reading as the env default."""
+    return read_flag_state_on(conn, DELIVERY_FLAG).value
+
+
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 def digest_unsettled(data: DigestData, today: date, *, final: bool = False) -> str | None:
@@ -45,10 +51,10 @@ def digest_unsettled(data: DigestData, today: date, *, final: bool = False) -> s
     unless the aggregates lag data ClickHouse holds (`is_stale`) or that
     could not be checked: then its missing day may only be unanalyzed. The
     day's *final* run sends what there is, labelled, so a dead feed is
-    reported rather than silencing the digest. A day not yet over is never
-    sent."""
+    reported rather than silencing the digest. *today* is the current
+    service date, and a day not yet over as a service day is never sent."""
     if data.target_day >= today:
-        return f"{data.target_day} has not ended in Japan time"
+        return f"the service day {data.target_day} has not ended in Japan time"
     if final:
         return None
     provisional = [s for s in data.sections if s.source in ("live", "unknown")]

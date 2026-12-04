@@ -777,24 +777,38 @@ def _delivery_conn():
         sys.exit(1)
 
 
+def _delivery_switched_on(conn) -> bool:
+    """The delivery switch, read on the run's connection. A read that fails
+    fails the run: the switch may be on, or off, through an override only
+    the database holds."""
+    from pipeline.delivery.run import delivery_enabled
+
+    try:
+        return delivery_enabled(conn)
+    except Exception as exc:
+        logger.error(f"delivery: the switch could not be read ({type(exc).__name__}); nothing was sent")
+        sys.exit(1)
+
+
 def cmd_digest(args):
     """Print the daily digest for one completed day (default: yesterday JST),
     and send it to each channel ``--to`` names once the delivery switch is on.
     A day not yet settled for the channels still owed it exits EX_TEMPFAIL."""
-    from datetime import date
+    from datetime import date, timedelta
+    from zoneinfo import ZoneInfo
 
-    from api.range import jst_today
     from pipeline.delivery.channels import DIGEST_TO_ENV, DeliveryConfigError
     from pipeline.delivery.ledger import already_sent
-    from pipeline.delivery.run import DELIVERY_FLAG, deliver, delivery_enabled, digest_unsettled, resolve_targets
+    from pipeline.delivery.run import DELIVERY_FLAG, deliver, digest_unsettled, now_utc, resolve_targets
     from pipeline.digest.build import build_digest
     from pipeline.digest.render import digest_subject, render_digest
+    from pipeline.service_day import service_date_of
 
     sinks = list(dict.fromkeys(args.to or ["stdout"]))
     remote = [s for s in sinks if s != "stdout"]
     conn = _delivery_conn()
     try:
-        if remote and not delivery_enabled():
+        if remote and not _delivery_switched_on(conn):
             logger.warning(f"delivery: {DELIVERY_FLAG} is off; nothing is sent to {', '.join(remote)}")
             remote = []
             if "stdout" not in sinks:
@@ -804,12 +818,11 @@ def cmd_digest(args):
         except DeliveryConfigError as exc:
             logger.error(f"delivery: {exc}")
             sys.exit(2)
+        now = now_utc()
         if args.day:
             target_day = date.fromisoformat(args.day)
         else:
-            with conn.cursor() as cur:
-                cur.execute("SELECT (now() AT TIME ZONE 'Asia/Tokyo')::date - 1")
-                target_day = cur.fetchone()[0]
+            target_day = now.astimezone(ZoneInfo("Asia/Tokyo")).date() - timedelta(days=1)
         day = target_day.isoformat()
         pending = [t for t in targets if not already_sent(conn, "digest", day, args.locale, t.channel)]
         if targets and not pending:
@@ -822,7 +835,9 @@ def cmd_digest(args):
             sys.stdout.write(text)
         if not pending:
             return
-        unsettled = digest_unsettled(data, jst_today(), final=args.final)
+        # The service day, not the calendar's: until 04:00 JST yesterday's
+        # service is still running.
+        unsettled = digest_unsettled(data, service_date_of(now), final=args.final)
         if unsettled is not None:
             hint = "" if args.final else "; the day's --final run sends it as it stands"
             logger.error(f"delivery: digest {day} is not settled ({unsettled}); nothing was sent{hint}")
@@ -849,6 +864,7 @@ def _deliver_council_month(conn, agency_id: int, first, last, today, locale: str
     import asyncio
 
     from pipeline.delivery.council import (
+        CouncilReportBusy,
         CouncilReportError,
         has_observations,
         month_sources,
@@ -880,6 +896,9 @@ def _deliver_council_month(conn, agency_id: int, first, last, today, locale: str
                 DATABASE_URL, agency_id, first, last, locale, provisional_days=sources.provisional_days
             )
         )
+    except CouncilReportBusy as exc:
+        logger.warning(f"delivery: {label}: {exc}; nothing was sent")
+        return 0, True
     except CouncilReportError as exc:
         logger.error(f"delivery: {exc}")
         return 1, False
@@ -905,13 +924,13 @@ def cmd_deliver_council_report(args):
     from api.range import jst_today
     from pipeline.delivery.channels import COUNCIL_TO_ENV, DeliveryConfigError
     from pipeline.delivery.council import month_bounds, previous_month
-    from pipeline.delivery.run import DELIVERY_FLAG, delivery_enabled, resolve_targets
+    from pipeline.delivery.run import DELIVERY_FLAG, resolve_targets
 
     conn = _delivery_conn()
     failures = 0
     unsettled = 0
     try:
-        if not delivery_enabled():
+        if not _delivery_switched_on(conn):
             logger.warning(f"delivery: {DELIVERY_FLAG} is off; no council report is sent")
             return
         try:

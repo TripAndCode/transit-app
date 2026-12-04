@@ -516,6 +516,22 @@ def invalidate() -> None:
         _refresh_owed = True
 
 
+def read_flag_state_on(conn, key: str) -> FlagState:
+    """`key`'s state read now on the caller's open psycopg2 *conn*, resolved
+    by the same rules as every other read (`_build_states`), bypassing the
+    cache. For a job whose switch must not fall back to its env default when
+    the override cannot be read: any database error propagates rather than
+    reading as no override. Raises `KeyError` for an unregistered key."""
+    if key not in _BY_KEY:
+        raise KeyError(key)
+    with conn.cursor() as cur:
+        cur.execute("SELECT value, reason, updated_by, updated_at FROM feature_flags WHERE key = %s", (key,))
+        row = cur.fetchone()
+    conn.rollback()
+    overrides = {} if row is None else {key: (bool(row[0]), row[1], row[2], row[3])}
+    return _build_states(overrides)[key]
+
+
 def reset_cache() -> None:
     """Forget every entry, leaving the cache as it was at process start.
 

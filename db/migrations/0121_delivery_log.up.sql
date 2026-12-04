@@ -14,3 +14,8 @@ CREATE TABLE IF NOT EXISTS delivery_log (
     snapshot_id TEXT,
     PRIMARY KEY (kind, period, scope, channel)
 );
+
+-- The days a frozen snapshot's figures rest on live polls alone, as the
+-- monthly delivery found them when it froze the snapshot, so a resend that
+-- reuses the snapshot names the same days. NULL for a snapshot an admin took.
+ALTER TABLE snapshots ADD COLUMN IF NOT EXISTS provisional_days DATE[];

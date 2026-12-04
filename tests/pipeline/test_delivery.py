@@ -204,6 +204,31 @@ def test_stdout_prints_and_nothing_waits_once_every_channel_has_the_day(pg_conn,
     assert len(slack.posts) == 1
 
 
+def test_an_override_switching_delivery_off_wins_over_the_environment(pg_conn, agency_id, switched_on, slack):
+    seed_digest_day(pg_conn, agency_id)
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO feature_flags (key, value, reason) VALUES ('scheduled_delivery_enabled', false, 'paused')"
+        )
+    pg_conn.commit()
+    _digest("slack")
+    assert slack.posts == [] and _sent(pg_conn) == []
+
+
+def test_a_switch_that_cannot_be_read_fails_the_run(pg_conn, agency_id, switched_on, slack, monkeypatch):
+    """A failed read of the override is not the env default."""
+    seed_digest_day(pg_conn, agency_id)
+
+    def unreadable(conn, key):
+        raise psycopg2.OperationalError("feature_flags unreadable")
+
+    monkeypatch.setattr(delivery_run, "read_flag_state_on", unreadable)
+    with pytest.raises(SystemExit) as exited:
+        _digest("slack")
+    assert exited.value.code == 1
+    assert slack.posts == []
+
+
 def test_a_database_outage_is_not_read_as_switched_off(pg_conn, agency_id, slack, monkeypatch):
     """The switch may be on through an admin override that only the database
     holds, so a run that cannot reach it fails instead of reading it as off."""
@@ -215,6 +240,24 @@ def test_a_database_outage_is_not_read_as_switched_off(pg_conn, agency_id, slack
         _digest("slack")
     assert exited.value.code == 1
     assert slack.posts == []
+
+
+def test_a_service_day_not_yet_over_is_not_sent_even_by_the_final_run(
+    pg_conn, agency_id, switched_on, slack, monkeypatch
+):
+    """At 01:00 JST the calendar's yesterday is a service day still running
+    until 04:00, so the default day is refused, --final or not."""
+    from datetime import datetime, timezone
+
+    monkeypatch.setattr(
+        delivery_run, "now_utc", lambda: datetime(2026, 4, 3, 16, 0, tzinfo=timezone.utc), raising=False
+    )
+    seed_digest_day(pg_conn, agency_id, date(2026, 4, 3), archive_rows=0, live_rows=3400)
+    with pytest.raises(SystemExit) as exited:
+        gtfs_pipeline.cmd_digest(SimpleNamespace(day=None, locale="ja", to=["slack"], final=True))
+    assert exited.value.code == gtfs_pipeline.EX_TEMPFAIL
+    assert slack.posts == []
+    assert _sent(pg_conn) == []
 
 
 def test_a_day_not_yet_over_is_not_sent(pg_conn, agency_id, switched_on, slack):
@@ -524,6 +567,8 @@ def test_each_language_sends_the_same_snapshot(pg_conn, agency_id, ch_client, sw
 
 
 def test_two_runs_at_once_freeze_one_snapshot(pg_conn, agency_id, ch_client):
+    """The second run finds the month being frozen and leaves it to the
+    first, freezing nothing itself."""
     asyncio.run(_seed_month(agency_id))
 
     async def both():
@@ -533,11 +578,55 @@ def test_two_runs_at_once_freeze_one_snapshot(pg_conn, agency_id, ch_client):
                     os.environ["DATABASE_URL"], agency_id, date(2026, 5, 1), MONTH_LAST, locale
                 )
                 for locale in ("ja", "en")
-            )
+            ),
+            return_exceptions=True,
         )
 
-    first, second = asyncio.run(both())
-    assert first.snapshot_id == second.snapshot_id
+    outcomes = asyncio.run(both())
+    reports = [o for o in outcomes if isinstance(o, delivery_council.CouncilReport)]
+    busy = [o for o in outcomes if isinstance(o, delivery_council.CouncilReportBusy)]
+    assert (len(reports), len(busy)) == (1, 1), outcomes
+    assert len(_snapshots(pg_conn)) == 1
+
+
+def test_a_month_another_run_is_freezing_waits(pg_conn, agency_id, ch_client, switched_on, smtp):
+    """Held by another run, the month is left to it: nothing frozen or sent,
+    and the run exits as waiting rather than failed."""
+    asyncio.run(_seed_month(agency_id))
+    holder = psycopg2.connect(os.environ["DATABASE_URL"])
+    try:
+        with holder.cursor() as cur:
+            cur.execute("SELECT pg_advisory_lock(hashtext(%s))", (f"council_report:{agency_id}:2026-05",))
+        with pytest.raises(SystemExit) as exited:
+            _council()
+    finally:
+        holder.close()
+    assert exited.value.code == gtfs_pipeline.EX_TEMPFAIL
+    assert _snapshots(pg_conn) == [] and _sent(pg_conn) == [] and smtp.instances == []
+
+
+def test_a_resend_names_the_provisional_days_frozen_with_the_snapshot(pg_conn, agency_id, ch_client, switched_on, smtp):
+    """The days a snapshot's figures rest on live polls are those found when
+    it was frozen, however the days have been replaced since."""
+    asyncio.run(_seed_month(agency_id))
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE agg_feed_health SET archive_rows = 0, live_rows = 100 WHERE agency_id = %s AND date = '2026-05-20'",
+            (agency_id,),
+        )
+    pg_conn.commit()
+    smtp.login_error = ch.smtplib.SMTPAuthenticationError(535, b"try later")
+    with pytest.raises(SystemExit):
+        _council()
+    assert len(_snapshots(pg_conn)) == 1 and _sent(pg_conn) == []
+
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE agg_feed_health SET archive_rows = 100, live_rows = 0 WHERE agency_id = %s", (agency_id,))
+    pg_conn.commit()
+    smtp.login_error = None
+    _council()
+    ((message, _sender, _envelope),) = _emails(smtp)
+    assert "2026-05-20" in message.get_body(("plain",)).get_content()
     assert len(_snapshots(pg_conn)) == 1
 
 

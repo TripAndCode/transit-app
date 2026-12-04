@@ -62,6 +62,11 @@ class CouncilReportError(RuntimeError):
     """The month's report could not be made. The message carries no setting."""
 
 
+class CouncilReportBusy(RuntimeError):
+    """Another run holds the month's snapshot for this agency; this run
+    leaves it to that one and freezes nothing."""
+
+
 @dataclass(frozen=True)
 class CouncilReport:
     agency_id: int
@@ -209,8 +214,11 @@ async def render_council_report(
     provisional_days: list[date] | tuple[date, ...] = (),
 ) -> CouncilReport:
     """Freeze (or reuse) the month's council report snapshot for *agency_id*
-    and write it as a workbook in *locale*. Raises
-    :class:`CouncilReportError` for anything the report screen would refuse."""
+    and write it as a workbook in *locale*. *provisional_days*, the month's
+    days read from live polls alone, are stored with a snapshot frozen now;
+    a reused snapshot names the days stored with it. Raises
+    :class:`CouncilReportError` for anything the report screen would refuse,
+    and :class:`CouncilReportBusy` while another run freezes the month."""
     import asyncpg
     from fastapi import HTTPException
 
@@ -231,7 +239,8 @@ async def render_council_report(
             # readers open, stay top-level as they are in the endpoint, and
             # the snapshot is committed before the next run looks.
             lock_key = f"council_report:{agency_id}:{first:%Y-%m}"
-            await conn.execute("SELECT pg_advisory_lock(hashtext($1))", lock_key)
+            if not await conn.fetchval("SELECT pg_try_advisory_lock(hashtext($1))", lock_key):
+                raise CouncilReportBusy(f"another run is freezing the council report for agency {agency_id}")
             try:
                 snapshot_id = await conn.fetchval(_EXISTING_SQL, agency_id, titles, first.isoformat(), last.isoformat())
                 if snapshot_id is None:
@@ -250,11 +259,17 @@ async def render_council_report(
                         )
                     await reads.verify(conn)
                     snapshot_id = created.snapshot_id
+                    await conn.execute(
+                        "UPDATE snapshots SET provisional_days = $2 WHERE snapshot_id = $1",
+                        snapshot_id,
+                        sorted(provisional_days),
+                    )
             finally:
                 await conn.execute("SELECT pg_advisory_unlock(hashtext($1))", lock_key)
             document = await snapshot_council_document(conn, snapshot_id, locale)
             row = await conn.fetchrow(
-                "SELECT agency_name, method_version FROM snapshots WHERE snapshot_id = $1", snapshot_id
+                "SELECT agency_name, method_version, provisional_days FROM snapshots WHERE snapshot_id = $1",
+                snapshot_id,
             )
         except HTTPException as exc:
             raise CouncilReportError(
@@ -279,7 +294,10 @@ async def render_council_report(
             method=row["method_version"],
             snapshot_id=snapshot_id,
             locale=locale,
-            provisional_days=provisional_days,
+            # The days found when the snapshot was frozen, which its figures
+            # rest on; a snapshot frozen before they were recorded has none
+            # stored, and then the days found now stand in.
+            provisional_days=provisional_days if row["provisional_days"] is None else row["provisional_days"],
         ),
         attachment=Attachment(f"{document.file_stem}.xlsx", XLSX_TYPE, workbook_bytes(document)),
     )
