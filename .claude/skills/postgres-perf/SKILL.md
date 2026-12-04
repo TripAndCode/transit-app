@@ -90,7 +90,8 @@ become Nullable.
   turns `query_plan_join_swap_table` off (`api/clickhouse.py`). A JOIN on
   several String keys is also slow to probe at that scale; a live filed read
   joins the schedule archive on one `cityHash64` of them instead
-  (`pipeline/static_archive.py::observation_rows`'s `hashed_key`).
+  (`archive_key` in `pipeline/static_archive.py::_archive_join`, which
+  `observation_rows(live_form=True)` uses).
 - A ClickHouse `Array(String)` parameter cannot contain `None` — a Nullable
   column's NULL value must be filtered out in Python before it reaches a
   `col IN {param:Array(String)}` binding, or the query raises a DatabaseError.

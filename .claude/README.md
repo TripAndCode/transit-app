@@ -99,6 +99,17 @@ list from `scripts/comment_lint.py` and enforces `AGENTS.md`'s durable-content r
   blocks and of its known gaps; its block message names the forms that point a
   destructive command at the throwaway pair.
   Treat the rule in `AGENTS.md` as the protection, not the hook.
+- Shared clone: `hooks/guard-git-shared.sh` (a thin wrapper around
+  `hooks/guard_git_shared.py`) refuses a push that lands on `main`, a force-push
+  spelled `--force`, `-f` or `+refspec`, and `git stash pop`/`drop`/`clear`. The
+  module docstring is the canonical description of what it reads and of its known
+  gaps.
+- Shared host: `hooks/guard-reviewer-host.sh` (a thin wrapper around
+  `hooks/guard_reviewer_host.py`), registered in `agents/branch-reviewer.md`'s
+  frontmatter, runs only while a reviewer does. It refuses a container lifecycle
+  command, a script or Make target that runs one or the database suite, and an
+  environment install. `.codex/hooks.json` applies to a whole session, so a Codex
+  reviewer follows the agent file's prose alone.
 - No command here commits or pushes without explicit user go-ahead.
 - Neither `/address-my-pr-comments` nor `/follow-up-pr-review` calls the GraphQL
   `resolveReviewThread` mutation — resolving is always a manual step in the GitHub UI.
