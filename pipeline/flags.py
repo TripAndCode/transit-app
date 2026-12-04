@@ -99,6 +99,12 @@ REGISTRY: tuple[FlagDefinition, ...] = (
     FlagDefinition("perf_debug_enabled", "PERF_DEBUG_ENABLED", "admin.flags.labels.perfDebugEnabled", False),
     FlagDefinition("ml_forecast", "ML_FORECAST_ENABLED", "admin.flags.labels.mlForecast", False),
     FlagDefinition("updates_prune_enabled", "UPDATES_PRUNE_ENABLED", "admin.flags.labels.updatesPruneEnabled", False),
+    FlagDefinition(
+        "scheduled_delivery_enabled",
+        "SCHEDULED_DELIVERY_ENABLED",
+        "admin.flags.labels.scheduledDeliveryEnabled",
+        False,
+    ),
 )
 
 _BY_KEY = {d.key: d for d in REGISTRY}
@@ -508,6 +514,22 @@ def invalidate() -> None:
         # serving a stale entry while a background refresh catches up. The
         # callers are the admin PATCH and the test suite, not a hot path.
         _refresh_owed = True
+
+
+def read_flag_state_on(conn, key: str) -> FlagState:
+    """`key`'s state read now on the caller's open psycopg2 *conn*, resolved
+    by the same rules as every other read (`_build_states`), bypassing the
+    cache. For a job whose switch must not fall back to its env default when
+    the override cannot be read: any database error propagates rather than
+    reading as no override. Raises `KeyError` for an unregistered key."""
+    if key not in _BY_KEY:
+        raise KeyError(key)
+    with conn.cursor() as cur:
+        cur.execute("SELECT value, reason, updated_by, updated_at FROM feature_flags WHERE key = %s", (key,))
+        row = cur.fetchone()
+    conn.rollback()
+    overrides = {} if row is None else {key: (bool(row[0]), row[1], row[2], row[3])}
+    return _build_states(overrides)[key]
 
 
 def reset_cache() -> None:

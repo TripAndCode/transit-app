@@ -16,6 +16,12 @@ the number that was handed out.
   snapshot's link, `/s/{id}`. An admin's print of the council
   report takes one too and prints its link ([On paper](#on-paper)). Everyone
   else sees no change on those screens.
+- **The monthly delivery** takes one council report snapshot per agency and
+  month, titled `月次配信 <YYYY-MM>` (`Monthly delivery <YYYY-MM>`), with no
+  creator, and emails the workbook its export writes
+  (`pipeline/delivery/council.py`; `docs/deploy-standalone.en.md`, "Deliver
+  the digest and the monthly report"). A retry for the month reuses it. Its
+  create is in the audit log with no actor.
 - **Anyone holding the link** reads it, signed in or not: the page
   (`frontend/src/pages/SnapshotPage.tsx`) sits outside the app shell, and
   `GET /api/snapshots/{id}` and `GET /api/snapshots/{id}/today` need no

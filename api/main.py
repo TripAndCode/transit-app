@@ -31,6 +31,7 @@ from starlette.middleware.sessions import SessionMiddleware as StarletteSessionM
 from api import activity, retention
 from api.aggregate_errors import aggregate_not_ready_handler
 from api.clickhouse import get_ch_client
+from api.deps import PG_SESSION_SETTINGS
 from api.logging_config import configure as configure_logging
 from api.middleware.cancel_on_disconnect import CancelGETOnDisconnectMiddleware
 from api.middleware.forwarded import ForwardedClientMiddleware, forwarded_hops
@@ -96,19 +97,6 @@ STATIC_DIR = os.path.join(os.path.dirname(__file__), "static")
 # HTML bodies. The SPA owns everything else — including ``/agencies/:id/map``
 # (a client-side route, not the agency CRUD which lives under ``/api/agencies``).
 _API_PREFIXES = ("api/", "health", "docs", "redoc", "openapi.json", "internal/")
-
-
-# Session defaults for every API connection. They travel as connection
-# startup parameters, not SET: the pool runs RESET ALL each time it takes a
-# connection back, which undoes a SET but returns to a startup parameter.
-#   timezone: ``captured_at::date`` and every other date cast follow the
-#     operator's JST calendar instead of UTC (Aomori observations span
-#     midnight JST and would otherwise straddle two UTC dates).
-#   statement_timeout: a safety net against a hung or runaway request, not a
-#     throttle on normal reads (ClickHouse-backed reads carry their own caps in
-#     api.clickhouse.get_ch_client). (analyze/ingest run on their own psycopg2
-#     connections, not this pool.)
-PG_SESSION_SETTINGS = {"timezone": "Asia/Tokyo", "statement_timeout": "30s"}
 
 
 def _validate_cors_origins(origins: list[str], allow_credentials: bool) -> None:

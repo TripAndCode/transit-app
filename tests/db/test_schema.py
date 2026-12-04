@@ -27,6 +27,7 @@ EXPECTED_TABLES = [
     "corridor_points",
     "annotations",
     "service_alerts",
+    "delivery_log",
 ]
 
 

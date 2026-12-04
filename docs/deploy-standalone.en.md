@@ -218,6 +218,52 @@ Because the monitor runs elsewhere, it also alerts when this machine, its networ
 
 The app connects to ClickHouse only when it starts. If ClickHouse was unreachable then, `/health/ready` and the pages that read ClickHouse stay down after ClickHouse comes back, until the app restarts: `docker compose --profile standalone restart app`.
 
+## 11. Deliver the digest and the monthly report
+
+The site can send two things by itself, to the Slack channel and the email addresses you set. Readers need no account for them and cannot subscribe themselves: who receives what is this deployment's setting.
+
+- **The daily digest**: yesterday's delay by agency (Japan time), the routes that ran worse than their own history and each feed's health, to a Slack channel's incoming webhook, an email list, or both. Each figure names the number of stop events it rests on, and the text ends with the day, the delay's definition and the method version. Feed text such as route and agency names cannot mention a whole Slack workspace.
+- **The monthly council report**: each agency's council summary for the previous calendar month, as the Excel workbook the report's export writes, to an email list. The report is frozen as a snapshot first ([snapshots.md](features/snapshots.md)), so the message names the snapshot id and the method version, the workbook carries both with its definitions sheet, and the figures stay those of the snapshot's link after any later re-analyze. The snapshot appears in the admin Snapshots list as `月次配信 <YYYY-MM>` (`Monthly delivery` in English) with no creator. The message links to it when `PUBLIC_BASE_URL` is an `https://` address.
+
+1. Put the settings for the channels you use in `.env`, without quotes:
+
+   | Setting | What it does |
+   | --- | --- |
+   | `DELIVERY_SLACK_WEBHOOK_URL` | A Slack incoming webhook. Only `https://hooks.slack.com/...` is accepted. The URL is the channel's credential. |
+   | `DELIVERY_SMTP_HOST`, `DELIVERY_SMTP_PORT` | The mail server. The port defaults to 587, or 465 with `ssl`. |
+   | `DELIVERY_SMTP_SECURITY` | `starttls` (the default) or `ssl`. Mail is never sent unencrypted: a server that offers no STARTTLS is a failed send. |
+   | `DELIVERY_SMTP_USERNAME`, `DELIVERY_SMTP_PASSWORD` | The mail account, both or neither. |
+   | `DELIVERY_SMTP_FROM` | The sender address. Each message's To header names only this address, and the recipients travel in the envelope, so they do not see one another. |
+   | `DELIVERY_DIGEST_EMAIL_TO`, `DELIVERY_COUNCIL_EMAIL_TO` | Comma-separated addresses for the digest and for the council report. |
+
+2. Recreate the app container so it reads them: `docker compose --profile standalone up -d app`.
+3. Turn delivery on: the `scheduled_delivery_enabled` switch on the admin Flags page, or `SCHEDULED_DELIVERY_ENABLED=true` in `.env` followed by step 2 again. While it is off, nothing is sent and nothing is recorded, and the commands say so in their log; `digest` without `--to` still prints the digest.
+4. Send once by hand to check the settings:
+
+   ```bash
+   docker compose --profile standalone exec app python gtfs_pipeline.py digest --to email
+   docker compose --profile standalone exec app python gtfs_pipeline.py deliver-council-report
+   ```
+
+   `--to` takes `stdout`, `slack` or `email` and repeats. `--final` marks the day's last run (below). `deliver-council-report` takes `--month YYYY-MM`, `--locale en` and `--agency-id <id>` (repeatable); by default it covers every agency, in Japanese.
+5. Add the lines of [`deploy/standalone/delivery.crontab`](../deploy/standalone/delivery.crontab) to the host's crontab (`crontab -e`), with this checkout's path. Keep only the `--to` channels you configured. The digest runs at 10:00 and, with `--final`, at 13:00 and 14:00; the report's line runs at 10:15 and 13:15. Every run falls between the poller's 09:00 JST step and midnight in Japan time whether the host clock is on Japan time or UTC, so a day's runs all target the same day.
+
+Each message goes to each channel once per day (the digest, per language) or per month and agency (the report, per language), however often the commands run: the `delivery_log` table records what each channel accepted. A run sends only what is not yet recorded, so the second run of a day resends nothing and sends what the first failed to send. Nothing is sent before its period is settled, since a sent message is never sent again:
+
+A day is settled for an agency once its observations are read from the archive. The poller first analyzes each day from its live polls, at JST midnight, and replaces it from the archive in its 09:00 JST step. The delivery reads this from each day's source counts (`agg_feed_health`), the same record the admin Ops page reports live-sourced days from.
+
+- **The digest** is never sent before its day has ended in Japan time. The day's first run (10:00) sends it once every agency that recorded the day reads it from the archive. An agency that recorded no day, a dead feed or a day without service, reads "no data" and holds nothing back, unless its aggregates lag data already collected. Until the day is settled, the run prints the digest if asked, sends and records nothing, logs why, and exits 75 (`EX_TEMPFAIL`). A day that no agency has recorded yet also waits, for the `--final` run. The day's later runs (`--final`, 13:00 and 14:00) send what there is. An agency still read from live polls is marked provisional in its own section, one without figures reads "no data", and one whose aggregates lag is marked not final. A feed that has died is therefore reported in the digest rather than silencing it. The 14:00 run sends only what the 13:00 run failed to send. A run before 04:00 JST, when yesterday's service day has not ended, is refused even with `--final`. Send a missed day by hand with `digest --day YYYY-MM-DD --final --to slack --to email`.
+- **The council report** covers a closed month only: `--month` naming the current month is refused. An agency's report is frozen and sent once the month's last day is read from the archive. When the agency recorded no last day, the day after it must be read from the archive instead. Until then, the agency is skipped and logged, and the run exits 75. From the 7th of the next month, the report goes out as it stands, so a deployment whose days never reach an archive still gets it. The days read from live polls alone are then listed as provisional in the message. The report's line runs from the 2nd of each month, so the first run normally finds the month settled. An agency with no observations in the month gets no report, and this is not a failure.
+
+The report's runs target the previous month. A month still unsent when the next month begins, because it was unobserved, unsettled or failed, goes out only by hand with `deliver-council-report --month YYYY-MM`. That run reuses the snapshot already frozen for the month, if there is one. An agency whose feed stopped before a month ended is logged as skipped, exiting 75, on each run until the 7th. After that it is sent with its live-sourced days marked provisional; the agency with nothing at all for the month gets no report.
+
+A channel that fails is logged with its reason, the server's status code or the error's type and never a URL, address or password. The other channels still get their message, the command exits 1, and the next run tries the failed channel again. Exit 1 is kept for a failed send or report; 75 means only that something waits for its period to settle. A mail server that refuses some addresses but accepts others has delivered the message: the log says how many it refused, and it is not sent again. One case sends twice: a run stopped after the channel accepted the message but before it recorded that. To send a period again on purpose, delete its row:
+
+```bash
+docker compose --profile standalone exec standalone-db psql -U transit transit \
+  -c "DELETE FROM delivery_log WHERE kind = 'digest' AND period = '2026-12-04'"
+```
+
 ## What is not automated
 
 - A timetable the agency republishes: run `docker compose --profile standalone exec app python gtfs_pipeline.py refresh-static` again.

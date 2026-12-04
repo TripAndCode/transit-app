@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+import api.deps
 import api.main
 from api.main import _validate_cors_origins, _validate_session_signing_key
 from api.middleware.forwarded import ForwardedClientMiddleware
@@ -195,7 +196,7 @@ async def test_lifespan_opens_the_pool_with_its_session_settings_as_startup_para
             pass
 
     kwargs = create_pool.await_args.kwargs
-    assert kwargs["server_settings"] == api.main.PG_SESSION_SETTINGS
+    assert kwargs["server_settings"] == api.deps.PG_SESSION_SETTINGS
     assert "init" not in kwargs
 
 

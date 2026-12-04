@@ -15,7 +15,7 @@ import logging
 from datetime import date
 
 from api.triage import classify_route
-from pipeline.clickhouse import get_client
+from pipeline.clickhouse import get_client, majority_source
 from pipeline.digest.models import AgencySection, DigestData, Mover
 from pipeline.freshness import check_agg_freshness
 
@@ -69,7 +69,7 @@ _ROUTE_BASELINE_SQL = """
 """
 
 _FEED_HEALTH_SQL = """
-    SELECT COALESCE(raw_samples, 0), COALESCE(clamp_count, 0)
+    SELECT COALESCE(raw_samples, 0), COALESCE(clamp_count, 0), archive_rows, live_rows
     FROM agg_feed_health WHERE agency_id = %(aid)s AND date = %(day)s
 """
 
@@ -169,13 +169,28 @@ def build_digest(conn, target_day: date) -> DigestData:
             cur.execute(_FEED_HEALTH_SQL, {"aid": aid, "day": target_day})
             fh = cur.fetchone()
         raw_samples, clamp_count = (fh[0], fh[1]) if fh else (0, 0)
+        source = (majority_source(fh[2], fh[3]) or "unknown") if fh else None
 
         # route_code -> (base_avg_min, base_p90_min); minutes, converted later.
         baselines = {r[0]: (r[1], r[2]) for r in baseline_rows}
 
         if not rows:
             sections.append(
-                AgencySection(aid, name, False, None, None, None, [], raw_samples, clamp_count, aid in stale_ids)
+                AgencySection(
+                    aid,
+                    name,
+                    False,
+                    None,
+                    None,
+                    None,
+                    [],
+                    raw_samples,
+                    clamp_count,
+                    aid in stale_ids,
+                    samples=0,
+                    baseline_samples=0,
+                    source=source,
+                )
             )
             continue
 
@@ -234,6 +249,7 @@ def build_digest(conn, target_day: date) -> DigestData:
                         deviation_min=round((deviation_sec or 0) / 60, 1),
                         bucket=bucket,
                         low_confidence=low_conf,
+                        samples=samples,
                     )
                 )
         # Two-pass stable sort: pre-sort by route_code so ties on deviation_min
@@ -262,6 +278,9 @@ def build_digest(conn, target_day: date) -> DigestData:
                 raw_samples,
                 clamp_count,
                 aid in stale_ids,
+                samples=samples_sum,
+                baseline_samples=base_samples,
+                source=source,
             )
         )
         net_delay_weighted += delay_w
@@ -273,4 +292,5 @@ def build_digest(conn, target_day: date) -> DigestData:
         network_avg_delay_min=network_avg,
         sections=sections,
         staleness_known=staleness_known,
+        network_samples=net_samples,
     )
