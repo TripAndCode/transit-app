@@ -939,11 +939,10 @@ READ_ONLY_TARGETS = {
     "check-aggs",
     "check-hash-token-cleanup",
     "check-migrations",
-    "digest",
     "doctor",
     "serve",
 }
-READ_ONLY_SUBCOMMANDS = {"check_aggs", "check_migrations", "digest"}
+READ_ONLY_SUBCOMMANDS = {"check_aggs", "check_migrations"}
 
 
 def _make_prerequisites() -> dict[str, set[str]]:
