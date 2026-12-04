@@ -91,14 +91,21 @@ def _client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-# A route the agency's loaded timetable names, or one it has observations of:
-# a retired route, or an agency whose timetable is not loaded, still has days a
-# note can explain.
+#: How far back a route's observations make it notable: a retired route, or an
+#: agency whose timetable is not loaded, still has recent days a note can
+#: explain. The bound keeps a miss to a range scan on agg_route_daily's
+#: (agency_id, date) key prefix rather than the agency's whole history.
+ROUTE_OBSERVED_DAYS = 400
+
+# A route the agency's loaded timetable names, or one it has observations of
+# within ROUTE_OBSERVED_DAYS.
 _ROUTE_KNOWN_SQL = f"""
     SELECT EXISTS (
-        SELECT 1 FROM static_routes WHERE agency_id = $1 AND {route_code_sql("route_id")} = $2
+        SELECT 1 FROM static_routes WHERE agency_id = $1 AND {route_code_sql("route_id")} = $2 LIMIT 1
     ) OR EXISTS (
-        SELECT 1 FROM agg_route_daily WHERE agency_id = $1 AND route_code = $2
+        SELECT 1 FROM agg_route_daily
+        WHERE agency_id = $1 AND date >= CURRENT_DATE - $3::int AND route_code = $2
+        LIMIT 1
     )
 """
 
@@ -116,7 +123,7 @@ async def _validate(
         return
     if before is not None and before["scope"] == "route" and before["scope_id"] == body.scope_id:
         return
-    if not await conn.fetchval(_ROUTE_KNOWN_SQL, agency_id, body.scope_id):
+    if not await conn.fetchval(_ROUTE_KNOWN_SQL, agency_id, body.scope_id, ROUTE_OBSERVED_DAYS):
         raise HTTPException(status_code=422, detail="scope_id: not a route of the agency")
 
 

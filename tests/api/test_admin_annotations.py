@@ -7,6 +7,7 @@ import httpx
 import pytest
 from httpx import ASGITransport
 
+from api.routers import admin_annotations
 from tests.conftest import _test_pool
 from tests.fixtures.users import seed_session
 
@@ -202,11 +203,13 @@ async def test_a_replacement_leaving_the_body_out_is_refused_not_reset(client, a
 
 
 @pytest.mark.asyncio
-async def test_a_route_observed_but_not_in_the_timetable_can_be_noted(client, aconn, agency):
+async def test_a_route_observed_recently_but_not_in_the_timetable_can_be_noted(client, aconn, agency):
     await aconn.execute(
         "INSERT INTO agg_route_daily (agency_id, date, route_code, service_type, avg_delay_sec, worst_delay_sec, "
-        "trips_observed, samples, last_seen_at) VALUES ($1, '2026-07-01', 'RETIRED', '', 60, 120, 3, 30, now())",
+        "trips_observed, samples, last_seen_at) VALUES ($1, CURRENT_DATE - 10, 'RETIRED', '', 60, 120, 3, 30, now()), "
+        "($1, CURRENT_DATE - $2::int - 1, 'LONG_GONE', '', 60, 120, 3, 30, now())",
         agency,
+        admin_annotations.ROUTE_OBSERVED_DAYS,
     )
     sid = (await seed_session(aconn, role="admin")).sid
     r = await client.post(
@@ -216,6 +219,13 @@ async def test_a_route_observed_but_not_in_the_timetable_can_be_noted(client, ac
         headers=_ORIGIN,
     )
     assert r.status_code == 201, r.text
+    gone = await client.post(
+        "/api/admin/annotations",
+        json=_body(agency, scope="route", scope_id="LONG_GONE"),
+        cookies={"sid": sid},
+        headers=_ORIGIN,
+    )
+    assert gone.status_code == 422
 
 
 @pytest.mark.asyncio

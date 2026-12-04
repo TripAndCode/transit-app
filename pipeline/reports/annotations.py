@@ -29,7 +29,7 @@ from __future__ import annotations
 import bisect
 import logging
 from collections import defaultdict
-from collections.abc import Awaitable, Callable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Container, Iterable, Mapping
 from datetime import date, timedelta
 from typing import Literal, NamedTuple
 
@@ -133,13 +133,19 @@ def _median_without(sorted_counts: list[int], value: int) -> float:
 
 
 def feed_gap_days(
-    counts: Mapping[date, int], day_type: Callable[[date], str], from_date: date, to_date: date
+    counts: Mapping[date, int],
+    day_type: Callable[[date], str],
+    from_date: date,
+    to_date: date,
+    judged: Container[date] | None = None,
 ) -> list[tuple[date, float]]:
     """Each day of [from_date, to_date] observed (``counts``) at less than
     :data:`FEED_GAP_SHARE` of the median of the other observed days of its
-    day type, with its count as a percent of that median. A day with no
-    observation at all is not on the chart, so it is not marked; a day with
-    fewer than :data:`FEED_GAP_MIN_PEERS` peers has no usual day to fall short of."""
+    day type, with its count as a percent of that median. Only the days in
+    *judged* (every day of ``counts`` when None) are marked; the rest are
+    still peers. A day with no observation at all is not on the chart, so it
+    is not marked; a day with fewer than :data:`FEED_GAP_MIN_PEERS` peers has
+    no usual day to fall short of."""
     by_type: dict[str, list[int]] = defaultdict(list)
     for d, c in counts.items():
         if c > 0:
@@ -149,7 +155,7 @@ def feed_gap_days(
     gaps: list[tuple[date, float]] = []
     for d in _days(from_date, to_date):
         count = counts.get(d, 0)
-        if count <= 0:
+        if count <= 0 or (judged is not None and d not in judged):
             continue
         same_type = by_type[day_type(d)]
         if len(same_type) - 1 < FEED_GAP_MIN_PEERS:
@@ -162,8 +168,7 @@ def feed_gap_days(
 
 # Each day's observations as Pulse counts them (pipeline.reports.overview's
 # daily totals: deduplicated stop events, every route and service pooled), and
-# the source most of its rows came from. A day without a feed-health row has
-# no source recorded and is judged with the archive days.
+# the source most of its rows came from.
 _FEED_GAP_SQL = """
     SELECT t.date, SUM(t.samples)::bigint AS samples, h.archive_rows, h.live_rows
     FROM agg_daily_trend t
@@ -174,18 +179,20 @@ _FEED_GAP_SQL = """
 
 
 async def feed_gaps(conn, agency_id: int, from_date: date, to_date: date) -> list[Annotation]:
-    """``feed_outage`` days. A live-sampled day is sparse by how it was
-    collected, not because collection failed, so it is neither judged nor
-    counted as a usual day: it carries ``live_sampled_day`` instead."""
+    """``feed_outage`` days, judged only among archive-sourced days. A
+    live-sampled day is sparse by how it was collected, not because collection
+    failed, so it is neither judged nor counted as a usual day: it carries
+    ``live_sampled_day`` instead. A day with no source recorded counts as a
+    usual day but is not judged, since nothing says how it was collected."""
     peers_from = from_date - timedelta(days=FEED_GAP_PEER_DAYS)
     rows = await conn.fetch(_FEED_GAP_SQL, agency_id, peers_from, to_date)
     day_types = await load_day_types(conn, agency_id, peers_from, to_date)
-    counts = {
-        r["date"]: int(r["samples"]) for r in rows if majority_source(r["archive_rows"], r["live_rows"]) != "live"
-    }
+    source = {r["date"]: majority_source(r["archive_rows"], r["live_rows"]) for r in rows}
+    counts = {r["date"]: int(r["samples"]) for r in rows if source[r["date"]] != "live"}
+    archive = {d for d, s in source.items() if s == "archive"}
     return [
         Annotation("feed_outage", d, d, value=share)
-        for d, share in feed_gap_days(counts, day_types.of, from_date, to_date)
+        for d, share in feed_gap_days(counts, day_types.of, from_date, to_date, archive)
     ]
 
 

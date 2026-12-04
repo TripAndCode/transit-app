@@ -2130,6 +2130,9 @@ async def _read_reports(scenario: Scenario, truth: oracle.Outcome, agency_id: in
         (stamp,) = responses["route_table"]["definition"]["feed_quality"]
         (board,) = (await get(client, "network/summary", _window(scenario), scoped=False))["agencies"]
         annotations = await get(client, "annotations", _window(scenario))
+        assert annotations["failed_kinds"] == [], annotations["failed_kinds"]
+        # The trend chart's own request, so its render stays covered end to end.
+        assert "days" in (await get(client, "reports/trend", _window(scenario)))["rows"][0]
         council = {
             window: _council_figures(await get(client, "reports/council_summary", f"from={window[0]}&to={window[1]}"))
             for window in _windows(scenario)

@@ -167,3 +167,12 @@ async def test_a_failing_kind_is_left_out_and_named_while_the_others_are_read(cl
     assert "weather_extreme" not in kinds
     assert {"note", "holiday", "timetable_version", "feed_outage", "live_sampled_day"} <= kinds
     assert r.json()["weather_attribution"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_day_with_no_source_recorded_is_not_judged_a_feed_outage(client, aconn, agency):
+    await aconn.execute("DELETE FROM agg_feed_health WHERE date = '2026-08-13'")
+    await aconn.execute("UPDATE agg_daily_trend SET samples = 100, sum_delay_sec = 6000 WHERE date = '2026-08-13'")
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}")
+    outages = [a["start_date"] for a in r.json()["annotations"] if a["kind"] == "feed_outage"]
+    assert outages == ["2026-08-05"]

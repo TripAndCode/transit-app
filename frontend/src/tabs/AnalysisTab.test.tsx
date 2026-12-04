@@ -378,6 +378,7 @@ describe("AnalysisTab", () => {
     fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
     fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
     expect(screen.getByTestId("annotation-note-panel").getAttribute("aria-label")).toBe("Notes for Aug 6, 2026");
+    expect(screen.getByRole("button", { name: "Add note" })).toBeInTheDocument();
   });
 
   it("says calmly when the chart's marks could not be read, in whole or in part", () => {
@@ -401,6 +402,14 @@ describe("AnalysisTab", () => {
     const path = "/agencies/1/analysis/when?report=trend&from=2026-08-05&to=2026-08-06";
     renderAnalysis(path, ["trend"]);
     expect(screen.getByTestId("annotations-unavailable")).toHaveTextContent("Some marks could not be read just now and are not shown: Heavy rain, Note.");
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(true);
+    cleanup();
+    renderAnalysis(path, ["trend"]);
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
+    expect(screen.getByTestId("annotation-note-panel")).toHaveTextContent("The notes are not available just now");
+    expect(screen.queryByRole("button", { name: "Add note" })).toBeNull();
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
     cleanup();
     annotations.mockReturnValue({ data: undefined, error: new Error("503") } as never);
     renderAnalysis(path, ["trend"]);

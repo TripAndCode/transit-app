@@ -32,9 +32,18 @@ const NOTE: Annotation = {
   id: 7,
 };
 
-function open(route: string | null, annotations: Annotation[] = []) {
+function open(route: string | null, annotations: Annotation[] = [], notesUnavailable = false) {
   const onClose = vi.fn();
-  renderWithProviders(<AnnotationNotePanel agencyId={3} date="2026-08-06" route={route} annotations={annotations} onClose={onClose} />);
+  renderWithProviders(
+    <AnnotationNotePanel
+      agencyId={3}
+      date="2026-08-06"
+      route={route}
+      annotations={annotations}
+      notesUnavailable={notesUnavailable}
+      onClose={onClose}
+    />,
+  );
   return onClose;
 }
 
@@ -92,5 +101,15 @@ describe("AnnotationNotePanel", () => {
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "迂回" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("scope_id: not in the agency's timetable");
+  });
+
+  it("offers no add, edit or delete when the notes could not be read", () => {
+    stub();
+    open("R1", [NOTE], true);
+    expect(screen.getByRole("status")).toHaveTextContent("The notes are not available just now");
+    expect(screen.queryByRole("button", { name: "Add note" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 });

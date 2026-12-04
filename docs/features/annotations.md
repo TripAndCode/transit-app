@@ -15,7 +15,7 @@ One endpoint returns every kind, merged and ordered by start date, then by kind:
 | `holiday` | `jpholiday` | Japan's public holidays, substitute and citizens' holidays included, by their Japanese names. |
 | `timetable_version` | `agg_schedule_revision_daily` via `ScheduleDays.boundary_versions` | The first day a new timetable version is in force. |
 | `weather_extreme` | `weather_daily_observations` at the agency's `agency_weather_stations` station | Observed daily rainfall at or over `HEAVY_RAIN_PRECIP_MM` (20 mm). |
-| `feed_outage` | `agg_daily_trend.samples`, with `agg_feed_health`'s source counts | An archive-sourced day observed at under `FEED_GAP_SHARE` (half) of the median of the other archive-sourced days of its day type. |
+| `feed_outage` | `agg_daily_trend.samples`, with `agg_feed_health`'s source counts | An archive-sourced day observed at under `FEED_GAP_SHARE` (half) of the median of the other non-live days of its day type. |
 | `live_sampled_day` | `agg_feed_health.archive_rows` / `live_rows` | Most of the day's observations came from the live path, not the collector's archive (`pipeline.clickhouse.majority_source`). |
 
 Each automatic kind is read when it is asked for, through one reader in
@@ -39,8 +39,9 @@ that route is asked for. The constants are:
     stop events of `agg_daily_trend`, every route and service pooled.
   - A live-sampled day is sparse by how it was collected, not because
     collection failed. It is neither judged nor counted as a usual day; it
-    carries `live_sampled_day` instead. A day with no source recorded is judged
-    with the archive days.
+    carries `live_sampled_day` instead. A day with no source
+    recorded counts as a usual day but is not itself judged, since nothing says
+    how it was collected.
   - The usual day is looked for over the range plus the `FEED_GAP_PEER_DAYS`
     (28) days before it, among days of the same day type
     (`pipeline.day_types.load_day_types`, the agency's calendar).

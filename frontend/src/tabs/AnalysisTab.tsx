@@ -473,6 +473,7 @@ function TrendBlock({
                 date={picked}
                 route={route}
                 annotations={annotations.data?.annotations ?? []}
+                notesUnavailable={!!annotations.error || !annotations.data || annotations.data.failed_kinds.includes("note")}
                 onClose={() => setPicked(null)}
               />
             )}

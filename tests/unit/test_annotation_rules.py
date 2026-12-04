@@ -53,6 +53,17 @@ def test_no_gap_is_claimed_without_enough_peers_or_on_a_day_with_no_observation(
     assert feed_gap_days(counts, lambda _d: "weekday", _MON, _MON) == []
 
 
+def test_a_day_outside_the_judged_set_is_a_peer_but_never_marked():
+    counts = _weeks(2)
+    unknown = _MON + timedelta(days=1)
+    counts[unknown] = 10
+    counts[_MON + timedelta(days=2)] = 400
+    judged = {d for d in counts if d != unknown}
+    assert feed_gap_days(counts, _weekday_rule, _MON, _MON + timedelta(days=13), judged) == [
+        (_MON + timedelta(days=2), 40.0)
+    ]
+
+
 def test_heavy_rain_sits_at_the_edge_of_the_rain_comparisons_heaviest_bucket():
     assert RAIN_BUCKET_LABELS[-1] == f"{HEAVY_RAIN_PRECIP_MM:g}mm+"
 

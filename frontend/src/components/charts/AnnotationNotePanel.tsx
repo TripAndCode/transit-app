@@ -37,6 +37,7 @@ export function AnnotationNotePanel({
   date,
   route,
   annotations,
+  notesUnavailable,
   onClose,
 }: {
   agencyId: number;
@@ -44,6 +45,9 @@ export function AnnotationNotePanel({
   /** The single route the chart is scoped to, if any. */
   route: string | null;
   annotations: readonly Annotation[];
+  /** The notes could not be read. Nothing is offered then: a note written
+   *  blind could duplicate one the admin cannot see. */
+  notesUnavailable: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -95,7 +99,12 @@ export function AnnotationNotePanel({
           {t("annotations.panel.close")}
         </button>
       </div>
-      {notes.length > 0 && (
+      {notesUnavailable && (
+        <p role="status" className="chart-annotation-note">
+          {t("annotations.panel.notes_unavailable")}
+        </p>
+      )}
+      {!notesUnavailable && notes.length > 0 && (
         <ul style={{ margin: "6px 0 0", padding: 0, listStyle: "none", display: "grid", gap: 4 }}>
           {notes.map((a) => (
             <li key={a.id} style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: "var(--text-xs)" }}>
@@ -120,7 +129,7 @@ export function AnnotationNotePanel({
           ))}
         </ul>
       )}
-      {draft == null ? (
+      {notesUnavailable ? null : draft == null ? (
         <button type="button" style={{ ...BUTTON, marginTop: 6 }} onClick={startNew}>
           {t("annotations.panel.add")}
         </button>
