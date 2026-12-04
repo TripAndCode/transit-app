@@ -200,6 +200,9 @@ combined CSV always carries it.
   named: its tab, its subtitle, the report list and the printed header.
 - An admin's print of the council report takes a frozen snapshot of it and
   prints the snapshot's link in the foot ([snapshots.md](snapshots.md#on-paper)).
+- The council report's Export menu, for every reader, also downloads it as an
+  Excel workbook and as three PowerPoint slides
+  ([Excel and PowerPoint](#excel-and-powerpoint)).
 - Every printout of an agency page ends with the credit for the open data
   behind it. That covers the period summary, the council report, the delay
   record and any other screen sent to the browser's print. The credit is
@@ -270,6 +273,71 @@ What the user sees/does:
   browser-local filter snapshots, not immutable historical results —
   opening one re-queries the API with today's data under that filter.
 
+## Excel and PowerPoint
+
+The server writes both files from the council report's own JSON response,
+the shape a snapshot freezes, so a live file and a snapshot's file come from
+one code path. `GET /api/{agency_id}/reports/council_summary?format=xlsx` or
+`format=pptx` takes the report's usual query. The whole file is Japanese
+unless `lang=en` asks for English; the menu passes the UI's language. Any
+other report answers 400 to either format. A council snapshot's files come
+from `GET /api/snapshots/{id}/export?format=xlsx|pptx&lang=`
+([snapshots.md](snapshots.md#office-files)). Both routes build the file off
+the event loop.
+
+`pipeline/reports/council_layout.py` is the one place the report is mapped
+onto cells and slides, with every heading in Japanese and English; a council's
+own layout (様式) changes there.
+
+- **Workbook** (XlsxWriter). Every sheet opens with a header block: the
+  document, agency, period, filter, method version, the snapshot's id and
+  time when it is one, when the figures were computed, and the data credit.
+  The sheets, by stable ASCII names a spreadsheet formula can refer to:
+  - `summary`: the headline sentence, the figures (label, value, unit), and
+    every note of the report text but the corridor section's;
+  - `corridors`: the corridor section's two tables, from
+    `formatter.council_corridor_tables`, the source the CSV's are written from
+    too, and the section's notes. Left out for a snapshot taken before the
+    section existed;
+  - `definitions`: the `DefinitionMeta` stamp: method version, build time,
+    source, value basis, the on-time window under its reader name and its
+    code, then the timetables in force and the source mix as tables;
+  - `comparability`: the agencies board's verdict, its figures and its
+    thresholds, or a line saying there is none.
+
+  There is no `routes` or `by_hour` sheet: the council report has no route
+  table and no hourly figures.
+- **Numbers.** A figure is a numeric cell. A figure that is unknown or
+  withheld (a plan that could not be read, a rate the feed cannot measure, a
+  corridor figure the gate withholds) is an empty cell, never 0, and the
+  sheets say so.
+- **Whole agency.** Under a filter that narrows the on-time figures but not
+  the planned and delivered ones (the screen's `plannedIsWider`), those
+  figures and the verdict are labelled 事業者全体 / "whole agency", as on the
+  screen.
+- **Reasons.** A verdict's or a corridor place's reason quotes the thresholds
+  the response carries, so a snapshot's file states the thresholds it was
+  judged by.
+- **Slides** (python-pptx, its default template, 16:9 in neutral greys):
+  - the headline, its figures as tiles, and the comparison verdict as a tile;
+  - the operator's figures at each corridor place (the first 10, labelled)
+    with the section's notes under them, or the section's own words (the
+    first 14 lines, then a pointer to the `corridors` sheet);
+  - the definitions and caveats, the comparison verdict first so the cap
+    never drops it (the first 14 notes, then a pointer to the `summary`
+    sheet).
+
+  Each slide's footer carries the method version, the snapshot's id when it
+  is one, and the whole data credit with its licence.
+- **Safety** (`api/office_files.py`). Agency, corridor, place and timetable
+  names come from feeds and admins. Every workbook text cell gets the CSV's
+  `inert` rule and is written as a string with XlsxWriter's formula and URL
+  detection off, so none becomes a formula, an external reference or a
+  hyperlink. Identifiers the server mints (method version, snapshot id) are
+  written as they are, as strings. Characters XML cannot hold are dropped, a
+  cell keeps at most 4,000 characters, and a corridor table at most 5,000
+  rows.
+
 ## Request path
 
 | Frontend hook (`frontend/src/api/hooks.ts`) | Endpoint | Data source |
@@ -290,7 +358,7 @@ than issuing their own requests.
 |---|---|
 | `frontend/src/tabs/SavedExportTab.tsx` | Reports shell: the `doc` strip, the `view` → `doc` replacement, and which screen each document renders |
 | `frontend/src/tabs/ReportsHomeTab.tsx` | Period summary and saved views: trend with its spike, the ten slowest routes, saved-analysis list |
-| `frontend/src/components/ExportMenu.tsx` | The header Export menu: chart PNG, combined CSV, share link, print, and an admin's frozen snapshot where a screen offers one ([snapshots.md](snapshots.md)) |
+| `frontend/src/components/ExportMenu.tsx` | The header Export menu: chart PNG, combined CSV, the server's Excel and PowerPoint files where a screen names an endpoint for them, share link, print, and an admin's frozen snapshot where a screen offers one ([snapshots.md](snapshots.md)) |
 | `frontend/src/components/PrintFrame.tsx` | What a printout adds: `PrintFrame`'s header (agency and scope) and footer (print time, and the slot for a screen's own line: an admin's council report print puts its snapshot link there, [snapshots.md](snapshots.md#on-paper)), and `PrintCredit`'s data-source credit at the end |
 | `frontend/src/components/dataSources.ts`, `dataSources.json` | The open-data source list, `dataSourceOf` (feed URL → source) and `creditText` (a credit as plain text with its URLs) |
 | `frontend/src/routes/destinations.ts` | `savedTarget` (`view` → `doc`), and the `routeHref`/`routesHref`/`reportHref` links out of this screen |

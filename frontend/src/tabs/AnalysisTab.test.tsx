@@ -911,7 +911,8 @@ describe("AnalysisTab council report", () => {
     const isAdmin = vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
     const create = vi.spyOn(snapshots, "createSnapshot").mockReturnValue(new Promise(() => {}));
     showCouncil();
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.queryByRole("menuitem", { name: "Create snapshot" })).toBeNull();
     cleanup();
     isAdmin.mockReturnValue(true);
     showCouncil();
@@ -924,6 +925,21 @@ describe("AnalysisTab council report", () => {
       agencyId: 1,
       query: hooks.reportQueryString(scope, options),
     });
+  });
+
+  it("offers everyone the council report as server-built Excel and PowerPoint files of the query it shows", async () => {
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
+    showCouncil();
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    const [, , scope, options] = vi.mocked(hooks.useReport).mock.calls.at(-1)!;
+    const query = hooks.reportQueryString(scope, options);
+    for (const [name, format] of [
+      [/excel/i, "xlsx"],
+      [/powerpoint/i, "pptx"],
+    ] as const) {
+      const href = screen.getByRole("menuitem", { name }).getAttribute("href") ?? "";
+      expect(href).toContain(`/api/1/reports/council_summary?${query}&format=${format}&lang=`);
+    }
   });
 
   it("lays the council report out as figures and prose, not a one-row table", () => {

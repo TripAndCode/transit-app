@@ -44,6 +44,7 @@ from api.admin_audit import record_admin_action
 from api.deps import get_ch, get_conn, get_locale
 from api.middleware.locale import SUPPORTED_LOCALES
 from api.middleware.ratelimit import DEFAULT_LIMIT, SNAPSHOT_TODAY_LIMIT, limiter
+from api.office_files import OFFICE_MEDIA_TYPES, OfficeFormat, office_response
 from api.range import RangeCtx, clamp_range_ctx, ctx_payload, resolve_service_dates
 from api.routers.map import render_route_shape
 from api.routers.overview import render_overview_summary
@@ -62,6 +63,7 @@ from pipeline import retained_reads
 from pipeline.data_sources import credit_line
 from pipeline.reports import ROUTE_TABLE_SORTS, simulation_disclaimer
 from pipeline.reports.capability import CapabilityTier, capability_tiers
+from pipeline.reports.council_layout import SnapshotStamp, council_document
 from pipeline.reports.rankings import EARLY_ANY
 
 admin_router = APIRouter(prefix="/api/admin/snapshots", tags=["admin"])
@@ -639,6 +641,62 @@ async def read_snapshot(
             "capability_tier": tier,
         }
     )
+
+
+_UNREADABLE = "this snapshot's stored report is in a shape the export cannot read"
+
+
+class ExportRefused(BaseModel):
+    """The export's 422: a string for a stored report it cannot read, or the
+    query validation's list of errors."""
+
+    detail: str | list[dict[str, Any]]
+
+
+@router.get(
+    "/{snapshot_id}/export",
+    response_class=Response,
+    responses={
+        200: {"content": {media_type: {} for media_type in OFFICE_MEDIA_TYPES.values()}},
+        422: {"model": ExportRefused, "description": "A stored report the export cannot read, or an invalid query."},
+    },
+)
+@limiter.limit(DEFAULT_LIMIT)
+async def export_snapshot(
+    request: Request,
+    snapshot_id: str,
+    format: OfficeFormat = Query(description="xlsx (a workbook) or pptx (three slides)."),
+    lang: Literal["ja", "en"] = Query(default="ja", description="The file's language."),
+    conn: asyncpg.Connection = Depends(get_conn),
+) -> Response:
+    """A council report snapshot as a workbook or slides, written from its
+    frozen payload alone and stamped with its id, so the file holds the
+    figures the link shows whatever has been re-analyzed since.
+
+    The same 404 as the snapshot read for an id that is malformed, unknown or
+    deleted, and for a snapshot of any other screen, which has no such file.
+    A 422 for a stored report this code can no longer read, rather than a
+    500: a snapshot outlives the shape it was stored in."""
+    row = await _snapshot_row(conn, snapshot_id, f"snapshot_id, created_at, {_SNAPSHOT_COLUMNS}, payloads")
+    if row["screen"] != "council_report":
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    payloads = json.loads(row["payloads"])
+    reports = payloads.get("report") or {}
+    # The language asked for, else Japanese, else whichever is stored.
+    used = next((key for key in (lang, "ja", *reports) if key in reports), None)
+    if used is None:
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
+    try:
+        document = council_document(
+            reports[used],
+            agency_name=row["agency_name"],
+            credit=(payloads.get("credit") or {}).get(used),
+            locale=used,
+            snapshot=SnapshotStamp(snapshot_id=row["snapshot_id"], created_at=row["created_at"]),
+        )
+        return await office_response(format, document)
+    except (KeyError, TypeError, ValueError):  # pydantic's ValidationError is a ValueError
+        raise HTTPException(status_code=422, detail=_UNREADABLE) from None
 
 
 @router.get("/{snapshot_id}/today", response_model=SnapshotToday)

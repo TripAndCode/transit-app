@@ -694,14 +694,21 @@ def _threshold(value: float) -> str:
 
 def _comparison_reason(comparability: dict, locale: str) -> str:
     """The first check the gate fails, in the board's words, with the figure
-    and the threshold it missed."""
+    and the threshold it missed: the thresholds *comparability* carries, as a
+    response or a snapshot of one states them, else the gate's own."""
     reason = comparability["reason"]
+    thresholds = comparability.get("thresholds") or {}
     key = f"council_not_comparable_{reason}"
     if reason == "coverage_unknown":
         why = _t(f"council_coverage_unknown_{coverage_unknown_why(comparability)}", locale)
         return _t(key, locale, why=why)
     if reason == "coverage_low":
-        return _t(key, locale, pct=_tenth(comparability["coverage_pct"]), min=_threshold(MIN_COVERAGE_PCT))
+        return _t(
+            key,
+            locale,
+            pct=_tenth(comparability["coverage_pct"]),
+            min=_threshold(thresholds.get("min_coverage_pct", MIN_COVERAGE_PCT)),
+        )
     if reason == "ci_wide":
         # Figures withheld by the gate keep their interval's width, not its bounds.
         width = comparability.get("ci_half_width")
@@ -709,9 +716,14 @@ def _comparison_reason(comparability: dict, locale: str) -> str:
         if width is None and low is not None and high is not None:
             width = ci_half_width_as_printed(low, high)
         half = "—" if width is None else f"{width:.1f}"
-        return _t(key, locale, half=half, max=_threshold(MAX_CI_HALF_WIDTH_PP))
+        return _t(key, locale, half=half, max=_threshold(thresholds.get("max_ci_half_width_pp", MAX_CI_HALF_WIDTH_PP)))
     if reason == "clamp_high":
-        return _t(key, locale, pct=_tenth(comparability["clamp_pct"]), max=_threshold(MAX_CLAMP_PCT))
+        return _t(
+            key,
+            locale,
+            pct=_tenth(comparability["clamp_pct"]),
+            max=_threshold(thresholds.get("max_clamp_pct", MAX_CLAMP_PCT)),
+        )
     return _t(key, locale)
 
 
@@ -986,39 +998,63 @@ _CORRIDOR_OBSERVED_COLUMNS = {
 }
 _YES_NO = {"ja": ("はい", "いいえ"), "en": ("yes", "no")}
 
+# Column positions in the rows of council_corridor_tables, by the column lists
+# above, for an export that picks some of them.
+CORRIDOR_PLANNED_TRIPS = 4
+CORRIDOR_PLANNED_OWN_TRIPS = 5
+CORRIDOR_OBSERVED_NAME = 0
+CORRIDOR_OBSERVED_PLACE = 1
+CORRIDOR_OBSERVED_DEPARTURES = 2
+CORRIDOR_OBSERVED_ON_TIME = 3
+CORRIDOR_OBSERVED_AVG_DELAY = 6
+CORRIDOR_OBSERVED_COVERAGE = 7
 
-def format_council_corridors_csv(section: dict, locale: str = "ja") -> list[list[Any]]:
-    """The corridor section as CSV rows: its heading, then either one line
-    saying it could not be read or that no corridor is run along, or two
-    tables, the planned trips per corridor and day type and the operator's
-    own figures per corridor and place. An unknown count reads "unknown",
-    never a blank a spreadsheet would sum as zero."""
+
+def council_comparison_reason(comparability: dict, locale: str = "ja") -> str:
+    """Why the comparability gate withholds *comparability*'s figures, in the
+    board's words with the figure and the threshold it missed: the reason
+    the council report's text and its exports both state."""
+    return _comparison_reason(comparability, "en" if locale == "en" else "ja")
+
+
+def council_comparison_lines(definition: DefinitionMeta, comparability: dict | None, locale: str = "ja") -> list[str]:
+    """The council report's verdict lines (whether the agencies board would
+    rank the agency, and under another tolerance that the verdict reads the
+    board's), unmarked, as its footnotes state them."""
+    return _comparison_lines(definition, {"comparability": comparability}, "en" if locale == "en" else "ja")
+
+
+def council_corridor_tables(section: dict, locale: str = "ja") -> tuple[list[list[Any]], list[list[Any]]] | None:
+    """The corridor section's two tables, each its column header then its
+    rows: the planned trips per corridor and day type, and the operator's own
+    figures per corridor and place. A figure that is unknown, or that the
+    gate withholds, is None, for each export to write its own way. None when
+    the section has no table: its corridors could not be read, or it has
+    none."""
     locale = "en" if locale == "en" else "ja"
-    rows: list[list[Any]] = [[_t("council_corridors_header", locale, date=section["date"])]]
     corridors = section["corridors"]
-    if corridors is None:
-        return [*rows, [_t("council_corridors_unavailable", locale)]]
     if not corridors:
-        return [*rows, [_t("council_corridors_none", locale, k=section["min_consecutive_places"])]]
+        return None
     separator = _t("council_corridor_list_separator", locale)
     yes, no = _YES_NO[locale]
-    unknown = _t("council_corridor_unknown", locale)
-    rows.append(_CORRIDOR_PLANNED_COLUMNS[locale])
+    # The thresholds the section was judged by, frozen with it in a snapshot.
+    thresholds = {"thresholds": section["comparability"]} if section.get("comparability") else {}
+    planned: list[list[Any]] = [_CORRIDOR_PLANNED_COLUMNS[locale]]
     observed: list[list[Any]] = [_CORRIDOR_OBSERVED_COLUMNS[locale]]
     for corridor in corridors:
         names = {p["position"]: p["name"] or _t("council_corridor_unresolved", locale) for p in corridor["points"]}
         places = _t("council_corridor_arrow", locale).join(names[p["position"]] for p in corridor["points"])
         others = separator.join(o["agency_name"] for o in corridor["others"])
         for day in corridor["planned"]:
-            rows.append(
+            planned.append(
                 [
                     corridor["name"],
                     places,
                     yes if corridor["broken"] else no,
                     _t(f"council_corridor_day_{day['day_type']}", locale),
-                    unknown if day["trips"] is None else day["trips"],
-                    unknown if day["own_trips"] is None else day["own_trips"],
-                    "" if day["own_share_pct"] is None else day["own_share_pct"],
+                    day["trips"],
+                    day["own_trips"],
+                    day["own_share_pct"],
                     separator.join(_corridor_status(o, locale) for o in day["not_read"]),
                     others,
                 ]
@@ -1031,15 +1067,46 @@ def format_council_corridors_csv(section: dict, locale: str = "ja") -> list[list
                     corridor["name"],
                     names[row["position"]],
                     seen["samples"],
-                    seen["on_time_pct"] if shown else "",
-                    seen["ci_low"] if shown else "",
-                    seen["ci_high"] if shown else "",
-                    seen["avg_delay_min"] if shown else "",
-                    "" if seen["coverage_pct"] is None else seen["coverage_pct"],
-                    "" if shown else _comparison_reason(seen, locale),
+                    seen["on_time_pct"] if shown else None,
+                    seen["ci_low"] if shown else None,
+                    seen["ci_high"] if shown else None,
+                    seen["avg_delay_min"] if shown else None,
+                    seen["coverage_pct"],
+                    None if shown else _comparison_reason({**seen, **thresholds}, locale),
                 ]
             )
-    return [*rows, [], *observed]
+    return planned, observed
+
+
+# The planned table's trip counts, which the CSV writes as "unknown" rather
+# than a blank a spreadsheet would sum as zero.
+_CORRIDOR_PLANNED_TRIP_COLUMNS = (CORRIDOR_PLANNED_TRIPS, CORRIDOR_PLANNED_OWN_TRIPS)
+
+
+def format_council_corridors_csv(section: dict, locale: str = "ja") -> list[list[Any]]:
+    """The corridor section as CSV rows: its heading, then either one line
+    saying it could not be read or that no corridor is run along, or the two
+    tables of :func:`council_corridor_tables`. An unknown count reads
+    "unknown", never a blank a spreadsheet would sum as zero; any other
+    figure it lacks is blank."""
+    locale = "en" if locale == "en" else "ja"
+    rows: list[list[Any]] = [[_t("council_corridors_header", locale, date=section["date"])]]
+    tables = council_corridor_tables(section, locale)
+    if tables is None:
+        if section["corridors"] is None:
+            return [*rows, [_t("council_corridors_unavailable", locale)]]
+        return [*rows, [_t("council_corridors_none", locale, k=section["min_consecutive_places"])]]
+    planned, observed = tables
+    unknown = _t("council_corridor_unknown", locale)
+    rows.append(planned[0])
+    for row in planned[1:]:
+        rows.append(
+            [
+                (unknown if i in _CORRIDOR_PLANNED_TRIP_COLUMNS else "") if cell is None else cell
+                for i, cell in enumerate(row)
+            ]
+        )
+    return [*rows, [], observed[0], *[["" if cell is None else cell for cell in row] for row in observed[1:]]]
 
 
 def _footnote(line: str, locale: str) -> str:

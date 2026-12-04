@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { ApiError } from "../api/client";
+import { ApiError, apiUrl } from "../api/client";
 import { classifyError } from "../api/errorClass";
 import { JST_TZ, parseScope, toJstISO, type Scope } from "../api/scope";
 import { useSnapshot, useSnapshotToday, type Snapshot, type SnapshotToday } from "../api/snapshots";
@@ -14,6 +14,7 @@ import { DefinitionMetaBlock, OnTimeDefinition } from "../components/DefinitionM
 import { HeadwayQualityView } from "../components/HeadwayQualityPanel";
 import { PerformanceStandardView } from "../components/PerformanceStandardPanel";
 import { EmptyState } from "../components/EmptyState";
+import { ExportMenu } from "../components/ExportMenu";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { LanguageToggle } from "../components/LanguageToggle";
 import { RouteLabel } from "../components/RouteLabel";
@@ -149,6 +150,14 @@ function SnapshotBody({ snapshot }: { snapshot: Snapshot }) {
       <h1 className="snapshot-page__title">
         {snapshot.title ?? (pageRoute != null ? <RouteLabel code={pageRoute} names={names} /> : screenTitle(snapshot.screen, t))}
       </h1>
+      {/* The files are written from the frozen payload and carry its id. */}
+      {snapshot.screen === "council_report" && (
+        <ExportMenu
+          csv={null}
+          showPrint={false}
+          officeHref={apiUrl(`/api/snapshots/${encodeURIComponent(snapshot.snapshot_id)}/export`)}
+        />
+      )}
       <ScopeStatement snapshot={snapshot} report={report} names={names} />
       {snapshot.note && <p className="snapshot-page__note">{snapshot.note}</p>}
       {comparable && (

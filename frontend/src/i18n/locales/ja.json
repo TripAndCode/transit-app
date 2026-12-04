@@ -1637,7 +1637,11 @@
       "unmatched_note": "この日の時刻表とこの便を照合できなかったため、停留所の名前と始発の時刻は表示できません。",
       "late_list_basis": "この一覧は、各便がリアルタイムデータで最初に記録された停留所での遅れで、遅れた便を選んでいます。乗車した停留所での遅れは、上の手順で確かめられます。"
     },
-    "statistics_toggle": "統計を表示"
+    "statistics_toggle": "統計を表示",
+    "export": {
+      "xlsx": "Excel（.xlsx）",
+      "pptx": "PowerPoint 3枚（.pptx）"
+    }
   },
   "routeTable": {
     "title": "系統別の遅れ",

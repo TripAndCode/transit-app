@@ -15,13 +15,15 @@ from tests.fixtures.routes import api_routes
 # not a backlog entry: these never acquire a response model.
 _NO_CONTENT = 204
 
-# Endpoints that answer with a redirect rather than a body. The browser follows
-# it; no client ever parses a payload here, so a response model would describe
-# something that does not exist.
+# Endpoints that answer with a redirect, or a file, rather than a JSON body. The
+# browser follows or saves it; no client ever parses a payload here, so a
+# response model would describe something that does not exist.
 PERMANENTLY_EXEMPT = {
     "GET /api/auth/{provider}/login",
     "GET /api/auth/{provider}/callback",
+    "GET /api/snapshots/{snapshot_id}/export",
 }
+_REDIRECTS = {"GET /api/auth/{provider}/login", "GET /api/auth/{provider}/callback"}
 
 # Endpoints that should describe their response and do not yet. Shrink this;
 # never grow it. A new endpoint declares its response model instead of being
@@ -91,8 +93,19 @@ def test_no_endpoint_lacks_a_response_model_outside_the_known_set():
     assert not unexpected, (
         "These endpoints declare no response model, so they contribute nothing to "
         f"the OpenAPI schema: {sorted(unexpected)}. Declare one, or — only for a "
-        "redirect or an empty body — add it to PERMANENTLY_EXEMPT with a reason."
+        "redirect or a file download declared by its content types — add it to "
+        "PERMANENTLY_EXEMPT with a reason."
     )
+
+
+def test_every_exempt_download_declares_its_file_content_types():
+    """An exemption that is not a redirect is a file download, which says what
+    it serves in its `responses` instead of a model, and serves no JSON."""
+    routes = dict(_schema_routes())
+    for name in PERMANENTLY_EXEMPT - _REDIRECTS:
+        content = routes[name].responses.get(200, {}).get("content", {})
+        assert content, f"{name} is exempt but declares no file content type"
+        assert "application/json" not in content, f"{name} is exempt but serves JSON"
 
 
 def test_pending_set_contains_no_endpoint_that_now_describes_itself():

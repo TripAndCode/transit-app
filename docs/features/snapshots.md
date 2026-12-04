@@ -199,6 +199,25 @@ The foot's line goes through `printFootSlot.ts`: `PrintFrame`'s footer
 (`frontend/src/components/PrintFrame.tsx`) holds a slot a screen draws its
 own line into, and the print stylesheet shows it.
 
+## Office files
+
+A council report snapshot downloads as an Excel workbook or three PowerPoint
+slides from `GET /api/snapshots/{id}/export?format=xlsx|pptx&lang=ja|en`
+(Japanese unless `lang=en`), offered from the Export menu on its page. Anyone
+holding the id may download them, as anyone may read the snapshot.
+
+- The files are written from the stored response in that language, its
+  stored credit and the snapshot's own agency name, never from live data, so
+  they hold the figures the link shows whatever was re-analyzed since.
+- Every sheet's header block and every slide's footer name the snapshot's id
+  beside the method version; the workbook also states when it was taken.
+- The layout is the live export's ([reports-tab.md](reports-tab.md#excel-and-powerpoint)).
+  A snapshot taken before the corridor section existed has no `corridors`
+  sheet, and its second slide says so.
+- Any other screen's snapshot, and an unknown id, get the snapshot read's
+  404. A stored report in a shape the export can no longer read gets a 422
+  saying so, never a server error.
+
 ## Compared with today
 
 The page asks the API for the snapshot alone until the reader turns on

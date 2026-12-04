@@ -14,7 +14,7 @@ import pytest
 
 from pipeline.digest import render as digest_render
 from pipeline.query import formatter, meta_tools, tools
-from pipeline.reports import forecast, performance_standard, weather
+from pipeline.reports import council_layout, forecast, performance_standard, weather
 
 _JA_RETIRED = [
     re.compile(r"観測データ\s*(数|件)"),
@@ -40,6 +40,7 @@ def _by_locale_key(table):
 _VALUES = {
     "tools._LOCALES": _by_locale_key(tools._LOCALES),
     "formatter._LOCALES": _by_locale_key(formatter._LOCALES),
+    "council_layout._LABELS": _by_locale_key(council_layout._LABELS),
     "digest.render._DIGEST_LOCALES": _by_locale_key(digest_render._DIGEST_LOCALES),
     "forecast._DISCLAIMER": _by_locale_key(forecast._DISCLAIMER),
     "weather._DISCLAIMER": list(weather._DISCLAIMER.items()),

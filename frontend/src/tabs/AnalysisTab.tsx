@@ -199,8 +199,8 @@ function ReportScreen({ reportType, aside }: { reportType: string | null; aside?
   const scopeApplied =
     detail.data?.report_type === reportType ? detail.data.scope_applied : detail.error ? {} : undefined;
 
-  function csvHref(type: string): string {
-    return apiUrl(`/api/${id}/reports/${type}?${reportQueryString(ctx, rankingOptions(type, kept))}&format=csv`);
+  function reportHref(type: string): string {
+    return apiUrl(`/api/${id}/reports/${type}?${reportQueryString(ctx, rankingOptions(type, kept))}`);
   }
 
   return (
@@ -235,11 +235,19 @@ function ReportScreen({ reportType, aside }: { reportType: string | null; aside?
           <div>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
               <h2 style={{ margin: 0 }}>{reportLabel(t, detail.data.report_type)}</h2>
-              {hasCsv(detail.data) && <CsvLink href={csvHref(detail.data.report_type)} />}
-              {/* The council report prints from its own button, which for
-                  an admin takes a snapshot first; the menu takes one without
-                  printing. */}
-              {councilSnapshot && <ExportMenu csv={null} showPrint={false} snapshot={councilSnapshot} />}
+              {hasCsv(detail.data) && <CsvLink href={`${reportHref(detail.data.report_type)}&format=csv`} />}
+              {/* Every reader gets the council report's Excel and PowerPoint
+                  files here. It prints from its own button, which for an
+                  admin takes a snapshot first, so the menu has no print item;
+                  an admin's snapshot item here takes one without printing. */}
+              {detail.data.report_type === "council_summary" && (
+                <ExportMenu
+                  csv={null}
+                  showPrint={false}
+                  snapshot={councilSnapshot}
+                  officeHref={reportHref(detail.data.report_type)}
+                />
+              )}
             </div>
             <ReportMeta data={detail.data} />
             {detail.data.retired_rows != null && detail.data.retired_rows > 0 && (
