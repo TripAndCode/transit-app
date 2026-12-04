@@ -99,6 +99,31 @@ describe("operator alerts", () => {
     expect(explanationNames([long], "2026-08-06", "2026-08-06", t)).toBe(`${"あ".repeat(59)}…`);
   });
 
+  it("cut their description on whole characters, a surrogate pair or a combining mark at the cut included", () => {
+    const named = (body: string) =>
+      explanationNames(
+        [mark({ kind: "service_alert", start_date: "2026-08-06", title: "お知らせ", body, cause: "OTHER_CAUSE", effect: "OTHER_EFFECT" })],
+        "2026-08-06",
+        "2026-08-06",
+        t,
+      );
+    const lead = "あ".repeat(58);
+    expect(named(`${lead}𠮷${"い".repeat(10)}`)).toBe(`${lead}𠮷…`);
+    expect(named(`${lead}か\u3099${"い".repeat(10)}`)).toBe(`${lead}か\u3099…`);
+  });
+
+  it("cut on code points where Intl.Segmenter is missing, never inside a surrogate pair", () => {
+    const segmenter = Intl.Segmenter;
+    Object.defineProperty(Intl, "Segmenter", { value: undefined, configurable: true, writable: true });
+    try {
+      const body = `${"あ".repeat(58)}𠮷${"い".repeat(10)}`;
+      const alert = mark({ kind: "service_alert", start_date: "2026-08-06", body, cause: "OTHER_CAUSE", effect: "OTHER_EFFECT" });
+      expect(explanationNames([alert], "2026-08-06", "2026-08-06", t)).toBe(`${"あ".repeat(58)}𠮷…`);
+    } finally {
+      Object.defineProperty(Intl, "Segmenter", { value: segmenter, configurable: true, writable: true });
+    }
+  });
+
   it("without a header or description are named by their effect", () => {
     const alert = mark({ kind: "service_alert", start_date: "2026-08-06", effect: "REDUCED_SERVICE" });
     expect(explanationNames([alert], "2026-08-06", "2026-08-06", t)).toBe("reduced service");

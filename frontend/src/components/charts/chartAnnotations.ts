@@ -69,8 +69,17 @@ function alertEnumLabel(group: "cause" | "effect", value: string | null, t: TFun
 const ALERT_NAME_CHARS = 60;
 const ALERT_BODY_CHARS = 120;
 
+/** The user-perceived characters of *text*, so a cut never splits a
+ *  surrogate pair (𠮷) or separates a letter from its combining mark (か and a
+ *  combining dakuten). Code points where Intl.Segmenter is missing. */
+function graphemes(text: string): string[] {
+  if (typeof Intl.Segmenter !== "function") return Array.from(text);
+  return Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment);
+}
+
 function cut(text: string, chars: number): string {
-  return text.length <= chars ? text : `${text.slice(0, chars - 1)}…`;
+  const parts = graphemes(text);
+  return parts.length <= chars ? text : `${parts.slice(0, chars - 1).join("")}…`;
 }
 
 /** Whether a cause or effect says nothing about what happened. */

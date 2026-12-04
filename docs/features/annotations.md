@@ -153,13 +153,14 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
   `first_seen` stays. A sighting that resolves no route, as after a timetable
   rollover retires the alert's trips, keeps the routes found before. An alert
   that leaves the feed keeps its row, and the ingest never deletes one. All of
-  a poll's alerts are upserted in one statement.
+  a poll's alerts are upserted in one transaction.
 - **Reach:** `reach_to` is the latest instant an alert can be drawn on: its
   last sighting when it has no period, else its latest period end
   (`infinity` when one is open). A range read skips by it, through its index,
   the alerts that ended before the range.
 - **Bounds:** the text is untrusted and public, so it is stored as plain text:
-  invalid UTF-8 replaced; control, format and line/paragraph-separator
+  invalid UTF-8 replaced; normalized to NFC, so a cut never separates a
+  letter from its combining mark; control, format and line/paragraph-separator
   characters replaced by a space; whitespace collapsed; the header cut at 200 characters and the description at 2,000. A
   feed is read for at most `MAX_ALERTS` alerts, each with at most
   `MAX_PERIODS` periods and `MAX_ROUTE_CODES` routes. The table's CHECK

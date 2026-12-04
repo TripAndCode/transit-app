@@ -146,11 +146,14 @@ class ParsedAlert:
 
 def plain_text(raw: bytes | str, limit: int) -> str:
     """*raw* as plain text of at most *limit* characters: invalid UTF-8
-    replaced; control (NUL included, which Postgres TEXT refuses), format
+    replaced; normalized to NFC, so a base letter and its combining mark (か
+    and a combining dakuten) are one character and no cut separates them;
+    control (NUL included, which Postgres TEXT refuses), format
     (bidirectional overrides among them) and line/paragraph-separator
     characters replaced by a space; runs of whitespace collapsed; and an
     over-long string cut with an ellipsis."""
     text = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else raw
+    text = unicodedata.normalize("NFC", text)
     text = "".join(" " if unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") else ch for ch in text)
     text = " ".join(text.split())
     return text if len(text) <= limit else text[: limit - 1] + "…"
@@ -337,8 +340,8 @@ _UPSERT_TEMPLATE = (
 
 
 def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datetime) -> int:
-    """Upsert *alerts* as seen at *seen_at*, in one statement and one
-    transaction, and return how many distinct alerts that was. Alerts absent
+    """Upsert *alerts* as seen at *seen_at*, in one transaction, and return
+    how many distinct alerts that was. Alerts absent
     from *alerts* are left as they are."""
     from psycopg2.extras import execute_values
 

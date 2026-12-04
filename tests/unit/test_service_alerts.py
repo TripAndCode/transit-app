@@ -246,3 +246,10 @@ def test_hiroshimas_real_alerts_feed_reads_as_one_notice_per_trip_with_stable_ke
     assert alert.description.startswith("呉駅の工事に伴い")
     assert alert.route_ids == [] and len(alert.trip_ids) == 1
     assert len(alert.periods) == 1 and alert.periods[0][1] - alert.periods[0][0] == 86400
+
+
+def test_a_cut_never_splits_a_character_or_drops_its_combining_mark():
+    lead = "あ" * 8
+    assert sa.plain_text(lead + "𠮷" + "い" * 5, 10) == lead + "𠮷…"
+    assert sa.plain_text(lead + "が" + "い" * 5, 10) == lead + "が…"
+    assert sa.plain_text((lead + "が").encode(), 20) == lead + "が"
