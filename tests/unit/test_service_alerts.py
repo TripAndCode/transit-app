@@ -23,7 +23,7 @@ _JST = ZoneInfo("Asia/Tokyo")
 
 
 def _by_id() -> dict[str, sa.ParsedAlert]:
-    return {a.alert_id: a for a in sa.parse_alerts(_FIXTURE)}
+    return {a.entity_id: a for a in sa.parse_alerts(_FIXTURE)}
 
 
 def test_the_fixtures_alerts_decode_as_the_bindings_wrote_them():
@@ -83,12 +83,14 @@ def test_plain_text_replaces_bad_utf8_and_control_characters():
     assert sa.plain_text("abcdef", 4) == "abc…"
 
 
-def _alert(entity_id: bytes | None, *, cause: int | None = None, routes: int = 0, periods: int = 0) -> bytes:
+def _alert(
+    entity_id: bytes | None, *, header: str = "h", cause: int | None = None, routes: int = 0, periods: int = 0
+) -> bytes:
     alert = b"".join(_len_delimited(1, _uint(1, 1000 + i) + _uint(2, 2000 + i)) for i in range(periods))
     alert += b"".join(_len_delimited(5, _string(2, f"R{i}")) for i in range(routes))
     if cause is not None:
         alert += _uint(6, cause)
-    alert += _len_delimited(10, _len_delimited(1, _string(1, "h")))
+    alert += _len_delimited(10, _len_delimited(1, _string(1, header)))
     entity = (_string(1, entity_id.decode()) if entity_id is not None else b"") + _len_delimited(5, alert)
     return _len_delimited(2, entity)
 
@@ -100,16 +102,19 @@ def test_an_unknown_cause_reads_as_unknown_and_counts_are_capped():
     assert len(parsed.periods) == sa.MAX_PERIODS
 
 
-def test_a_feed_holds_at_most_the_capped_number_of_alerts_and_skips_ids_it_cannot_key(monkeypatch):
+def test_an_alert_is_what_it_says_whatever_entity_id_carries_it(monkeypatch):
     monkeypatch.setattr(sa, "MAX_ALERTS", 3)
     feed = (
         header_only_feed(1)
-        + _alert(None)
-        + _alert(b"a")
-        + _alert(b"a")
-        + b"".join(_alert(f"n{i}".encode()) for i in range(5))
+        + _alert(None, header="a")
+        + _alert(b"fresh-uuid", header="a")
+        + b"".join(_alert(f"n{i}".encode(), header=f"n{i}") for i in range(5))
     )
-    assert [a.alert_id for a in sa.parse_alerts(feed)] == ["a", "n0", "n1"]
+    assert [(a.entity_id, a.header) for a in sa.parse_alerts(feed)] == [("", "a"), ("n0", "n0"), ("n1", "n1")]
+    [first] = sa.parse_alerts(header_only_feed(1) + _alert(b"uuid-1", header="運休"))
+    [again] = sa.parse_alerts(header_only_feed(2) + _alert(b"uuid-2", header="運休"))
+    [edited] = sa.parse_alerts(header_only_feed(2) + _alert(b"uuid-2", header="運休（終日）"))
+    assert first.key == again.key != edited.key
 
 
 def test_a_body_that_is_not_a_feed_is_refused_and_an_empty_feed_holds_nothing():
@@ -225,3 +230,19 @@ def test_an_alerts_url_pointing_inside_is_refused_before_any_connection(monkeypa
         sa.fetch_alerts("http://169.254.169.254/latest/meta-data")
     with pytest.raises(FeedURLError):
         sa.fetch_alerts("file:///etc/passwd")
+
+
+def test_hiroshimas_real_alerts_feed_reads_as_one_notice_per_trip_with_stable_keys():
+    """Two captures of 広島電鉄's alerts feed, minutes apart: the same 36
+    notices, each naming one trip, under entity ids minted afresh per fetch."""
+    fixtures = Path(__file__).parents[1] / "fixtures"
+    first = sa.parse_alerts((fixtures / "hiroden_alerts_1.bin").read_bytes())
+    second = sa.parse_alerts((fixtures / "hiroden_alerts_2.bin").read_bytes())
+    assert len(first) == len(second) == 36
+    assert {a.entity_id for a in first}.isdisjoint({a.entity_id for a in second})
+    assert {a.key for a in first} == {a.key for a in second}
+    alert = first[0]
+    assert (alert.header, alert.cause, alert.effect) == ("お知らせ（広電）", "OTHER_CAUSE", "OTHER_EFFECT")
+    assert alert.description.startswith("呉駅の工事に伴い")
+    assert alert.route_ids == [] and len(alert.trip_ids) == 1
+    assert len(alert.periods) == 1 and alert.periods[0][1] - alert.periods[0][0] == 86400

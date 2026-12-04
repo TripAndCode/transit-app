@@ -45,7 +45,8 @@ def test_rolling_back_drops_the_table_and_column_and_migrating_up_restores_them(
 @pytest.mark.parametrize(
     ("column", "value"),
     [
-        ("alert_id", "x" * 257),
+        ("alert_key", "not-a-digest"),
+        ("entity_id", "x" * 257),
         ("header", "h" * 201),
         ("description", "d" * 2001),
         ("cause", "<b>"),
@@ -55,7 +56,8 @@ def test_rolling_back_drops_the_table_and_column_and_migrating_up_restores_them(
 )
 def test_the_checks_bound_what_a_feed_can_store(pg_conn, column, value):
     row = {
-        "alert_id": "a",
+        "alert_key": "0" * 64,
+        "entity_id": "",
         "cause": "UNKNOWN_CAUSE",
         "effect": "UNKNOWN_EFFECT",
         "header": "",
@@ -69,8 +71,8 @@ def test_the_checks_bound_what_a_feed_can_store(pg_conn, column, value):
         agency_id = cur.fetchone()[0]
         with pytest.raises(psycopg2.errors.CheckViolation):
             cur.execute(
-                "INSERT INTO service_alerts (agency_id, alert_id, first_seen, last_seen, cause, effect, header, "
-                "description, scope, route_codes) VALUES (%s, %s, now(), now(), %s, %s, %s, %s, %s, %s)",
+                "INSERT INTO service_alerts (agency_id, alert_key, entity_id, first_seen, last_seen, cause, effect, "
+                "header, description, scope, route_codes) VALUES (%s, %s, %s, now(), now(), %s, %s, %s, %s, %s, %s)",
                 (agency_id, *row.values()),
             )
 
@@ -81,7 +83,8 @@ def test_an_agency_wide_alert_names_no_route(pg_conn):
         agency_id = cur.fetchone()[0]
         with pytest.raises(psycopg2.errors.CheckViolation):
             cur.execute(
-                "INSERT INTO service_alerts (agency_id, alert_id, first_seen, last_seen, cause, effect, scope, "
-                "route_codes) VALUES (%s, 'a', now(), now(), 'UNKNOWN_CAUSE', 'UNKNOWN_EFFECT', 'agency', '{R1}')",
+                "INSERT INTO service_alerts (agency_id, alert_key, first_seen, last_seen, cause, effect, scope, "
+                "route_codes) VALUES (%s, repeat('0', 64), now(), now(), 'UNKNOWN_CAUSE', 'UNKNOWN_EFFECT', 'agency', "
+                "'{R1}')",
                 (agency_id,),
             )

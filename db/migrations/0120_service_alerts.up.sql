@@ -7,7 +7,10 @@
 -- through safe_urlopen. NULL means the agency publishes no alerts feed.
 --
 -- service_alerts keeps an alert after it leaves the feed: last_seen is the
--- last poll that carried it, and no row is ever deleted by the ingest. The
+-- last poll that carried it, and no row is ever deleted by the ingest. An
+-- alert is keyed by what it says (alert_key, pipeline.service_alerts.
+-- ParsedAlert.key), not by its feed entity id: some feeds mint a new id on
+-- every fetch for the same alert. entity_id is the id it last carried. The
 -- text is the operator's, untrusted and public: header and description are
 -- stored as plain text, cut to the lengths below, and rendered escaped.
 --
@@ -25,7 +28,8 @@ ALTER TABLE agencies ADD COLUMN IF NOT EXISTS alerts_url TEXT
 
 CREATE TABLE IF NOT EXISTS service_alerts (
     agency_id      INTEGER       NOT NULL REFERENCES agencies(agency_id) ON DELETE CASCADE,
-    alert_id       TEXT          NOT NULL CHECK (length(alert_id) BETWEEN 1 AND 256),
+    alert_key      TEXT          NOT NULL CHECK (alert_key ~ '^[0-9a-f]{64}$'),
+    entity_id      TEXT          NOT NULL DEFAULT '' CHECK (length(entity_id) <= 256),
     first_seen     TIMESTAMPTZ   NOT NULL,
     last_seen      TIMESTAMPTZ   NOT NULL,
     period_starts  TIMESTAMPTZ[] NOT NULL DEFAULT '{}',
@@ -38,7 +42,7 @@ CREATE TABLE IF NOT EXISTS service_alerts (
     description    TEXT          NOT NULL DEFAULT '' CHECK (length(description) <= 2000),
     scope          TEXT          NOT NULL CHECK (scope IN ('agency', 'route')),
     route_codes    TEXT[]        NOT NULL DEFAULT '{}' CHECK (cardinality(route_codes) <= 64),
-    PRIMARY KEY (agency_id, alert_id),
+    PRIMARY KEY (agency_id, alert_key),
     CHECK (cardinality(period_starts) = cardinality(period_ends) AND cardinality(period_starts) <= 16),
     CHECK (last_seen >= first_seen),
     CHECK (scope = 'route' OR cardinality(route_codes) = 0)

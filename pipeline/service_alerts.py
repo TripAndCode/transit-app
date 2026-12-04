@@ -20,11 +20,16 @@ Security boundary: the URL is admin-set and the payload is the operator's.
 
 A body that is not a FeedMessage (an error page, a truncated download) is a
 failed fetch and touches nothing; a valid feed with no alert is "nothing
-now". An alert that leaves the feed keeps its row and its ``last_seen``.
+now". An alert that leaves the feed keeps its row and its ``last_seen``. An
+alert is identified by what it says (:attr:`ParsedAlert.key`), because some
+feeds, Hiroshima's among them, mint a new entity id for the same alert on
+every fetch.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import logging
 import time
 import unicodedata
@@ -51,7 +56,7 @@ MAX_ROUTE_CODES = 64
 #: Informed entities read per alert; one alert per trip is the common shape,
 #: and a route-wide alert rarely names more than a few dozen.
 MAX_INFORMED = 1000
-ALERT_ID_MAX = 256
+ENTITY_ID_MAX = 256
 HEADER_MAX = 200
 DESCRIPTION_MAX = 2000
 SELECTOR_ID_MAX = 256
@@ -113,7 +118,8 @@ _FAILED_FETCH: tuple[type[BaseException], ...] = (*FETCH_ERRORS, NotAFeed)
 
 @dataclass
 class ParsedAlert:
-    alert_id: str
+    #: The feed entity's id, as this poll carried it; not an identity.
+    entity_id: str
     #: (start, end) POSIX seconds, either None when that side is open.
     periods: list[tuple[int | None, int | None]]
     cause: str
@@ -122,6 +128,14 @@ class ParsedAlert:
     description: str
     route_ids: list[str] = field(default_factory=list)
     trip_ids: list[str] = field(default_factory=list)
+
+    @property
+    def key(self) -> str:
+        """The alert's identity: a digest of everything it says (text,
+        cause, effect, periods, informed routes and trips), so the same alert
+        under a fresh entity id is the same row, and an edited one a new row."""
+        said = [self.header, self.description, self.cause, self.effect, self.periods, self.route_ids, self.trip_ids]
+        return hashlib.sha256(json.dumps(said, ensure_ascii=False).encode()).hexdigest()
 
     @property
     def names_routes(self) -> bool:
@@ -176,7 +190,7 @@ def pick_translation(translated: bytes | None, limit: int) -> str:
     return found[0][1] if found else ""
 
 
-def _parse_alert(alert_id: str, body: bytes) -> ParsedAlert:
+def _parse_alert(entity_id: str, body: bytes) -> ParsedAlert:
     fields = _fields(body)
     periods: list[tuple[int | None, int | None]] = []
     for raw in fields.get(_ALERT_ACTIVE_PERIOD, [])[:MAX_PERIODS]:
@@ -201,7 +215,7 @@ def _parse_alert(alert_id: str, body: bytes) -> ParsedAlert:
     cause = _first_int(fields, _ALERT_CAUSE)
     effect = _first_int(fields, _ALERT_EFFECT)
     return ParsedAlert(
-        alert_id=alert_id,
+        entity_id=entity_id,
         periods=periods,
         cause=CAUSES.get(cause if cause is not None else _UNKNOWN_CAUSE, CAUSES[_UNKNOWN_CAUSE]),
         effect=EFFECTS.get(effect if effect is not None else _UNKNOWN_EFFECT, EFFECTS[_UNKNOWN_EFFECT]),
@@ -232,11 +246,12 @@ def parse_alerts(raw: bytes) -> list[ParsedAlert]:
         if not isinstance(alert_body, bytes) or _first_int(entity, _ENTITY_IS_DELETED):
             continue
         raw_id = entity.get(_ENTITY_ID, [None])[0]
-        alert_id = plain_text(raw_id, ALERT_ID_MAX) if isinstance(raw_id, bytes) else ""
-        if not alert_id or alert_id in seen:
+        entity_id = plain_text(raw_id, ENTITY_ID_MAX) if isinstance(raw_id, bytes) else ""
+        alert = _parse_alert(entity_id, alert_body)
+        if alert.key in seen:
             continue
-        seen.add(alert_id)
-        alerts.append(_parse_alert(alert_id, alert_body))
+        seen.add(alert.key)
+        alerts.append(alert)
     return alerts
 
 
@@ -271,7 +286,7 @@ def resolve_route_codes(cur, agency_id: int, alerts: list[ParsedAlert]) -> dict[
     for a in alerts:
         codes = {route_code[r] for r in a.route_ids if r in route_code}
         codes |= {trip_code[t] for t in a.trip_ids if t in trip_code}
-        resolved[a.alert_id] = sorted(plain_text(c, SELECTOR_ID_MAX) for c in codes)[:MAX_ROUTE_CODES]
+        resolved[a.key] = sorted(plain_text(c, SELECTOR_ID_MAX) for c in codes)[:MAX_ROUTE_CODES]
     return resolved
 
 
@@ -297,24 +312,17 @@ def _bounds(periods: list[tuple[int | None, int | None]]) -> tuple[datetime | No
     )
 
 
-# A sighting moves last_seen and takes the feed's current text, periods and
-# routes; first_seen stays the first poll that carried the alert.
+# The key is everything the alert says, so a sighting moves only last_seen,
+# the entity id it carried and the routes its trips resolve to now;
+# first_seen stays the first poll that carried it.
 _UPSERT_SQL = """
     INSERT INTO service_alerts (
-        agency_id, alert_id, first_seen, last_seen, period_starts, period_ends, active_from, active_to,
+        agency_id, alert_key, entity_id, first_seen, last_seen, period_starts, period_ends, active_from, active_to,
         cause, effect, header, description, scope, route_codes
-    ) VALUES (%s, %s, %s, %s, %s::timestamptz[], %s::timestamptz[], %s, %s, %s, %s, %s, %s, %s, %s::text[])
-    ON CONFLICT (agency_id, alert_id) DO UPDATE SET
+    ) VALUES (%s, %s, %s, %s, %s, %s::timestamptz[], %s::timestamptz[], %s, %s, %s, %s, %s, %s, %s, %s::text[])
+    ON CONFLICT (agency_id, alert_key) DO UPDATE SET
+        entity_id = EXCLUDED.entity_id,
         last_seen = GREATEST(service_alerts.last_seen, EXCLUDED.last_seen),
-        period_starts = EXCLUDED.period_starts,
-        period_ends = EXCLUDED.period_ends,
-        active_from = EXCLUDED.active_from,
-        active_to = EXCLUDED.active_to,
-        cause = EXCLUDED.cause,
-        effect = EXCLUDED.effect,
-        header = EXCLUDED.header,
-        description = EXCLUDED.description,
-        scope = EXCLUDED.scope,
         route_codes = EXCLUDED.route_codes
 """
 
@@ -331,7 +339,8 @@ def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datet
                     _UPSERT_SQL,
                     (
                         agency_id,
-                        a.alert_id,
+                        a.key,
+                        a.entity_id,
                         seen_at,
                         seen_at,
                         [_instant(s) for s, _ in a.periods],
@@ -343,7 +352,7 @@ def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datet
                         a.header,
                         a.description,
                         "route" if a.names_routes else "agency",
-                        codes[a.alert_id] if a.names_routes else [],
+                        codes[a.key] if a.names_routes else [],
                     ),
                 )
     return len(alerts)

@@ -27,7 +27,7 @@ def _timetable(conn, agency_id: int) -> None:
 def _rows(conn, agency_id: int) -> dict[str, tuple]:
     with conn.cursor() as cur:
         cur.execute(
-            "SELECT alert_id, scope, route_codes, first_seen, last_seen, header, description, cause, effect "
+            "SELECT entity_id, scope, route_codes, first_seen, last_seen, header, description, cause, effect "
             "FROM service_alerts WHERE agency_id = %s",
             (agency_id,),
         )
@@ -67,15 +67,25 @@ def test_an_alert_that_leaves_the_feed_keeps_its_row_and_its_last_sighting(pg_co
     _timetable(pg_conn, agency_id)
     alerts = sa.parse_alerts(_FIXTURE)
     sa.store_alerts(pg_conn, agency_id, alerts, _FIRST)
-    sa.store_alerts(pg_conn, agency_id, [a for a in alerts if a.alert_id != "kure-t2"], _LATER)
+    sa.store_alerts(pg_conn, agency_id, [a for a in alerts if a.entity_id != "kure-t2"], _LATER)
     rows = _rows(pg_conn, agency_id)
     assert len(rows) == 7
     assert (rows["kure-t2"][2], rows["kure-t2"][3]) == (_FIRST, _FIRST)
     assert (rows["kure-t1"][2], rows["kure-t1"][3]) == (_FIRST, _LATER)
 
 
+def test_the_same_alert_under_a_fresh_entity_id_each_poll_stays_one_row(pg_conn, agency_id):
+    alerts = [a for a in sa.parse_alerts(_FIXTURE) if a.entity_id == "kure-t1"]
+    sa.store_alerts(pg_conn, agency_id, alerts, _FIRST)
+    alerts[0].entity_id = "31171bf4-3463-46a7-a11a-930b629d4396"
+    sa.store_alerts(pg_conn, agency_id, alerts, _LATER)
+    rows = _rows(pg_conn, agency_id)
+    assert list(rows) == ["31171bf4-3463-46a7-a11a-930b629d4396"]
+    assert rows["31171bf4-3463-46a7-a11a-930b629d4396"][2:4] == (_FIRST, _LATER)
+
+
 def test_a_later_sighting_resolves_a_trip_the_timetable_gained(pg_conn, agency_id):
-    alerts = [a for a in sa.parse_alerts(_FIXTURE) if a.alert_id == "kure-t1"]
+    alerts = [a for a in sa.parse_alerts(_FIXTURE) if a.entity_id == "kure-t1"]
     sa.store_alerts(pg_conn, agency_id, alerts, _FIRST)
     assert _rows(pg_conn, agency_id)["kure-t1"][1] == []
     _timetable(pg_conn, agency_id)

@@ -144,8 +144,12 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
     route-scoped with no route and is shown nowhere, rather than being widened
     to the agency. A later sighting, after a timetable load, resolves it.
   - An alert naming only the agency, a route type or a stop covers the agency.
-- **History:** an alert's row is upserted on every sighting: `last_seen` moves,
-  and the text, periods and routes take the feed's current values;
+- **Identity:** an alert is keyed by what it says (`alert_key`: a digest of
+  its text, cause, effect, periods and informed routes and trips), not by its
+  entity id. Hiroshima's feeds mint a new entity id for the same alert on
+  every fetch, so an id key would add a row per alert per poll. An edited
+  alert becomes a new row; `entity_id` keeps the id last seen.
+- **History:** every sighting moves `last_seen` and re-resolves the routes;
   `first_seen` stays. An alert that leaves the feed keeps its row, and the
   ingest never deletes one.
 - **Bounds:** the text is untrusted and public, so it is stored as plain text:
