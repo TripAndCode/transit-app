@@ -218,6 +218,45 @@ docker compose --profile standalone logs migrate
 
 アプリは起動時にだけ ClickHouse に接続します。そのとき ClickHouse に届かなかった場合、ClickHouse が戻った後も、アプリを再起動するまで `/health/ready` と ClickHouse を読むページは失敗し続けます: `docker compose --profile standalone restart app`。
 
+## 11. ダイジェストと月次レポートを配信する
+
+サイトは、設定した Slack チャンネルとメールアドレスに 2 つのものを自分で送れます。受け取る人にアカウントは要らず、読者が自分で購読することもできません。誰が何を受け取るかは、このデプロイの設定です。
+
+- **日次ダイジェスト**: 前日（日本時間）の事業者ごとの遅延、自身の過去より悪化した路線、各フィードの健全性を、Slack チャンネルの Incoming Webhook、メールの宛先、またはその両方に送ります。各数値には、その元になった停留所イベントの数を付けます。本文の最後には、対象日、遅延の定義、算出方法のバージョンを書きます。路線名や事業者名などフィードの文字列が、Slack のワークスペース全体に通知することはありません。
+- **月次の協議会向けレポート**: 前の暦月の各事業者の協議会向けサマリーを、レポートのエクスポートと同じ Excel ファイルで、メールの宛先に送ります。レポートは先にスナップショットとして固定するので（[snapshots.md](features/snapshots.md)）、メールにはスナップショット ID と算出方法のバージョンが書かれ、ファイルにも定義シートと一緒にその 2 つが入ります。後で再集計しても、数値はスナップショットのリンクと同じままです。スナップショットは管理画面のスナップショット一覧に、作成者なしの `月次配信 <YYYY-MM>`（英語では `Monthly delivery`）として表示されます。`PUBLIC_BASE_URL` が `https://` のアドレスのときは、メールにそのリンクが入ります。
+
+1. 使うチャンネルの設定を `.env` に、引用符なしで書きます:
+
+   | 設定 | 内容 |
+   | --- | --- |
+   | `DELIVERY_SLACK_WEBHOOK_URL` | Slack の Incoming Webhook。`https://hooks.slack.com/...` だけを受け付けます。URL はそのチャンネルの認証情報です。 |
+   | `DELIVERY_SMTP_HOST`、`DELIVERY_SMTP_PORT` | メールサーバー。ポートの既定は 587、`ssl` では 465 です。 |
+   | `DELIVERY_SMTP_SECURITY` | `starttls`（既定）または `ssl`。暗号化せずに送ることはありません。STARTTLS に対応しないサーバーへの送信は失敗になります。 |
+   | `DELIVERY_SMTP_USERNAME`、`DELIVERY_SMTP_PASSWORD` | メールのアカウント。両方を設定するか、どちらも設定しません。 |
+   | `DELIVERY_SMTP_FROM` | 送信元アドレス。各メールの To ヘッダーにはこのアドレスだけを書き、宛先はエンベロープだけで渡すので、受信者どうしには互いのアドレスが見えません。 |
+   | `DELIVERY_DIGEST_EMAIL_TO`、`DELIVERY_COUNCIL_EMAIL_TO` | ダイジェストと協議会向けレポートの宛先。カンマ区切りです。 |
+
+2. 設定を読み込ませるため、アプリのコンテナを作り直します: `docker compose --profile standalone up -d app`。
+3. 配信をオンにします。管理画面のフラグで `scheduled_delivery_enabled` をオンにするか、`.env` に `SCHEDULED_DELIVERY_ENABLED=true` と書いてから手順 2 をもう一度行います。オフの間は何も送らず、何も記録せず、コマンドはそのことをログに出します。`--to` を付けない `digest` は、オフでもダイジェストを表示します。
+4. 設定を確かめるため、一度手で送ります:
+
+   ```bash
+   docker compose --profile standalone exec app python gtfs_pipeline.py digest --to email
+   docker compose --profile standalone exec app python gtfs_pipeline.py deliver-council-report
+   ```
+
+   `--to` には `stdout`、`slack`、`email` を指定でき、繰り返せます。`deliver-council-report` は `--month YYYY-MM`、`--locale en`、`--agency-id <id>`（繰り返し可）を受け付けます。既定では全事業者を日本語で送ります。
+5. [`deploy/standalone/delivery.crontab`](../deploy/standalone/delivery.crontab) の 2 行を、このチェックアウトのパスにしてホストの crontab（`crontab -e`）に加えます。`--to` には設定したチャンネルだけを残します。各行は 1 日 2 回、ポーラーの 9:00（日本時間）のステップの後に動きます。ホストの時計が日本時間でも UTC でも同じです。
+
+コマンドを何回実行しても、各メッセージは各チャンネルに、1 日に 1 回（ダイジェスト、言語ごと）または 1 か月・1 事業者に 1 回（レポート、言語ごと）だけ送られます。`delivery_log` テーブルが、各チャンネルが受け付けたものを記録します。実行は記録にないものだけを送るので、その日 2 回目の実行は、1 回目が送れなかったものだけを送ります。レポートの行は毎日動き、月が終わった後の最初の実行が送り、その後の実行は送信済みと判断します。
+
+失敗したチャンネルは、その理由（サーバーのステータスコードかエラーの種類。URL、アドレス、パスワードは出しません）とともにログに出ます。ほかのチャンネルには送り、コマンドは 0 以外で終了し、次の実行が失敗したチャンネルにもう一度送ります。メールサーバーが一部の宛先だけを拒否した場合、メッセージはほかの宛先に届いているので、拒否した数をログに出し、再送はしません。二重に送るのは、チャンネルが受け付けた後、記録する前に実行が止まった場合だけです。ある期間を意図して送り直すときは、その行を削除します:
+
+```bash
+docker compose --profile standalone exec standalone-db psql -U transit transit \
+  -c "DELETE FROM delivery_log WHERE kind = 'digest' AND period = '2026-12-04'"
+```
+
 ## 自動化されていないこと
 
 - 事業者が再公開した時刻表: `docker compose --profile standalone exec app python gtfs_pipeline.py refresh-static` を再実行します。

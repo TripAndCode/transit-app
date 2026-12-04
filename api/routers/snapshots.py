@@ -63,7 +63,7 @@ from pipeline import retained_reads
 from pipeline.data_sources import credit_line
 from pipeline.reports import ROUTE_TABLE_SORTS, simulation_disclaimer
 from pipeline.reports.capability import CapabilityTier, capability_tiers
-from pipeline.reports.council_layout import SnapshotStamp, council_document
+from pipeline.reports.council_layout import CouncilDocument, SnapshotStamp, council_document
 from pipeline.reports.rankings import EARLY_ANY
 
 admin_router = APIRouter(prefix="/api/admin/snapshots", tags=["admin"])
@@ -362,6 +362,21 @@ async def create_snapshot(
     :data:`MAX_PAYLOAD_BYTES`, and 409 when the aggregates changed between the
     locales' computations, which would freeze two different sets of figures."""
     csrf_guard(request)
+    return await store_snapshot(body, conn=conn, ch=ch, created_by=admin.user_id, ip=_client_ip(request))
+
+
+async def store_snapshot(
+    body: SnapshotCreate,
+    *,
+    conn: asyncpg.Connection,
+    ch: AsyncClient,
+    created_by: int | None,
+    ip: str | None = None,
+) -> SnapshotCreated:
+    """The create's whole computation and its audit entry, for an admin's
+    request or for a scheduled job, which has no actor and stores
+    ``created_by`` NULL. It raises the endpoint's ``HTTPException`` for every
+    refusal."""
     agency = await conn.fetchrow(
         "SELECT agency_name, feed_url FROM agencies WHERE agency_id = $1 AND deleted_at IS NULL", body.agency_id
     )
@@ -442,7 +457,7 @@ async def create_snapshot(
             f"INSERT INTO snapshots (snapshot_id, created_by, {_SNAPSHOT_COLUMNS}, payloads) "
             "VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10::jsonb) RETURNING created_at",
             snapshot_id,
-            admin.user_id,
+            created_by,
             body.screen,
             body.agency_id,
             agency["agency_name"],
@@ -454,7 +469,7 @@ async def create_snapshot(
         )
         await record_admin_action(
             conn,
-            actor_id=admin.user_id,
+            actor_id=created_by,
             action="snapshot.create",
             target_type="snapshot",
             target_id=snapshot_id,
@@ -466,7 +481,7 @@ async def create_snapshot(
                 "title": body.title,
                 "note": body.note,
             },
-            ip=_client_ip(request),
+            ip=ip,
         )
     return SnapshotCreated(
         snapshot_id=snapshot_id,
@@ -677,24 +692,34 @@ async def export_snapshot(
     deleted, and for a snapshot of any other screen, which has no such file.
     A 422 for a stored report this code can no longer read, rather than a
     500: a snapshot outlives the shape it was stored in."""
+    document = await snapshot_council_document(conn, snapshot_id, lang)
+    try:
+        return await office_response(format, document)
+    except (KeyError, TypeError, ValueError):  # pydantic's ValidationError is a ValueError
+        raise HTTPException(status_code=422, detail=_UNREADABLE) from None
+
+
+async def snapshot_council_document(conn: asyncpg.Connection, snapshot_id: str, lang: str) -> CouncilDocument:
+    """A council report snapshot laid out for its office files from its frozen
+    payload alone, stamped with its id, in *lang* else Japanese else whichever
+    language is stored: what its export writes. The read's 404 for any other
+    screen, and 422 for a stored report this code can no longer read."""
     row = await _snapshot_row(conn, snapshot_id, f"snapshot_id, created_at, {_SNAPSHOT_COLUMNS}, payloads")
     if row["screen"] != "council_report":
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     payloads = json.loads(row["payloads"])
     reports = payloads.get("report") or {}
-    # The language asked for, else Japanese, else whichever is stored.
     used = next((key for key in (lang, "ja", *reports) if key in reports), None)
     if used is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
     try:
-        document = council_document(
+        return council_document(
             reports[used],
             agency_name=row["agency_name"],
             credit=(payloads.get("credit") or {}).get(used),
             locale=used,
             snapshot=SnapshotStamp(snapshot_id=row["snapshot_id"], created_at=row["created_at"]),
         )
-        return await office_response(format, document)
     except (KeyError, TypeError, ValueError):  # pydantic's ValidationError is a ValueError
         raise HTTPException(status_code=422, detail=_UNREADABLE) from None
 

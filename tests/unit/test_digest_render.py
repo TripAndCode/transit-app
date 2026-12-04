@@ -91,3 +91,31 @@ def test_staleness_known_true_still_renders_fresh_or_stale():
         sections=[AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, [], 3400, 12, True)],
     )
     assert "鮮度警告" in render_digest(stale, "ja")
+
+
+def test_every_figure_carries_its_basis():
+    """The digest leaves the app by Slack and email, so each figure names
+    the stop events it rests on, and the text names its day, definition and
+    method version."""
+    from pipeline.agg_registry import METHOD_VERSION
+
+    movers = [Mover("44372", 8.0, 3.0, 5.0, "anomaly", False, 120)]
+    data = DigestData(
+        target_day=date(2026, 4, 2),
+        network_avg_delay_min=4.0,
+        sections=[AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, movers, 3400, 12, False, samples=3400)],
+        network_samples=3400,
+    )
+    ja = render_digest(data, "ja")
+    assert "ネットワーク平均遅延: 4.0分（観測 3,400 件）" in ja
+    assert "平均 4.0分（基準比 +1.5分、観測 3,400 件）" in ja
+    assert "- 44372: 8.0分（基準比 +5.0分、観測 120 件）" in ja
+    assert "対象日: 2026-04-02（日本時間の運行日）" in ja
+    assert "予測値" in ja
+    assert f"算出方法: {METHOD_VERSION}" in ja
+    en = render_digest(data, "en")
+    assert "Avg 4.0 min (vs baseline +1.5 min, 3,400 observations)" in en
+    assert "not observed passing times" in en
+    assert f"Method version: {METHOD_VERSION}" in en
+    empty = render_digest(DigestData(target_day=date(2026, 4, 2), network_avg_delay_min=None, sections=[]), "en")
+    assert f"Method version: {METHOD_VERSION}" in empty

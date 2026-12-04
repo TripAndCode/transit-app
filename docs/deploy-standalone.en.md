@@ -218,6 +218,45 @@ Because the monitor runs elsewhere, it also alerts when this machine, its networ
 
 The app connects to ClickHouse only when it starts. If ClickHouse was unreachable then, `/health/ready` and the pages that read ClickHouse stay down after ClickHouse comes back, until the app restarts: `docker compose --profile standalone restart app`.
 
+## 11. Deliver the digest and the monthly report
+
+The site can send two things by itself, to the Slack channel and the email addresses you set. Readers need no account for them and cannot subscribe themselves: who receives what is this deployment's setting.
+
+- **The daily digest**: yesterday's delay by agency (Japan time), the routes that ran worse than their own history and each feed's health, to a Slack channel's incoming webhook, an email list, or both. Each figure names the number of stop events it rests on, and the text ends with the day, the delay's definition and the method version. Feed text such as route and agency names cannot mention a whole Slack workspace.
+- **The monthly council report**: each agency's council summary for the previous calendar month, as the Excel workbook the report's export writes, to an email list. The report is frozen as a snapshot first ([snapshots.md](features/snapshots.md)), so the message names the snapshot id and the method version, the workbook carries both with its definitions sheet, and the figures stay those of the snapshot's link after any later re-analyze. The snapshot appears in the admin Snapshots list as `月次配信 <YYYY-MM>` (`Monthly delivery` in English) with no creator. The message links to it when `PUBLIC_BASE_URL` is an `https://` address.
+
+1. Put the settings for the channels you use in `.env`, without quotes:
+
+   | Setting | What it does |
+   | --- | --- |
+   | `DELIVERY_SLACK_WEBHOOK_URL` | A Slack incoming webhook. Only `https://hooks.slack.com/...` is accepted. The URL is the channel's credential. |
+   | `DELIVERY_SMTP_HOST`, `DELIVERY_SMTP_PORT` | The mail server. The port defaults to 587, or 465 with `ssl`. |
+   | `DELIVERY_SMTP_SECURITY` | `starttls` (the default) or `ssl`. Mail is never sent unencrypted: a server that offers no STARTTLS is a failed send. |
+   | `DELIVERY_SMTP_USERNAME`, `DELIVERY_SMTP_PASSWORD` | The mail account, both or neither. |
+   | `DELIVERY_SMTP_FROM` | The sender address. Each message's To header names only this address, and the recipients travel in the envelope, so they do not see one another. |
+   | `DELIVERY_DIGEST_EMAIL_TO`, `DELIVERY_COUNCIL_EMAIL_TO` | Comma-separated addresses for the digest and for the council report. |
+
+2. Recreate the app container so it reads them: `docker compose --profile standalone up -d app`.
+3. Turn delivery on: the `scheduled_delivery_enabled` switch on the admin Flags page, or `SCHEDULED_DELIVERY_ENABLED=true` in `.env` followed by step 2 again. While it is off, nothing is sent and nothing is recorded, and the commands say so in their log; `digest` without `--to` still prints the digest.
+4. Send once by hand to check the settings:
+
+   ```bash
+   docker compose --profile standalone exec app python gtfs_pipeline.py digest --to email
+   docker compose --profile standalone exec app python gtfs_pipeline.py deliver-council-report
+   ```
+
+   `--to` takes `stdout`, `slack` or `email` and repeats. `deliver-council-report` takes `--month YYYY-MM`, `--locale en` and `--agency-id <id>` (repeatable); by default it covers every agency, in Japanese.
+5. Add the two lines of [`deploy/standalone/delivery.crontab`](../deploy/standalone/delivery.crontab) to the host's crontab (`crontab -e`), with this checkout's path. Keep only the `--to` channels you configured. Each line runs twice a day, after the poller's 09:00 JST step, whether the host clock is on Japan time or UTC.
+
+Each message goes to each channel once per day (the digest, per language) or per month and agency (the report, per language), however often the commands run: the `delivery_log` table records what each channel accepted. A run sends only what is not yet recorded, so the second run of a day resends nothing and sends what the first failed to send. The report's line runs daily: the first run after a month ends sends it, and the later runs find it sent.
+
+A channel that fails is logged with its reason, the server's status code or the error's type and never a URL, address or password. The other channels still get their message, the command exits nonzero, and the next run tries the failed channel again. A mail server that refuses some addresses but accepts others has delivered the message: the log says how many it refused, and it is not sent again. One case sends twice: a run stopped after the channel accepted the message but before it recorded that. To send a period again on purpose, delete its row:
+
+```bash
+docker compose --profile standalone exec standalone-db psql -U transit transit \
+  -c "DELETE FROM delivery_log WHERE kind = 'digest' AND period = '2026-12-04'"
+```
+
 ## What is not automated
 
 - A timetable the agency republishes: run `docker compose --profile standalone exec app python gtfs_pipeline.py refresh-static` again.

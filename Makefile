@@ -30,7 +30,7 @@ unexport db_url
 db_url = $(if $(DATABASE_URL),$(DATABASE_URL),$(error DATABASE_URL is not set. Create a .env in this checkout (git worktrees do not inherit one) or pass DATABASE_URL= on the command line))
 PORT        ?= 8000
 
-.PHONY: all bootstrap doctor bake install test oracle-tests fmt fmt-check lint typecheck check serve db db-down ch-test ch-test-down ch-bootstrap migrate migrate-down fetch fetch-ingest sync-r2 catch-up-from-r2 ingest load_static analyze analyze-all check-aggs check-migrations check-hash-token-cleanup digest ingest-weather ingest-ml reprobe-rt-coverage seed-agencies prune-query-log verify-secrets verify-secrets-all-branches hooks geosql-up geosql-down git-cleanup git-cleanup-apply ask-eval frontend-install frontend-dev frontend-build capture-user-manual prune-pipeline-runs prune-admin-audit prune-personal-data
+.PHONY: all bootstrap doctor bake install test oracle-tests fmt fmt-check lint typecheck check serve db db-down ch-test ch-test-down ch-bootstrap migrate migrate-down fetch fetch-ingest sync-r2 catch-up-from-r2 ingest load_static analyze analyze-all check-aggs check-migrations check-hash-token-cleanup digest deliver-council-report ingest-weather ingest-ml reprobe-rt-coverage seed-agencies prune-query-log verify-secrets verify-secrets-all-branches hooks geosql-up geosql-down git-cleanup git-cleanup-apply ask-eval frontend-install frontend-dev frontend-build capture-user-manual prune-pipeline-runs prune-admin-audit prune-personal-data
 
 # Default target — first-run setup.
 all: bootstrap
@@ -318,8 +318,13 @@ check-migrations:
 check-hash-token-cleanup:
 	DATABASE_URL=$(db_url) poetry run python scripts/check_hash_token_cleanup.py
 
+# TO="slack email" sends the digest to those channels instead of printing it;
+# add stdout to TO to do both.
 digest:
-	DATABASE_URL=$(db_url) poetry run python gtfs_pipeline.py digest $(if $(DAY),--day $(DAY),) $(if $(LOCALE),--locale $(LOCALE),)
+	DATABASE_URL=$(db_url) poetry run python gtfs_pipeline.py digest $(if $(DAY),--day $(DAY),) $(if $(LOCALE),--locale $(LOCALE),) $(foreach t,$(TO),--to $(t))
+
+deliver-council-report:
+	DATABASE_URL=$(db_url) poetry run python gtfs_pipeline.py deliver-council-report $(if $(MONTH),--month $(MONTH),) $(if $(LOCALE),--locale $(LOCALE),)
 
 # Observed daily weather for each agency's representative station. Idempotent:
 # re-runnable, upserts on (station_id, obs_date), and only fetches the

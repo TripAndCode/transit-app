@@ -1,0 +1,22 @@
+# Scheduled delivery for the standalone profile: install into the host's
+# crontab (`crontab -e`) after replacing /path/to/transit-app with the
+# checkout. docs/deploy-standalone.en.md, "Deliver the digest and the monthly
+# report", is the walkthrough.
+#
+# Each command sends nothing while scheduled_delivery_enabled is off, and
+# sends each day's digest and each month's report once per channel however
+# often it runs (the delivery_log table). So each runs twice a day: the second
+# run sends only what the first failed to send, and the report's command runs
+# daily, sending last month's report on the first run after the month ends and
+# nothing after that.
+#
+# The times suit a host clock on either Japan time or UTC: each falls after
+# the poller's 09:00 JST step that settles yesterday's figures, and both runs
+# of a day fall on the same Japan-time day. The digest covers yesterday in
+# Japan time and the report the previous calendar month, whenever they run.
+#
+# Keep only the --to channels whose settings are in .env: a channel without
+# them stops the run before anything is sent.
+# cron's own PATH can lack Docker: include the directory `command -v docker` prints.
+0 10,13 * * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin docker compose --profile standalone exec -T app python gtfs_pipeline.py digest --to slack --to email >>"$HOME/transit-delivery.log" 2>&1
+15 10,13 * * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin docker compose --profile standalone exec -T app python gtfs_pipeline.py deliver-council-report >>"$HOME/transit-delivery.log" 2>&1

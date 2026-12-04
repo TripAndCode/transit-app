@@ -99,6 +99,12 @@ REGISTRY: tuple[FlagDefinition, ...] = (
     FlagDefinition("perf_debug_enabled", "PERF_DEBUG_ENABLED", "admin.flags.labels.perfDebugEnabled", False),
     FlagDefinition("ml_forecast", "ML_FORECAST_ENABLED", "admin.flags.labels.mlForecast", False),
     FlagDefinition("updates_prune_enabled", "UPDATES_PRUNE_ENABLED", "admin.flags.labels.updatesPruneEnabled", False),
+    FlagDefinition(
+        "scheduled_delivery_enabled",
+        "SCHEDULED_DELIVERY_ENABLED",
+        "admin.flags.labels.scheduledDeliveryEnabled",
+        False,
+    ),
 )
 
 _BY_KEY = {d.key: d for d in REGISTRY}

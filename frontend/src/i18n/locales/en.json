@@ -2185,7 +2185,8 @@
         "openapiDocsEnabled": "API: OpenAPI docs",
         "perfDebugEnabled": "API: perf debug surface",
         "mlForecast": "ML forecast",
-        "updatesPruneEnabled": "Retention: drop raw ClickHouse updates past the horizon"
+        "updatesPruneEnabled": "Retention: drop raw ClickHouse updates past the horizon",
+        "scheduledDeliveryEnabled": "Scheduled delivery: send the daily digest and the monthly council report"
       }
     },
     "table": {

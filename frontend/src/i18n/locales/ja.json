@@ -2185,7 +2185,8 @@
         "openapiDocsEnabled": "API: OpenAPI ドキュメント",
         "perfDebugEnabled": "API: パフォーマンスデバッグ面",
         "mlForecast": "ML予測",
-        "updatesPruneEnabled": "保持期間: 期限を過ぎた ClickHouse の生データ updates を削除"
+        "updatesPruneEnabled": "保持期間: 期限を過ぎた ClickHouse の生データ updates を削除",
+        "scheduledDeliveryEnabled": "定期配信: 日次ダイジェストと月次の協議会向けレポートを送信"
       }
     },
     "table": {

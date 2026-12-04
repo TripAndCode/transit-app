@@ -322,7 +322,8 @@ the [feature guides](docs/features/) for user-facing behavior.
 | `make fetch-ingest` | Fetch Oracle archives and run the full local pipeline (`SINCE=YYYYMMDD` fetches only that day's RT archives and later; per-agency layout only) |
 | `make catch-up-from-r2` | Plan catching every agency up from R2, timetable loads interleaved by day (`APPLY=1` runs it, `ANALYZE=1` analyzes after, `ALLOW_GAPS=1` passes a day R2 lacks and loads a timetable after days with no rows, `SEED_DAYS=3` starts an agency with no rows 3 JST days back, `AGENCY="8 53"` narrows it) |
 | `make check-aggs` | Detect stale aggregate tables; list days still held from the live copy |
-| `make digest` | Generate the daily delay digest (Markdown, ja/en) |
+| `make digest` | Generate the daily delay digest (Markdown, ja/en); `TO="slack email"` sends it instead |
+| `make deliver-council-report` | Email each agency's council summary for the previous month, once (`MONTH=YYYY-MM` for another) |
 | `make ingest-weather` | Ingest daily weather observations (kill-switched by `WEATHER_INGEST_ENABLED`) |
 | `make reprobe-rt-coverage` | Re-probe each agency whose RT field-coverage verdict is missing, refuted or about to lapse; probes only in service hours, so schedule it daily in the late morning |
 | `make ask-eval` | Check the Ask gold set's stored signatures still match canonicalization (no database; pytest runs it too) |
@@ -488,6 +489,7 @@ value when neither an override nor the env var is set.
 | `perf_debug_enabled` | `PERF_DEBUG_ENABLED` | off |
 | `ml_forecast` | `ML_FORECAST_ENABLED` | off |
 | `updates_prune_enabled` | `UPDATES_PRUNE_ENABLED` | off |
+| `scheduled_delivery_enabled` | `SCHEDULED_DELIVERY_ENABLED` | off |
 
 `weather_ingest_enabled` gates the weather ingest and also the rain panel on
 Why: with it off the panel is not mounted and `/weather_delay` is not requested.
@@ -503,6 +505,13 @@ historical baseline.
 `updates_prune_enabled` lets `gtfs_pipeline.py prune-updates` drop ClickHouse
 `updates` months past the horizon. The retention table in
 `docs/ops-monitoring-deploy.md` says what it drops and how to turn it on.
+
+`scheduled_delivery_enabled` lets `gtfs_pipeline.py digest --to slack|email`
+and `deliver-council-report` send the daily digest and the monthly council
+report. With it off they send and record nothing. Delivery goes to the
+deployment's own Slack channel and address lists, since readers have no
+account to subscribe with; `docs/deploy-standalone.en.md` ("Deliver the
+digest and the monthly report") sets it up.
 
 Every reader page works signed out, whether or not SSO is configured, and so
 does `POST /api/{agency_id}/delays/refresh`, under a per-caller rate limit

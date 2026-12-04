@@ -234,6 +234,7 @@ def build_digest(conn, target_day: date) -> DigestData:
                         deviation_min=round((deviation_sec or 0) / 60, 1),
                         bucket=bucket,
                         low_confidence=low_conf,
+                        samples=samples,
                     )
                 )
         # Two-pass stable sort: pre-sort by route_code so ties on deviation_min
@@ -262,6 +263,7 @@ def build_digest(conn, target_day: date) -> DigestData:
                 raw_samples,
                 clamp_count,
                 aid in stale_ids,
+                samples=samples_sum,
             )
         )
         net_delay_weighted += delay_w
@@ -273,4 +275,5 @@ def build_digest(conn, target_day: date) -> DigestData:
         network_avg_delay_min=network_avg,
         sections=sections,
         staleness_known=staleness_known,
+        network_samples=net_samples,
     )

@@ -448,6 +448,7 @@ def test_cmd_digest_prints_markdown(pg_conn, agency_id, capsys):
     class _Args:
         day = "2026-04-02"
         locale = "ja"
+        to = None
 
     gtfs_pipeline.cmd_digest(_Args())
     out = capsys.readouterr().out

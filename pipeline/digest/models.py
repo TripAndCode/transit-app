@@ -12,6 +12,7 @@ class Mover:
     deviation_min: float
     bucket: str  # "anomaly" | "watch"
     low_confidence: bool
+    samples: int = 0
 
 
 @dataclass(frozen=True)
@@ -26,6 +27,8 @@ class AgencySection:
     raw_samples: int
     clamp_count: int
     is_stale: bool
+    # Stop events the day's average rests on.
+    samples: int = 0
 
 
 @dataclass(frozen=True)
@@ -41,3 +44,4 @@ class DigestData:
     # construct DigestData directly (with a real or no-op freshness check)
     # don't need to know about this failure mode.
     staleness_known: bool = True
+    network_samples: int = 0
