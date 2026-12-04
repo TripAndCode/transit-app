@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type FocusEvent as ReactFocusEvent, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
-import { Camera, Download, Link2, Printer, Image as ImageIcon } from "lucide-react";
+import { Camera, Download, FileSpreadsheet, Link2, Presentation, Printer, Image as ImageIcon } from "lucide-react";
 import type { Scope } from "../api/scope";
 import { createSnapshot, type SnapshotSpec } from "../api/snapshots";
 import { useIsAdmin } from "../api/useIsAdmin";
+import { contentLocale } from "../i18n/contentLocale";
 import { buildCsv, downloadCsv, triggerBlobDownload, type CsvColumn } from "./analysis/csv";
 import { svgToPngBlob } from "./exportPng";
 import { menuItems, nextMenuItem } from "./menuKeys";
@@ -34,6 +35,10 @@ type ExportMenuProps<T> = {
    *  endpoint was asked. Omitted or `null` -> no snapshot item, which admins
    *  alone see even when given. */
   snapshot?: SnapshotSpec | null;
+  /** The server endpoint that writes this screen as an Excel workbook and a
+   *  PowerPoint deck, its `format` and `lang` left for the menu to add.
+   *  Omitted or `null` -> neither item. */
+  officeHref?: string | null;
 };
 
 type Status = "idle" | "copied" | "fallback" | "pngFailed" | "snapshotPending" | "snapshotCopied" | "snapshotFallback" | "snapshotFailed";
@@ -46,8 +51,18 @@ type Status = "idle" | "copied" | "fallback" | "pngFailed" | "snapshotPending" |
  * keep in sync), print, and for an admin a frozen snapshot: a link to the
  * figures the screen shows now, which a later re-analyze does not change.
  */
-export function ExportMenu<T>({ svgContainerRef, pngFilenameBase, csv, showPrint = true, snapshot }: ExportMenuProps<T>) {
+export function ExportMenu<T>({
+  svgContainerRef,
+  pngFilenameBase,
+  csv,
+  showPrint = true,
+  snapshot,
+  officeHref,
+}: ExportMenuProps<T>) {
   const { t } = useTranslation("design");
+  // A plain link sends the browser's Accept-Language, so the file names the
+  // UI's language itself.
+  const { t: tApp, i18n } = useTranslation();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<Status>("idle");
@@ -198,6 +213,18 @@ export function ExportMenu<T>({ svgContainerRef, pngFilenameBase, csv, showPrint
               {t("csv")}
             </button>
           )}
+          {officeHref && (
+            <>
+              <a role="menuitem" href={officeFileHref(officeHref, "xlsx", contentLocale(i18n))} download onClick={closeMenu}>
+                <FileSpreadsheet size={13} aria-hidden="true" />
+                {tApp("reports.export.xlsx")}
+              </a>
+              <a role="menuitem" href={officeFileHref(officeHref, "pptx", contentLocale(i18n))} download onClick={closeMenu}>
+                <Presentation size={13} aria-hidden="true" />
+                {tApp("reports.export.pptx")}
+              </a>
+            </>
+          )}
           <button type="button" role="menuitem" onClick={() => void handleCopyLink()}>
             <Link2 size={13} aria-hidden="true" />
             {t("shareLink")}
@@ -230,6 +257,11 @@ export function ExportMenu<T>({ svgContainerRef, pngFilenameBase, csv, showPrint
       )}
     </div>
   );
+}
+
+/** The server-built file's link: `base` with the format and language added. */
+function officeFileHref(base: string, format: "xlsx" | "pptx", lang: string): string {
+  return `${base}${base.includes("?") ? "&" : "?"}format=${format}&lang=${lang}`;
 }
 
 /** Freezing a screen's figures is an admin's act: the item shows only to

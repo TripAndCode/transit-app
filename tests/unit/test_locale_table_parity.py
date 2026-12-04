@@ -15,7 +15,7 @@ import pytest
 
 from pipeline.digest import render as digest_render
 from pipeline.query import chat, formatter, tools
-from pipeline.reports import definition, forecast
+from pipeline.reports import council_layout, definition, forecast
 
 _TABLES = {
     "tools._LOCALES": tools._LOCALES,
@@ -25,6 +25,7 @@ _TABLES = {
     "forecast._DISCLAIMER": forecast._DISCLAIMER,
     "definition._MEASUREMENT_POINT_TEXT": definition._MEASUREMENT_POINT_TEXT,
     "definition._DEDUP_RULE_TEXT": definition._DEDUP_RULE_TEXT,
+    "council_layout._LABELS": council_layout._LABELS,
 }
 
 

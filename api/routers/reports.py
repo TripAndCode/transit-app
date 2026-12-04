@@ -18,12 +18,13 @@ from typing import Any, Literal
 import asyncpg
 from clickhouse_connect.driver.asyncclient import AsyncClient
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 
 from api.csv_cells import inert
 from api.deps import get_agency, get_agency_range_ctx, get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
+from api.office_files import OFFICE_FORMATS, office_response
 from api.range import RangeCtx, ctx_payload, get_range_ctx
 from api.routers.corridors import CouncilCorridors
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
@@ -78,6 +79,7 @@ from pipeline.reports.comparability import ComparableReason
 from pipeline.reports.corridors import MIN_CONSECUTIVE_PLACES, council_corridors
 from pipeline.reports.council import DELIVERED_HONOURS as COUNCIL_DELIVERED_HONOURS
 from pipeline.reports.council import ON_TIME_HONOURS as COUNCIL_ON_TIME_HONOURS
+from pipeline.reports.council_layout import council_document
 from pipeline.reports.delay_record import compute_record_stops, compute_record_trips
 from pipeline.reports.filters import _service_label
 from pipeline.reports.forecast import (
@@ -1467,7 +1469,12 @@ async def get_report(
     request: Request,
     report_type: str,
     limit: int | None = Query(default=None, ge=1, le=REPORT_ROWS_MAX),
-    format: str | None = Query(default=None, pattern="^(json|csv)$"),
+    format: str | None = Query(
+        default=None,
+        pattern="^(json|csv|xlsx|pptx)$",
+        description="json (the default) or csv for every report; xlsx (a workbook) and pptx (three slides) "
+        "for council_summary only.",
+    ),
     preset: str | None = Query(
         default=None,
         description="Named on-time window (pipeline.reports.rankings.ON_TIME_PRESETS): 'standard_m1_p5', "
@@ -1539,17 +1546,18 @@ async def get_report(
     lang: str | None = Query(
         default=None,
         pattern="^(ja|en)$",
-        description="format=csv only: the language of the rows written to the file's reader, the "
-        "data-source credit and dwell_run's message standing in for its rows. The app sets it to its UI "
-        "language because a download link sends the browser's Accept-Language instead. Unset, those "
-        "rows follow Accept-Language. No other row reads it.",
+        description="format=csv/xlsx/pptx only. In a CSV: the language of the rows written to the file's "
+        "reader, the data-source credit and dwell_run's message standing in for its rows; no other row reads "
+        "it; unset, they follow Accept-Language, as a download link sends the browser's language rather "
+        "than the app's, so the app sets it to its UI language. In a workbook or slides: the language of "
+        "the whole file, Japanese unless it names English.",
     ),
     agency_id: int = Depends(get_agency),
     ctx: RangeCtx = Depends(get_agency_range_ctx),
     conn: asyncpg.Connection = Depends(get_conn),
     ch: AsyncClient = Depends(get_ch),
     locale: str = Depends(get_locale),
-) -> ReportResponse | StreamingResponse:
+) -> ReportResponse | Response:
     """Compute the named report live and render it."""
     return await render_report(
         report_type,
@@ -1644,7 +1652,7 @@ async def render_report(
     sort: str | None = None,
     lang: str | None = None,
     corridors: dict | None = None,
-) -> ReportResponse | StreamingResponse:
+) -> ReportResponse | Response:
     """``GET /reports/{report_type}``'s whole computation, for a caller that
     has resolved the request's parameters itself: a frozen snapshot stores
     exactly what the endpoint would serve. Each argument means what the
@@ -1706,8 +1714,11 @@ async def render_report(
         raise HTTPException(status_code=400, detail="order only applies to the on_time and route_table reports")
     if sort is not None and report_type != "route_table":
         raise HTTPException(status_code=400, detail="sort only applies to the route_table report")
-    if lang is not None and format != "csv":
-        raise HTTPException(status_code=400, detail="lang only applies to format=csv")
+    office = format in OFFICE_FORMATS
+    if office and report_type != "council_summary":
+        raise HTTPException(status_code=400, detail=f"format={format} only applies to the council_summary report")
+    if lang is not None and format != "csv" and not office:
+        raise HTTPException(status_code=400, detail="lang only applies to format=csv, xlsx or pptx")
 
     # Resolved from the same (now-validated) params compute_on_time/
     # compute_worst_5min themselves consume below, so this can never show a
@@ -1726,7 +1737,7 @@ async def render_report(
     )
     credit = (
         credit_line(await conn.fetchval("SELECT feed_url FROM agencies WHERE agency_id=$1", agency_id), lang or locale)
-        if format == "csv"
+        if format == "csv" or office
         else None
     )
 
@@ -1934,10 +1945,13 @@ async def render_report(
                 credit=credit,
                 after_rows=format_council_corridors_csv(corridors, locale="ja"),
             )
+        # A workbook or deck is one language throughout: Japanese, the
+        # council's, unless the request names English.
+        text_locale = (lang or "ja") if office else locale
         text = format_council_summary_text(
-            payload, definition, agency_name, ctx.from_date, ctx.to_date, locale=locale, corridors=corridors
+            payload, definition, agency_name, ctx.from_date, ctx.to_date, locale=text_locale, corridors=corridors
         )
-        return ReportResponse(
+        council = ReportResponse(
             report_type=report_type,
             rendered_at=datetime.now(timezone.utc),
             text=text,
@@ -1952,6 +1966,12 @@ async def render_report(
             comparability=CouncilComparability(**gate, thresholds=COMPARABILITY_THRESHOLDS) if gate else None,
             corridors=CouncilCorridors.model_validate(corridors),
         )
+        if office:
+            assert format in OFFICE_FORMATS
+            report = council.model_dump(mode="json", by_alias=True)
+            document = council_document(report, agency_name=agency_name, credit=credit, locale=text_locale)
+            return office_response(format, document)
+        return council
     elif report_type == "delay_certificate":
         threshold = DEFAULT_DELAY_CERTIFICATE_THRESHOLD_SEC if threshold_sec is None else threshold_sec
         # The CSV's rows and day markers are Japanese-only, matching

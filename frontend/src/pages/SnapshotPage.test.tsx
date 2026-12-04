@@ -277,6 +277,27 @@ describe("SnapshotPage", () => {
     expect(retired).toBeDisabled();
   });
 
+  it("offers a council snapshot's Excel and PowerPoint files, written from the snapshot itself", async () => {
+    stubFetch(200, snapshot({ screen: "council_report", payloads: { report: { ja: council("報告"), en: council("Report") }, routes: [], credit: { ja: null, en: null } } })); // i18n-ignore: fixture prose
+    renderPage();
+    await userEvent.click(await screen.findByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: /excel/i })).toHaveAttribute(
+      "href",
+      expect.stringMatching(new RegExp(`/api/snapshots/${ID}/export\\?format=xlsx&lang=en$`)),
+    );
+    expect(screen.getByRole("menuitem", { name: /powerpoint/i })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/\/export\?format=pptx&lang=en$/),
+    );
+  });
+
+  it("offers no office files for a snapshot of another screen", async () => {
+    stubFetch(200, snapshot());
+    renderPage();
+    await screen.findByRole("table");
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+  });
+
   it("shows the snapshot's own title and note when it has them", async () => {
     stubFetch(200, snapshot({ title: "October council", note: "For the 11/20 meeting" }));
     renderPage();

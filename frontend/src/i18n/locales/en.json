@@ -1637,7 +1637,11 @@
       "unmatched_note": "This trip couldn't be matched to the timetable for this day, so its stop names and start time can't be shown.",
       "late_list_basis": "This list picks late trips by their delay at the first stop the real-time data recorded for each. The delay at the stop a passenger boarded is found with the steps above."
     },
-    "statistics_toggle": "Show statistics"
+    "statistics_toggle": "Show statistics",
+    "export": {
+      "xlsx": "Excel workbook (.xlsx)",
+      "pptx": "PowerPoint, 3 slides (.pptx)"
+    }
   },
   "routeTable": {
     "title": "Delays by route",

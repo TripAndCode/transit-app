@@ -886,7 +886,8 @@ summary:focus-visible,
   border-radius: var(--radius);
   box-shadow: var(--el-2);
 }
-.export-menu__panel button {
+.export-menu__panel button,
+.export-menu__panel a {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -898,8 +899,10 @@ summary:focus-visible,
   text-align: left;
   border-radius: var(--radius);
   cursor: pointer;
+  text-decoration: none;
 }
-.export-menu__panel button:hover {
+.export-menu__panel button:hover,
+.export-menu__panel a:hover {
   background: var(--hover-tint);
 }
 .export-menu__status {

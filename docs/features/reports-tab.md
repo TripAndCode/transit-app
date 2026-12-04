@@ -200,6 +200,63 @@ combined CSV always carries it.
   named: its tab, its subtitle, the report list and the printed header.
 - An admin's print of the council report takes a frozen snapshot of it and
   prints the snapshot's link in the foot ([snapshots.md](snapshots.md#on-paper)).
+- The council report's Export menu, for every reader, also downloads it as an
+  Excel workbook and as three PowerPoint slides (below).
+
+### Excel and PowerPoint
+
+The server writes both files from the council report's own JSON response,
+the shape a snapshot freezes, so a live file and a snapshot's file come from
+one code path. `GET /api/{agency_id}/reports/council_summary?format=xlsx` or
+`format=pptx` takes the report's usual query. The whole file is Japanese
+unless `lang=en` asks for English; the menu passes the UI's language. Any other report answers 400 to
+either format. A council snapshot's files come from
+`GET /api/snapshots/{id}/export?format=xlsx|pptx&lang=` ([snapshots.md](snapshots.md#office-files)).
+
+`pipeline/reports/council_layout.py` is the one place the report is mapped
+onto cells and slides, with every heading in Japanese and English; a council's
+own layout (様式) changes there. The current layout is the app's own, chosen
+until the walkthroughs say which layouts councils use:
+
+- **Workbook.** Every sheet opens with a header block: the document, agency,
+  period, filter, method version, the snapshot's id and time when it is one,
+  when the figures were computed, and the data credit. The sheets, by stable
+  ASCII names a spreadsheet formula can refer to:
+  - `summary`: the headline sentence, the figures (label, value, unit), and
+    every note of the report text;
+  - `corridors`: the corridor section's two tables, from
+    `formatter.council_corridor_tables`, the source the CSV's are written from
+    too. Left out for a snapshot taken before the section existed;
+  - `definitions`: the `DefinitionMeta` stamp: method version, build time,
+    source, value basis, the on-time window, then the timetables in force and
+    the source mix as tables;
+  - `comparability`: the agencies board's verdict, its figures and its
+    thresholds, or a line saying there is none.
+
+  There is no `routes` or `by_hour` sheet: the council report has no route
+  table and no hourly figures.
+- **Numbers.** A figure is a numeric cell. A figure that is unknown or
+  withheld (a plan that could not be read, a rate the feed cannot measure, a
+  corridor figure the gate withholds) is an empty cell, never 0, and the
+  sheets say so.
+- **Slides.** Built in code on python-pptx's default template, 16:9 in neutral
+  greys: the headline and its figures as tiles; the operator's figures at
+  each corridor place (the first 12, labelled), or the section's own words
+  when it has no table; the definitions and caveats (the first 14 notes, then
+  a pointer to the workbook's `summary` sheet). Each slide's footer carries
+  the method version, the snapshot's id when it is one, and the data credit.
+  No template file is tracked; `slides_bytes`'s `template` argument takes one.
+- **Safety** (`api/office_files.py`). Agency, corridor, place and timetable
+  names come from feeds and admins. Every workbook text cell gets the CSV's
+  `inert` rule and is stored as a string, so none becomes a formula or an
+  external reference. Neither file carries a hyperlink. Characters XML cannot
+  hold are dropped, a cell keeps at most 4,000 characters, and a table at most
+  5,000 rows.
+
+Not in this layout yet: the 交通空白 要モニタリング地点 list in the ministry's
+column layout, named 様式 presets a municipality can add as YAML, and Excel or
+PowerPoint files of the route table, the experiment workbench and the 減便
+tracker.
 - Every printout of an agency page ends with the credit for the open data
   behind it. That covers the period summary, the council report, the delay
   record and any other screen sent to the browser's print. The credit is
@@ -290,7 +347,7 @@ than issuing their own requests.
 |---|---|
 | `frontend/src/tabs/SavedExportTab.tsx` | Reports shell: the `doc` strip, the `view` → `doc` replacement, and which screen each document renders |
 | `frontend/src/tabs/ReportsHomeTab.tsx` | Period summary and saved views: trend with its spike, the ten slowest routes, saved-analysis list |
-| `frontend/src/components/ExportMenu.tsx` | The header Export menu: chart PNG, combined CSV, share link, print, and an admin's frozen snapshot where a screen offers one ([snapshots.md](snapshots.md)) |
+| `frontend/src/components/ExportMenu.tsx` | The header Export menu: chart PNG, combined CSV, the server's Excel and PowerPoint files where a screen names an endpoint for them, share link, print, and an admin's frozen snapshot where a screen offers one ([snapshots.md](snapshots.md)) |
 | `frontend/src/components/PrintFrame.tsx` | What a printout adds: `PrintFrame`'s header (agency and scope) and footer (print time, and the slot for a screen's own line: an admin's council report print puts its snapshot link there, [snapshots.md](snapshots.md#on-paper)), and `PrintCredit`'s data-source credit at the end |
 | `frontend/src/components/dataSources.ts`, `dataSources.json` | The open-data source list, `dataSourceOf` (feed URL → source) and `creditText` (a credit as plain text with its URLs) |
 | `frontend/src/routes/destinations.ts` | `savedTarget` (`view` → `doc`), and the `routeHref`/`routesHref`/`reportHref` links out of this screen |

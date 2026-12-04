@@ -15,12 +15,15 @@ from tests.fixtures.routes import api_routes
 # not a backlog entry: these never acquire a response model.
 _NO_CONTENT = 204
 
-# Endpoints that answer with a redirect rather than a body. The browser follows
-# it; no client ever parses a payload here, so a response model would describe
-# something that does not exist.
+# Endpoints that answer with a redirect, or a file, rather than a JSON body. The
+# browser follows or saves it; no client ever parses a payload here, so a
+# response model would describe something that does not exist.
 PERMANENTLY_EXEMPT = {
     "GET /api/auth/{provider}/login",
     "GET /api/auth/{provider}/callback",
+    # A binary file download (xlsx/pptx), declared by its content types: there
+    # is no JSON body for a model to describe.
+    "GET /api/snapshots/{snapshot_id}/export",
 }
 
 # Endpoints that should describe their response and do not yet. Shrink this;

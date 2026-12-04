@@ -213,3 +213,43 @@ describe("ExportMenu snapshot", () => {
     expect(await screen.findByText("Couldn't create the snapshot")).toBeInTheDocument();
   });
 });
+
+describe("ExportMenu office files", () => {
+  const BASE = "/api/3/reports/council_summary?from=2026-10-01&to=2026-10-31";
+
+  it("offers no Excel or PowerPoint file where the screen names no endpoint", () => {
+    renderMenu("/agencies/3/reports", { csv: null });
+    openMenu();
+    expect(screen.queryByRole("menuitem", { name: /excel/i })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /powerpoint/i })).toBeNull();
+  });
+
+  it("links each file to the endpoint in its format and the UI's language", () => {
+    renderMenu("/agencies/3/reports", { csv: null, officeHref: BASE });
+    openMenu();
+    const excel = screen.getByRole("menuitem", { name: /excel/i });
+    const slides = screen.getByRole("menuitem", { name: /powerpoint/i });
+    expect(excel).toHaveAttribute("href", expect.stringMatching(new RegExp(`^${BASE.replace(/[?]/g, "\\?")}&format=xlsx&lang=(ja|en)$`)));
+    expect(slides).toHaveAttribute("href", expect.stringMatching(/&format=pptx&lang=(ja|en)$/));
+    expect(excel).toHaveAttribute("download");
+  });
+
+  it("starts the query string on an endpoint that has none", () => {
+    renderMenu("/s/x", { csv: null, officeHref: "/api/snapshots/abc/export" });
+    openMenu();
+    expect(screen.getByRole("menuitem", { name: /excel/i })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/api\/snapshots\/abc\/export\?format=xlsx&lang=/),
+    );
+  });
+
+  it("reaches the file links with the arrow keys and closes once one is chosen", () => {
+    renderMenu("/agencies/3/reports", { csv: null, officeHref: BASE });
+    openMenu();
+    const items = screen.getAllByRole("menuitem");
+    fireEvent.keyDown(items[0], { key: "ArrowDown" });
+    expect(screen.getByRole("menuitem", { name: /powerpoint/i })).toHaveFocus();
+    fireEvent.click(screen.getByRole("menuitem", { name: /powerpoint/i }));
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});

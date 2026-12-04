@@ -28,7 +28,8 @@ operator notice before its figures are made public.
 **What it answers.** Did the buses a council subsidises or contracts run as
 planned over the period, and where and when not? Every figure carries its
 definition, period, data source and the amount of data behind it, and results
-leave as CSV, chart images or a printable summary for the council paper.
+leave as CSV, chart images, a printable summary, or the council report as an
+Excel workbook and three PowerPoint slides for the council paper.
 
 **What it does.**
 
@@ -401,7 +402,7 @@ The main endpoints are:
 | `GET /health/ready` | Readiness check: 200 when both databases answer, else 503 naming the one that does not |
 | `GET /api/agencies` | List agencies |
 | `GET /api/{agency_id}/delays/live` | Latest realtime delays |
-| `GET /api/{agency_id}/reports/{type}` | Report data or CSV |
+| `GET /api/{agency_id}/reports/{type}` | Report data or CSV; the council report also as `format=xlsx` or `pptx` ([guide](docs/features/reports-tab.md#excel-and-powerpoint)) |
 | `GET /api/{agency_id}/delays/heatmap` | Delay heatmap data (API only; the SPA does not call it) |
 | `POST /api/{agency_id}/conversations/{cid}/messages` | Deterministic Ask tools |
 | `POST /api/{agency_id}/ask` | Natural-language Ask fallback |
@@ -412,7 +413,7 @@ The main endpoints are:
 | `/api/admin/audit` | Merged admin-action + login audit log |
 | `/api/admin/ops` | Read-only ops health snapshot (migrations, aggregate freshness) |
 | `/api/admin/flags` | Feature-flag registry: resolved values + DB overrides |
-| `/api/admin/snapshots*`, `GET /api/snapshots/{id}`, `GET /api/snapshots/{id}/today` | Frozen snapshots: admins create, list and delete; anyone with the link reads one and today's figures for its query ([guide](docs/features/snapshots.md)) |
+| `/api/admin/snapshots*`, `GET /api/snapshots/{id}`, `GET /api/snapshots/{id}/today`, `GET /api/snapshots/{id}/export` | Frozen snapshots: admins create, list and delete; anyone with the link reads one, today's figures for its query, and a council report's Excel and PowerPoint files ([guide](docs/features/snapshots.md)) |
 | `GET /api/places`, `GET /api/places/of-stop`, `GET /api/places/{place_id}` | Places: one stop across every operator serving it, by name or from an operator's stop ([guide](docs/features/places.md)) |
 | `GET /api/corridors`, `GET /api/corridors/{id}`, `/api/admin/corridors*` | Corridors: an admin-defined run of places read across every operator running along it ([guide](docs/features/corridors.md)) |
 | `GET /api/{agency_id}/annotations`, `/api/admin/annotations*` | Annotations on the trend charts: holidays, timetable versions, heavy rain, feed gaps and live-sampled days read from their sources, plus admins' notes ([guide](docs/features/annotations.md)) |
