@@ -31,6 +31,13 @@ _DIGEST_LOCALES: dict[tuple[str, str], str] = {
     ("mover", "en"): "- {route}: {avg} min (vs baseline {dev:+.1f} min, {n:,} observations){conf}",
     ("movers_none", "ja"): "- 悪化路線なし",
     ("movers_none", "en"): "- No worsening routes",
+    (
+        "section_provisional",
+        "ja",
+    ): "※この事業者の数値はリアルタイム取得のみに基づく暫定値です。アーカイブでの確定前です。",
+    ("section_provisional", "en"): (
+        "* This agency's figures rest on real-time polls alone and are provisional until the archive confirms them."
+    ),
     ("section_stale", "ja"): "※この事業者の集計はこの日の取り込みに追いついていません。数値は確定前です。",
     (
         "section_stale",
@@ -86,6 +93,8 @@ def render_digest(data: DigestData, locale: str = "ja") -> str:
         if not s.has_data:
             lines.append(_t("agency_no_data", locale, day=day))
             continue
+        if s.source in ("live", "unknown"):
+            lines.append(_t("section_provisional", locale))
         if s.is_stale:
             lines.append(_t("section_stale", locale))
         if s.delta_min is not None:

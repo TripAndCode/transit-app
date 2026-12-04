@@ -16,8 +16,9 @@ import os
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from pipeline.clickhouse import majority_source
 from pipeline.delivery.channels import Attachment
-from pipeline.freshness import aggregates_built_through
+from pipeline.freshness import day_ranges
 from pipeline.reports.definition import VALUE_BASIS, value_basis_text
 
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -45,6 +46,13 @@ _COPY: dict[tuple[str, str], str] = {
     ),
     ("basis", "ja"): "数値の根拠: {value_basis}",
     ("basis", "en"): "Basis: the figures are {value_basis}.",
+    ("provisional", "ja"): (
+        "暫定値: 次の日の数値は、アーカイブで確定する前の、リアルタイム取得のみに基づく値です: {days}"
+    ),
+    ("provisional", "en"): (
+        "Provisional: the figures for these days rest on real-time polls alone, not yet confirmed by the archive: "
+        "{days}"
+    ),
     ("footer", "ja"): "このメールは、このサイトの定期配信の設定により自動で送信されています。",
     ("footer", "en"): "This message is sent automatically by this site's scheduled delivery.",
 }
@@ -91,7 +99,16 @@ def _link(snapshot_id: str) -> str | None:
     return f"{base}/s/{snapshot_id}" if base.startswith("https://") else None
 
 
-def message_body(*, agency: str, first: date, last: date, method: str, snapshot_id: str, locale: str) -> str:
+def message_body(
+    *,
+    agency: str,
+    first: date,
+    last: date,
+    method: str,
+    snapshot_id: str,
+    locale: str,
+    provisional_days: list[date] | tuple[date, ...] = (),
+) -> str:
     lang = "en" if locale == "en" else "ja"
     lines = [
         _t("intro", lang, agency=agency, first=first.isoformat(), last=last.isoformat()),
@@ -99,6 +116,8 @@ def message_body(*, agency: str, first: date, last: date, method: str, snapshot_
         _t("method", lang, method=method),
         _t("snapshot", lang, snapshot_id=snapshot_id),
     ]
+    if provisional_days:
+        lines.append(_t("provisional", lang, days=day_ranges(sorted(provisional_days))))
     link = _link(snapshot_id)
     if link is not None:
         lines.append(_t("link", lang, url=link))
@@ -132,14 +151,41 @@ def has_observations(conn, agency_id: int, first: date, last: date) -> bool:
     return found
 
 
-def aggregates_reach(conn, agency_id: int, last: date) -> bool:
-    """Whether the agency's aggregates are built through *last*, the month's
-    last day. A snapshot is frozen for good, so one taken before then would
-    hold the month without its last days."""
+#: How long after a month a report waits for its last day to be read from
+#: the archive: until the 7th of the next month. A deployment whose days are
+#: never replaced from an archive still gets its report then, provisional.
+SETTLE_DAYS = 7
+
+_SOURCES_SQL = (
+    "SELECT date, archive_rows, live_rows FROM agg_feed_health WHERE agency_id = %s AND date BETWEEN %s AND %s"
+)
+
+
+@dataclass(frozen=True)
+class MonthSources:
+    """Where a month's observations came from, for one agency: whether its
+    last day is settled, read from the archive (or, when the agency recorded
+    no last day, the day after it is), and the days read from live polls
+    alone or of unknown source, which a report sent now holds provisionally."""
+
+    settled: bool
+    provisional_days: list[date]
+
+
+def month_sources(conn, agency_id: int, first: date, last: date) -> MonthSources:
     conn.rollback()
-    built_through = aggregates_built_through(conn, agency_id)
+    with conn.cursor() as cur:
+        cur.execute(_SOURCES_SQL, (agency_id, first, last + timedelta(days=1)))
+        sources = {day: majority_source(archive, live) for day, archive, live in cur.fetchall()}
     conn.rollback()
-    return built_through is not None and built_through >= last
+    provisional = sorted(day for day, source in sources.items() if day <= last and source != "archive")
+    settled = sources.get(last if last in sources else last + timedelta(days=1)) == "archive"
+    return MonthSources(settled, provisional)
+
+
+def settle_by(last: date) -> date:
+    """The day from which a month's report goes out unsettled."""
+    return last + timedelta(days=SETTLE_DAYS)
 
 
 # The job's snapshots are found by every language's title, since each holds
@@ -153,7 +199,15 @@ _EXISTING_SQL = """
 """
 
 
-async def render_council_report(db_url: str, agency_id: int, first: date, last: date, locale: str) -> CouncilReport:
+async def render_council_report(
+    db_url: str,
+    agency_id: int,
+    first: date,
+    last: date,
+    locale: str,
+    *,
+    provisional_days: list[date] | tuple[date, ...] = (),
+) -> CouncilReport:
     """Freeze (or reuse) the month's council report snapshot for *agency_id*
     and write it as a workbook in *locale*. Raises
     :class:`CouncilReportError` for anything the report screen would refuse."""
@@ -172,11 +226,13 @@ async def render_council_report(db_url: str, agency_id: int, first: date, last: 
         ch = await get_ch_client()
         try:
             # One run at a time per agency and month finds or freezes the
-            # snapshot, so two runs at once freeze one between them.
-            async with conn.transaction():
-                await conn.execute(
-                    "SELECT pg_advisory_xact_lock(hashtext($1))", f"council_report:{agency_id}:{first:%Y-%m}"
-                )
+            # snapshot. A session lock rather than a transaction's, so the
+            # snapshot's own transaction, and the repeatable-read ones its
+            # readers open, stay top-level as they are in the endpoint, and
+            # the snapshot is committed before the next run looks.
+            lock_key = f"council_report:{agency_id}:{first:%Y-%m}"
+            await conn.execute("SELECT pg_advisory_lock(hashtext($1))", lock_key)
+            try:
                 snapshot_id = await conn.fetchval(_EXISTING_SQL, agency_id, titles, first.isoformat(), last.isoformat())
                 if snapshot_id is None:
                     query = SnapshotQuery.model_validate({"from": first.isoformat(), "to": last.isoformat()})
@@ -194,6 +250,8 @@ async def render_council_report(db_url: str, agency_id: int, first: date, last: 
                         )
                     await reads.verify(conn)
                     snapshot_id = created.snapshot_id
+            finally:
+                await conn.execute("SELECT pg_advisory_unlock(hashtext($1))", lock_key)
             document = await snapshot_council_document(conn, snapshot_id, locale)
             row = await conn.fetchrow(
                 "SELECT agency_name, method_version FROM snapshots WHERE snapshot_id = $1", snapshot_id
@@ -221,6 +279,7 @@ async def render_council_report(db_url: str, agency_id: int, first: date, last: 
             method=row["method_version"],
             snapshot_id=snapshot_id,
             locale=locale,
+            provisional_days=provisional_days,
         ),
         attachment=Attachment(f"{document.file_stem}.xlsx", XLSX_TYPE, workbook_bytes(document)),
     )

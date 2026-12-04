@@ -38,26 +38,29 @@ def delivery_enabled() -> bool:
 
 def digest_unsettled(data: DigestData, today: date, *, final: bool = False) -> str | None:
     """Why the digest for *data*'s day is not yet to be sent, or None when it
-    is. A sent digest is never sent again, so an earlier run of the day holds
-    back while any agency is stale, has no data or could not be checked: the
-    poller may still be settling the day. The day's *final* run sends what
-    there is, each such agency labelled in the text, since a feed that has
-    died would otherwise silence the digest that should report it. A day not
-    yet over is never sent."""
+    is. A sent digest is never sent again, and the poller analyzes a day from
+    its live polls before the archive replaces it, so an earlier run of the
+    day waits for every agency that recorded the day to read it from the
+    archive. An agency that recorded no day is labelled and does not wait,
+    unless the aggregates lag data ClickHouse holds (`is_stale`) or that
+    could not be checked: then its missing day may only be unanalyzed. The
+    day's *final* run sends what there is, labelled, so a dead feed is
+    reported rather than silencing the digest. A day not yet over is never
+    sent."""
     if data.target_day >= today:
         return f"{data.target_day} has not ended in Japan time"
     if final:
         return None
+    provisional = [s for s in data.sections if s.source in ("live", "unknown")]
+    if provisional:
+        return f"{len(provisional)} agencies' day is not yet read from the archive"
     if not data.staleness_known:
         return "the aggregates' freshness could not be checked"
-    stale = [s.agency_name for s in data.sections if s.is_stale]
+    stale = [s for s in data.sections if s.is_stale]
     if stale:
         return f"the aggregates lag for {len(stale)} agencies"
-    missing = [s.agency_name for s in data.sections if not s.has_data]
-    if missing:
-        return f"{len(missing)} agencies have no figures for the day"
-    if data.network_avg_delay_min is None:
-        return "no agency has figures for the day"
+    if not any(s.source == "archive" for s in data.sections):
+        return "no agency has recorded the day yet"
     return None
 
 

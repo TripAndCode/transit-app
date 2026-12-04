@@ -27,6 +27,7 @@ from pipeline.delivery import channels as ch
 from pipeline.delivery import council as delivery_council
 from pipeline.delivery import run as delivery_run
 from pipeline.delivery.ledger import claim
+from tests.api.test_corridors import corridor  # noqa: F401 -- a fixture
 from tests.fixtures.digest import DAY, EmptyChClient, seed_digest_day
 from tests.fixtures.fake_smtp import install_fake_smtp
 
@@ -147,48 +148,80 @@ def _add_agency(pg_conn, name):
     return added
 
 
-def test_an_unsettled_day_is_not_sent_until_it_settles(pg_conn, agency_id, switched_on, slack, smtp, capsys, caplog):
-    """One agency without the day's figures yet: printed, but neither sent
-    nor recorded, so the run after it settles sends the real figures."""
-    seed_digest_day(pg_conn, agency_id)
-    late = _add_agency(pg_conn, "遅れ交通")
+def test_a_live_sourced_day_waits_for_the_archive(pg_conn, agency_id, switched_on, slack, smtp, capsys, caplog):
+    """The poller analyzes a day from its live polls first and from the
+    archive later. A day still read from live polls is printed, but neither
+    sent nor recorded, and once the archive has replaced it the next run
+    sends it."""
+    seed_digest_day(pg_conn, agency_id, archive_rows=0, live_rows=3400)
     with caplog.at_level(logging.ERROR), pytest.raises(SystemExit) as exited:
         _digest("stdout", "slack", "email")
-    assert exited.value.code == 1
+    assert exited.value.code == gtfs_pipeline.EX_TEMPFAIL
     assert "日次ダイジェスト 2026-04-02" in capsys.readouterr().out
     assert slack.posts == [] and smtp.instances == []
     assert _sent(pg_conn) == []
     assert "not settled" in caplog.text
 
-    seed_digest_day(pg_conn, late)
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE agg_feed_health SET archive_rows = 3400, live_rows = 0 WHERE agency_id = %s", (agency_id,))
+    pg_conn.commit()
     _digest("slack", "email")
     assert len(slack.posts) == 1 and len(_emails(smtp)) == 1
     assert [row[3] for row in _sent(pg_conn)] == ["email", "slack"]
 
 
-def test_the_final_run_sends_an_unsettled_day_labelled(pg_conn, agency_id, switched_on, slack, smtp):
-    """The day's last run sends what there is, so a feed that died is
-    reported rather than silencing the digest: the agency without figures is
-    named as such, and the day is recorded as sent."""
+def test_an_agency_with_no_day_on_a_settled_day_is_labelled_not_held(pg_conn, agency_id, switched_on, slack):
+    """A feed that has died, or a day without service: nothing to wait for."""
     seed_digest_day(pg_conn, agency_id)
     _add_agency(pg_conn, "止まった交通")
+    _digest("slack")
+    ((_url, payload),) = slack.posts
+    assert "### 止まった交通\n2026-04-02 のデータなし" in payload["text"]
+
+
+def test_the_final_run_sends_a_live_sourced_day_labelled_provisional(pg_conn, agency_id, switched_on, slack, smtp):
+    seed_digest_day(pg_conn, agency_id, archive_rows=0, live_rows=3400)
     with pytest.raises(SystemExit):
         _digest("slack", "email")
     assert slack.posts == [] and _sent(pg_conn) == []
 
     _digest("slack", "email", final=True)
     ((_url, payload),) = slack.posts
-    assert "### 止まった交通\n2026-04-02 のデータなし" in payload["text"]
+    assert "※この事業者の数値はリアルタイム取得のみに基づく暫定値です。" in payload["text"]
     ((message, _sender, _envelope),) = _emails(smtp)
-    assert "2026-04-02 のデータなし" in message.get_body(("plain",)).get_content()
+    assert "暫定値" in message.get_body(("plain",)).get_content()
     assert [row[3] for row in _sent(pg_conn)] == ["email", "slack"]
+
+
+def test_stdout_prints_and_nothing_waits_once_every_channel_has_the_day(pg_conn, agency_id, switched_on, slack, capsys):
+    """Only channels still owed the day are held for it: with Slack sent, a
+    run that also prints succeeds whatever the day's state."""
+    seed_digest_day(pg_conn, agency_id, archive_rows=0, live_rows=3400)
+    _digest("slack", final=True)
+    capsys.readouterr()
+    _digest("stdout", "slack")
+    assert "日次ダイジェスト 2026-04-02" in capsys.readouterr().out
+    assert len(slack.posts) == 1
+
+
+def test_a_database_outage_is_not_read_as_switched_off(pg_conn, agency_id, slack, monkeypatch):
+    """The switch may be on through an admin override that only the database
+    holds, so a run that cannot reach it fails instead of reading it as off."""
+    dead = "postgresql://transit:transit@127.0.0.1:1/transit_test"
+    monkeypatch.setattr(gtfs_pipeline, "DATABASE_URL", dead)
+    monkeypatch.setenv("DATABASE_URL", dead)
+    flags.reset_cache()
+    with pytest.raises(SystemExit) as exited:
+        _digest("slack")
+    assert exited.value.code == 1
+    assert slack.posts == []
 
 
 def test_a_day_not_yet_over_is_not_sent(pg_conn, agency_id, switched_on, slack):
     seed_digest_day(pg_conn, agency_id, jst_today())
     with pytest.raises(SystemExit) as exited:
         gtfs_pipeline.cmd_digest(SimpleNamespace(day=jst_today().isoformat(), locale="ja", to=["slack"], final=True))
-    assert exited.value.code == 1
+    assert exited.value.code == gtfs_pipeline.EX_TEMPFAIL
     assert slack.posts == []
     assert _sent(pg_conn) == []
 
@@ -285,9 +318,13 @@ MONTH_DAYS = [date(2026, 5, 14), date(2026, 5, 20)]
 MONTH_LAST = date(2026, 5, 31)
 
 
-async def _seed_month(agency_id, *, built_through: date | None = MONTH_LAST):
-    """Two observed days in May, and the aggregates built through
-    *built_through*, as analyze leaves them once each day is in."""
+_SOURCE_ROWS = {"archive": (100, 0), "live": (0, 100)}
+
+
+async def _seed_month(agency_id, *, last_day: str | None = "archive", next_day: str | None = None):
+    """Two observed days in May read from the archive, and the month's last
+    day (and the day after it) as *last_day*/*next_day* say: read from the
+    archive, from live polls alone, or with no day recorded (None)."""
     import asyncpg
 
     from tests.fixtures.route_dist import seed_route_dist_day
@@ -297,19 +334,18 @@ async def _seed_month(agency_id, *, built_through: date | None = MONTH_LAST):
         for day in MONTH_DAYS:
             await seed_route_dist_day(conn, agency_id, "A", day, [0] * 10 + [400] * 15)
             await seed_route_dist_day(conn, agency_id, "B", day, [0] * 20 + [2000] * 5)
-        if built_through is not None:
-            await _build_through(conn, agency_id, built_through)
+        days = [(day, "archive") for day in MONTH_DAYS] + [(MONTH_LAST, last_day), (date(2026, 6, 1), next_day)]
+        for day, source in days:
+            if source is not None:
+                await conn.execute(
+                    "INSERT INTO agg_feed_health (agency_id, date, raw_samples, clamp_count, archive_rows, live_rows) "
+                    "VALUES ($1, $2, 100, 0, $3, $4)",
+                    agency_id,
+                    day,
+                    *_SOURCE_ROWS[source],
+                )
     finally:
         await conn.close()
-
-
-async def _build_through(conn, agency_id, day):
-    await conn.execute(
-        "INSERT INTO agg_route_daily (agency_id, date, route_code, service_type, avg_delay_sec, worst_delay_sec, "
-        "trips_observed, samples, last_seen_at, sum_delay_sec) VALUES ($1, $2, 'A', '', 0, 0, 1, 1, now(), 0)",
-        agency_id,
-        day,
-    )
 
 
 def _council(month="2026-05", locale="ja"):
@@ -387,29 +423,86 @@ def test_a_retried_month_reuses_its_snapshot(pg_conn, agency_id, ch_client, swit
     assert snapshot_id in sent[0].get_body(("plain",)).get_content()
 
 
-def test_a_month_whose_aggregates_stop_short_is_neither_frozen_nor_sent(
-    pg_conn, agency_id, ch_client, switched_on, smtp
+def _today(monkeypatch, day):
+    monkeypatch.setattr("api.range.jst_today", lambda: day)
+
+
+def test_a_live_sourced_last_day_waits_for_the_archive_until_the_cutoff(
+    pg_conn, agency_id, ch_client, switched_on, smtp, monkeypatch
 ):
-    """A snapshot is frozen for good, so a month is reported only once the
-    aggregates reach its last day."""
-    asyncio.run(_seed_month(agency_id, built_through=date(2026, 5, 20)))
+    """A snapshot is frozen for good, so the month waits for its last day to
+    be read from the archive, but only until the 7th of the next month: a
+    deployment whose days never reach the archive still gets its report,
+    with the live-sourced days named provisional."""
+    asyncio.run(_seed_month(agency_id, last_day="live"))
+    _today(monkeypatch, date(2026, 6, 6))
     with pytest.raises(SystemExit) as exited:
         _council()
-    assert exited.value.code == 1
+    assert exited.value.code == gtfs_pipeline.EX_TEMPFAIL
     assert _snapshots(pg_conn) == [] and _sent(pg_conn) == [] and smtp.instances == []
 
-    async def settle():
-        import asyncpg
-
-        conn = await asyncpg.connect(os.environ["DATABASE_URL"])
-        try:
-            await _build_through(conn, agency_id, MONTH_LAST)
-        finally:
-            await conn.close()
-
-    asyncio.run(settle())
+    _today(monkeypatch, date(2026, 6, 7))
     _council()
-    assert len(_snapshots(pg_conn)) == 1 and len(_emails(smtp)) == 1
+    assert len(_snapshots(pg_conn)) == 1
+    ((message, _sender, _envelope),) = _emails(smtp)
+    body = message.get_body(("plain",)).get_content()
+    assert "暫定値" in body and "2026-05-31" in body
+
+
+@pytest.mark.parametrize("last_day, next_day", [("archive", None), (None, "archive")])
+def test_a_month_read_from_the_archive_is_sent_before_the_cutoff(
+    pg_conn, agency_id, ch_client, switched_on, smtp, monkeypatch, last_day, next_day
+):
+    """The last day read from the archive, or, when the agency recorded no
+    last day, the day after it read from the archive."""
+    asyncio.run(_seed_month(agency_id, last_day=last_day, next_day=next_day))
+    _today(monkeypatch, date(2026, 6, 2))
+    _council()
+    ((message, _sender, _envelope),) = _emails(smtp)
+    assert "暫定値" not in message.get_body(("plain",)).get_content()
+
+
+def test_the_job_freezes_what_the_endpoint_freezes(pg_conn, corridor, ch_client):  # noqa: F811
+    """The job's snapshot of a month and an admin's, of the same agency and
+    month, hold the same payload: every reader behaves the same on the job's
+    connection as on the endpoint's, the corridor section included."""
+    agency, first, last = corridor["a"], date(2026, 2, 1), date(2026, 2, 28)
+    job = asyncio.run(delivery_council.render_council_report(os.environ["DATABASE_URL"], agency, first, last, "ja"))
+
+    async def endpoint() -> str:
+        from api.clickhouse import get_ch_client
+        from api.routers.snapshots import SnapshotCreate, SnapshotQuery, store_snapshot
+        from tests.conftest import _test_pool
+
+        pool = await _test_pool()
+        ch_async = await get_ch_client()
+        try:
+            async with pool.acquire() as conn:
+                query = SnapshotQuery.model_validate({"from": first.isoformat(), "to": last.isoformat()})
+                body = SnapshotCreate(screen="council_report", agency_id=agency, query=query)
+                return (await store_snapshot(body, conn=conn, ch=ch_async, created_by=None)).snapshot_id
+        finally:
+            await ch_async.close()
+            await pool.close()
+
+    admin = asyncio.run(endpoint())
+
+    def stored(snapshot_id):
+        with pg_conn.cursor() as cur:
+            cur.execute(
+                "SELECT screen, agency_id, agency_name, params, method_version, payloads FROM snapshots "
+                "WHERE snapshot_id = %s",
+                (snapshot_id,),
+            )
+            row = cur.fetchone()
+        pg_conn.rollback()
+        for report in row[5]["report"].values():
+            report.pop("rendered_at")
+        return row
+
+    frozen = stored(job.snapshot_id)
+    assert frozen[5]["report"]["ja"]["corridors"]["corridors"], "the fixture's corridor should be listed"
+    assert frozen == stored(admin)
 
 
 def test_a_month_not_yet_over_is_refused(pg_conn, agency_id, switched_on, smtp):

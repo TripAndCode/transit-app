@@ -24,8 +24,11 @@ class EmptyChClient:
         return _Result()
 
 
-def seed_digest_day(pg_conn, agency_id, day: date = DAY):
-    """One degraded route (anomaly) + one normal route, with baselines + feed-health."""
+def seed_digest_day(pg_conn, agency_id, day: date = DAY, *, archive_rows: int = 3400, live_rows: int = 0):
+    """One degraded route (anomaly) + one normal route, with baselines + feed-health.
+    The day's observations came from the archive unless *live_rows* outnumber
+    *archive_rows*, as when the poller has analyzed the day from its live
+    polls and not yet from the archive."""
     with pg_conn.cursor() as cur:
         for route, avg_sec in (("44372", 480), ("12", 120)):
             cur.execute(
@@ -42,7 +45,8 @@ def seed_digest_day(pg_conn, agency_id, day: date = DAY):
                 (agency_id, route, avg_min, avg_min, p90_min, round(avg_min * 60 * 500)),
             )
         cur.execute(
-            "INSERT INTO agg_feed_health (agency_id, date, raw_samples, clamp_count) VALUES (%s, %s, 3400, 12)",
-            (agency_id, day),
+            "INSERT INTO agg_feed_health (agency_id, date, raw_samples, clamp_count, archive_rows, live_rows) "
+            "VALUES (%s, %s, 3400, 12, %s, %s)",
+            (agency_id, day, archive_rows, live_rows),
         )
     pg_conn.commit()

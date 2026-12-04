@@ -32,6 +32,11 @@ class AgencySection:
     # with a baseline, which is all the delta compares.
     samples: int = field(kw_only=True)
     baseline_samples: int = field(kw_only=True)
+    # Where the day's observations came from (pipeline.clickhouse.majority_source
+    # over agg_feed_health): "archive" once the archive has replaced the day,
+    # "live" while it rests on the poller's live polls, "unknown" for a row
+    # that records neither, None when the agency recorded no day.
+    source: str | None = field(kw_only=True)
 
 
 @dataclass(frozen=True)

@@ -766,9 +766,21 @@ def cmd_check_migrations(args):
     logger.info("schema up to date.")
 
 
+def _delivery_conn():
+    """The run's connection, opened before the delivery switch is read: the
+    switch can be on through an admin override only the database holds, and
+    an unreachable database must fail the run rather than read as off."""
+    try:
+        return _get_conn()
+    except psycopg2.OperationalError as exc:
+        logger.error(f"delivery: the database could not be reached ({type(exc).__name__}); nothing was sent")
+        sys.exit(1)
+
+
 def cmd_digest(args):
     """Print the daily digest for one completed day (default: yesterday JST),
-    and send it to each channel ``--to`` names once the delivery switch is on."""
+    and send it to each channel ``--to`` names once the delivery switch is on.
+    A day not yet settled for the channels still owed it exits EX_TEMPFAIL."""
     from datetime import date
 
     from api.range import jst_today
@@ -780,19 +792,18 @@ def cmd_digest(args):
 
     sinks = list(dict.fromkeys(args.to or ["stdout"]))
     remote = [s for s in sinks if s != "stdout"]
-    if remote and not delivery_enabled():
-        logger.warning(f"delivery: {DELIVERY_FLAG} is off; nothing is sent to {', '.join(remote)}")
-        remote = []
-        if "stdout" not in sinks:
-            return
+    conn = _delivery_conn()
     try:
-        targets = resolve_targets(remote, DIGEST_TO_ENV, os.environ)
-    except DeliveryConfigError as exc:
-        logger.error(f"delivery: {exc}")
-        sys.exit(2)
-
-    conn = _get_conn()
-    try:
+        if remote and not delivery_enabled():
+            logger.warning(f"delivery: {DELIVERY_FLAG} is off; nothing is sent to {', '.join(remote)}")
+            remote = []
+            if "stdout" not in sinks:
+                return
+        try:
+            targets = resolve_targets(remote, DIGEST_TO_ENV, os.environ)
+        except DeliveryConfigError as exc:
+            logger.error(f"delivery: {exc}")
+            sys.exit(2)
         if args.day:
             target_day = date.fromisoformat(args.day)
         else:
@@ -800,24 +811,25 @@ def cmd_digest(args):
                 cur.execute("SELECT (now() AT TIME ZONE 'Asia/Tokyo')::date - 1")
                 target_day = cur.fetchone()[0]
         day = target_day.isoformat()
-        if (
-            targets
-            and "stdout" not in sinks
-            and all(already_sent(conn, "digest", day, args.locale, t.channel) for t in targets)
-        ):
-            logger.info(f"delivery: digest {day} ({args.locale}) was already sent to every channel; nothing to do")
-            return
+        pending = [t for t in targets if not already_sent(conn, "digest", day, args.locale, t.channel)]
+        if targets and not pending:
+            logger.info(f"delivery: digest {day} ({args.locale}) was already sent to every channel")
+            if "stdout" not in sinks:
+                return
         data = build_digest(conn, target_day)
         text = render_digest(data, args.locale)
         if "stdout" in sinks:
             sys.stdout.write(text)
-        if targets and (unsettled := digest_unsettled(data, jst_today(), final=args.final)) is not None:
+        if not pending:
+            return
+        unsettled = digest_unsettled(data, jst_today(), final=args.final)
+        if unsettled is not None:
             hint = "" if args.final else "; the day's --final run sends it as it stands"
             logger.error(f"delivery: digest {day} is not settled ({unsettled}); nothing was sent{hint}")
-            sys.exit(1)
+            sys.exit(EX_TEMPFAIL)
         failures = deliver(
             conn,
-            targets,
+            pending,
             kind="digest",
             period=day,
             scope=args.locale,
@@ -830,16 +842,18 @@ def cmd_digest(args):
         sys.exit(1)
 
 
-def _deliver_council_month(conn, agency_id: int, first, last, locale: str, targets) -> int:
+def _deliver_council_month(conn, agency_id: int, first, last, today, locale: str, targets) -> tuple[int, bool]:
     """Send one agency's council report for the month unless it is sent,
-    unobserved or not yet settled; how many failures that counts."""
+    unobserved or not yet settled: how many failures that counts, and whether
+    it waits for the month to settle."""
     import asyncio
 
     from pipeline.delivery.council import (
         CouncilReportError,
-        aggregates_reach,
         has_observations,
+        month_sources,
         render_council_report,
+        settle_by,
     )
     from pipeline.delivery.ledger import already_sent
     from pipeline.delivery.run import deliver
@@ -849,19 +863,27 @@ def _deliver_council_month(conn, agency_id: int, first, last, locale: str, targe
     label = f"council_report {period} ({scope})"
     if already_sent(conn, "council_report", period, scope, "email"):
         logger.info(f"delivery: {label} was already sent; not sent again")
-        return 0
+        return 0, False
     if not has_observations(conn, agency_id, first, last):
         logger.info(f"delivery: {label} has no observations; not sent")
-        return 0
-    if not aggregates_reach(conn, agency_id, last):
-        logger.error(f"delivery: {label} is not settled: the aggregates do not reach {last}; nothing was sent")
-        return 1
+        return 0, False
+    sources = month_sources(conn, agency_id, first, last)
+    if not sources.settled and today < settle_by(last):
+        logger.warning(
+            f"delivery: {label} is not settled: {last} is not yet read from the archive; nothing was sent, "
+            f"and from {settle_by(last)} it is sent as it stands"
+        )
+        return 0, True
     try:
-        report = asyncio.run(render_council_report(DATABASE_URL, agency_id, first, last, locale))
+        report = asyncio.run(
+            render_council_report(
+                DATABASE_URL, agency_id, first, last, locale, provisional_days=sources.provisional_days
+            )
+        )
     except CouncilReportError as exc:
         logger.error(f"delivery: {exc}")
-        return 1
-    return deliver(
+        return 1, False
+    failures = deliver(
         conn,
         targets,
         kind="council_report",
@@ -872,38 +894,40 @@ def _deliver_council_month(conn, agency_id: int, first, last, locale: str, targe
         attachments=[report.attachment],
         snapshot_id=report.snapshot_id,
     )
+    return failures, False
 
 
 def cmd_deliver_council_report(args):
     """Email each agency's council summary for one closed calendar month
     (default: the previous month in Japan time), once per agency, month and
-    language."""
+    language. Exits 1 when a report failed, else EX_TEMPFAIL when one waits
+    for its month to settle."""
     from api.range import jst_today
     from pipeline.delivery.channels import COUNCIL_TO_ENV, DeliveryConfigError
     from pipeline.delivery.council import month_bounds, previous_month
     from pipeline.delivery.run import DELIVERY_FLAG, delivery_enabled, resolve_targets
 
-    if not delivery_enabled():
-        logger.warning(f"delivery: {DELIVERY_FLAG} is off; no council report is sent")
-        return
-    try:
-        targets = resolve_targets(["email"], COUNCIL_TO_ENV, os.environ)
-    except DeliveryConfigError as exc:
-        logger.error(f"delivery: {exc}")
-        sys.exit(2)
-    today = jst_today()
-    try:
-        first, last = month_bounds(args.month) if args.month else previous_month(today)
-    except ValueError:
-        logger.error(f"delivery: --month {args.month!r} is not YYYY-MM")
-        sys.exit(2)
-    if last >= today:
-        logger.error(f"delivery: {first:%Y-%m} is not a closed month in Japan time; nothing was sent")
-        sys.exit(2)
-
-    conn = _get_conn()
+    conn = _delivery_conn()
     failures = 0
+    unsettled = 0
     try:
+        if not delivery_enabled():
+            logger.warning(f"delivery: {DELIVERY_FLAG} is off; no council report is sent")
+            return
+        try:
+            targets = resolve_targets(["email"], COUNCIL_TO_ENV, os.environ)
+        except DeliveryConfigError as exc:
+            logger.error(f"delivery: {exc}")
+            sys.exit(2)
+        today = jst_today()
+        try:
+            first, last = month_bounds(args.month) if args.month else previous_month(today)
+        except ValueError:
+            logger.error(f"delivery: --month {args.month!r} is not YYYY-MM")
+            sys.exit(2)
+        if last >= today:
+            logger.error(f"delivery: {first:%Y-%m} is not a closed month in Japan time; nothing was sent")
+            sys.exit(2)
         with conn.cursor() as cur:
             cur.execute("SELECT agency_id FROM agencies WHERE deleted_at IS NULL ORDER BY agency_id")
             agency_ids = [r[0] for r in cur.fetchall()]
@@ -918,15 +942,19 @@ def cmd_deliver_council_report(args):
             # One agency's failure, a database error included, is counted
             # once and leaves the others to be sent.
             try:
-                failures += _deliver_council_month(conn, agency_id, first, last, args.locale, targets)
+                failed, waits = _deliver_council_month(conn, agency_id, first, last, today, args.locale, targets)
             except Exception as exc:
-                failures += 1
+                failed, waits = 1, False
                 conn.rollback()
                 logger.error(f"delivery: the council report for agency {agency_id} failed ({type(exc).__name__})")
+            failures += failed
+            unsettled += waits
     finally:
         conn.close()
     if failures:
         sys.exit(1)
+    if unsettled:
+        sys.exit(EX_TEMPFAIL)
 
 
 def cmd_ingest_live(args):
