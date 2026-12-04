@@ -33,7 +33,7 @@ export function overlapDays(a: Annotation, from: string, to: string): number {
 
 /**
  * The annotations that overlap [from, to], most explanatory first: a route's
- * note before the agency's, then the one covering more of the window, then
+ * note or alert before the agency's, then the one covering more of the window, then
  * the narrower one (a one-day event says more about a day than a month-long
  * period), then by kind and start date. Deterministic: the same annotations
  * always name the same way.
@@ -64,12 +64,41 @@ function alertEnumLabel(group: "cause" | "effect", value: string | null, t: TFun
   });
 }
 
-/** The annotation's own name: a note's title, an alert's header, a holiday's
- *  name, or what an automatic kind marks with the figure it was judged on. */
+/** How much of an alert's description a name carries, and how much its hover
+ *  shows: a name sits inside a sentence, a hover line beside the chart. */
+const ALERT_NAME_CHARS = 60;
+const ALERT_BODY_CHARS = 120;
+
+function cut(text: string, chars: number): string {
+  return text.length <= chars ? text : `${text.slice(0, chars - 1)}…`;
+}
+
+/** Whether a cause or effect says nothing about what happened. */
+function unstated(value: string | null): boolean {
+  return value == null || value.startsWith("UNKNOWN_") || value.startsWith("OTHER_");
+}
+
+/** An alert's header, or what its effect is when it has none. */
+function alertHeader(a: Annotation, t: TFunction): string {
+  return a.title ?? alertEnumLabel("effect", a.effect, t);
+}
+
+/** An alert's name. Its header, unless the header is missing, or the alert
+ *  states neither cause nor effect: then the header is a category label
+ *  (お知らせ, "Notice") that every alert of the feed shares, and only the
+ *  description says what happened, so the description names it. */
+function alertName(a: Annotation, t: TFunction): string {
+  if (a.body && (!a.title || (unstated(a.cause) && unstated(a.effect)))) return cut(a.body, ALERT_NAME_CHARS);
+  return alertHeader(a, t);
+}
+
+/** The annotation's own name: a note's title, an alert's header or
+ *  description (alertName), a holiday's name, or what an automatic kind marks
+ *  with the figure it was judged on. */
 function annotationName(a: Annotation, t: TFunction): string {
   switch (a.kind) {
     case "service_alert":
-      return a.title ?? alertEnumLabel("effect", a.effect, t);
+      return alertName(a, t);
     case "note":
     case "holiday":
       return a.title ?? t(`annotations.kind.${a.kind}`);
@@ -85,17 +114,21 @@ function annotationName(a: Annotation, t: TFunction): string {
   }
 }
 
-/** Kind, name and date(s), as the chart's hover reads them; a service alert
- *  also says its cause and effect. */
+/** Kind, name and date(s), as the chart's hover reads them. A service alert
+ *  gives its header, the start of its description, and its cause and effect,
+ *  so two notices under one generic header read apart. */
 export function annotationHover(a: Annotation, t: TFunction): string {
   if (a.kind === "service_alert") {
-    return t("annotations.hover_alert", {
+    const values = {
       kind: t("annotations.kind.service_alert"),
-      name: annotationName(a, t),
+      name: alertHeader(a, t),
       cause: alertEnumLabel("cause", a.cause, t),
       effect: alertEnumLabel("effect", a.effect, t),
       dates: formatDateRange(a.start_date, a.end_date, { year: false }),
-    });
+    };
+    return a.body
+      ? t("annotations.hover_alert", { ...values, body: cut(a.body, ALERT_BODY_CHARS) })
+      : t("annotations.hover_alert_no_body", values);
   }
   return t("annotations.hover", {
     kind: t(`annotations.kind.${a.kind}`),

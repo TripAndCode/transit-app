@@ -3,8 +3,11 @@ spike reads with what happened that day beside it.
 
 Manual notes are the rows admins type into ``annotations``
 (api/routers/admin_annotations.py). Every other kind is read when asked for,
-from the table that already holds its facts, one reader per kind, and is never
-stored: a stored copy would have to be rebuilt each time its source moved.
+from the table that already holds its facts, one reader per kind. None is
+stored as a mark: a stored copy would have to be rebuilt each time its source
+moved. Service Alerts are the one source this app stores itself, in
+``service_alerts``, because the feed forgets an alert once it lifts; their
+marks are still built from those rows at read time.
 
 - ``holiday``: Japan's public holidays (``jpholiday``), named in Japanese.
 - ``timetable_version``: the first day of a new timetable in force, from each
@@ -21,9 +24,10 @@ stored: a stored copy would have to be rebuilt each time its source moved.
 - ``service_alert``: an operator's GTFS-RT Service Alert, as
   ``pipeline.service_alerts`` stored it (:func:`service_alerts`).
 
-Every other automatic kind covers the whole agency. A note or a service alert
-covers the agency or a route; a route's is read only for that route. A kind whose read fails is
-left out and named, rather than failing the others (:func:`read_annotations`).
+A note or a service alert covers the agency or a route, and a route's is read
+only when that route is asked for; every other kind covers the whole agency.
+A kind whose read fails is left out and named, rather than failing the others
+(:func:`read_annotations`).
 """
 
 from __future__ import annotations
@@ -253,11 +257,14 @@ async def notes(conn, agency_id: int, from_date: date, to_date: date, route: str
 _JST = ZoneInfo("Asia/Tokyo")
 
 # An alert can reach the range when its periods' bounds do (an open side
-# reaching anywhere), or, with no period, when it was seen in it.
+# reaching anywhere), or, with no period, when it was seen in it. reach_to
+# holds the end side of that test, indexed, so the alerts ending before the
+# range are skipped without reading them.
 _SERVICE_ALERTS_SQL = """
     SELECT first_seen, last_seen, period_starts, period_ends, cause, effect, header, description, scope
     FROM service_alerts
     WHERE agency_id = $1
+      AND reach_to >= $2
       AND (scope = 'agency' OR $4::text = ANY(route_codes))
       AND CASE WHEN cardinality(period_starts) = 0
                THEN first_seen < $3 AND last_seen >= $2

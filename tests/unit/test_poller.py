@@ -803,9 +803,6 @@ def test_a_failing_re_probe_does_not_stop_the_loop(tmp_path):
     p.join_background()
 
 
-# --- Service Alerts --------------------------------------------------------
-
-
 def test_service_alerts_are_read_at_start_then_every_interval(tmp_path):
     runs = []
     clock = _Clock(_utc(2026, 4, 2, 10, 0, 0))

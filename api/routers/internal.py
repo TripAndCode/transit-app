@@ -430,8 +430,9 @@ def _ingest_and_analyze_sweep(
     # said anything about the ML store.
     if kind == "ingest" and requested_agency_ids is None:
         _run_ml_forecast_ingest(db_url)
-        # Fleet-wide like the two passes above, and it fetches the agencies'
-        # own feeds rather than a third party's, so run_weather has no say.
+        # Both are fleet-wide like the two passes above, and both fetch the
+        # agencies' own feeds rather than a third party's, so run_weather has
+        # no say.
         _run_rt_coverage_reprobe(db_url)
         _run_alerts_ingest(db_url)
     if failed:

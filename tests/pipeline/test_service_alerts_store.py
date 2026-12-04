@@ -135,3 +135,42 @@ def test_a_store_that_fails_leaves_the_connection_usable_for_the_next_agency(pg_
     )
     assert outcome.failed == [agency_id]
     assert outcome.stored == {second: 7}
+
+
+def test_a_sighting_after_a_timetable_rollover_keeps_the_routes_found_before(pg_conn, agency_id):
+    _timetable(pg_conn, agency_id)
+    alerts = [a for a in sa.parse_alerts(_FIXTURE) if a.entity_id == "kure-t1"]
+    sa.store_alerts(pg_conn, agency_id, alerts, _FIRST)
+    with pg_conn.cursor() as cur:
+        cur.execute("DELETE FROM static_trips WHERE agency_id = %s", (agency_id,))
+    pg_conn.commit()
+    sa.store_alerts(pg_conn, agency_id, alerts, _LATER)
+    row = _rows(pg_conn, agency_id)["kure-t1"]
+    assert (row[1], row[3]) == (["R1"], _LATER)
+
+
+def _reach(conn, agency_id: int) -> dict[str, object]:
+    """Each alert's reach_to, None where it is unbounded."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT entity_id, NULLIF(reach_to, 'infinity') FROM service_alerts WHERE agency_id = %s", (agency_id,)
+        )
+        return dict(cur.fetchall())
+
+
+def test_each_alert_reaches_to_its_last_period_end_or_sighting(pg_conn, agency_id):
+    alerts = sa.parse_alerts(_FIXTURE)
+    sa.store_alerts(pg_conn, agency_id, alerts, _FIRST)
+    sa.store_alerts(pg_conn, agency_id, alerts, _LATER)
+    reach = _reach(pg_conn, agency_id)
+    assert reach["kure-t1"] == datetime(2026, 8, 7, tzinfo=_JST)
+    assert reach["detour-r2"] == datetime(2026, 8, 12, tzinfo=_JST)
+    assert reach["weather-all"] == _LATER
+    assert reach["stop-moved"] is None
+
+
+def test_one_batch_stores_each_distinct_alert_once(pg_conn, agency_id):
+    alerts = sa.parse_alerts(_FIXTURE)
+    assert sa.store_alerts(pg_conn, agency_id, alerts + alerts, _FIRST) == 7
+    assert sa.store_alerts(pg_conn, agency_id, [], _FIRST) == 0
+    assert len(_rows(pg_conn, agency_id)) == 7

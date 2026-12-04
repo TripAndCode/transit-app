@@ -909,7 +909,7 @@ export type Annotation = {
   start_date: string;
   end_date: string;
   scope: "agency" | "route";
-  /** The route's code for a route note; null for the agency. */
+  /** The route's code for a route-scoped note or service alert; null for the agency. */
   scope_id: string | null;
   /** A note's title, a service alert's header, a holiday's name or the
    *  timetable version's name. Plain text from an admin or an operator:

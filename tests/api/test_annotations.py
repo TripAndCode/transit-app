@@ -286,3 +286,15 @@ async def test_a_failing_service_alert_read_is_named_and_the_rest_still_read(cli
     r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
     assert r.json()["failed_kinds"] == ["service_alert"]
     assert "note" in {a["kind"] for a in r.json()["annotations"]}
+
+
+@pytest.mark.asyncio
+async def test_an_alert_whose_reach_ends_before_the_range_is_skipped_by_it(client, aconn, agency):
+    _seed_service_alerts(agency)
+    await aconn.execute(
+        "UPDATE service_alerts SET reach_to = '2026-07-01' WHERE agency_id = $1 AND effect = 'DETOUR'", agency
+    )
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R2")
+    assert [a for a in _alerts(r.json()) if a[6] == "DETOUR"] == []
+    r = await client.get(f"/api/{agency}/annotations?from=2026-06-01&to=2026-06-30&route=R2")
+    assert _alerts(r.json()) == []

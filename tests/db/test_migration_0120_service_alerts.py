@@ -71,10 +71,23 @@ def test_the_checks_bound_what_a_feed_can_store(pg_conn, column, value):
         agency_id = cur.fetchone()[0]
         with pytest.raises(psycopg2.errors.CheckViolation):
             cur.execute(
-                "INSERT INTO service_alerts (agency_id, alert_key, entity_id, first_seen, last_seen, cause, effect, "
-                "header, description, scope, route_codes) VALUES (%s, %s, %s, now(), now(), %s, %s, %s, %s, %s, %s)",
+                "INSERT INTO service_alerts (agency_id, alert_key, entity_id, first_seen, last_seen, reach_to, cause, "
+                "effect, header, description, scope, route_codes) "
+                "VALUES (%s, %s, %s, now(), now(), now(), %s, %s, %s, %s, %s, %s)",
                 (agency_id, *row.values()),
             )
+
+
+def test_a_row_that_satisfies_every_check_is_stored(pg_conn):
+    with pg_conn.cursor() as cur:
+        cur.execute("INSERT INTO agencies (agency_name, feed_url) VALUES ('a', 'http://a') RETURNING agency_id")
+        agency_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO service_alerts (agency_id, alert_key, first_seen, last_seen, reach_to, cause, effect, scope) "
+            "VALUES (%s, repeat('0', 64), now(), now(), 'infinity', 'UNKNOWN_CAUSE', 'UNKNOWN_EFFECT', 'agency')",
+            (agency_id,),
+        )
+        assert cur.rowcount == 1
 
 
 def test_an_agency_wide_alert_names_no_route(pg_conn):
@@ -83,8 +96,8 @@ def test_an_agency_wide_alert_names_no_route(pg_conn):
         agency_id = cur.fetchone()[0]
         with pytest.raises(psycopg2.errors.CheckViolation):
             cur.execute(
-                "INSERT INTO service_alerts (agency_id, alert_key, first_seen, last_seen, cause, effect, scope, "
-                "route_codes) VALUES (%s, repeat('0', 64), now(), now(), 'UNKNOWN_CAUSE', 'UNKNOWN_EFFECT', 'agency', "
-                "'{R1}')",
+                "INSERT INTO service_alerts (agency_id, alert_key, first_seen, last_seen, reach_to, cause, effect, "
+                "scope, route_codes) VALUES (%s, repeat('0', 64), now(), now(), now(), 'UNKNOWN_CAUSE', "
+                "'UNKNOWN_EFFECT', 'agency', '{R1}')",
                 (agency_id,),
             )

@@ -670,6 +670,34 @@ describe("DailyChart annotation layer", () => {
     expect((window as { __alerted?: boolean }).__alerted).toBeUndefined();
   });
 
+  it("reads two notices under one generic header apart by their descriptions", () => {
+    const notice = (body: string) =>
+      mark({ kind: "service_alert", start_date: "2026-05-19", title: "お知らせ（広電）", body, cause: "OTHER_CAUSE", effect: "OTHER_EFFECT", scope: "route", scope_id: "R1" });
+    const long = "呉駅の工事に伴い、呉駅前バス停8番のりばから発車します。".repeat(5);
+    const { container } = renderChart(
+      <DailyChart days={week} annotations={marks(notice("広島駅前は南口から発車します。"), notice(long))} />,
+    );
+    fireEvent.mouseEnter(dayRects(container)[1]);
+    const items = Array.from(screen.getByTestId("cursor-annotations").querySelectorAll("li")).map((li) => li.textContent);
+    expect(items).toContain("Operator alert: お知らせ（広電）: 広島駅前は南口から発車します。 (other cause · other effect; May 19)");
+    const shown = items.find((item) => item?.includes("呉駅"))!;
+    expect(shown).toContain(`${long.slice(0, 119)}…`);
+    expect(shown).not.toContain(long);
+  });
+
+  it("names a generic notice on the worst day by its description", () => {
+    const worst = [day({ date: "2026-05-18", avg_min: 1 }), day({ date: "2026-05-19", avg_min: 9 }), day({ date: "2026-05-20", avg_min: 2 })];
+    renderChart(
+      <DailyChart
+        days={worst}
+        annotations={marks(
+          mark({ kind: "service_alert", start_date: "2026-05-19", title: "お知らせ（広電）", body: "呉駅の工事に伴い、8番のりばから発車します。", cause: "OTHER_CAUSE", effect: "OTHER_EFFECT" }),
+        )}
+      />,
+    );
+    expect(screen.getByTestId("worst-day-annotations")).toHaveTextContent("On the worst day, May 19: 呉駅の工事に伴い、8番のりばから発車します。");
+  });
+
   it("names what overlaps the worst day under the chart, and nothing when nothing does", () => {
     const worst = [day({ date: "2026-05-18", avg_min: 1 }), day({ date: "2026-05-19", avg_min: 9 }), day({ date: "2026-05-20", avg_min: 2 })];
     const { unmount } = renderChart(

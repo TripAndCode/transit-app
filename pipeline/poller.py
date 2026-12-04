@@ -35,7 +35,7 @@ a step that stops running, a stage that spends its retries, or an ingest
 skipped for want of a timetable, alerts.
 Once an hour another thread re-probes the RT field-coverage verdicts that are
 due (`pipeline.rt_coverage_reprobe`, which waits for each agency's service
-hours). Every `pipeline.service_alerts.ALERTS_INTERVAL_SEC` a third reads each
+hours). Every `ALERTS_INTERVAL_SEC` a third reads each
 agency's Service Alerts feed (`pipeline.service_alerts`), on its own
 connection, so an alerts fetch that fails or hangs never touches a trip poll.
 
@@ -81,7 +81,6 @@ from urllib.parse import urlsplit, urlunsplit
 
 from pipeline import poller_schedule as schedule
 from pipeline.collector_push import MAX_POLL_BYTES, UnknownAgency, ingest_pushed_poll, member_name
-from pipeline.service_alerts import ALERTS_INTERVAL_SEC
 from pipeline.stores import Stores, open_stores
 from pipeline.url_guard import redact_url, redact_urls_in_text, safe_urlopen
 
@@ -96,6 +95,7 @@ FETCH_WORKERS = 4
 # this long, rather than holding the cycle.
 POLL_CH_TIMEOUT_SEC = 15
 REPROBE_INTERVAL_SEC = 60 * 60
+ALERTS_INTERVAL_SEC = 5 * 60
 HEARTBEAT_ENV = "POLLER_PING_URL"
 HEARTBEAT_TIMEOUT_SEC = 10
 INGESTED_MARKER = ".ingested-through"
@@ -502,10 +502,9 @@ class Poller:
         self._lock = threading.Lock()
         self._schedule = schedule.State()
         self._daily_thread: threading.Thread | None = None
-        self._reprobe_at: datetime | None = None
-        self._reprobe_thread: threading.Thread | None = None
-        self._alerts_at: datetime | None = None
-        self._alerts_thread: threading.Thread | None = None
+        # Each periodic job's next due instant and its thread, by job name.
+        self._periodic_due: dict[str, datetime] = {}
+        self._periodic_threads: dict[str, threading.Thread] = {}
 
     @property
     def schedule_state(self) -> schedule.State:
@@ -700,16 +699,24 @@ class Poller:
         if outcome is not None and self._heartbeat is not None:
             self._heartbeat(outcome, f"not retried before their next day: {newly}" if newly else "")
 
-    def maybe_start_reprobe(self) -> bool:
-        if self._reprobe_thread is not None and self._reprobe_thread.is_alive():
+    def _maybe_start_periodic(self, job: str, interval_sec: float, target: Callable[[], None]) -> bool:
+        """Start *job* on its own thread when it is due and its last run has
+        finished: at the first call, then every *interval_sec*."""
+        thread = self._periodic_threads.get(job)
+        if thread is not None and thread.is_alive():
             return False
         now = self._clock()
-        if self._reprobe_at is not None and now < self._reprobe_at:
+        due = self._periodic_due.get(job)
+        if due is not None and now < due:
             return False
-        self._reprobe_at = now + timedelta(seconds=REPROBE_INTERVAL_SEC)
-        self._reprobe_thread = threading.Thread(target=self._run_reprobe, name="poller-reprobe", daemon=True)
-        self._reprobe_thread.start()
+        self._periodic_due[job] = now + timedelta(seconds=interval_sec)
+        thread = threading.Thread(target=target, name=f"poller-{job}", daemon=True)
+        self._periodic_threads[job] = thread
+        thread.start()
         return True
+
+    def maybe_start_reprobe(self) -> bool:
+        return self._maybe_start_periodic("reprobe", REPROBE_INTERVAL_SEC, self._run_reprobe)
 
     def _run_reprobe(self) -> None:
         try:
@@ -718,15 +725,7 @@ class Poller:
             logger.exception("poller: RT field-coverage re-probe failed")
 
     def maybe_start_alerts(self) -> bool:
-        if self._alerts_thread is not None and self._alerts_thread.is_alive():
-            return False
-        now = self._clock()
-        if self._alerts_at is not None and now < self._alerts_at:
-            return False
-        self._alerts_at = now + timedelta(seconds=ALERTS_INTERVAL_SEC)
-        self._alerts_thread = threading.Thread(target=self._run_alerts, name="poller-alerts", daemon=True)
-        self._alerts_thread.start()
-        return True
+        return self._maybe_start_periodic("alerts", ALERTS_INTERVAL_SEC, self._run_alerts)
 
     def _run_alerts(self) -> None:
         try:
@@ -735,7 +734,7 @@ class Poller:
             logger.exception("poller: Service Alerts ingest failed")
 
     def join_background(self, timeout: float | None = None) -> None:
-        for thread in (self._daily_thread, self._reprobe_thread, self._alerts_thread):
+        for thread in (self._daily_thread, *self._periodic_threads.values()):
             if thread is not None:
                 thread.join(timeout)
 

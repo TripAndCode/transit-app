@@ -3256,7 +3256,7 @@
     },
     "unavailable": "The chart's marks (holidays, notes and so on) could not be read just now; the figures are unaffected.",
     "partly_unavailable": "Some marks could not be read just now and are not shown: {{kinds}}.",
-    "hover_alert": "{{kind}}: {{name}} ({{cause}} · {{effect}}; {{dates}})",
+    "hover_alert": "{{kind}}: {{name}}: {{body}} ({{cause}} · {{effect}}; {{dates}})",
     "alert_cause": {
       "UNKNOWN_CAUSE": "cause not stated",
       "OTHER_CAUSE": "other cause",
@@ -3284,6 +3284,7 @@
       "STOP_MOVED": "stop moved",
       "NO_EFFECT": "no effect on service",
       "ACCESSIBILITY_ISSUE": "accessibility issue"
-    }
+    },
+    "hover_alert_no_body": "{{kind}}: {{name}} ({{cause}} · {{effect}}; {{dates}})"
   }
 }

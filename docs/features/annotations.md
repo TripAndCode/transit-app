@@ -148,14 +148,19 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
   its text, cause, effect, periods and informed routes and trips), not by its
   entity id. Hiroshima's feeds carry the same alert under a new entity id
   from one fetch to the next, so an id key would add a row per alert per
-  poll. An edited
-  alert becomes a new row; `entity_id` keeps the id last seen.
+  poll. An edited alert becomes a new row; `entity_id` keeps the id last seen.
 - **History:** every sighting moves `last_seen` and re-resolves the routes;
-  `first_seen` stays. An alert that leaves the feed keeps its row, and the
-  ingest never deletes one.
+  `first_seen` stays. A sighting that resolves no route, as after a timetable
+  rollover retires the alert's trips, keeps the routes found before. An alert
+  that leaves the feed keeps its row, and the ingest never deletes one. All of
+  a poll's alerts are upserted in one statement.
+- **Reach:** `reach_to` is the latest instant an alert can be drawn on: its
+  last sighting when it has no period, else its latest period end
+  (`infinity` when one is open). A range read skips by it, through its index,
+  the alerts that ended before the range.
 - **Bounds:** the text is untrusted and public, so it is stored as plain text:
-  invalid UTF-8 replaced, control and format characters removed, whitespace
-  collapsed, the header cut at 200 characters and the description at 2,000. A
+  invalid UTF-8 replaced; control, format and line/paragraph-separator
+  characters replaced by a space; whitespace collapsed; the header cut at 200 characters and the description at 2,000. A
   feed is read for at most `MAX_ALERTS` alerts, each with at most
   `MAX_PERIODS` periods and `MAX_ROUTE_CODES` routes. The table's CHECK
   constraints hold the same lengths. The client renders the text as React
@@ -185,9 +190,17 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
     date labels, one bar per run of days.
   - A note takes the accent tone, and the other kinds take the tertiary text
     tone. No alarm colours.
-  - A service alert's hover adds its cause and effect in words
-    (`annotations.alert_cause.*`, `annotations.alert_effect.*`); a value the
-    client has no label for reads as not stated.
+  - A service alert's hover gives its header, the first 120 characters of its
+    description, and its cause and effect in words
+    (`annotations.alert_cause.*`, `annotations.alert_effect.*`; a value the
+    client has no label for reads as not stated), so notices sharing one
+    header read apart.
+  - In the worst-day and Pulse sentences (Naming the anomaly day) a service
+    alert is named by its header, unless the header is missing or the alert
+    states neither cause nor effect (`UNKNOWN_*`/`OTHER_*` for both). Then the
+    header is a category label every alert of the feed shares (Hiroshima's
+    「お知らせ（広電）」), so the first 60 characters of the description name
+    it.
 - **Plotted days only:** an annotation on a day the chart has no point for is
   not drawn. A week or month bucket takes every annotation overlapping its days.
 - **Hover:** the day's tooltip lists its annotations by kind, name and dates,
@@ -211,7 +224,7 @@ Deterministic, with no model. `explainingAnnotations`
 (`frontend/src/components/charts/chartAnnotations.ts`) ranks the annotations
 overlapping a window in this order:
 
-1. a route's note before the agency's;
+1. a route's note or alert before the agency's;
 2. then more days overlapped;
 3. then the narrower span;
 4. then kind order (`note`, `service_alert`, `timetable_version`, `holiday`,

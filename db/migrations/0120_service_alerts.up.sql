@@ -17,8 +17,11 @@
 --
 -- period_starts/period_ends are the alert's active_periods, element by
 -- element; a NULL element is an open side. active_from/active_to bound them
--- all (NULL when some side is open, or when the alert gives no period) so a
--- range read can skip the alerts that cannot reach it.
+-- all (NULL when some side is open, or when the alert gives no period).
+-- reach_to is the latest instant the alert can be drawn on: last_seen for an
+-- alert with no period, else active_to, 'infinity' when an end is open. A
+-- range read skips by it, through its index, the old alerts that end before
+-- the range.
 --
 -- scope 'agency' covers the whole agency; scope 'route' covers route_codes,
 -- the route codes (pipeline.route_catalog.route_code_sql) its informed routes
@@ -37,6 +40,7 @@ CREATE TABLE IF NOT EXISTS service_alerts (
     period_ends    TIMESTAMPTZ[] NOT NULL DEFAULT '{}',
     active_from    TIMESTAMPTZ,
     active_to      TIMESTAMPTZ,
+    reach_to       TIMESTAMPTZ   NOT NULL,
     cause          TEXT          NOT NULL CHECK (cause ~ '^[A-Z_]{1,32}$'),
     effect         TEXT          NOT NULL CHECK (effect ~ '^[A-Z_]{1,32}$'),
     header         TEXT          NOT NULL DEFAULT '' CHECK (length(header) <= 200),
@@ -48,3 +52,5 @@ CREATE TABLE IF NOT EXISTS service_alerts (
     CHECK (last_seen >= first_seen),
     CHECK (scope = 'route' OR cardinality(route_codes) = 0)
 );
+
+CREATE INDEX IF NOT EXISTS service_alerts_agency_reach ON service_alerts (agency_id, reach_to);

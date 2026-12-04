@@ -87,7 +87,19 @@ describe("operator alerts", () => {
     expect(explanationNames([holiday, alert], "2026-08-06", "2026-08-06", t)).toBe("運休（呉）, 祝日");
   });
 
-  it("without a header are named by their effect", () => {
+  it("are named by their description when the header is missing or they state neither cause nor effect", () => {
+    const body = "呉駅の工事に伴い、8番のりばから発車します。";
+    const generic = mark({ kind: "service_alert", start_date: "2026-08-06", title: "お知らせ（広電）", body, cause: "OTHER_CAUSE", effect: "OTHER_EFFECT" });
+    const headless = mark({ kind: "service_alert", start_date: "2026-08-06", body, effect: "DETOUR" });
+    const specific = mark({ kind: "service_alert", start_date: "2026-08-06", title: "運休（呉）", body: "現在、運休中です。", effect: "NO_SERVICE" });
+    expect(explanationNames([generic], "2026-08-06", "2026-08-06", t)).toBe(body);
+    expect(explanationNames([headless], "2026-08-06", "2026-08-06", t)).toBe(body);
+    expect(explanationNames([specific], "2026-08-06", "2026-08-06", t)).toBe("運休（呉）");
+    const long = mark({ ...generic, body: "あ".repeat(80) });
+    expect(explanationNames([long], "2026-08-06", "2026-08-06", t)).toBe(`${"あ".repeat(59)}…`);
+  });
+
+  it("without a header or description are named by their effect", () => {
     const alert = mark({ kind: "service_alert", start_date: "2026-08-06", effect: "REDUCED_SERVICE" });
     expect(explanationNames([alert], "2026-08-06", "2026-08-06", t)).toBe("reduced service");
   });

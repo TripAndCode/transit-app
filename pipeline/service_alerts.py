@@ -3,7 +3,7 @@
 (:func:`pipeline.reports.annotations.service_alerts`).
 
 The standalone poller runs :func:`ingest_all_alerts` every
-:data:`ALERTS_INTERVAL_SEC` on its own thread, the cron poke runs it once per
+``pipeline.poller.ALERTS_INTERVAL_SEC`` on its own thread, the cron poke runs it once per
 poke, and ``gtfs_pipeline.py ingest_alerts`` runs it by hand or from any
 other scheduler. It never shares a thread, connection or transaction with the
 TripUpdates path, so nothing that happens here reaches a trip poll.
@@ -13,8 +13,9 @@ Security boundary: the URL is admin-set and the payload is the operator's.
   (http(s), every redirect hop vetted, body capped at
   :data:`ALERTS_MAX_BYTES`, whole fetch within a deadline) and logged only
   through :func:`pipeline.url_guard.redact_url`.
-- Every stored string is plain text: decoded with replacement, control
-  characters removed, cut to its column's length. Counts are capped too
+- Every stored string is plain text: decoded with replacement, control,
+  format and line/paragraph-separator characters replaced by a space, cut to
+  its column's length. Counts are capped too
   (:data:`MAX_ALERTS`, :data:`MAX_PERIODS`, :data:`MAX_ROUTE_CODES`), so a
   hostile feed costs at most a bounded number of bounded rows per poll.
 
@@ -43,7 +44,6 @@ from pipeline.url_guard import FETCH_ERRORS, redact_url, redact_urls_in_text, sa
 
 logger = logging.getLogger(__name__)
 
-ALERTS_INTERVAL_SEC = 5 * 60
 FETCH_TIMEOUT_SEC = 15
 FETCH_DEADLINE_SEC = 30
 #: An alerts feed is text and selectors; a few megabytes is far beyond any
@@ -146,8 +146,9 @@ class ParsedAlert:
 
 def plain_text(raw: bytes | str, limit: int) -> str:
     """*raw* as plain text of at most *limit* characters: invalid UTF-8
-    replaced, every control character (NUL included, which Postgres TEXT
-    refuses) turned into a space, runs of whitespace collapsed, and an
+    replaced; control (NUL included, which Postgres TEXT refuses), format
+    (bidirectional overrides among them) and line/paragraph-separator
+    characters replaced by a space; runs of whitespace collapsed; and an
     over-long string cut with an ellipsis."""
     text = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else raw
     text = "".join(" " if unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") else ch for ch in text)
@@ -312,31 +313,48 @@ def _bounds(periods: list[tuple[int | None, int | None]]) -> tuple[datetime | No
     )
 
 
-# The key is everything the alert says, so a sighting moves only last_seen,
-# the entity id it carried and the routes its trips resolve to now;
-# first_seen stays the first poll that carried it.
+# The key is everything the alert says, so a sighting moves only last_seen
+# (and reach_to with it, for an alert with no period), the entity id it
+# carried and the routes its trips resolve to now. A sighting that resolves
+# no route, as after a timetable rollover retires the alert's trips, keeps the
+# routes found before. first_seen stays the first poll that carried it.
 _UPSERT_SQL = """
     INSERT INTO service_alerts (
         agency_id, alert_key, entity_id, first_seen, last_seen, period_starts, period_ends, active_from, active_to,
-        cause, effect, header, description, scope, route_codes
-    ) VALUES (%s, %s, %s, %s, %s, %s::timestamptz[], %s::timestamptz[], %s, %s, %s, %s, %s, %s, %s, %s::text[])
+        reach_to, cause, effect, header, description, scope, route_codes
+    ) VALUES %s
     ON CONFLICT (agency_id, alert_key) DO UPDATE SET
         entity_id = EXCLUDED.entity_id,
         last_seen = GREATEST(service_alerts.last_seen, EXCLUDED.last_seen),
-        route_codes = EXCLUDED.route_codes
+        reach_to = GREATEST(service_alerts.reach_to, EXCLUDED.reach_to),
+        route_codes = CASE WHEN cardinality(EXCLUDED.route_codes) > 0
+                           THEN EXCLUDED.route_codes ELSE service_alerts.route_codes END
 """
+_UPSERT_TEMPLATE = (
+    "(%s, %s, %s, %s, %s, %s::timestamptz[], %s::timestamptz[], %s, %s, %s::timestamptz, "
+    "%s, %s, %s, %s, %s, %s::text[])"
+)
 
 
 def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datetime) -> int:
-    """Upsert *alerts* as seen at *seen_at*, in one transaction, and return
-    how many. Alerts absent from *alerts* are left as they are."""
+    """Upsert *alerts* as seen at *seen_at*, in one statement and one
+    transaction, and return how many distinct alerts that was. Alerts absent
+    from *alerts* are left as they are."""
+    from psycopg2.extras import execute_values
+
+    first: dict[str, ParsedAlert] = {}
+    for a in alerts:
+        first.setdefault(a.key, a)
+    distinct = list(first.values())
+    if not distinct:
+        return 0
     with conn:
         with conn.cursor() as cur:
-            codes = resolve_route_codes(cur, agency_id, alerts)
-            for a in alerts:
+            codes = resolve_route_codes(cur, agency_id, distinct)
+            rows = []
+            for a in distinct:
                 active_from, active_to = _bounds(a.periods)
-                cur.execute(
-                    _UPSERT_SQL,
+                rows.append(
                     (
                         agency_id,
                         a.key,
@@ -347,20 +365,29 @@ def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datet
                         [_instant(e) for _, e in a.periods],
                         active_from,
                         active_to,
+                        _reach_to(a, active_to, seen_at),
                         a.cause,
                         a.effect,
                         a.header,
                         a.description,
                         "route" if a.names_routes else "agency",
                         codes[a.key] if a.names_routes else [],
-                    ),
+                    )
                 )
-    return len(alerts)
+            execute_values(cur, _UPSERT_SQL, rows, template=_UPSERT_TEMPLATE)
+    return len(distinct)
+
+
+def _reach_to(alert: ParsedAlert, active_to: datetime | None, seen_at: datetime) -> datetime | str:
+    """The latest instant the alert can be drawn on: its last sighting with no
+    period, else its latest period end, unbounded when one is open."""
+    if not alert.periods:
+        return seen_at
+    return active_to if active_to is not None else "infinity"
 
 
 _AGENCIES_SQL = (
-    "SELECT agency_id, alerts_url FROM agencies "
-    "WHERE deleted_at IS NULL AND alerts_url IS NOT NULL AND alerts_url <> '' ORDER BY agency_id"
+    "SELECT agency_id, alerts_url FROM agencies WHERE deleted_at IS NULL AND alerts_url IS NOT NULL ORDER BY agency_id"
 )
 
 

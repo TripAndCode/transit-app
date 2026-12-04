@@ -3256,7 +3256,7 @@
     },
     "unavailable": "グラフの印（祝日・メモなど）をいま読み込めませんでした。数値には影響ありません。",
     "partly_unavailable": "一部の印をいま読み込めず、表示していません: {{kinds}}。",
-    "hover_alert": "{{kind}}: {{name}}（{{cause}}・{{effect}}、{{dates}}）",
+    "hover_alert": "{{kind}}: {{name}}「{{body}}」（{{cause}}・{{effect}}、{{dates}}）",
     "alert_cause": {
       "UNKNOWN_CAUSE": "原因の記載なし",
       "OTHER_CAUSE": "その他の原因",
@@ -3284,6 +3284,7 @@
       "STOP_MOVED": "のりば変更",
       "NO_EFFECT": "運行への影響なし",
       "ACCESSIBILITY_ISSUE": "バリアフリー設備の支障"
-    }
+    },
+    "hover_alert_no_body": "{{kind}}: {{name}}（{{cause}}・{{effect}}、{{dates}}）"
   }
 }
