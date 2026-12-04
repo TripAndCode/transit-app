@@ -823,7 +823,13 @@ def cmd_deliver_council_report(args):
 
     from api.range import jst_today
     from pipeline.delivery.channels import COUNCIL_TO_ENV, DeliveryConfigError
-    from pipeline.delivery.council import CouncilReportError, month_bounds, previous_month, render_council_report
+    from pipeline.delivery.council import (
+        CouncilReportError,
+        has_observations,
+        month_bounds,
+        previous_month,
+        render_council_report,
+    )
     from pipeline.delivery.ledger import already_sent
     from pipeline.delivery.run import DELIVERY_FLAG, deliver, delivery_enabled, resolve_targets
 
@@ -859,6 +865,9 @@ def cmd_deliver_council_report(args):
             scope = f"agency {agency_id} {args.locale}"
             if already_sent(conn, "council_report", period, scope, "email"):
                 logger.info(f"delivery: council_report {period} ({scope}) was already sent; not sent again")
+                continue
+            if not has_observations(conn, agency_id, first, last):
+                logger.info(f"delivery: council_report {period} ({scope}) has no observations; not sent")
                 continue
             try:
                 report = asyncio.run(render_council_report(DATABASE_URL, agency_id, first, last, args.locale))

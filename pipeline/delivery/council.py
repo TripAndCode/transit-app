@@ -111,6 +111,25 @@ def message_body(*, agency: str, first: date, last: date, method: str, snapshot_
     return "\n".join(lines) + "\n"
 
 
+_OBSERVED_SQL = """
+    SELECT EXISTS (
+        SELECT 1 FROM agg_route_daily_dist
+        WHERE agency_id = %s AND date BETWEEN %s AND %s AND samples > 0
+    )
+"""
+
+
+def has_observations(conn, agency_id: int, first: date, last: date) -> bool:
+    """Whether the agency's aggregates hold any stop event in the month. A
+    month without one would freeze and mail a report of blanks, so it is left
+    unsent, and sent by a later run once its days are ingested."""
+    with conn.cursor() as cur:
+        cur.execute(_OBSERVED_SQL, (agency_id, first, last))
+        found = bool(cur.fetchone()[0])
+    conn.rollback()
+    return found
+
+
 _EXISTING_SQL = """
     SELECT snapshot_id FROM snapshots
     WHERE screen = 'council_report' AND agency_id = $1 AND created_by IS NULL AND title = $2

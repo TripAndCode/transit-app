@@ -262,7 +262,10 @@ def test_the_monthly_report_carries_its_method_version_and_snapshot_id(
     pg_conn, agency_id, ch_client, switched_on, smtp
 ):
     asyncio.run(_seed_month(agency_id))
-    _council()
+    with pg_conn.cursor() as cur:
+        cur.execute("INSERT INTO agencies (agency_name, feed_url) VALUES ('データなし交通', 'http://example.com/2.pb')")
+    pg_conn.commit()
+    _council()  # The agency with no observations in May gets no report and is no failure.
 
     ((snapshot_id, created_by, method_version, first, last),) = _snapshots(pg_conn)
     assert (created_by, method_version, first, last) == (None, METHOD_VERSION, "2026-05-01", "2026-05-31")
