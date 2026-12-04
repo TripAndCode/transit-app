@@ -29,6 +29,7 @@ _SENT_SQL = "SELECT 1 FROM delivery_log WHERE kind = %s AND period = %s AND scop
 
 
 def already_sent(conn, kind: Kind, period: str, scope: str, channel: Channel) -> bool:
+    conn.rollback()
     with conn.cursor() as cur:
         cur.execute(_SENT_SQL, (kind, period, scope, channel))
         found = cur.fetchone() is not None

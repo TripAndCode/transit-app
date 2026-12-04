@@ -12,17 +12,11 @@ if TYPE_CHECKING:
     import asyncpg
 
 
-# Session defaults for every API connection, and for a job that renders
-# a report outside the app (pipeline.delivery.council). They travel as connection
-# startup parameters, not SET: the pool runs RESET ALL each time it takes a
-# connection back, which undoes a SET but returns to a startup parameter.
-#   timezone: ``captured_at::date`` and every other date cast follow the
-#     operator's JST calendar instead of UTC (Aomori observations span
-#     midnight JST and would otherwise straddle two UTC dates).
-#   statement_timeout: a safety net against a hung or runaway request, not a
-#     throttle on normal reads (ClickHouse-backed reads carry their own caps in
-#     api.clickhouse.get_ch_client). (analyze/ingest run on their own psycopg2
-#     connections, not this pool.)
+# Session defaults for every API connection, sent as startup parameters
+# rather than SET: the pool's RESET ALL on each returned connection undoes a
+# SET but restores a startup parameter. The time zone makes every date cast
+# follow the JST calendar; statement_timeout is a safety net for a runaway
+# request, not a throttle.
 PG_SESSION_SETTINGS = {"timezone": "Asia/Tokyo", "statement_timeout": "30s"}
 
 

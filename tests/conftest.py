@@ -309,7 +309,7 @@ def cache_clock(monkeypatch):
 @pytest.fixture
 def pg_conn(apply_schema, reset_sql):
     conn = psycopg2.connect(_database_url())
-    # Mirror api/main.py's PG_SESSION_SETTINGS (and the aconn fixture) so
+    # Mirror api.deps.PG_SESSION_SETTINGS (and the aconn fixture) so
     # `captured_at::date` casts in psycopg2-path tests use the same JST
     # civil calendar as production. Without this, tests that depend on
     # JST date boundaries flake near 15:00 UTC (00:00 JST).
@@ -485,7 +485,7 @@ async def aconn(apply_schema, reset_sql):
     import asyncpg
 
     conn = await asyncpg.connect(os.environ["DATABASE_URL"])
-    # Mirror api/main.py's PG_SESSION_SETTINGS so `captured_at::date` casts in
+    # Mirror api.deps.PG_SESSION_SETTINGS so `captured_at::date` casts in
     # tests use the same JST civil calendar as production.
     await conn.execute("SET TIME ZONE 'Asia/Tokyo'")
     yield conn
@@ -578,7 +578,7 @@ async def _test_pool(*, min_size=1, **kw):
     """
     import asyncpg
 
-    from api.main import PG_SESSION_SETTINGS
+    from api.deps import PG_SESSION_SETTINGS
 
     kw["server_settings"] = {**PG_SESSION_SETTINGS, **kw.get("server_settings", {})}
     return await asyncpg.create_pool(os.environ["DATABASE_URL"], min_size=min_size, **kw)

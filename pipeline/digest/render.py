@@ -18,8 +18,11 @@ _DIGEST_LOCALES: dict[tuple[str, str], str] = {
     ("network", "en"): "Network avg delay: {avg} min ({n:,} observations)",
     ("network_no_data", "ja"): "対象日のデータがありません。",
     ("network_no_data", "en"): "No data for this day.",
-    ("agency_headline", "ja"): "平均 {avg}分（基準比 {delta:+.1f}分、観測 {n:,} 件）",
-    ("agency_headline", "en"): "Avg {avg} min (vs baseline {delta:+.1f} min, {n:,} observations)",
+    ("agency_headline", "ja"): "平均 {avg}分（観測 {n:,} 件）、基準比 {delta:+.1f}分（基準のある路線の観測 {bn:,} 件）",
+    ("agency_headline", "en"): (
+        "Avg {avg} min ({n:,} observations), vs baseline {delta:+.1f} min ({bn:,} observations on routes with a "
+        "baseline)"
+    ),
     ("agency_headline_no_base", "ja"): "平均 {avg}分（観測 {n:,} 件）",
     ("agency_headline_no_base", "en"): "Avg {avg} min ({n:,} observations)",
     ("agency_no_data", "ja"): "{day} のデータなし",
@@ -79,7 +82,16 @@ def render_digest(data: DigestData, locale: str = "ja") -> str:
             lines.append(_t("agency_no_data", locale, day=day))
             continue
         if s.delta_min is not None:
-            lines.append(_t("agency_headline", locale, avg=s.avg_delay_min, delta=s.delta_min, n=s.samples))
+            lines.append(
+                _t(
+                    "agency_headline",
+                    locale,
+                    avg=s.avg_delay_min,
+                    delta=s.delta_min,
+                    n=s.samples,
+                    bn=s.baseline_samples,
+                )
+            )
         else:
             lines.append(_t("agency_headline_no_base", locale, avg=s.avg_delay_min, n=s.samples))
         if s.movers:

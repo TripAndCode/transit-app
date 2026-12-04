@@ -8,15 +8,18 @@ from pipeline.digest.render import _DIGEST_LOCALES, render_digest
 
 def _sample_data():
     movers = [
-        Mover("44372", 8.0, 3.0, 5.0, "anomaly", False),
-        Mover("12", 6.0, 3.0, 3.0, "watch", True),
+        Mover("44372", 8.0, 3.0, 5.0, "anomaly", False, samples=50),
+        Mover("12", 6.0, 3.0, 3.0, "watch", True, samples=8),
     ]
     return DigestData(
         target_day=date(2026, 4, 2),
         network_avg_delay_min=5.0,
+        network_samples=3400,
         sections=[
-            AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, movers, 3400, 12, False),
-            AgencySection(2, "広島バス", False, None, None, None, [], 0, 0, True),
+            AgencySection(
+                1, "広島電鉄", True, 4.0, 2.5, 1.5, movers, 3400, 12, False, samples=3400, baseline_samples=3000
+            ),
+            AgencySection(2, "広島バス", False, None, None, None, [], 0, 0, True, samples=0, baseline_samples=0),
         ],
     )
 
@@ -48,7 +51,7 @@ def test_render_en_switches_language():
 
 
 def test_movers_capped_and_no_data_network():
-    empty = DigestData(target_day=date(2026, 4, 2), network_avg_delay_min=None, sections=[])
+    empty = DigestData(target_day=date(2026, 4, 2), network_avg_delay_min=None, sections=[], network_samples=0)
     out = render_digest(empty, "ja")
     assert "データがありません" in out
 
@@ -61,7 +64,10 @@ def test_staleness_unknown_does_not_render_as_fresh():
     data = DigestData(
         target_day=date(2026, 4, 2),
         network_avg_delay_min=5.0,
-        sections=[AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, [], 3400, 12, False)],
+        network_samples=3400,
+        sections=[
+            AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, [], 3400, 12, False, samples=3400, baseline_samples=3000)
+        ],
         staleness_known=False,
     )
     out_ja = render_digest(data, "ja")
@@ -81,14 +87,20 @@ def test_staleness_known_true_still_renders_fresh_or_stale():
     fresh = DigestData(
         target_day=date(2026, 4, 2),
         network_avg_delay_min=5.0,
-        sections=[AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, [], 3400, 12, False)],
+        network_samples=3400,
+        sections=[
+            AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, [], 3400, 12, False, samples=3400, baseline_samples=3000)
+        ],
     )
     assert "全事業者最新" in render_digest(fresh, "ja")
 
     stale = DigestData(
         target_day=date(2026, 4, 2),
         network_avg_delay_min=5.0,
-        sections=[AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, [], 3400, 12, True)],
+        network_samples=3400,
+        sections=[
+            AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, [], 3400, 12, True, samples=3400, baseline_samples=3000)
+        ],
     )
     assert "鮮度警告" in render_digest(stale, "ja")
 
@@ -99,23 +111,29 @@ def test_every_figure_carries_its_basis():
     method version."""
     from pipeline.agg_registry import METHOD_VERSION
 
-    movers = [Mover("44372", 8.0, 3.0, 5.0, "anomaly", False, 120)]
+    movers = [Mover("44372", 8.0, 3.0, 5.0, "anomaly", False, samples=120)]
     data = DigestData(
         target_day=date(2026, 4, 2),
         network_avg_delay_min=4.0,
-        sections=[AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, movers, 3400, 12, False, samples=3400)],
+        sections=[
+            AgencySection(
+                1, "広島電鉄", True, 4.0, 2.5, 1.5, movers, 3400, 12, False, samples=3400, baseline_samples=3000
+            )
+        ],
         network_samples=3400,
     )
     ja = render_digest(data, "ja")
     assert "ネットワーク平均遅延: 4.0分（観測 3,400 件）" in ja
-    assert "平均 4.0分（基準比 +1.5分、観測 3,400 件）" in ja
+    assert "平均 4.0分（観測 3,400 件）、基準比 +1.5分（基準のある路線の観測 3,000 件）" in ja
     assert "- 44372: 8.0分（基準比 +5.0分、観測 120 件）" in ja
     assert "対象日: 2026-04-02（日本時間の運行日）" in ja
     assert "予測値" in ja
     assert f"算出方法: {METHOD_VERSION}" in ja
     en = render_digest(data, "en")
-    assert "Avg 4.0 min (vs baseline +1.5 min, 3,400 observations)" in en
+    assert "Avg 4.0 min (3,400 observations), vs baseline +1.5 min (3,000 observations on routes with a baseline)" in en
     assert "not observed passing times" in en
     assert f"Method version: {METHOD_VERSION}" in en
-    empty = render_digest(DigestData(target_day=date(2026, 4, 2), network_avg_delay_min=None, sections=[]), "en")
+    empty = render_digest(
+        DigestData(target_day=date(2026, 4, 2), network_avg_delay_min=None, sections=[], network_samples=0), "en"
+    )
     assert f"Method version: {METHOD_VERSION}" in empty

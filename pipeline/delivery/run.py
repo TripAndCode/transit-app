@@ -12,9 +12,11 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 
 from pipeline.delivery import channels as ch
 from pipeline.delivery.ledger import Channel, Kind, claim
+from pipeline.digest.models import DigestData
 from pipeline.flags import get_flag_state
 
 logger = logging.getLogger(__name__)
@@ -32,6 +34,27 @@ class Target:
 
 def delivery_enabled() -> bool:
     return get_flag_state(DELIVERY_FLAG).value
+
+
+def digest_unsettled(data: DigestData, today: date) -> str | None:
+    """Why the digest for *data*'s day is not yet the day's figures, or None
+    when it is. A sent digest is never sent again, so an unsettled one would
+    stand in for the real figures for good. Any agency that is stale, has no
+    data or could not be checked holds back the whole digest: a digest
+    without one of its agencies would read as that agency's quiet day."""
+    if data.target_day >= today:
+        return f"{data.target_day} has not ended in Japan time"
+    if not data.staleness_known:
+        return "the aggregates' freshness could not be checked"
+    stale = [s.agency_name for s in data.sections if s.is_stale]
+    if stale:
+        return f"the aggregates lag for {len(stale)} agencies"
+    missing = [s.agency_name for s in data.sections if not s.has_data]
+    if missing:
+        return f"{len(missing)} agencies have no figures for the day"
+    if data.network_avg_delay_min is None:
+        return "no agency has figures for the day"
+    return None
 
 
 def _email_sender(config: ch.SmtpConfig, to: list[str]) -> Send:

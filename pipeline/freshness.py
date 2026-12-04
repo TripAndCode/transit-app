@@ -71,6 +71,14 @@ def is_stale(agg_max_day: date | None, live_max_completed_day: date | None) -> b
 _AGG_MAX_SQL = "SELECT MAX(date) FROM agg_route_daily WHERE agency_id = %s"
 
 
+def aggregates_built_through(conn, agency_id: int) -> date | None:
+    """The newest day *agency_id*'s aggregates hold: the side of the
+    freshness check that Postgres answers."""
+    with conn.cursor() as cur:
+        cur.execute(_AGG_MAX_SQL, (agency_id,))
+        return cur.fetchone()[0]
+
+
 def check_agg_freshness(conn, ch_client, agency_ids: Iterable[int]) -> list[StaleAgency]:
     """Return agencies whose aggregates lag their newest completed civil day.
 

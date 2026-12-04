@@ -771,8 +771,10 @@ def cmd_digest(args):
     and send it to each channel ``--to`` names once the delivery switch is on."""
     from datetime import date
 
+    from api.range import jst_today
     from pipeline.delivery.channels import DIGEST_TO_ENV, DeliveryConfigError
-    from pipeline.delivery.run import DELIVERY_FLAG, deliver, delivery_enabled, resolve_targets
+    from pipeline.delivery.ledger import already_sent
+    from pipeline.delivery.run import DELIVERY_FLAG, deliver, delivery_enabled, digest_unsettled, resolve_targets
     from pipeline.digest.build import build_digest
     from pipeline.digest.render import digest_subject, render_digest
 
@@ -797,15 +799,26 @@ def cmd_digest(args):
             with conn.cursor() as cur:
                 cur.execute("SELECT (now() AT TIME ZONE 'Asia/Tokyo')::date - 1")
                 target_day = cur.fetchone()[0]
+        day = target_day.isoformat()
+        if (
+            targets
+            and "stdout" not in sinks
+            and all(already_sent(conn, "digest", day, args.locale, t.channel) for t in targets)
+        ):
+            logger.info(f"delivery: digest {day} ({args.locale}) was already sent to every channel; nothing to do")
+            return
         data = build_digest(conn, target_day)
         text = render_digest(data, args.locale)
         if "stdout" in sinks:
             sys.stdout.write(text)
+        if targets and (unsettled := digest_unsettled(data, jst_today())) is not None:
+            logger.error(f"delivery: digest {day} is not settled ({unsettled}); nothing was sent")
+            sys.exit(1)
         failures = deliver(
             conn,
             targets,
             kind="digest",
-            period=target_day.isoformat(),
+            period=day,
             scope=args.locale,
             subject=digest_subject(data, args.locale),
             text=text,
@@ -816,22 +829,58 @@ def cmd_digest(args):
         sys.exit(1)
 
 
-def cmd_deliver_council_report(args):
-    """Email each agency's council summary for one calendar month (default:
-    the previous month in Japan time), once per agency, month and language."""
+def _deliver_council_month(conn, agency_id: int, first, last, locale: str, targets) -> int:
+    """Send one agency's council report for the month unless it is sent,
+    unobserved or not yet settled; how many failures that counts."""
     import asyncio
 
-    from api.range import jst_today
-    from pipeline.delivery.channels import COUNCIL_TO_ENV, DeliveryConfigError
     from pipeline.delivery.council import (
         CouncilReportError,
+        aggregates_reach,
         has_observations,
-        month_bounds,
-        previous_month,
         render_council_report,
     )
     from pipeline.delivery.ledger import already_sent
-    from pipeline.delivery.run import DELIVERY_FLAG, deliver, delivery_enabled, resolve_targets
+    from pipeline.delivery.run import deliver
+
+    period = f"{first:%Y-%m}"
+    scope = f"agency {agency_id} {locale}"
+    label = f"council_report {period} ({scope})"
+    if already_sent(conn, "council_report", period, scope, "email"):
+        logger.info(f"delivery: {label} was already sent; not sent again")
+        return 0
+    if not has_observations(conn, agency_id, first, last):
+        logger.info(f"delivery: {label} has no observations; not sent")
+        return 0
+    if not aggregates_reach(conn, agency_id, last):
+        logger.error(f"delivery: {label} is not settled: the aggregates do not reach {last}; nothing was sent")
+        return 1
+    try:
+        report = asyncio.run(render_council_report(DATABASE_URL, agency_id, first, last, locale))
+    except CouncilReportError as exc:
+        logger.error(f"delivery: {exc}")
+        return 1
+    return deliver(
+        conn,
+        targets,
+        kind="council_report",
+        period=period,
+        scope=scope,
+        subject=report.subject,
+        text=report.body,
+        attachments=[report.attachment],
+        snapshot_id=report.snapshot_id,
+    )
+
+
+def cmd_deliver_council_report(args):
+    """Email each agency's council summary for one closed calendar month
+    (default: the previous month in Japan time), once per agency, month and
+    language."""
+    from api.range import jst_today
+    from pipeline.delivery.channels import COUNCIL_TO_ENV, DeliveryConfigError
+    from pipeline.delivery.council import month_bounds, previous_month
+    from pipeline.delivery.run import DELIVERY_FLAG, delivery_enabled, resolve_targets
 
     if not delivery_enabled():
         logger.warning(f"delivery: {DELIVERY_FLAG} is off; no council report is sent")
@@ -841,12 +890,15 @@ def cmd_deliver_council_report(args):
     except DeliveryConfigError as exc:
         logger.error(f"delivery: {exc}")
         sys.exit(2)
+    today = jst_today()
     try:
-        first, last = month_bounds(args.month) if args.month else previous_month(jst_today())
+        first, last = month_bounds(args.month) if args.month else previous_month(today)
     except ValueError:
         logger.error(f"delivery: --month {args.month!r} is not YYYY-MM")
         sys.exit(2)
-    period = f"{first:%Y-%m}"
+    if last >= today:
+        logger.error(f"delivery: {first:%Y-%m} is not a closed month in Japan time; nothing was sent")
+        sys.exit(2)
 
     conn = _get_conn()
     failures = 0
@@ -862,34 +914,14 @@ def cmd_deliver_council_report(args):
                 sys.exit(2)
             agency_ids = [a for a in agency_ids if a in set(args.agency_id)]
         for agency_id in agency_ids:
-            scope = f"agency {agency_id} {args.locale}"
-            if already_sent(conn, "council_report", period, scope, "email"):
-                logger.info(f"delivery: council_report {period} ({scope}) was already sent; not sent again")
-                continue
-            if not has_observations(conn, agency_id, first, last):
-                logger.info(f"delivery: council_report {period} ({scope}) has no observations; not sent")
-                continue
+            # One agency's failure, a database error included, is counted
+            # once and leaves the others to be sent.
             try:
-                report = asyncio.run(render_council_report(DATABASE_URL, agency_id, first, last, args.locale))
-            except CouncilReportError as exc:
-                failures += 1
-                logger.error(f"delivery: {exc}")
-                continue
+                failures += _deliver_council_month(conn, agency_id, first, last, args.locale, targets)
             except Exception as exc:
                 failures += 1
+                conn.rollback()
                 logger.error(f"delivery: the council report for agency {agency_id} failed ({type(exc).__name__})")
-                continue
-            failures += deliver(
-                conn,
-                targets,
-                kind="council_report",
-                period=period,
-                scope=scope,
-                subject=report.subject,
-                text=report.body,
-                attachments=[report.attachment],
-                snapshot_id=report.snapshot_id,
-            )
     finally:
         conn.close()
     if failures:

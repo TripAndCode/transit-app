@@ -1,6 +1,6 @@
 """Plain data carried from build_digest() to render_digest() — no logic."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 
@@ -12,7 +12,8 @@ class Mover:
     deviation_min: float
     bucket: str  # "anomaly" | "watch"
     low_confidence: bool
-    samples: int = 0
+    # Stop events the route's average rests on.
+    samples: int = field(kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -27,8 +28,10 @@ class AgencySection:
     raw_samples: int
     clamp_count: int
     is_stale: bool
-    # Stop events the day's average rests on.
-    samples: int = 0
+    # Stop events the day's average rests on, and the share of them on routes
+    # with a baseline, which is all the delta compares.
+    samples: int = field(kw_only=True)
+    baseline_samples: int = field(kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -44,4 +47,4 @@ class DigestData:
     # construct DigestData directly (with a real or no-op freshness check)
     # don't need to know about this failure mode.
     staleness_known: bool = True
-    network_samples: int = 0
+    network_samples: int = field(kw_only=True)

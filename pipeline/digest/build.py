@@ -175,7 +175,20 @@ def build_digest(conn, target_day: date) -> DigestData:
 
         if not rows:
             sections.append(
-                AgencySection(aid, name, False, None, None, None, [], raw_samples, clamp_count, aid in stale_ids)
+                AgencySection(
+                    aid,
+                    name,
+                    False,
+                    None,
+                    None,
+                    None,
+                    [],
+                    raw_samples,
+                    clamp_count,
+                    aid in stale_ids,
+                    samples=0,
+                    baseline_samples=0,
+                )
             )
             continue
 
@@ -264,6 +277,7 @@ def build_digest(conn, target_day: date) -> DigestData:
                 clamp_count,
                 aid in stale_ids,
                 samples=samples_sum,
+                baseline_samples=base_samples,
             )
         )
         net_delay_weighted += delay_w

@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from pipeline.delivery.channels import Attachment
+from pipeline.freshness import aggregates_built_through
 from pipeline.reports.definition import VALUE_BASIS, value_basis_text
 
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -123,6 +124,7 @@ def has_observations(conn, agency_id: int, first: date, last: date) -> bool:
     """Whether the agency's aggregates hold any stop event in the month. A
     month without one would freeze and mail a report of blanks, so it is left
     unsent, and sent by a later run once its days are ingested."""
+    conn.rollback()
     with conn.cursor() as cur:
         cur.execute(_OBSERVED_SQL, (agency_id, first, last))
         found = bool(cur.fetchone()[0])
@@ -130,9 +132,21 @@ def has_observations(conn, agency_id: int, first: date, last: date) -> bool:
     return found
 
 
+def aggregates_reach(conn, agency_id: int, last: date) -> bool:
+    """Whether the agency's aggregates are built through *last*, the month's
+    last day. A snapshot is frozen for good, so one taken before then would
+    hold the month without its last days."""
+    conn.rollback()
+    built_through = aggregates_built_through(conn, agency_id)
+    conn.rollback()
+    return built_through is not None and built_through >= last
+
+
+# The job's snapshots are found by every language's title, since each holds
+# the report in both languages whichever language's run froze it.
 _EXISTING_SQL = """
     SELECT snapshot_id FROM snapshots
-    WHERE screen = 'council_report' AND agency_id = $1 AND created_by IS NULL AND title = $2
+    WHERE screen = 'council_report' AND agency_id = $1 AND created_by IS NULL AND title = ANY($2::text[])
       AND params->>'from' = $3 AND params->>'to' = $4
     ORDER BY created_at DESC
     LIMIT 1
@@ -150,22 +164,36 @@ async def render_council_report(db_url: str, agency_id: int, first: date, last: 
     from api.deps import PG_SESSION_SETTINGS
     from api.office_files import workbook_bytes
     from api.routers.snapshots import SnapshotCreate, SnapshotQuery, snapshot_council_document, store_snapshot
+    from pipeline import retained_reads
 
-    title = snapshot_title(first, locale)
+    titles = [snapshot_title(first, lang) for lang in ("ja", "en")]
     conn = await asyncpg.connect(db_url, server_settings=PG_SESSION_SETTINGS)
     try:
         ch = await get_ch_client()
         try:
-            snapshot_id = await conn.fetchval(_EXISTING_SQL, agency_id, title, first.isoformat(), last.isoformat())
-            if snapshot_id is None:
-                query = SnapshotQuery.model_validate({"from": first.isoformat(), "to": last.isoformat()})
-                created = await store_snapshot(
-                    SnapshotCreate(screen="council_report", agency_id=agency_id, query=query, title=title),
-                    conn=conn,
-                    ch=ch,
-                    created_by=None,
+            # One run at a time per agency and month finds or freezes the
+            # snapshot, so two runs at once freeze one between them.
+            async with conn.transaction():
+                await conn.execute(
+                    "SELECT pg_advisory_xact_lock(hashtext($1))", f"council_report:{agency_id}:{first:%Y-%m}"
                 )
-                snapshot_id = created.snapshot_id
+                snapshot_id = await conn.fetchval(_EXISTING_SQL, agency_id, titles, first.isoformat(), last.isoformat())
+                if snapshot_id is None:
+                    query = SnapshotQuery.model_validate({"from": first.isoformat(), "to": last.isoformat()})
+                    with retained_reads.recording() as reads:
+                        created = await store_snapshot(
+                            SnapshotCreate(
+                                screen="council_report",
+                                agency_id=agency_id,
+                                query=query,
+                                title=snapshot_title(first, locale),
+                            ),
+                            conn=conn,
+                            ch=ch,
+                            created_by=None,
+                        )
+                    await reads.verify(conn)
+                    snapshot_id = created.snapshot_id
             document = await snapshot_council_document(conn, snapshot_id, locale)
             row = await conn.fetchrow(
                 "SELECT agency_name, method_version FROM snapshots WHERE snapshot_id = $1", snapshot_id
@@ -174,6 +202,8 @@ async def render_council_report(db_url: str, agency_id: int, first: date, last: 
             raise CouncilReportError(
                 f"the council report for agency {agency_id} was refused (HTTP {exc.status_code}: {exc.detail})"
             ) from None
+        except retained_reads.RangeNotRetained as exc:
+            raise CouncilReportError(f"the council report for agency {agency_id} was refused: {exc}") from None
         finally:
             await ch.close()
     finally:
