@@ -362,9 +362,10 @@ def _bounds(periods: list[tuple[int | None, int | None]]) -> tuple[datetime | No
 
 # The key is everything the alert says, so a sighting moves only last_seen,
 # reach_to, the entity id it carried, the days it was seen on and its routes,
-# and clears gone_at. Routes merge: a sighting that resolves fewer, as after a
-# timetable rollover retires some of the alert's trips, keeps the routes found
-# before, and an alert whose routes outgrow MAX_ROUTE_CODES covers the agency.
+# and clears gone_at unless a later poll than this one found the alert gone.
+# Routes merge: a sighting that resolves fewer, as after a timetable rollover
+# retires some of the alert's trips, keeps the routes found before, and an
+# alert whose routes outgrow MAX_ROUTE_CODES covers the agency.
 # first_seen stays the first poll that carried it.
 _MERGED_ROUTES = (
     "(SELECT array_agg(DISTINCT c ORDER BY c) FROM unnest(service_alerts.route_codes || EXCLUDED.route_codes) c)"
@@ -387,7 +388,7 @@ _UPSERT_SQL = f"""
                 ORDER BY d DESC LIMIT {MAX_SEEN_DAYS}
             ) newest ORDER BY d
         ),
-        gone_at = NULL,
+        gone_at = CASE WHEN service_alerts.gone_at > EXCLUDED.last_seen THEN service_alerts.gone_at END,
         reach_to = GREATEST(service_alerts.reach_to, EXCLUDED.reach_to),
         scope = CASE WHEN {_WIDENED} THEN 'agency' ELSE 'route' END,
         route_codes = CASE WHEN {_WIDENED} THEN '{{}}'::text[] ELSE COALESCE({_MERGED_ROUTES}, '{{}}') END
@@ -396,9 +397,11 @@ _UPSERT_TEMPLATE = (
     "(%s, %s, %s, %s, %s, %s::date[], %s::timestamptz[], %s::timestamptz[], %s, %s, %s, %s, %s, %s, %s, %s, %s::text[])"
 )
 # A complete poll's absent alerts: still unmarked ones only, so gone_at stays
-# the first poll that missed the alert.
+# the first poll that missed the alert, and none sighted after this poll
+# fetched (a slower concurrent run's poll is older than a faster one's).
 _GONE_SQL = (
-    "UPDATE service_alerts SET gone_at = %s WHERE agency_id = %s AND gone_at IS NULL AND NOT (alert_key = ANY(%s))"
+    "UPDATE service_alerts SET gone_at = %s "
+    "WHERE agency_id = %s AND gone_at IS NULL AND last_seen < %s AND NOT (alert_key = ANY(%s))"
 )
 
 _JST = ZoneInfo("Asia/Tokyo")
@@ -410,10 +413,10 @@ def jst_date(moment: datetime) -> date:
 
 
 def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datetime, *, complete: bool = True) -> int:
-    """Upsert *alerts* as seen at *seen_at*, in one transaction, and return
-    how many distinct alerts that was. When *complete*, *alerts* is the
-    whole feed, so the agency's alerts it lacks are marked gone; otherwise
-    they are left as they are."""
+    """Upsert *alerts* as seen at *seen_at*, the instant the poll was fetched,
+    in one transaction, and return how many distinct alerts that was. When
+    *complete*, *alerts* is the whole feed, so the agency's alerts it lacks
+    are marked gone; otherwise they are left as they are."""
     from psycopg2.extras import execute_values
 
     first: dict[str, ParsedAlert] = {}
@@ -451,7 +454,7 @@ def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datet
             if rows:
                 execute_values(cur, _UPSERT_SQL, rows, template=_UPSERT_TEMPLATE)
             if complete:
-                cur.execute(_GONE_SQL, (seen_at, agency_id, [a.key for a in distinct]))
+                cur.execute(_GONE_SQL, (seen_at, agency_id, seen_at, [a.key for a in distinct]))
     return len(distinct)
 
 
@@ -496,10 +499,11 @@ def ingest_all_alerts(
     outcome = AlertsOutcome()
     for agency_id, url in roster:
         try:
+            seen_at = clock()
             feed = parse_feed(fetch(url))
             if feed.truncated:
                 outcome.truncated.append(agency_id)
-            outcome.stored[agency_id] = store_alerts(conn, agency_id, feed.alerts, clock(), complete=not feed.truncated)
+            outcome.stored[agency_id] = store_alerts(conn, agency_id, feed.alerts, seen_at, complete=not feed.truncated)
         except _FAILED_FETCH as exc:
             outcome.failed.append(agency_id)
             logger.warning(

@@ -17,9 +17,9 @@
 --
 -- seen_days are the civil dates in Japan on which a successful poll carried
 -- the alert, the newest 366 kept. gone_at is set when a complete poll (not a
--- failed fetch, not one cut short) no longer carried it, and cleared when one
--- does again. An alert with no period is drawn on its runs of seen days; a
--- stated period is drawn as stated, but ends on the last day seen once the
+-- failed fetch, not one cut short) no longer carried it, and cleared when a
+-- later poll does again. An alert with no period is drawn on its runs of seen days; a
+-- stated period is drawn as stated, but ends on the day of gone_at once the
 -- alert is gone, so an alert withdrawn or edited early is not drawn to its
 -- old end.
 --

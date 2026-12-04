@@ -283,18 +283,23 @@ def _seen_runs(days: list[date]) -> list[tuple[date, date]]:
 
 
 def alert_spans(
-    periods: list[tuple[datetime | None, datetime | None]], seen_days: list[date], gone: bool
+    periods: list[tuple[datetime | None, datetime | None]], seen_days: list[date], gone_at: datetime | None
 ) -> list[tuple[date, date]]:
     """The inclusive dates in Japan an alert is drawn on, one span per mark.
 
     - With no period: each run of consecutive days a poll carried it, so an
       alert posted again after a gap is two marks, not one span over the gap.
+      The runs follow the days a poll ran: a day no poll ran splits one.
     - With periods: each period as stated, the end exclusive, so a period
       from one midnight to the next is one day. An open start runs from the
-      first day seen and an open end to the last. Once the alert is gone, no
-      period runs past the last day seen, so an alert withdrawn or edited
-      early is not drawn to its stated end; a period that would then end
-      before it starts is not drawn.
+      first day seen and an open end to the last. Once the alert is gone
+      (*gone_at*, the first poll that found it missing), no stated period
+      runs past the day of that poll, so an alert withdrawn or edited early
+      is not drawn to its stated end; a period that would then end before it
+      starts is not drawn. The day the alert was found missing, not the last
+      day it was seen, because polls can be a day apart: the alert may have
+      stood for most of the day it went missing, and is over-drawn by at most
+      the gap between polls, never beyond its stated period.
 
     Civil dates, not service days: operators publish alert periods on the
     civil clock, usually whole days from midnight, which the 04:00 service-day
@@ -304,12 +309,13 @@ def alert_spans(
         return []
     if not periods:
         return _seen_runs(days)
+    gone_day = (gone_at - timedelta(microseconds=1)).astimezone(_JST).date() if gone_at else None
     spans: list[tuple[date, date]] = []
     for start, end in periods:
         first = start.astimezone(_JST).date() if start else days[0]
         last = (end - timedelta(microseconds=1)).astimezone(_JST).date() if end else days[-1]
-        if gone:
-            last = min(last, days[-1])
+        if end and gone_day is not None:
+            last = min(last, gone_day)
         if first <= last:
             spans.append((first, last))
     return spans
@@ -327,7 +333,7 @@ async def service_alerts(conn, agency_id: int, from_date: date, to_date: date, r
     found: dict[tuple, Annotation] = {}
     for r in rows:
         periods = list(zip(r["period_starts"], r["period_ends"], strict=True))
-        for first, last in alert_spans(periods, r["seen_days"], r["gone_at"] is not None):
+        for first, last in alert_spans(periods, r["seen_days"], r["gone_at"]):
             first, last = max(first, from_date), min(last, to_date)
             if first > last:
                 continue

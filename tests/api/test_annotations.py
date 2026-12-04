@@ -302,8 +302,8 @@ async def test_an_alert_whose_reach_ends_before_the_range_is_skipped_by_it(clien
     assert _alerts(r.json()) == []
 
 
-def _poll(agency_id: int, alerts: list, day: int) -> None:
-    """One complete poll at 10:00 JST on 2026-08-<day> carrying *alerts*."""
+def _poll(agency_id: int, alerts: list, day: int, hour: int = 10) -> None:
+    """One complete poll at <hour>:00 JST on 2026-08-<day> carrying *alerts*."""
     import os
     from datetime import datetime
     from zoneinfo import ZoneInfo
@@ -314,7 +314,7 @@ def _poll(agency_id: int, alerts: list, day: int) -> None:
 
     conn = psycopg2.connect(os.environ["DATABASE_URL"])
     try:
-        sa.store_alerts(conn, agency_id, alerts, datetime(2026, 8, day, 10, tzinfo=ZoneInfo("Asia/Tokyo")))
+        sa.store_alerts(conn, agency_id, alerts, datetime(2026, 8, day, hour, tzinfo=ZoneInfo("Asia/Tokyo")))
     finally:
         conn.close()
 
@@ -349,14 +349,38 @@ async def test_an_identical_alert_posted_again_after_leaving_the_feed_is_two_mar
 async def test_an_edited_period_leaves_no_mark_at_its_old_end(client, agency):
     _poll(agency, [_alert("工事", (6, 14))], 6)
     _poll(agency, [_alert("工事", (6, 9))], 7)
-    assert await _spans(client, agency, "工事") == [("2026-08-06", "2026-08-06"), ("2026-08-06", "2026-08-08")]
+    assert await _spans(client, agency, "工事") == [("2026-08-06", "2026-08-07"), ("2026-08-06", "2026-08-08")]
 
 
 @pytest.mark.asyncio
-async def test_an_alert_withdrawn_before_its_stated_end_stops_on_its_last_day_seen(client, agency):
+async def test_an_alert_withdrawn_before_its_stated_end_stops_on_the_day_it_was_found_missing(client, agency):
     withdrawn = _alert("通行止め", (6, 14))
     for day in (6, 7, 8):
         _poll(agency, [withdrawn], day)
     assert await _spans(client, agency, "通行止め") == [("2026-08-06", "2026-08-13")]
     _poll(agency, [], 9)
-    assert await _spans(client, agency, "通行止め") == [("2026-08-06", "2026-08-08")]
+    assert await _spans(client, agency, "通行止め") == [("2026-08-06", "2026-08-09")]
+
+
+@pytest.mark.asyncio
+async def test_under_evening_polls_an_alert_gone_on_its_stated_last_day_is_still_drawn_on_it(client, agency):
+    closure = _alert("夜の通行止め", (6, 9))
+    _poll(agency, [closure], 6, hour=20)
+    _poll(agency, [closure], 7, hour=20)
+    _poll(agency, [], 8, hour=20)
+    assert await _spans(client, agency, "夜の通行止め") == [("2026-08-06", "2026-08-08")]
+
+
+@pytest.mark.asyncio
+async def test_a_one_day_alert_found_missing_on_its_day_is_still_drawn_on_it(client, agency):
+    one_day = _alert("臨時運休", (9, 10))
+    _poll(agency, [one_day], 8, hour=20)
+    _poll(agency, [], 9, hour=20)
+    assert await _spans(client, agency, "臨時運休") == [("2026-08-09", "2026-08-09")]
+
+
+@pytest.mark.asyncio
+async def test_an_alert_gone_before_its_period_starts_is_not_drawn(client, agency):
+    _poll(agency, [_alert("予定の工事", (12, 14))], 8)
+    _poll(agency, [], 10)
+    assert await _spans(client, agency, "予定の工事") == []

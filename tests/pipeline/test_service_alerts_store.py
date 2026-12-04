@@ -236,3 +236,14 @@ def test_an_alert_naming_more_routes_than_the_cap_covers_the_agency(pg_conn, age
     alert = sa.ParsedAlert("wide", [], "UNKNOWN_CAUSE", "DETOUR", "h", "", route_ids=many)
     sa.store_alerts(pg_conn, agency_id, [alert], _FIRST)
     assert _rows(pg_conn, agency_id)["wide"][:2] == ("agency", [])
+
+
+def test_a_poll_never_marks_gone_an_alert_a_later_poll_saw_nor_clears_a_later_gone_mark(pg_conn, agency_id):
+    alerts = [a for a in sa.parse_alerts(_FIXTURE) if a.entity_id in ("kure-t1", "kure-t2")]
+    sa.store_alerts(pg_conn, agency_id, alerts, _LATER)
+    sa.store_alerts(pg_conn, agency_id, [], _FIRST)
+    assert {gone for _days, gone in _state(pg_conn, agency_id).values()} == {None}
+    gone_at = datetime(2026, 8, 9, 10, tzinfo=_JST)
+    sa.store_alerts(pg_conn, agency_id, alerts[:1], gone_at)
+    sa.store_alerts(pg_conn, agency_id, alerts, _FIRST)
+    assert _state(pg_conn, agency_id)["kure-t2"][1] == gone_at

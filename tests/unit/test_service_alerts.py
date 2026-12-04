@@ -7,7 +7,7 @@ decoder to an independent encoder."""
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -139,26 +139,40 @@ def _period(start: int | None, end: int | None) -> tuple[datetime | None, dateti
 
 
 def test_a_period_from_one_jst_midnight_to_the_next_is_that_one_day():
-    assert alert_spans([_period(6, 7)], [_day(6)], gone=False) == [(_day(6), _day(6))]
+    assert alert_spans([_period(6, 7)], [_day(6)], gone_at=None) == [(_day(6), _day(6))]
 
 
 def test_an_alert_with_no_period_is_drawn_on_each_run_of_days_it_was_seen():
     seen = [_day(6), _day(2), _day(3), _day(3)]
-    assert alert_spans([], seen, gone=True) == [(_day(2), _day(3)), (_day(6), _day(6))]
-    assert alert_spans([], [], gone=False) == []
+    assert alert_spans([], seen, gone_at=_at(7, 20)) == [(_day(2), _day(3)), (_day(6), _day(6))]
+    assert alert_spans([], [], gone_at=None) == []
 
 
 def test_open_sides_run_from_the_first_day_seen_to_the_last():
     seen = [_day(2), _day(3), _day(4)]
-    assert alert_spans([_period(None, None)], seen, gone=False) == [(_day(2), _day(4))]
-    assert alert_spans([_period(1, None)], seen, gone=False) == [(_day(1), _day(4))]
+    assert alert_spans([_period(None, None)], seen, gone_at=None) == [(_day(2), _day(4))]
+    assert alert_spans([_period(1, None)], seen, gone_at=None) == [(_day(1), _day(4))]
 
 
-def test_a_gone_alert_stops_on_its_last_day_seen_and_one_withdrawn_before_its_start_is_not_drawn():
-    seen = [_day(6), _day(7), _day(8)]
-    assert alert_spans([_period(6, 13)], seen, gone=False) == [(_day(6), _day(12))]
-    assert alert_spans([_period(6, 13)], seen, gone=True) == [(_day(6), _day(8))]
-    assert alert_spans([_period(20, 21)], seen, gone=True) == []
+def _at(day: int, hour: int) -> datetime:
+    return _midnight(2026, 8, day) + timedelta(hours=hour)
+
+
+def test_a_gone_alert_stops_on_the_day_it_was_found_missing():
+    # Polled at 20:00 JST; the alert came down before the 8/8 poll, so it
+    # may well have stood for most of 8/8, which is still drawn.
+    seen = [_day(6), _day(7)]
+    assert alert_spans([_period(6, 13)], seen, gone_at=None) == [(_day(6), _day(12))]
+    assert alert_spans([_period(6, 13)], seen, gone_at=_at(8, 20)) == [(_day(6), _day(8))]
+    assert alert_spans([_period(6, 13)], seen, gone_at=_at(8, 0)) == [(_day(6), _day(7))]
+
+
+def test_a_one_day_period_found_missing_on_its_own_day_is_still_drawn_on_it():
+    assert alert_spans([_period(9, 10)], [_day(8)], gone_at=_at(9, 20)) == [(_day(9), _day(9))]
+
+
+def test_an_alert_gone_before_its_period_starts_is_not_drawn():
+    assert alert_spans([_period(20, 22)], [_day(8), _day(9)], gone_at=_at(10, 20)) == []
 
 
 class _Cursor:
@@ -236,6 +250,28 @@ def test_a_poll_cut_short_at_the_cap_is_stored_as_read_and_marks_nothing_gone(mo
     assert calls == [(1, 3, False), (2, 0, True)]
     assert outcome.truncated == [1]
     assert outcome.stored == {1: 3, 2: 0}
+
+
+def test_a_poll_is_stamped_before_its_fetch_starts(monkeypatch):
+    events: list[str] = []
+    at = datetime(2026, 8, 6, 1, tzinfo=timezone.utc)
+
+    def clock() -> datetime:
+        events.append("clock")
+        return at
+
+    def fetch(url: str) -> bytes:
+        events.append("fetch")
+        return header_only_feed(1)
+
+    def store(conn, aid, alerts, seen, *, complete):
+        events.append("store")
+        assert seen == at
+        return len(alerts)
+
+    monkeypatch.setattr(sa, "store_alerts", store)
+    sa.ingest_all_alerts(_Conn([(1, "https://a.example/alerts.bin")]), fetch=fetch, clock=clock)
+    assert events == ["clock", "fetch", "store"]
 
 
 def test_the_alerts_fetch_goes_through_the_ssrf_guard(monkeypatch):

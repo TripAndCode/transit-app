@@ -131,7 +131,10 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
   within a deadline. A body that is not a FeedMessage (an error page) is a
   failed fetch and changes nothing.
 - **Gone:** a complete poll marks the agency's alerts it did not carry as gone
-  (`gone_at`, the first such poll), and a later sighting clears the mark. An
+  (`gone_at`, the first such poll), and a later sighting clears the mark. A
+  poll is stamped when its fetch starts, so a slow run overlapping a faster
+  one never marks gone an alert the faster run saw after it, nor clears a
+  mark a later poll set. An
   empty feed is a complete poll, so it marks every alert gone. A failed fetch
   marks nothing, and neither does a poll cut short at `MAX_ALERTS`, which the
   run's outcome reports as truncated.
@@ -179,15 +182,22 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
 - **Span** (`alert_spans`), clamped to the requested range:
   - An alert with no period is drawn on each run of consecutive days a poll
     carried it, so one posted again after leaving the feed is two marks, not
-    one span over the days it was absent.
+    one span over the days it was absent. The runs follow the days a poll ran:
+    a day no poll ran (the poller down, or only cron pokes on other days)
+    splits a run there.
   - An alert with periods is drawn as each period states. Periods are read on
     the civil clock in Japan, not by service day: operators publish whole days
     from one midnight to the next, which the 04:00 cutover would file under
     the day before. The end is exclusive, so such a period is one day.
   - An open start runs from the first day seen and an open end to the last.
-  - Once the alert is gone, no period runs past its last day seen, so an
-    alert withdrawn early, or edited into a new alert, is not drawn to its old
-    stated end; a period that would then end before it starts is not drawn.
+  - Once the alert is gone, no stated period runs past the day of the poll
+    that first found it missing (`gone_at`), so an alert withdrawn early, or
+    edited into a new alert, is not drawn to its old stated end; a period
+    that would then end before it starts is not drawn. The clamp is the day
+    it was found missing, not the last day it was seen, because polls can be
+    a day apart and the alert may have stood for most of that day: an early
+    withdrawal is over-drawn by at most the gap between polls, and never past
+    its stated period.
 - **Collapse:** marks saying the same thing (header, description, cause,
   effect, scope) over the same days collapse into one, since a feed that names
   each trip repeats one notice per trip.
