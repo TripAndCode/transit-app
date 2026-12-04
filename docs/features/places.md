@@ -105,3 +105,45 @@ period alone. A place's screen links the corridors with a point there
 ([corridors.md](corridors.md)), which read each operator's figures at a place
 through `pipeline.reports.places.observed_at`, as this screen does.
 
+
+## Places to monitor
+
+`GET /api/network/supply/monitoring?date=&day_type=&from_hour=&to_hour=&max_gap_min=&min_departures=&compare=&format=json|csv|xlsx&lang=`
+lists the places whose planned departures over a band of hours fall short
+(`pipeline/reports/monitoring.py`), the methodology's 要モニタリング地点一覧
+([ja](../methodology.md#要モニタリング地点一覧),
+[en](../methodology.en.md#places-to-monitor)). The supply map's Compare →
+Planned departures view links its Excel and CSV downloads for the map's date,
+day type and band.
+
+- **Read.** `read_supply_day` reads every member stop's hours on the day type
+  from each operator's version in force on the date in one query
+  (`_PLACES_SQL`), whatever the band and thresholds, folds each place's
+  stops per hour (`fold`), and is cached like the supply map, so a change of
+  band or threshold reads nothing again. The cache is also keyed on
+  `stop_place_builds.built_at`: a places rebuild moves no aggregate's build
+  and may run in another process, so no eviction would reach it. A
+  comparison date is a second read of the same shape. The merge and the
+  file build run off the event loop.
+- **Stops counted.** Only a stop the version departs from on some day type,
+  as on the map: a terminus departs nothing on any day.
+- **Combined gap.** `fold` merges the stops' hourly cells and `band_of`
+  reads a band from them. Gaps at the
+  band's edges and between hours are exact; inside an hour where several
+  stops depart more than twice, only a bound under an hour is known. Hence
+  `max_gap_min` is at least `MIN_GAP_THRESHOLD_MIN` (60), and a gap the
+  cells cannot pin down is `null`.
+- **Excluded operators.** An operator not `ok` for the date
+  (`AgencyStatus`) is named in the place's `excluded` and on the workbook's
+  timetables sheet. A place its readable operators would list is `unknown`,
+  since the excluded operator's departures could clear it; one they clear
+  stays clear. A place every operator of which is excluded is left to that
+  sheet.
+- **Bounds.** `max_gap_min` from 60 to under the band's length;
+  `min_departures` from 0 (off) to 12, default 2.
+- **Layout.** `pipeline/reports/monitoring_layout.py` holds the columns and
+  labels: the ministry publishes no column layout for this list, so it is the
+  app's own until the councils settle one. The workbook and CSV go through
+  `api.office_files` (formula-safe, numbers numeric, unknowns empty) with
+  every read operator's data credit. No municipality column: the app holds
+  no administrative boundaries.

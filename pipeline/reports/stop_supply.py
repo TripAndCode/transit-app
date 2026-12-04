@@ -170,7 +170,8 @@ def _cells(hours: list[list[Any]]) -> dict[int, HourCell]:
     return {hour: HourCell(departures, first, last, gap) for hour, departures, first, last, gap in hours}
 
 
-def _coord(value: float | None) -> float | None:
+def coord(value: float | None) -> float | None:
+    """A degree to the five decimals the supply reads keep."""
     return None if value is None else round(value, _COORD_DECIMALS)
 
 
@@ -200,8 +201,8 @@ async def read_supply_map(conn, ch, day: date, day_type: SupplyDayType, from_hou
         supply = band_supply(_cells(r["band"]), from_hour, to_hour)
         stops = columns[r["agency_id"]]
         stops["stop_id"].append(r["stop_id"])
-        stops["lat"].append(_coord(r["stop_lat"]))
-        stops["lon"].append(_coord(r["stop_lon"]))
+        stops["lat"].append(coord(r["stop_lat"]))
+        stops["lon"].append(coord(r["stop_lon"]))
         stops["departures"].append(supply.departures)
         stops["longest_gap_min"].append(round(supply.longest_gap_sec / 60, 1))
     for agency in agencies:

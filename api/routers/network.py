@@ -1,6 +1,9 @@
 """Cross-agency network summary endpoint (not scoped to a single agency)."""
 
+import asyncio
 from datetime import date, datetime, timezone
+from decimal import Decimal
+from typing import Any, Literal
 
 import asyncpg
 from clickhouse_connect.driver.asyncclient import AsyncClient
@@ -10,8 +13,12 @@ from pydantic import BaseModel, Field
 
 from api.deps import get_ch, get_conn
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
+from api.office_files import OFFICE_MEDIA_TYPES, csv_response, workbook_response
 from api.range import RangeCtx, get_range_ctx
 from api.scope_applied import scope_applied
+from pipeline.agg_registry import METHOD_VERSION
+from pipeline.data_sources import credit_line
+from pipeline.reports import monitoring
 from pipeline.reports.capability import CapabilityTier
 from pipeline.reports.comparability import (
     BOARD_ON_TIME_DEFINITION,
@@ -21,6 +28,7 @@ from pipeline.reports.comparability import (
     ComparableReason,
 )
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
+from pipeline.reports.monitoring_layout import monitoring_document
 from pipeline.reports.network import board_feed_quality, compute_network_summary, coverage_through
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC
 from pipeline.reports.schedule_revision import read_schedule_days
@@ -316,3 +324,143 @@ async def network_supply_stop(
         schedule = await read_schedule_days(conn, agency_id, window["first"], window["last"])
         stop["definition"] = await stamp_build(conn, meta, agency_id, schedule)
     return SupplyStopResponse(**stop)
+
+
+class MonitoringOperator(BaseModel):
+    agency_id: int
+    agency_name: str
+    departures: int
+    per_hour: float
+    # None when the hourly figures only bound it, always under an hour.
+    longest_gap_min: float | None
+    first_sec: int | None
+    last_sec: int | None
+
+
+class MonitoringExcluded(BaseModel):
+    agency_id: int
+    agency_name: str
+    # pipeline.reports.stop_supply.AgencyStatus, never "ok".
+    reason: AgencyStatus
+
+
+class MonitoringReading(BaseModel):
+    """A place on one date. The figures are the readable operators' together,
+    None with none departing there; see pipeline.reports.monitoring."""
+
+    status: monitoring.PlaceStatus
+    tripped: list[Literal["gap", "departures"]]
+    departures: int | None
+    per_hour: float | None
+    longest_gap_min: float | None
+    first_sec: int | None
+    last_sec: int | None
+    operators: list[MonitoringOperator]
+    excluded: list[MonitoringExcluded]
+
+
+class MonitoringPlace(MonitoringReading):
+    place_id: str
+    # None when none of the place's stops has a name.
+    name: str | None
+    lat: float | None
+    lon: float | None
+    # With a comparison date: its reading and how the place moved since.
+    compare: MonitoringReading | None
+    change: monitoring.Change | None
+
+
+class MonitoringTimetable(BaseModel):
+    typical_day: date | None
+    date: date
+    agency_id: int
+    agency_name: str
+    status: AgencyStatus
+    static_version_id: str | None
+
+
+class MonitoringResponse(BaseModel):
+    compare: date | None
+    date: date
+    day_type: SupplyDayType
+    from_hour: int
+    to_hour: int
+    max_gap_min: int
+    min_departures: float
+    method_version: str
+    rendered_at: datetime
+    places: list[MonitoringPlace]
+    # Every operator on each date, the excluded ones with their reason.
+    timetables: list[MonitoringTimetable]
+
+
+async def _credits(conn: asyncpg.Connection, agency_ids: list[int], locale: str) -> list[str]:
+    rows = await conn.fetch(
+        "SELECT feed_url FROM agencies WHERE agency_id = ANY($1::int[]) ORDER BY agency_id", agency_ids
+    )
+    return [c for c in dict.fromkeys(credit_line(r["feed_url"], locale) for r in rows) if c]
+
+
+@router.get(
+    "/supply/monitoring",
+    response_model=MonitoringResponse,
+    responses={200: {"content": {"text/csv": {}, OFFICE_MEDIA_TYPES["xlsx"]: {}}}},
+)
+@limiter.limit(DEFAULT_LIMIT)
+async def network_supply_monitoring(
+    request: Request,
+    conn: asyncpg.Connection = Depends(get_conn),
+    ch: AsyncClient = Depends(get_ch),
+    day: date | None = Query(None, alias="date"),
+    day_type: SupplyDayType = Query("weekday"),
+    from_hour: int = Query(10, ge=FIRST_HOUR, lt=LAST_HOUR),
+    to_hour: int = Query(16, gt=FIRST_HOUR, le=LAST_HOUR),
+    max_gap_min: int = Query(
+        monitoring.DEFAULT_GAP_THRESHOLD_MIN, ge=monitoring.MIN_GAP_THRESHOLD_MIN, le=(LAST_HOUR - FIRST_HOUR) * 60
+    ),
+    min_departures: Decimal = Query(
+        monitoring.DEFAULT_MIN_DEPARTURES, ge=0, le=monitoring.MAX_MIN_DEPARTURES, max_digits=4, decimal_places=2
+    ),
+    compare: date | None = Query(None),
+    format: Literal["json", "csv", "xlsx"] = "json",
+    lang: Literal["ja", "en"] | None = Query(None),
+) -> Any:
+    """The places to monitor (pipeline.reports.monitoring) over [from_hour,
+    to_hour) of a typical day of *day_type*, from each operator's timetable
+    version in force on *date* (today's service date by default) and, with
+    *compare*, on that date too. A file is Japanese unless *lang* names
+    English; its columns are pipeline.reports.monitoring_layout's. Read-only."""
+    if to_hour <= from_hour:
+        raise HTTPException(status_code=422, detail="to_hour must be after from_hour")
+    if max_gap_min >= (to_hour - from_hour) * 60:
+        raise HTTPException(status_code=422, detail="max_gap_min must be shorter than the band")
+    day = day or service_date_of(datetime.now(timezone.utc))
+    await forget_stale_builds(conn)
+    built = await monitoring.places_built(conn)
+    supply = await monitoring.read_supply_day(conn, ch, day, day_type, built)
+    before = None if compare is None else await monitoring.read_supply_day(conn, ch, compare, day_type, built)
+    thresholds = monitoring.Thresholds(max_gap_min, min_departures)
+    places = await asyncio.to_thread(monitoring.monitoring_places, supply, before, from_hour, to_hour, thresholds)
+    dated = [(day, supply)] + ([] if compare is None or before is None else [(compare, before)])
+    payload: dict[str, Any] = {
+        "date": day.isoformat(),
+        "compare": None if compare is None else compare.isoformat(),
+        "day_type": day_type,
+        "from_hour": from_hour,
+        "to_hour": to_hour,
+        "max_gap_min": max_gap_min,
+        "min_departures": float(min_departures),
+        "method_version": METHOD_VERSION,
+        "rendered_at": datetime.now(timezone.utc).isoformat(),
+        "places": places,
+        "timetables": [{"date": d.isoformat(), **a} for d, read in dated for a in read.agencies],
+    }
+    if format == "json":
+        return JSONResponse(payload)
+    locale = lang or "ja"
+    read_ids = sorted({a["agency_id"] for _d, read in dated for a in read.agencies if a["status"] == "ok"})
+    credits = await _credits(conn, read_ids, locale)
+    document = await asyncio.to_thread(monitoring_document, payload, credits=credits, locale=locale)
+    if format == "xlsx":
+        return await workbook_response(document)
+    return await csv_response(document, document.listing, document.notes, [document.by_operator, document.timetables])

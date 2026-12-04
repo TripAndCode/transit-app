@@ -12,6 +12,20 @@ export const DEFAULT_BAND = { fromHour: 10, toHour: 16 } as const;
 export const GAP_THRESHOLDS_MIN = [20, 30, 60, 90, 120] as const;
 export const DEFAULT_GAP_MIN = 60;
 
+/** The places-to-monitor list's shortest gap threshold: an hour cell spans
+ *  under an hour, so the hourly figures decide a longer gap exactly
+ *  (pipeline.reports.monitoring.MIN_GAP_THRESHOLD_MIN). */
+const MIN_LIST_GAP_MIN = 60;
+
+/** The gap threshold the list is asked for: the map's when the list accepts
+ *  it, else the shortest; null when the band is too short for any, since a
+ *  gap never outlasts the band. */
+export function listGapMin(mapGapMin: number, hours: number): number | null {
+  const bandMin = hours * 60;
+  if (bandMin <= MIN_LIST_GAP_MIN) return null;
+  return mapGapMin >= MIN_LIST_GAP_MIN && mapGapMin < bandMin ? mapGapMin : MIN_LIST_GAP_MIN;
+}
+
 /** Departures-per-hour class bounds; the last, 3 an hour, is the frequency
  *  the ministry's trunk-line example names. Classes run 0 (no departure),
  *  1 (under the first bound) and up to one past the last bound. */

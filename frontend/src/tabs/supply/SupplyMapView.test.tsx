@@ -156,6 +156,37 @@ describe("SupplyMapView", () => {
     expect(hook).toHaveBeenLastCalledWith({ date: "", dayType: "saturday", fromHour: 10, toHour: 25 });
   });
 
+  it("downloads the places to monitor for the map's band, against the map's gap when the list takes it", async () => {
+    stubSupply(response);
+    renderWithProviders(<SupplyMapView />);
+    const excel = () => new URL(screen.getByRole("link", { name: /Places to monitor \(Excel\)/ }).getAttribute("href") ?? "", "http://x");
+    expect(Object.fromEntries(excel().searchParams)).toEqual({
+      day_type: "weekday",
+      from_hour: "10",
+      to_hour: "16",
+      max_gap_min: "60",
+      format: "xlsx",
+      lang: "en",
+    });
+    await userEvent.selectOptions(screen.getByLabelText("Highlight gaps over"), "90");
+    await userEvent.type(screen.getByLabelText("Comparison date (optional)"), "2025-06-11");
+    expect(excel().searchParams.get("max_gap_min")).toBe("90");
+    expect(excel().searchParams.get("compare")).toBe("2025-06-11");
+    const csv = screen.getByRole("link", { name: /Places to monitor \(CSV\)/ }).getAttribute("href") ?? "";
+    expect(new URL(csv, "http://x").searchParams.get("format")).toBe("csv");
+    // A 30-minute highlight is shorter than the list decides exactly: it asks for an hour.
+    await userEvent.selectOptions(screen.getByLabelText("Highlight gaps over"), "30");
+    expect(excel().searchParams.get("max_gap_min")).toBe("60");
+  });
+
+  it("offers no list over a band no gap can outlast an hour in", async () => {
+    stubSupply(response);
+    renderWithProviders(<SupplyMapView />);
+    await userEvent.selectOptions(screen.getByLabelText("To"), "11");
+    expect(screen.queryByRole("link", { name: /Places to monitor/ })).not.toBeInTheDocument();
+    expect(screen.getByText(/The list needs a band longer than an hour/)).toBeInTheDocument();
+  });
+
   it("shows nothing of the last band once the band ends before it starts", async () => {
     stubSupply(response);
     renderWithProviders(<SupplyMapView />);
