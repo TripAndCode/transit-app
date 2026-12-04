@@ -256,51 +256,78 @@ async def notes(conn, agency_id: int, from_date: date, to_date: date, route: str
 
 _JST = ZoneInfo("Asia/Tokyo")
 
-# An alert can reach the range when its periods' bounds do (an open side
-# reaching anywhere), or, with no period, when it was seen in it. reach_to
-# holds the end side of that test, indexed, so the alerts ending before the
-# range are skipped without reading them.
+# An alert can reach the range when it starts before the range ends (a stated
+# start, an open one anywhere; with no period, its first sighting) and
+# reach_to, indexed, does not end before the range starts.
 _SERVICE_ALERTS_SQL = """
-    SELECT first_seen, last_seen, period_starts, period_ends, cause, effect, header, description, scope
+    SELECT seen_days, gone_at, period_starts, period_ends, cause, effect, header, description, scope
     FROM service_alerts
     WHERE agency_id = $1
       AND reach_to >= $2
       AND (scope = 'agency' OR $4::text = ANY(route_codes))
       AND CASE WHEN cardinality(period_starts) = 0
-               THEN first_seen < $3 AND last_seen >= $2
-               ELSE COALESCE(active_from, '-infinity') < $3 AND COALESCE(active_to, 'infinity') >= $2
+               THEN first_seen < $3
+               ELSE COALESCE(active_from, '-infinity') < $3
           END
 """
 
 
-def alert_dates(
-    start: datetime | None, end: datetime | None, first_seen: datetime, last_seen: datetime
-) -> tuple[date, date]:
-    """The inclusive dates in Japan an active period covers: an open start
-    from the first sighting, an open end to the last, and the end exclusive,
-    so a period from one midnight to the next is one day.
+def _seen_runs(days: list[date]) -> list[tuple[date, date]]:
+    runs: list[tuple[date, date]] = []
+    for d in days:
+        if runs and d == runs[-1][1] + timedelta(days=1):
+            runs[-1] = (runs[-1][0], d)
+        elif not runs or d > runs[-1][1]:
+            runs.append((d, d))
+    return runs
+
+
+def alert_spans(
+    periods: list[tuple[datetime | None, datetime | None]], seen_days: list[date], gone: bool
+) -> list[tuple[date, date]]:
+    """The inclusive dates in Japan an alert is drawn on, one span per mark.
+
+    - With no period: each run of consecutive days a poll carried it, so an
+      alert posted again after a gap is two marks, not one span over the gap.
+    - With periods: each period as stated, the end exclusive, so a period
+      from one midnight to the next is one day. An open start runs from the
+      first day seen and an open end to the last. Once the alert is gone, no
+      period runs past the last day seen, so an alert withdrawn or edited
+      early is not drawn to its stated end; a period that would then end
+      before it starts is not drawn.
 
     Civil dates, not service days: operators publish alert periods on the
     civil clock, usually whole days from midnight, which the 04:00 service-day
     cutover would file under the day before."""
-    first = (start or first_seen).astimezone(_JST).date()
-    last = (end - timedelta(microseconds=1)).astimezone(_JST).date() if end else last_seen.astimezone(_JST).date()
-    return first, max(first, last)
+    days = sorted(seen_days)
+    if not days:
+        return []
+    if not periods:
+        return _seen_runs(days)
+    spans: list[tuple[date, date]] = []
+    for start, end in periods:
+        first = start.astimezone(_JST).date() if start else days[0]
+        last = (end - timedelta(microseconds=1)).astimezone(_JST).date() if end else days[-1]
+        if gone:
+            last = min(last, days[-1])
+        if first <= last:
+            spans.append((first, last))
+    return spans
 
 
 async def service_alerts(conn, agency_id: int, from_date: date, to_date: date, route: str | None) -> list[Annotation]:
-    """``service_alert`` marks: one per active period, clamped to the range.
-    An alert naming no route covers the agency; one naming routes is read
-    only for one of them. Alerts saying the same thing over the same days
-    collapse into one mark, since a feed often repeats one notice per trip."""
+    """``service_alert`` marks, as :func:`alert_spans` draws them, clamped to
+    the range. An alert naming no route covers the agency; one naming routes
+    is read only for one of them. Alerts saying the same thing over the same
+    days collapse into one mark, since a feed often repeats one notice per
+    trip."""
     range_start = datetime.combine(from_date, time(), _JST)
     range_end = datetime.combine(to_date + timedelta(days=1), time(), _JST)
     rows = await conn.fetch(_SERVICE_ALERTS_SQL, agency_id, range_start, range_end, route)
     found: dict[tuple, Annotation] = {}
     for r in rows:
-        periods = list(zip(r["period_starts"], r["period_ends"], strict=True)) or [(r["first_seen"], r["last_seen"])]
-        for start, end in periods:
-            first, last = alert_dates(start, end, r["first_seen"], r["last_seen"])
+        periods = list(zip(r["period_starts"], r["period_ends"], strict=True))
+        for first, last in alert_spans(periods, r["seen_days"], r["gone_at"] is not None):
             first, last = max(first, from_date), min(last, to_date)
             if first > last:
                 continue

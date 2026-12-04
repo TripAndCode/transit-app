@@ -7,14 +7,14 @@ decoder to an independent encoder."""
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
 
 from pipeline import service_alerts as sa
-from pipeline.reports.annotations import alert_dates
+from pipeline.reports.annotations import alert_spans
 from pipeline.url_guard import FeedURLError
 from tests.fixtures.gtfs_rt import _len_delimited, _string, _uint, header_only_feed
 
@@ -127,20 +127,38 @@ def _midnight(y: int, m: int, d: int) -> datetime:
     return datetime(y, m, d, tzinfo=_JST)
 
 
-def test_a_period_from_one_jst_midnight_to_the_next_is_that_one_day():
-    seen = _midnight(2026, 8, 6) + timedelta(hours=10)
-    start, end = _midnight(2026, 8, 6), _midnight(2026, 8, 7)
-    assert alert_dates(start.astimezone(timezone.utc), end.astimezone(timezone.utc), seen, seen) == (
-        start.date(),
-        start.date(),
+def _day(d: int) -> date:
+    return date(2026, 8, d)
+
+
+def _period(start: int | None, end: int | None) -> tuple[datetime | None, datetime | None]:
+    return (
+        _midnight(2026, 8, start).astimezone(timezone.utc) if start else None,
+        _midnight(2026, 8, end).astimezone(timezone.utc) if end else None,
     )
 
 
-def test_open_sides_run_to_the_sightings_and_never_end_before_they_start():
-    first, last = _midnight(2026, 8, 2) + timedelta(hours=9), _midnight(2026, 8, 4) + timedelta(hours=9)
-    assert alert_dates(None, None, first, last) == (first.date(), last.date())
-    later = _midnight(2026, 8, 20)
-    assert alert_dates(later, None, first, last) == (later.date(), later.date())
+def test_a_period_from_one_jst_midnight_to_the_next_is_that_one_day():
+    assert alert_spans([_period(6, 7)], [_day(6)], gone=False) == [(_day(6), _day(6))]
+
+
+def test_an_alert_with_no_period_is_drawn_on_each_run_of_days_it_was_seen():
+    seen = [_day(6), _day(2), _day(3), _day(3)]
+    assert alert_spans([], seen, gone=True) == [(_day(2), _day(3)), (_day(6), _day(6))]
+    assert alert_spans([], [], gone=False) == []
+
+
+def test_open_sides_run_from_the_first_day_seen_to_the_last():
+    seen = [_day(2), _day(3), _day(4)]
+    assert alert_spans([_period(None, None)], seen, gone=False) == [(_day(2), _day(4))]
+    assert alert_spans([_period(1, None)], seen, gone=False) == [(_day(1), _day(4))]
+
+
+def test_a_gone_alert_stops_on_its_last_day_seen_and_one_withdrawn_before_its_start_is_not_drawn():
+    seen = [_day(6), _day(7), _day(8)]
+    assert alert_spans([_period(6, 13)], seen, gone=False) == [(_day(6), _day(12))]
+    assert alert_spans([_period(6, 13)], seen, gone=True) == [(_day(6), _day(8))]
+    assert alert_spans([_period(20, 21)], seen, gone=True) == []
 
 
 class _Cursor:
@@ -181,7 +199,12 @@ def test_one_agencys_failed_fetch_or_bad_body_leaves_the_others_stored(monkeypat
         (3, "https://c.example/alerts.bin"),
     ]
     stored: list[int] = []
-    monkeypatch.setattr(sa, "store_alerts", lambda conn, aid, alerts, seen: stored.append(aid) or len(alerts))
+
+    def store(conn, aid, alerts, seen, *, complete):
+        stored.append(aid)
+        return len(alerts)
+
+    monkeypatch.setattr(sa, "store_alerts", store)
 
     def fetch(url: str) -> bytes:
         if "a.example" in url:
@@ -196,6 +219,23 @@ def test_one_agencys_failed_fetch_or_bad_body_leaves_the_others_stored(monkeypat
     assert outcome.stored == {3: 7}
     assert stored == [3]
     assert "SECRET" not in caplog.text
+
+
+def test_a_poll_cut_short_at_the_cap_is_stored_as_read_and_marks_nothing_gone(monkeypatch):
+    monkeypatch.setattr(sa, "MAX_ALERTS", 3)
+    calls: list[tuple[int, int, bool]] = []
+
+    def store(conn, aid, alerts, seen, *, complete):
+        calls.append((aid, len(alerts), complete))
+        return len(alerts)
+
+    monkeypatch.setattr(sa, "store_alerts", store)
+    roster = [(1, "https://a.example/alerts.bin"), (2, "https://b.example/alerts.bin")]
+    feeds = {"a": _FIXTURE, "b": header_only_feed(1)}
+    outcome = sa.ingest_all_alerts(_Conn(roster), fetch=lambda url: feeds[url[8]])
+    assert calls == [(1, 3, False), (2, 0, True)]
+    assert outcome.truncated == [1]
+    assert outcome.stored == {1: 3, 2: 0}
 
 
 def test_the_alerts_fetch_goes_through_the_ssrf_guard(monkeypatch):
@@ -250,6 +290,16 @@ def test_hiroshimas_real_alerts_feed_reads_as_one_notice_per_trip_with_stable_ke
 
 def test_a_cut_never_splits_a_character_or_drops_its_combining_mark():
     lead = "あ" * 8
-    assert sa.plain_text(lead + "𠮷" + "い" * 5, 10) == lead + "𠮷…"
-    assert sa.plain_text(lead + "が" + "い" * 5, 10) == lead + "が…"
-    assert sa.plain_text((lead + "が").encode(), 20) == lead + "が"
+    ga_decomposed, ga = "\u304b\u3099", "\u304c"
+    assert sa.plain_text(lead + "\U00020bb7" + "い" * 5, 10) == lead + "\U00020bb7…"
+    assert sa.plain_text(lead + ga_decomposed + "い" * 5, 10) == lead + ga + "…"
+    assert sa.plain_text((lead + ga_decomposed).encode(), 20) == lead + ga
+    # か with a combining handakuten has no precomposed form, so it stays two
+    # code points and the cut goes before both rather than between them.
+    assert sa.plain_text(lead + "\u304b\u309a" + "い" * 5, 10) == lead + "…"
+
+
+def test_a_zero_width_joiner_is_kept_and_a_cut_never_splits_what_it_joins():
+    technologist = "\U0001f469\u200d\U0001f4bb"
+    assert sa.plain_text("x" + technologist + "y", 20) == "x" + technologist + "y"
+    assert sa.plain_text("a" * 8 + technologist + "z" * 5, 10) == "a" * 8 + "…"

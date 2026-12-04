@@ -11,17 +11,25 @@
 -- alert is keyed by what it says (alert_key, pipeline.service_alerts.
 -- ParsedAlert.key), not by its feed entity id: some feeds carry the same
 -- alert under a new id from one fetch to the next. entity_id is the id it
--- last carried. The
--- text is the operator's, untrusted and public: header and description are
--- stored as plain text, cut to the lengths below, and rendered escaped.
+-- last carried. The text is the operator's, untrusted and public: header and
+-- description are stored as plain text, cut to the lengths below, and
+-- rendered escaped.
+--
+-- seen_days are the civil dates in Japan on which a successful poll carried
+-- the alert, the newest 366 kept. gone_at is set when a complete poll (not a
+-- failed fetch, not one cut short) no longer carried it, and cleared when one
+-- does again. An alert with no period is drawn on its runs of seen days; a
+-- stated period is drawn as stated, but ends on the last day seen once the
+-- alert is gone, so an alert withdrawn or edited early is not drawn to its
+-- old end.
 --
 -- period_starts/period_ends are the alert's active_periods, element by
 -- element; a NULL element is an open side. active_from/active_to bound them
 -- all (NULL when some side is open, or when the alert gives no period).
--- reach_to is the latest instant the alert can be drawn on: last_seen for an
--- alert with no period, else active_to, 'infinity' when an end is open. A
--- range read skips by it, through its index, the old alerts that end before
--- the range.
+-- reach_to is the latest instant the alert can be drawn on: its latest
+-- period end, or, for an alert with no period or an open end, the later of
+-- that and last_seen. A range read skips by it, through its index, the old
+-- alerts that end before the range.
 --
 -- scope 'agency' covers the whole agency; scope 'route' covers route_codes,
 -- the route codes (pipeline.route_catalog.route_code_sql) its informed routes
@@ -36,6 +44,8 @@ CREATE TABLE IF NOT EXISTS service_alerts (
     entity_id      TEXT          NOT NULL DEFAULT '' CHECK (length(entity_id) <= 256),
     first_seen     TIMESTAMPTZ   NOT NULL,
     last_seen      TIMESTAMPTZ   NOT NULL,
+    seen_days      DATE[]        NOT NULL DEFAULT '{}' CHECK (cardinality(seen_days) <= 366),
+    gone_at        TIMESTAMPTZ,
     period_starts  TIMESTAMPTZ[] NOT NULL DEFAULT '{}',
     period_ends    TIMESTAMPTZ[] NOT NULL DEFAULT '{}',
     active_from    TIMESTAMPTZ,

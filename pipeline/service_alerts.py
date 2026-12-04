@@ -14,17 +14,21 @@ Security boundary: the URL is admin-set and the payload is the operator's.
   :data:`ALERTS_MAX_BYTES`, whole fetch within a deadline) and logged only
   through :func:`pipeline.url_guard.redact_url`.
 - Every stored string is plain text: decoded with replacement, control,
-  format and line/paragraph-separator characters replaced by a space, cut to
-  its column's length. Counts are capped too
+  format (but the zero-width joiners) and line/paragraph-separator
+  characters replaced by a space, cut on a character boundary to its
+  column's length. Counts are capped too
   (:data:`MAX_ALERTS`, :data:`MAX_PERIODS`, :data:`MAX_ROUTE_CODES`), so a
   hostile feed costs at most a bounded number of bounded rows per poll.
 
 A body that is not a FeedMessage (an error page, a truncated download) is a
-failed fetch and touches nothing; a valid feed with no alert is "nothing
-now". An alert that leaves the feed keeps its row and its ``last_seen``. An
-alert is identified by what it says (:attr:`ParsedAlert.key`), because some
-feeds, Hiroshima's among them, carry the same alert under a new entity id
-from one fetch to the next.
+failed fetch and touches nothing. A complete poll, an empty feed included,
+marks the agency's alerts it did not carry as gone (``gone_at``); a poll cut
+short at :data:`MAX_ALERTS` marks nothing gone. An alert that leaves the feed
+keeps its row, its ``last_seen`` and the days it was seen on
+(``seen_days``), which is what its marks are drawn from. An alert is
+identified by what it says (:attr:`ParsedAlert.key`), because some feeds,
+Hiroshima's among them, carry the same alert under a new entity id from one
+fetch to the next.
 """
 
 from __future__ import annotations
@@ -36,7 +40,8 @@ import time
 import unicodedata
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from zoneinfo import ZoneInfo
 
 from pipeline.route_catalog import route_code_sql
 from pipeline.strategies._pb import _fields, is_feed_message
@@ -51,6 +56,9 @@ FETCH_DEADLINE_SEC = 30
 ALERTS_MAX_BYTES = 4 * 1024 * 1024
 
 MAX_ALERTS = 1000
+#: The newest distinct days an alert's ``seen_days`` keeps: a year of
+#: sightings bounds the row however long an alert stays in the feed.
+MAX_SEEN_DAYS = 366
 MAX_PERIODS = 16
 MAX_ROUTE_CODES = 64
 #: Informed entities read per alert; one alert per trip is the common shape,
@@ -144,19 +152,40 @@ class ParsedAlert:
         return bool(self.route_ids or self.trip_ids)
 
 
+_ZERO_WIDTH_JOINERS = frozenset("\u200c\u200d")
+
+
+def _blanked(ch: str) -> bool:
+    """Control, format and line/paragraph-separator characters, but not the
+    zero-width (non-)joiners, which belong to the text they sit in."""
+    return unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") and ch not in _ZERO_WIDTH_JOINERS
+
+
+def _extends_previous(text: str, i: int) -> bool:
+    """Whether ``text[i]`` belongs to the character before it: a combining
+    mark, a zero-width joiner, or what a zero-width joiner joins."""
+    ch = text[i]
+    return unicodedata.category(ch) in ("Mn", "Mc", "Me") or ch in _ZERO_WIDTH_JOINERS or text[i - 1] == "\u200d"
+
+
 def plain_text(raw: bytes | str, limit: int) -> str:
     """*raw* as plain text of at most *limit* characters: invalid UTF-8
-    replaced; normalized to NFC, so a base letter and its combining mark (か
-    and a combining dakuten) are one character and no cut separates them;
-    control (NUL included, which Postgres TEXT refuses), format
-    (bidirectional overrides among them) and line/paragraph-separator
-    characters replaced by a space; runs of whitespace collapsed; and an
-    over-long string cut with an ellipsis."""
+    replaced; normalized to NFC; control (NUL included, which Postgres TEXT
+    refuses), format (bidirectional overrides among them, the zero-width
+    joiners kept) and line/paragraph-separator characters replaced by a
+    space; runs of whitespace collapsed; and an over-long string cut with an
+    ellipsis, before any character whose combining marks or joined
+    characters the cut would split off."""
     text = raw.decode("utf-8", errors="replace") if isinstance(raw, bytes) else raw
     text = unicodedata.normalize("NFC", text)
-    text = "".join(" " if unicodedata.category(ch) in ("Cc", "Cf", "Zl", "Zp") else ch for ch in text)
+    text = "".join(" " if _blanked(ch) else ch for ch in text)
     text = " ".join(text.split())
-    return text if len(text) <= limit else text[: limit - 1] + "…"
+    if len(text) <= limit:
+        return text
+    end = limit - 1
+    while end > 0 and _extends_previous(text, end):
+        end -= 1
+    return text[:end] + "…"
 
 
 def _first_int(fields: dict, number: int) -> int | None:
@@ -230,11 +259,20 @@ def _parse_alert(entity_id: str, body: bytes) -> ParsedAlert:
     )
 
 
-def parse_alerts(raw: bytes) -> list[ParsedAlert]:
-    """The feed's Alert entities, at most :data:`MAX_ALERTS`, in feed order.
-    An entity with no id, marked deleted, or holding no alert is skipped; a
-    repeated id keeps its first entity. Raises :class:`NotAFeed` when *raw*
-    is not a FeedMessage."""
+@dataclass
+class ParsedFeed:
+    alerts: list[ParsedAlert]
+    #: The feed held more than :data:`MAX_ALERTS` alerts and the rest were
+    #: not read, so an alert missing from ``alerts`` may still be in it.
+    truncated: bool = False
+
+
+def parse_feed(raw: bytes) -> ParsedFeed:
+    """The feed's distinct Alert entities, at most :data:`MAX_ALERTS`, in
+    feed order. An entity marked deleted or holding no alert is skipped, and
+    one saying exactly what an earlier one said (the same
+    :attr:`ParsedAlert.key`) is the same alert. Raises :class:`NotAFeed` when
+    *raw* is not a FeedMessage."""
     if not is_feed_message(raw):
         raise NotAFeed("the alerts URL did not answer with a GTFS-RT FeedMessage")
     alerts: list[ParsedAlert] = []
@@ -242,7 +280,7 @@ def parse_alerts(raw: bytes) -> list[ParsedAlert]:
     for entity_raw in _fields(raw).get(_FEED_ENTITY, []):
         if len(alerts) >= MAX_ALERTS:
             logger.warning("service alerts: the feed holds more than %d alerts; the rest are not read", MAX_ALERTS)
-            break
+            return ParsedFeed(alerts, truncated=True)
         if not isinstance(entity_raw, bytes):
             continue
         entity = _fields(entity_raw)
@@ -256,7 +294,12 @@ def parse_alerts(raw: bytes) -> list[ParsedAlert]:
             continue
         seen.add(alert.key)
         alerts.append(alert)
-    return alerts
+    return ParsedFeed(alerts)
+
+
+def parse_alerts(raw: bytes) -> list[ParsedAlert]:
+    """:func:`parse_feed`'s alerts."""
+    return parse_feed(raw).alerts
 
 
 def fetch_alerts(url: str) -> bytes:
@@ -275,7 +318,8 @@ _ROUTE_CODES_SQL = f"SELECT r, {route_code_sql('r')} FROM unnest(%s::text[]) AS 
 def resolve_route_codes(cur, agency_id: int, alerts: list[ParsedAlert]) -> dict[str, list[str]]:
     """Each alert's route codes: its informed route ids, and the routes its
     informed trips run in the agency's loaded timetable, through the one
-    route-code rule. A trip the timetable lacks resolves to nothing."""
+    route-code rule. A trip the timetable lacks resolves to nothing. The
+    list is not capped: :func:`store_alerts` decides what too many means."""
     trip_ids = sorted({t for a in alerts for t in a.trip_ids})
     route_ids = sorted({r for a in alerts for r in a.route_ids})
     trip_code: dict[str, str] = {}
@@ -290,7 +334,7 @@ def resolve_route_codes(cur, agency_id: int, alerts: list[ParsedAlert]) -> dict[
     for a in alerts:
         codes = {route_code[r] for r in a.route_ids if r in route_code}
         codes |= {trip_code[t] for t in a.trip_ids if t in trip_code}
-        resolved[a.key] = sorted(plain_text(c, SELECTOR_ID_MAX) for c in codes)[:MAX_ROUTE_CODES]
+        resolved[a.key] = sorted({plain_text(c, SELECTOR_ID_MAX) for c in codes})
     return resolved
 
 
@@ -316,47 +360,73 @@ def _bounds(periods: list[tuple[int | None, int | None]]) -> tuple[datetime | No
     )
 
 
-# The key is everything the alert says, so a sighting moves only last_seen
-# (and reach_to with it, for an alert with no period), the entity id it
-# carried and the routes its trips resolve to now. A sighting that resolves
-# no route, as after a timetable rollover retires the alert's trips, keeps the
-# routes found before. first_seen stays the first poll that carried it.
-_UPSERT_SQL = """
+# The key is everything the alert says, so a sighting moves only last_seen,
+# reach_to, the entity id it carried, the days it was seen on and its routes,
+# and clears gone_at. Routes merge: a sighting that resolves fewer, as after a
+# timetable rollover retires some of the alert's trips, keeps the routes found
+# before, and an alert whose routes outgrow MAX_ROUTE_CODES covers the agency.
+# first_seen stays the first poll that carried it.
+_MERGED_ROUTES = (
+    "(SELECT array_agg(DISTINCT c ORDER BY c) FROM unnest(service_alerts.route_codes || EXCLUDED.route_codes) c)"
+)
+_WIDENED = (
+    f"(service_alerts.scope = 'agency' OR EXCLUDED.scope = 'agency' "
+    f"OR cardinality({_MERGED_ROUTES}) > {MAX_ROUTE_CODES})"
+)
+_UPSERT_SQL = f"""
     INSERT INTO service_alerts (
-        agency_id, alert_key, entity_id, first_seen, last_seen, period_starts, period_ends, active_from, active_to,
-        reach_to, cause, effect, header, description, scope, route_codes
+        agency_id, alert_key, entity_id, first_seen, last_seen, seen_days, period_starts, period_ends,
+        active_from, active_to, reach_to, cause, effect, header, description, scope, route_codes
     ) VALUES %s
     ON CONFLICT (agency_id, alert_key) DO UPDATE SET
         entity_id = EXCLUDED.entity_id,
         last_seen = GREATEST(service_alerts.last_seen, EXCLUDED.last_seen),
+        seen_days = ARRAY(
+            SELECT d FROM (
+                SELECT DISTINCT d FROM unnest(service_alerts.seen_days || EXCLUDED.seen_days) d
+                ORDER BY d DESC LIMIT {MAX_SEEN_DAYS}
+            ) newest ORDER BY d
+        ),
+        gone_at = NULL,
         reach_to = GREATEST(service_alerts.reach_to, EXCLUDED.reach_to),
-        route_codes = CASE WHEN cardinality(EXCLUDED.route_codes) > 0
-                           THEN EXCLUDED.route_codes ELSE service_alerts.route_codes END
+        scope = CASE WHEN {_WIDENED} THEN 'agency' ELSE 'route' END,
+        route_codes = CASE WHEN {_WIDENED} THEN '{{}}'::text[] ELSE COALESCE({_MERGED_ROUTES}, '{{}}') END
 """
 _UPSERT_TEMPLATE = (
-    "(%s, %s, %s, %s, %s, %s::timestamptz[], %s::timestamptz[], %s, %s, %s::timestamptz, "
-    "%s, %s, %s, %s, %s, %s::text[])"
+    "(%s, %s, %s, %s, %s, %s::date[], %s::timestamptz[], %s::timestamptz[], %s, %s, %s, %s, %s, %s, %s, %s, %s::text[])"
+)
+# A complete poll's absent alerts: still unmarked ones only, so gone_at stays
+# the first poll that missed the alert.
+_GONE_SQL = (
+    "UPDATE service_alerts SET gone_at = %s WHERE agency_id = %s AND gone_at IS NULL AND NOT (alert_key = ANY(%s))"
 )
 
+_JST = ZoneInfo("Asia/Tokyo")
 
-def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datetime) -> int:
+
+def jst_date(moment: datetime) -> date:
+    """The civil date in Japan of *moment*, which ``seen_days`` holds."""
+    return moment.astimezone(_JST).date()
+
+
+def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datetime, *, complete: bool = True) -> int:
     """Upsert *alerts* as seen at *seen_at*, in one transaction, and return
-    how many distinct alerts that was. Alerts absent
-    from *alerts* are left as they are."""
+    how many distinct alerts that was. When *complete*, *alerts* is the
+    whole feed, so the agency's alerts it lacks are marked gone; otherwise
+    they are left as they are."""
     from psycopg2.extras import execute_values
 
     first: dict[str, ParsedAlert] = {}
     for a in alerts:
         first.setdefault(a.key, a)
     distinct = list(first.values())
-    if not distinct:
-        return 0
     with conn:
         with conn.cursor() as cur:
             codes = resolve_route_codes(cur, agency_id, distinct)
             rows = []
             for a in distinct:
                 active_from, active_to = _bounds(a.periods)
+                route_scoped = a.names_routes and len(codes[a.key]) <= MAX_ROUTE_CODES
                 rows.append(
                     (
                         agency_id,
@@ -364,29 +434,36 @@ def store_alerts(conn, agency_id: int, alerts: list[ParsedAlert], seen_at: datet
                         a.entity_id,
                         seen_at,
                         seen_at,
+                        [jst_date(seen_at)],
                         [_instant(s) for s, _ in a.periods],
                         [_instant(e) for _, e in a.periods],
                         active_from,
                         active_to,
-                        _reach_to(a, active_to, seen_at),
+                        _reach_to(a.periods, seen_at),
                         a.cause,
                         a.effect,
                         a.header,
                         a.description,
-                        "route" if a.names_routes else "agency",
-                        codes[a.key] if a.names_routes else [],
+                        "route" if route_scoped else "agency",
+                        codes[a.key] if route_scoped else [],
                     )
                 )
-            execute_values(cur, _UPSERT_SQL, rows, template=_UPSERT_TEMPLATE)
+            if rows:
+                execute_values(cur, _UPSERT_SQL, rows, template=_UPSERT_TEMPLATE)
+            if complete:
+                cur.execute(_GONE_SQL, (seen_at, agency_id, [a.key for a in distinct]))
     return len(distinct)
 
 
-def _reach_to(alert: ParsedAlert, active_to: datetime | None, seen_at: datetime) -> datetime | str:
-    """The latest instant the alert can be drawn on: its last sighting with no
-    period, else its latest period end, unbounded when one is open."""
-    if not alert.periods:
-        return seen_at
-    return active_to if active_to is not None else "infinity"
+def _reach_to(periods: list[tuple[int | None, int | None]], seen_at: datetime) -> datetime:
+    """The latest instant the alert can be drawn on, as of this sighting: the
+    sighting itself when it has no period or an open end (an open end is
+    drawn to the last day seen), else its latest period end. The upsert keeps
+    the greatest over every sighting."""
+    ends = [_instant(e) for _, e in periods]
+    if not periods or any(e is None for e in ends):
+        return max([seen_at, *(e for e in ends if e is not None)])
+    return max(e for e in ends if e is not None)
 
 
 _AGENCIES_SQL = (
@@ -398,6 +475,9 @@ _AGENCIES_SQL = (
 class AlertsOutcome:
     stored: dict[int, int] = field(default_factory=dict)
     failed: list[int] = field(default_factory=list)
+    #: Agencies whose feed held more than :data:`MAX_ALERTS` alerts: stored as
+    #: far as read, nothing marked gone.
+    truncated: list[int] = field(default_factory=list)
 
 
 def ingest_all_alerts(
@@ -416,9 +496,10 @@ def ingest_all_alerts(
     outcome = AlertsOutcome()
     for agency_id, url in roster:
         try:
-            raw = fetch(url)
-            alerts = parse_alerts(raw)
-            outcome.stored[agency_id] = store_alerts(conn, agency_id, alerts, clock())
+            feed = parse_feed(fetch(url))
+            if feed.truncated:
+                outcome.truncated.append(agency_id)
+            outcome.stored[agency_id] = store_alerts(conn, agency_id, feed.alerts, clock(), complete=not feed.truncated)
         except _FAILED_FETCH as exc:
             outcome.failed.append(agency_id)
             logger.warning(

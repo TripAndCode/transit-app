@@ -1910,7 +1910,7 @@
       "rt_unprobed": "Not probed",
       "health_error": "Health data could not be loaded; showing the basic columns only.",
       "form_alerts_url": "Service Alerts URL (GTFS-RT, optional)",
-      "form_alerts_url_hint": "Read every few minutes and shown as operator alerts on the trend charts. The alert text is public there. Leave empty if the agency publishes none."
+      "form_alerts_url_hint": "Read by the poller every 5 minutes, or once per scheduled ingest, and shown as operator alerts on the trend charts. The alert text is public there. Leave empty if the agency publishes none."
     },
     "agency_run": {
       "col_timetable": "Timetable (static GTFS)",

@@ -1910,7 +1910,7 @@
       "rt_unprobed": "未計測",
       "health_error": "健全性の取得に失敗しました。基本情報のみ表示しています。",
       "form_alerts_url": "運行情報URL（GTFS-RT Service Alerts・任意）",
-      "form_alerts_url_hint": "数分おきに読み込み、推移グラフに運行情報として表示します。本文は誰でも閲覧できます。配信がない場合は空欄にしてください。"
+      "form_alerts_url_hint": "ポーラーが5分ごとに、または定期の取り込みのたびに1回読み込み、推移グラフに運行情報として表示します。本文は誰でも閲覧できます。配信がない場合は空欄にしてください。"
     },
     "agency_run": {
       "col_timetable": "時刻表 (静的GTFS)",

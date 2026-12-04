@@ -129,7 +129,12 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
 - **Fetch:** through `pipeline.url_guard.safe_urlopen`: http(s) only, every
   redirect hop vetted, the body capped at `ALERTS_MAX_BYTES`, the whole fetch
   within a deadline. A body that is not a FeedMessage (an error page) is a
-  failed fetch and changes nothing; a feed with no alert is "nothing now".
+  failed fetch and changes nothing.
+- **Gone:** a complete poll marks the agency's alerts it did not carry as gone
+  (`gone_at`, the first such poll), and a later sighting clears the mark. An
+  empty feed is a complete poll, so it marks every alert gone. A failed fetch
+  marks nothing, and neither does a poll cut short at `MAX_ALERTS`, which the
+  run's outcome reports as truncated.
 - **Parsing:** each Alert entity's id, `active_period`s, cause, effect,
   `header_text` and `description_text` (Japanese, else English, else the first
   translation) and `informed_entity`. Deleted entities are skipped.
@@ -143,36 +148,46 @@ An agency's GTFS-RT Service Alerts feed, when it has one, is read into
   - A trip the timetable lacks resolves to nothing: the alert stays
     route-scoped with no route and is shown nowhere, rather than being widened
     to the agency. A later sighting, after a timetable load, resolves it.
+  - An alert resolving to more than `MAX_ROUTE_CODES` routes, on one sighting
+    or over several, covers the agency instead.
   - An alert naming only the agency, a route type or a stop covers the agency.
 - **Identity:** an alert is keyed by what it says (`alert_key`: a digest of
   its text, cause, effect, periods and informed routes and trips), not by its
   entity id. Hiroshima's feeds carry the same alert under a new entity id
   from one fetch to the next, so an id key would add a row per alert per
   poll. An edited alert becomes a new row; `entity_id` keeps the id last seen.
-- **History:** every sighting moves `last_seen` and re-resolves the routes;
-  `first_seen` stays. A sighting that resolves no route, as after a timetable
-  rollover retires the alert's trips, keeps the routes found before. An alert
-  that leaves the feed keeps its row, and the ingest never deletes one. All of
-  a poll's alerts are upserted in one transaction.
+- **History:** every sighting moves `last_seen`, adds its day in Japan to
+  `seen_days` (the newest `MAX_SEEN_DAYS`, 366, kept) and merges the routes it
+  resolves into those found before, so a timetable rollover that retires some
+  of the alert's trips keeps their routes. `first_seen` stays. An alert that
+  leaves the feed keeps its row, and the ingest never deletes one. All of a
+  poll's alerts are upserted in one transaction.
 - **Reach:** `reach_to` is the latest instant an alert can be drawn on: its
-  last sighting when it has no period, else its latest period end
-  (`infinity` when one is open). A range read skips by it, through its index,
-  the alerts that ended before the range.
+  latest period end, or, with no period or an open end, the later of that and
+  its last sighting. A range read skips by it, through its index, the alerts
+  that ended before the range.
 - **Bounds:** the text is untrusted and public, so it is stored as plain text:
-  invalid UTF-8 replaced; normalized to NFC, so a cut never separates a
-  letter from its combining mark; control, format and line/paragraph-separator
-  characters replaced by a space; whitespace collapsed; the header cut at 200 characters and the description at 2,000. A
+  invalid UTF-8 replaced; normalized to NFC; control, format (but the
+  zero-width joiners) and line/paragraph-separator characters replaced by a
+  space; whitespace collapsed; the header cut at 200 characters and the
+  description at 2,000, before any character whose combining marks or joined
+  characters the cut would split off. A
   feed is read for at most `MAX_ALERTS` alerts, each with at most
   `MAX_PERIODS` periods and `MAX_ROUTE_CODES` routes. The table's CHECK
   constraints hold the same lengths. The client renders the text as React
   text nodes, never as markup.
-- **Span:** one mark per active period, clamped to the requested range.
-  - Periods are read on the civil clock in Japan, not by service day: operators
-    publish whole days from one midnight to the next, which the 04:00 cutover
-    would file under the day before. The end is exclusive, so such a period is
-    one day.
-  - An open start runs from the first sighting and an open end to the last; an
-    alert with no period spans its sightings.
+- **Span** (`alert_spans`), clamped to the requested range:
+  - An alert with no period is drawn on each run of consecutive days a poll
+    carried it, so one posted again after leaving the feed is two marks, not
+    one span over the days it was absent.
+  - An alert with periods is drawn as each period states. Periods are read on
+    the civil clock in Japan, not by service day: operators publish whole days
+    from one midnight to the next, which the 04:00 cutover would file under
+    the day before. The end is exclusive, so such a period is one day.
+  - An open start runs from the first day seen and an open end to the last.
+  - Once the alert is gone, no period runs past its last day seen, so an
+    alert withdrawn early, or edited into a new alert, is not drawn to its old
+    stated end; a period that would then end before it starts is not drawn.
 - **Collapse:** marks saying the same thing (header, description, cause,
   effect, scope) over the same days collapse into one, since a feed that names
   each trip repeats one notice per trip.

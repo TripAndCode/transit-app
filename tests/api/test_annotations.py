@@ -249,10 +249,12 @@ async def test_a_routes_service_alerts_join_the_agencys_and_repeated_notices_col
     r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
     assert r.status_code == 200
     assert _alerts(r.json()) == [
+        ("2026-08-06", "2026-08-06", "route", "R1", "<script>aler", "UNKNOWN_CAUSE", "UNKNOWN_EFFECT"),
         ("2026-08-06", "2026-08-06", "route", "R1", "お知らせ（呉）", "OTHER_CAUSE", "OTHER_EFFECT"),
-        ("2026-08-06", "2026-08-08", "route", "R1", "<script>aler", "UNKNOWN_CAUSE", "UNKNOWN_EFFECT"),
+        ("2026-08-06", "2026-08-06", "agency", None, "大雨による遅れ", "WEATHER", "SIGNIFICANT_DELAYS"),
         ("2026-08-06", "2026-08-08", "agency", None, "のりば変更", "UNKNOWN_CAUSE", "STOP_MOVED"),
-        ("2026-08-06", "2026-08-08", "agency", None, "大雨による遅れ", "WEATHER", "SIGNIFICANT_DELAYS"),
+        ("2026-08-08", "2026-08-08", "route", "R1", "<script>aler", "UNKNOWN_CAUSE", "UNKNOWN_EFFECT"),
+        ("2026-08-08", "2026-08-08", "agency", None, "大雨による遅れ", "WEATHER", "SIGNIFICANT_DELAYS"),
     ]
 
 
@@ -261,7 +263,7 @@ async def test_without_a_route_only_the_agency_wide_alerts_are_read(client, agen
     _seed_service_alerts(agency)
     r = await client.get(f"/api/{agency}/annotations?{_RANGE}")
     assert {a[2] for a in _alerts(r.json())} == {"agency"}
-    assert len(_alerts(r.json())) == 2
+    assert len(_alerts(r.json())) == 3
 
 
 @pytest.mark.asyncio
@@ -298,3 +300,63 @@ async def test_an_alert_whose_reach_ends_before_the_range_is_skipped_by_it(clien
     assert [a for a in _alerts(r.json()) if a[6] == "DETOUR"] == []
     r = await client.get(f"/api/{agency}/annotations?from=2026-06-01&to=2026-06-30&route=R2")
     assert _alerts(r.json()) == []
+
+
+def _poll(agency_id: int, alerts: list, day: int) -> None:
+    """One complete poll at 10:00 JST on 2026-08-<day> carrying *alerts*."""
+    import os
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    import psycopg2
+
+    from pipeline import service_alerts as sa
+
+    conn = psycopg2.connect(os.environ["DATABASE_URL"])
+    try:
+        sa.store_alerts(conn, agency_id, alerts, datetime(2026, 8, day, 10, tzinfo=ZoneInfo("Asia/Tokyo")))
+    finally:
+        conn.close()
+
+
+def _alert(header: str, period: tuple[int, int] | None = None):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from pipeline import service_alerts as sa
+
+    def at(day: int) -> int:
+        return int(datetime(2026, 8, day, tzinfo=ZoneInfo("Asia/Tokyo")).timestamp())
+
+    periods = [(at(period[0]), at(period[1]))] if period else []
+    return sa.ParsedAlert("", periods, "UNKNOWN_CAUSE", "DETOUR", header, "")
+
+
+async def _spans(client, agency_id: int, header: str) -> list[tuple[str, str]]:
+    r = await client.get(f"/api/{agency_id}/annotations?{_RANGE}")
+    return [(a[0], a[1]) for a in _alerts(r.json()) if a[4] == header[:12]]
+
+
+@pytest.mark.asyncio
+async def test_an_identical_alert_posted_again_after_leaving_the_feed_is_two_marks(client, agency):
+    reposted = _alert("迂回（再掲）")
+    for day, alerts in ((2, [reposted]), (3, [reposted]), (4, []), (6, [reposted])):
+        _poll(agency, alerts, day)
+    assert await _spans(client, agency, "迂回（再掲）") == [("2026-08-02", "2026-08-03"), ("2026-08-06", "2026-08-06")]
+
+
+@pytest.mark.asyncio
+async def test_an_edited_period_leaves_no_mark_at_its_old_end(client, agency):
+    _poll(agency, [_alert("工事", (6, 14))], 6)
+    _poll(agency, [_alert("工事", (6, 9))], 7)
+    assert await _spans(client, agency, "工事") == [("2026-08-06", "2026-08-06"), ("2026-08-06", "2026-08-08")]
+
+
+@pytest.mark.asyncio
+async def test_an_alert_withdrawn_before_its_stated_end_stops_on_its_last_day_seen(client, agency):
+    withdrawn = _alert("通行止め", (6, 14))
+    for day in (6, 7, 8):
+        _poll(agency, [withdrawn], day)
+    assert await _spans(client, agency, "通行止め") == [("2026-08-06", "2026-08-13")]
+    _poll(agency, [], 9)
+    assert await _spans(client, agency, "通行止め") == [("2026-08-06", "2026-08-08")]

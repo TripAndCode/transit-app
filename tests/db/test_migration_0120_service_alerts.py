@@ -2,6 +2,7 @@
 destructive; its checks bound what untrusted feed text can put in a row."""
 
 import os
+from datetime import date
 
 import psycopg2
 import pytest
@@ -52,6 +53,7 @@ def test_rolling_back_drops_the_table_and_column_and_migrating_up_restores_them(
         ("cause", "<b>"),
         ("route_codes", ["R"] * 65),
         ("scope", "corridor"),
+        ("seen_days", [date(2026, 8, 6)] * 367),
     ],
 )
 def test_the_checks_bound_what_a_feed_can_store(pg_conn, column, value):
@@ -64,6 +66,7 @@ def test_the_checks_bound_what_a_feed_can_store(pg_conn, column, value):
         "description": "",
         "scope": "route",
         "route_codes": [],
+        "seen_days": [],
     }
     row[column] = value
     with pg_conn.cursor() as cur:
@@ -72,8 +75,8 @@ def test_the_checks_bound_what_a_feed_can_store(pg_conn, column, value):
         with pytest.raises(psycopg2.errors.CheckViolation):
             cur.execute(
                 "INSERT INTO service_alerts (agency_id, alert_key, entity_id, first_seen, last_seen, reach_to, cause, "
-                "effect, header, description, scope, route_codes) "
-                "VALUES (%s, %s, %s, now(), now(), now(), %s, %s, %s, %s, %s, %s)",
+                "effect, header, description, scope, route_codes, seen_days) "
+                "VALUES (%s, %s, %s, now(), now(), now(), %s, %s, %s, %s, %s, %s, %s::date[])",
                 (agency_id, *row.values()),
             )
 
