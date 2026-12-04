@@ -8,12 +8,19 @@ operator's stretch is every stop pair of its timetable that runs directly
 from one of its stops at the first place to one at the second, in that
 direction (:func:`stretch_pairs`). Its runs over those pairs are pooled, as
 slow zones pool a pair over its routes. A trip calling at a stop between the
-two places has no such pair, and its stretch is not measured: the aggregate
+two places has no such pair, and its stretch is not read: the aggregate
 keeps each pair's runs with no trip, so the runs of two pairs in a row cannot
 be put back together into one run, a sum of the pairs' medians is not the
 median of a run across both, and the second pair's time band is that of the
 departure from the stop between. Slow zones' thresholds are set for one stop
 pair, not for such a sum.
+
+**What the timetable says.** A stretch with no observed run says why only
+from the operator's archived timetables in force over the window: a stretch
+none of them runs directly is ``no_direct_pair``; one some of them run, or
+whose timetables cannot be read, is ``no_observed_runs``. The aggregate alone
+cannot tell the two apart, since a direct pair no run of which was observed,
+or whose rows are under another timetable than the week's, leaves no row.
 
 **Nothing is pooled across operators.** Each operator's figures stand side by
 side, ordered by its name, each gated on its own field coverage and its own
@@ -24,30 +31,42 @@ minutes lost waits for an observed-position basis.
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from collections.abc import Iterable, Mapping
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Literal, NamedTuple
 
 from api.range import TIME_BAND_RANGES
-from pipeline import perf
+from pipeline import perf, static_archive
+from pipeline.cache import async_lru_cache
 from pipeline.reports.corridors import Direction, _pairs, _point_rows, _resolved
 from pipeline.reports.definition import VALUE_BASIS
 from pipeline.reports.slow_zones import (
     SegmentWeek,
     SlowZoneDayType,
-    WeekWindow,
     slow_streak,
     week_series,
     week_window,
     weekly_ctes,
 )
-from pipeline.strategies.static_join import rt_field_coverage_gap
+from pipeline.reports.stop_supply import in_force, version_on
+from pipeline.strategies.static_join import coverage_gap, rt_field_coverage_states
 
-#: ``unavailable``: the operator's arrivals are not trusted. ``no_direct_pair``:
-#: no run of a stop pair directly between the two places in the band and day
-#: type over the window. ``no_runs``: such pairs, but no observed run in the
-#: newest week. ``too_few_runs``: fewer runs in the newest week than the floor.
-StretchStatus = Literal["measured", "too_few_runs", "no_runs", "no_direct_pair", "unavailable"]
+logger = logging.getLogger(__name__)
+
+#: ``read``: the newest week's figures. ``too_few_runs``: fewer runs in the
+#: newest week than the floor. ``no_runs_newest_week``: an observed run in an
+#: earlier window week and none in the newest. ``no_observed_runs``: no
+#: observed run of a direct stop pair over the window, while the timetables
+#: in force run one or cannot be read. ``no_direct_pair``: none of those
+#: timetables runs a stop pair directly between the two places, and no run of
+#: one was observed. ``unavailable``: the operator's arrivals are not trusted.
+StretchStatus = Literal[
+    "read", "too_few_runs", "no_runs_newest_week", "no_observed_runs", "no_direct_pair", "unavailable"
+]
+Directions = tuple[Direction, Direction]
+_DIRECTIONS: Directions = ("forward", "reverse")
 
 
 class StretchPair(NamedTuple):
@@ -66,7 +85,7 @@ def stretch_pairs(stops: Mapping[str, int], lows: Iterable[int]) -> list[Stretch
     for stop_id, ordinal in sorted(stops.items()):
         at.setdefault(ordinal, []).append(stop_id)
     out = []
-    for low in lows:
+    for low in sorted(lows):
         for a in at.get(low, []):
             for b in at.get(low + 1, []):
                 out.append(StretchPair(a, b, low, "forward"))
@@ -96,21 +115,60 @@ LEFT JOIN runs r USING (low, direction, week_start)
 """
 )
 
+# Each pair of consecutive calls of a trip of one archived timetable between
+# two of the stops, whatever stop the trip calls at before or after them.
+_DIRECT_PAIRS_SQL = f"""
+    SELECT DISTINCT pair.1, pair.2
+    FROM (
+        SELECT arrayMap(c -> c.2, arraySort(c -> c.1, groupArray((stop_sequence, stop_id)))) AS calls
+        FROM {static_archive.ARCHIVE}
+        WHERE agency_id = {{agency:Int32}} AND content_hash = {{content:String}}
+          AND trip_id IN (
+              SELECT DISTINCT trip_id FROM {static_archive.ARCHIVE}
+              WHERE agency_id = {{agency:Int32}} AND content_hash = {{content:String}}
+                AND has({{stops:Array(String)}}, stop_id)
+          )
+        GROUP BY trip_id
+    )
+    ARRAY JOIN arrayZip(arrayPopBack(calls), arrayPopFront(calls)) AS pair
+    WHERE has({{stops:Array(String)}}, pair.1) AND has({{stops:Array(String)}}, pair.2)
+"""
 
-def stretch_figures(series: list[SegmentWeek | None], *, read: bool) -> dict[str, Any]:
+
+async def _planned_pairs(ch, agency_id: int, stops: Iterable[str], days: Iterable[date]) -> set[tuple[str, str]] | None:
+    """The consecutive calls between *stops* in the operator's archived
+    timetables in force on any of *days*; None when none is in force or
+    reading one fails, so whether a direct pair is planned is unknown."""
+    try:
+        segments = await in_force(ch, agency_id)
+        contents = {found[1] for day in days if (found := version_on(segments, day)) is not None}
+        if not contents:
+            return None
+        parameters = {"agency": agency_id, "stops": sorted(stops)}
+        results = await asyncio.gather(
+            *(ch.query(_DIRECT_PAIRS_SQL, parameters={**parameters, "content": c}) for c in sorted(contents))
+        )
+    except Exception:
+        logger.exception(f"agency {agency_id}'s archived timetable could not be read for its corridor stop pairs")
+        return None
+    return {(a, b) for result in results for a, b in result.result_rows}
+
+
+def stretch_figures(series: list[SegmentWeek | None], *, planned: bool | None) -> dict[str, Any]:
     """One operator's figures on one stretch in one direction from its
-    *series* (one entry per window week), *read* whether any direct pair of
-    it had a row in the window. The figures are the newest week's, withheld
-    below the run floor; the streak is slow zones' own."""
+    *series* (one entry per window week), *planned* whether its timetables
+    in force over the window run a direct pair of it, None when unknown. The
+    figures are the newest week's, withheld below the run floor; the streak
+    is slow zones' own."""
     latest = series[-1] if series else None
     status: StretchStatus
-    if latest is None:
-        status = "no_runs" if read else "no_direct_pair"
-    elif not latest.enough_samples:
-        status = "too_few_runs"
+    if latest is not None:
+        status = "read" if latest.enough_samples else "too_few_runs"
+    elif any(week is not None for week in series):
+        status = "no_runs_newest_week"
     else:
-        status = "measured"
-    shown = latest if status == "measured" else None
+        status = "no_direct_pair" if planned is False else "no_observed_runs"
+    shown = latest if status == "read" else None
     return {
         "status": status,
         "samples": None if latest is None else latest.samples,
@@ -121,10 +179,20 @@ def stretch_figures(series: list[SegmentWeek | None], *, read: bool) -> dict[str
     }
 
 
+@async_lru_cache(maxsize=64, ttl_seconds=300, agency_arg="agency_id")
 async def _operator_stretches(
-    conn, agency_id: int, stops: Mapping[str, int], lows: list[int], window: WeekWindow, time_band: str
+    agency_id: int,
+    conn,
+    ch,
+    *,
+    stops: tuple[tuple[str, int], ...],
+    lows: frozenset[int],
+    last_day: date,
+    day_type: SlowZoneDayType,
+    time_band: str,
 ) -> dict[tuple[int, Direction], dict[str, Any]]:
-    pairs = stretch_pairs(stops, lows)
+    window = week_window(last_day, day_type)
+    pairs = stretch_pairs(dict(stops), lows)
     rows = await conn.fetch(
         _SQL,
         agency_id,
@@ -137,18 +205,24 @@ async def _operator_stretches(
         [p.low for p in pairs],
         [p.direction for p in pairs],
     )
+    planned_pairs = await _planned_pairs(ch, agency_id, (s for s, _ in stops), window.last_days)
     grouped: dict[tuple[int, Direction], list] = {}
     for r in rows:
         grouped.setdefault((r["low"], r["direction"]), []).append(r)
     out = {}
-    for low in lows:
-        direction: Direction
-        for direction in ("forward", "reverse"):
+    for low in sorted(lows):
+        for direction in _DIRECTIONS:
             found = grouped.get((low, direction), [])
-            series = week_series(found, window.weeks)
+            planned = None
+            if planned_pairs is not None:
+                planned = any(
+                    (p.from_stop_id, p.to_stop_id) in planned_pairs
+                    for p in pairs
+                    if (p.low, p.direction) == (low, direction)
+                )
             newest = [r for r in found if r["week_start"] == window.weeks[-1] and r["samples"]]
             out[(low, direction)] = {
-                **stretch_figures(series, read=bool(found)),
+                **stretch_figures(week_series(found, window.weeks), planned=planned),
                 "routes": sorted({route for r in newest for route in r["routes"]}),
             }
     return out
@@ -167,7 +241,7 @@ _UNAVAILABLE: dict[str, Any] = {
 
 @perf.timed("reports.corridor_segments")
 async def read_corridor_segments(
-    conn, corridor_id: int, *, last_day: date, day_type: SlowZoneDayType, time_band: str
+    conn, ch, corridor_id: int, *, last_day: date, day_type: SlowZoneDayType, time_band: str
 ) -> dict[str, Any] | None:
     """The active corridor's stretches between neighbouring places, each
     direction with every operator that has stops at both places, by name,
@@ -179,29 +253,38 @@ async def read_corridor_segments(
     corridor = await _resolved(conn, corridor_id)
     if corridor is None:
         return None
-    window = week_window(last_day, day_type)
     neighbours = _pairs(corridor.found)
     lows = [a.ordinal for a, _ in neighbours if a.ordinal is not None]
     at_ordinal = {a: set(by_stop.values()) for a, by_stop in corridor.stops.items()}
+    # The stretches each operator has stops at both ends of: the ones it is listed on.
+    lows_of = {a: frozenset(low for low in lows if {low, low + 1} <= at_ordinal[a]) for a in corridor.agencies}
+    listed = [a for a in corridor.agencies if lows_of[a]]
+    states = await rt_field_coverage_states(conn, listed)
     gaps: dict[int, dict[str, Any]] = {}
     figures: dict[int, dict[tuple[int, Direction], dict[str, Any]]] = {}
-    for agency_id in corridor.agencies:
-        mine = [low for low in lows if {low, low + 1} <= at_ordinal[agency_id]]
-        if not mine:
-            continue
-        gap = await rt_field_coverage_gap(agency_id, conn)
+    for agency_id in listed:
+        state = states.get(agency_id)
+        gap = state.gap() if state is not None else coverage_gap(None, [], datetime.now().astimezone())
         if gap is not None:
             gaps[agency_id] = gap.payload()
             continue
         figures[agency_id] = await _operator_stretches(
-            conn, agency_id, corridor.stops[agency_id], mine, window, time_band
+            agency_id,
+            conn,
+            ch,
+            stops=tuple(sorted(corridor.stops[agency_id].items())),
+            lows=lows_of[agency_id],
+            last_day=last_day,
+            day_type=day_type,
+            time_band=time_band,
         )
 
     def operators(low: int, direction: Direction) -> list[dict[str, Any]]:
         out = []
-        for agency_id, (name, _strategy) in corridor.agencies.items():
-            if not {low, low + 1} <= at_ordinal[agency_id]:
+        for agency_id in listed:
+            if low not in lows_of[agency_id]:
                 continue
+            name = corridor.agencies[agency_id][0]
             row: dict[str, Any] = {"agency_id": agency_id, "agency_name": name, "value_basis": VALUE_BASIS}
             if agency_id in gaps:
                 row |= {**_UNAVAILABLE, **gaps[agency_id]}
@@ -215,13 +298,13 @@ async def read_corridor_segments(
         "name": corridor.name,
         "day_type": day_type,
         "time_band": time_band,
-        "weeks": window.weeks,
+        "weeks": week_window(last_day, day_type).weeks,
         "points": _point_rows(corridor.found, corridor.places),
         "stretches": [
             {
                 "from_position": a.position,
                 "to_position": b.position,
-                "directions": {d: {"operators": operators(low, d)} for d in ("forward", "reverse")},
+                "directions": {d: {"operators": operators(low, d)} for d in _DIRECTIONS},
             }
             for (a, b), low in zip(neighbours, lows, strict=True)
         ],

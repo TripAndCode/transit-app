@@ -103,19 +103,32 @@ zones' window (`pipeline.reports.slow_zones.week_window`: the newest
   so each week reads under the operator's own timetable in force on its last
   date read.
 - **Direct pairs only.** A trip calling at a stop between the two places has
-  no direct pair, and the stretch reads `no_direct_pair`: the aggregate keeps
+  no direct pair, and the stretch is not read: the aggregate keeps
   each pair's runs with no trip, so two pairs' runs cannot be joined into one
   run, a sum of their medians is not a run's median, the second pair is banded
   by the departure from the stop between, and slow zones' thresholds are set
   for one stop pair. On the Hiroshima example below, 広島交通 always runs
-  八丁堀 → 立町 → 紙屋町, so neither direction of that stretch is measured
+  八丁堀 → 立町 → 紙屋町, so neither direction of that stretch is read
   for it; 広島バス has direct pairs on every stretch both ways, and its
   trips there via 立町 are simply not in them.
+- **Why a stretch has no run.** The aggregate cannot tell a missing pair from
+  an unobserved one: a direct pair no run of which was observed, or whose
+  rows are under another timetable than the week's, leaves no row. So a
+  stretch with no observed run in the window asks the operator's archived
+  timetables in force on the weeks' last dates read (`stop_supply.in_force`)
+  for consecutive calls between its corridor stops (`_DIRECT_PAIRS_SQL`).
+  None running one directly reads `no_direct_pair`; some running one, or
+  none in force, or a failed read, reads `no_observed_runs`, which claims no
+  pair is missing.
+- **Reads.** Field coverage is read once for every listed operator
+  (`rt_field_coverage_states`); each operator's stretches are one Postgres
+  query and its timetable check, cached per agency like slow zones.
 - **Figures.** The newest week's median, the mean scheduled running time of
   the same trip-days, the excess and slow zones' own `slow_streak`. Below
   `MIN_WEEK_SAMPLES` the figures are withheld (`too_few_runs`, with the run
   count), unlike the slow-segments map, which still shows such a week's
-  median. A newest week with no run reads `no_runs`; an operator whose
+  median. A newest week with no run after an earlier one reads
+  `no_runs_newest_week`; an operator whose
   arrivals are not trusted reads `unavailable` with its coverage reason. No
   status reads as zero.
 - **Never pooled, never ranked.** Operators stand side by side; nothing

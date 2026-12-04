@@ -10,7 +10,7 @@ import { CorridorSegments } from "./CorridorSegments";
 
 function operator(over: Partial<StretchOperator>): StretchOperator {
   return {
-    agency_id: 1, agency_name: "A交通", status: "measured", unavailable_reason: null, last_checked: null,
+    agency_id: 1, agency_name: "A交通", status: "read", unavailable_reason: null, last_checked: null,
     value_basis: "feed_prediction", samples: 42, run_p50_sec: 200, scheduled_run_sec: 120, excess_sec: 80, slow_weeks: 3,
     routes: ["R1"],
     ...over,
@@ -47,7 +47,7 @@ const segments: CorridorSegmentsResponse = {
         reverse: {
           operators: [
             operator({ status: "no_direct_pair", samples: null, run_p50_sec: null, scheduled_run_sec: null, excess_sec: null, slow_weeks: 0 }),
-            operator({ agency_id: 2, agency_name: "B電鉄", status: "no_runs", samples: null, run_p50_sec: null, scheduled_run_sec: null, excess_sec: null, slow_weeks: 0 }),
+            operator({ agency_id: 2, agency_name: "B電鉄", status: "no_runs_newest_week", samples: null, run_p50_sec: null, scheduled_run_sec: null, excess_sec: null, slow_weeks: 0 }),
             operator({ agency_id: 3, agency_name: "C観光", slow_weeks: 1, run_p50_sec: 150, excess_sec: 30 }),
           ],
         },
@@ -109,10 +109,32 @@ describe("CorridorSegments", () => {
     expect(forward.getByText("Too few runs to read: 20 in the newest week, 21 needed.")).toBeTruthy();
     expect(forward.getByText(/not confirmed to send arrival times/)).toBeTruthy();
     const reverse = within(group("紙屋町 → 八丁堀"));
-    expect(reverse.getByText(/^Not measured: no stop pair/)).toBeTruthy();
+    expect(reverse.getByText(/^Not read: none of its timetables/)).toBeTruthy();
     expect(reverse.getByText("No run observed in the newest week.")).toBeTruthy();
     const b = forward.getAllByRole("row").find((r) => r.textContent?.startsWith("B電鉄"));
     expect(b && within(b).getAllByRole("cell")).toHaveLength(2);
+  });
+
+  it("says a planned pair with no observed run is unobserved, not missing", () => {
+    const forward = segments.stretches[1].directions.forward;
+    stub({
+      ...segments,
+      stretches: [
+        segments.stretches[0],
+        {
+          ...segments.stretches[1],
+          directions: {
+            ...segments.stretches[1].directions,
+            forward: { operators: [{ ...forward.operators[0], status: "no_observed_runs", samples: null, run_p50_sec: null, scheduled_run_sec: null, excess_sec: null, slow_weeks: 0 }] },
+          },
+        },
+      ],
+    });
+    render();
+
+    const group1 = within(group("八丁堀 → 紙屋町"));
+    expect(group1.getByText(/^No run observed in these weeks on a stop pair running directly/)).toBeTruthy();
+    expect(group1.queryByText(/^Not read/)).toBeNull();
   });
 
   it("marks a streak short of the rule as a plain count", () => {
@@ -132,6 +154,13 @@ describe("CorridorSegments", () => {
     render();
 
     expect(within(group("広島駅 → 八丁堀")).getByText("No operator has stops at both places.")).toBeTruthy();
+  });
+
+  it("says a repeated point breaks the corridor too", () => {
+    stub({ ...segments, points: segments.points.map((p) => (p.position === 2 ? { ...p, state: "repeated" } : p)), stretches: [] });
+    render();
+
+    expect(screen.getByText(/or repeats an earlier one, so the stretches across it are not read/)).toBeTruthy();
   });
 
   it("says a broken corridor's stretches across the break are not read", () => {

@@ -14,7 +14,7 @@ from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
 from api.range import clamp_range_ctx, last_closed_jst_day
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
 from api.routers.places import PLACE_ID_MAX_LEN, OperatorObserved, observed_definition
-from api.routers.segments import SlowZoneThresholds, TimeBand
+from api.routers.segments import SlowZoneThresholds, TimeBand, _round
 from pipeline.reports.corridor_segments import StretchStatus, read_corridor_segments
 from pipeline.reports.corridors import list_corridors, read_corridor
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds
@@ -243,7 +243,7 @@ class CouncilCorridors(BaseModel):
 class StretchOperator(BaseModel):
     """One operator's running time on a stretch in one direction, over its
     stop pairs running directly between the two places. The figures are the
-    newest complete week's, None unless ``status`` is "measured";
+    newest complete week's, None unless ``status`` is "read";
     ``samples`` is that week's runs, None without one. ``slow_weeks`` is
     the newest weeks slow in a row by the slow-zone rule."""
 
@@ -290,10 +290,6 @@ class CorridorSegmentsResponse(BaseModel):
     thresholds: SlowZoneThresholds
     points: list[CorridorPoint]
     stretches: list[CorridorStretch]
-
-
-def _round(value: float | None) -> float | None:
-    return None if value is None else round(value, 1)
 
 
 @router.get("", response_model=CorridorList)
@@ -350,6 +346,7 @@ async def corridor_segments(
     request: Request,
     corridor_id: int,
     conn: asyncpg.Connection = Depends(get_conn),
+    ch: AsyncClient = Depends(get_ch),
     time_band: TimeBand = Query("morning", description="The band of the scheduled departure from the first place."),
     day_type: SlowZoneDayType = Query("weekday", description="Dates by the calendar: weekdays, or 土日祝."),
 ) -> CorridorSegmentsResponse:
@@ -358,7 +355,7 @@ async def corridor_segments(
     complete weeks ending by the last closed day and its slow streak, side
     by side and never pooled."""
     found = await read_corridor_segments(
-        conn, corridor_id, last_day=last_closed_jst_day(), day_type=day_type, time_band=time_band
+        conn, ch, corridor_id, last_day=last_closed_jst_day(), day_type=day_type, time_band=time_band
     )
     if found is None:
         raise HTTPException(status_code=404, detail="no such corridor")

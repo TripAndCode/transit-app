@@ -132,10 +132,13 @@ export function useCorridors(placeId?: string): UseQueryResult<{ corridors: Corr
   });
 }
 
-/** `measured` alone has figures: `too_few_runs` has fewer runs in the newest
- *  week than the floor, `no_runs` none, `no_direct_pair` no stop pair running
+/** `read` alone has figures: `too_few_runs` has fewer runs in the newest
+ *  week than the floor, `no_runs_newest_week` runs in an earlier week but
+ *  none in the newest, `no_observed_runs` no observed run of a direct stop
+ *  pair in the window while the timetables in force run one or cannot be
+ *  read, `no_direct_pair` none of those timetables running a stop pair
  *  directly between the two places, and `unavailable` an untrusted feed. */
-type StretchStatus = "measured" | "too_few_runs" | "no_runs" | "no_direct_pair" | "unavailable";
+type StretchStatus = "read" | "too_few_runs" | "no_runs_newest_week" | "no_observed_runs" | "no_direct_pair" | "unavailable";
 
 /** One operator's running time on a stretch in one direction, in seconds,
  *  over the newest complete week; never pooled with another operator's. */

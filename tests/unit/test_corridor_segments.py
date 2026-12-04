@@ -41,9 +41,9 @@ def test_a_stretch_not_named_has_no_pair_even_with_stops_at_both_ends():
 def test_the_newest_week_gives_the_figures():
     series: list[SegmentWeek | None] = [None] * (WINDOW_WEEKS - 1) + [_week(200.0)]
 
-    figures = stretch_figures(series, read=True)
+    figures = stretch_figures(series, planned=True)
 
-    assert figures["status"] == "measured"
+    assert figures["status"] == "read"
     assert (figures["run_p50_sec"], figures["scheduled_run_sec"], figures["excess_sec"]) == (200.0, 120.0, 80.0)
     assert figures["samples"] == MIN_WEEK_SAMPLES
 
@@ -51,7 +51,7 @@ def test_the_newest_week_gives_the_figures():
 def test_a_week_below_the_floor_shows_its_runs_and_no_figure():
     series: list[SegmentWeek | None] = [None] * (WINDOW_WEEKS - 1) + [_week(200.0, samples=MIN_WEEK_SAMPLES - 1)]
 
-    figures = stretch_figures(series, read=True)
+    figures = stretch_figures(series, planned=True)
 
     assert figures["status"] == "too_few_runs"
     assert figures["samples"] == MIN_WEEK_SAMPLES - 1
@@ -61,11 +61,18 @@ def test_a_week_below_the_floor_shows_its_runs_and_no_figure():
 def test_no_run_in_the_newest_week_is_not_zero():
     series: list[SegmentWeek | None] = [_week(200.0)] + [None] * (WINDOW_WEEKS - 1)
 
-    read = stretch_figures(series, read=True)
-    unread = stretch_figures([None] * WINDOW_WEEKS, read=False)
+    figures = stretch_figures(series, planned=False)
 
-    assert (read["status"], read["samples"], read["run_p50_sec"]) == ("no_runs", None, None)
-    assert (unread["status"], unread["samples"], unread["run_p50_sec"]) == ("no_direct_pair", None, None)
+    assert (figures["status"], figures["samples"], figures["run_p50_sec"]) == ("no_runs_newest_week", None, None)
+
+
+def test_no_pair_is_claimed_only_on_a_timetable_read_without_one():
+    unobserved: list[SegmentWeek | None] = [None] * WINDOW_WEEKS
+
+    assert stretch_figures(unobserved, planned=False)["status"] == "no_direct_pair"
+    assert stretch_figures(unobserved, planned=True)["status"] == "no_observed_runs"
+    assert stretch_figures(unobserved, planned=None)["status"] == "no_observed_runs"
+    assert stretch_figures(unobserved, planned=None)["samples"] is None
 
 
 def test_the_streak_is_slow_zones_own():
@@ -77,4 +84,4 @@ def test_the_streak_is_slow_zones_own():
         _week(200.0),
     ]
 
-    assert stretch_figures(series, read=True)["slow_weeks"] == slow_streak(series) == 2
+    assert stretch_figures(series, planned=True)["slow_weeks"] == slow_streak(series) == 2

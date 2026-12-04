@@ -32,12 +32,14 @@ function placeName(points: CorridorPoint[], position: number, t: TFunction): str
 /** Why an operator's stretch has no figure; null when it has one. */
 function withheld(o: StretchOperator, data: CorridorSegmentsResponse, t: TFunction): string | null {
   switch (o.status) {
-    case "measured":
+    case "read":
       return null;
     case "too_few_runs":
       return t("corridors.segments.too_few_runs", { runs: o.samples ?? 0, min: data.thresholds.min_samples });
-    case "no_runs":
-      return t("corridors.segments.no_runs");
+    case "no_runs_newest_week":
+      return t("corridors.segments.no_runs_newest_week");
+    case "no_observed_runs":
+      return t("corridors.segments.no_observed_runs");
     case "no_direct_pair":
       return t("corridors.segments.no_direct_pair");
     case "unavailable":

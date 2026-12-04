@@ -48,8 +48,8 @@ def runtime_ctes(
     expression evaluated per row (aliased ``s``), so one version can cover a
     whole range or each row's week its own. Pooling two timetables' scheduled
     times would state a timetable neither ran. ``pooled`` and ``runs`` group
-    by the columns *by* (the stop pair unless a caller pools several pairs
-    under one key) and *key*: ``runs`` takes the exact, linearly interpolated
+    by the columns *by* (the stop pair, or a group pooling several pairs,
+    such as a corridor stretch) and *key*: ``runs`` takes the exact, linearly interpolated
     median and 85th percentile of every pooled ``run_sec`` (Postgres
     ``percentile_cont``); ``pooled`` the scheduled sums, holds, the dates (``run_days``) and
     the routes with an observed run, and the lowest ``to_stop_sequence``.
