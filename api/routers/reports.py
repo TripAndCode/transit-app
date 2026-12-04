@@ -1735,8 +1735,11 @@ async def render_report(
         # The council report states the figures its verdict reads instead.
         read_feed_quality=report_type != "council_summary",
     )
+    # A CSV's credit is written to its reader; a workbook or deck is one
+    # language throughout, Japanese unless the request names English.
+    file_locale = (lang or "ja") if office else (lang or locale)
     credit = (
-        credit_line(await conn.fetchval("SELECT feed_url FROM agencies WHERE agency_id=$1", agency_id), lang or locale)
+        credit_line(await conn.fetchval("SELECT feed_url FROM agencies WHERE agency_id=$1", agency_id), file_locale)
         if format == "csv" or office
         else None
     )
@@ -1945,9 +1948,7 @@ async def render_report(
                 credit=credit,
                 after_rows=format_council_corridors_csv(corridors, locale="ja"),
             )
-        # A workbook or deck is one language throughout: Japanese, the
-        # council's, unless the request names English.
-        text_locale = (lang or "ja") if office else locale
+        text_locale = file_locale if office else locale
         text = format_council_summary_text(
             payload, definition, agency_name, ctx.from_date, ctx.to_date, locale=text_locale, corridors=corridors
         )

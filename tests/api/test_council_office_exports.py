@@ -14,6 +14,7 @@ from pptx import Presentation
 from pipeline.agg_registry import METHOD_VERSION
 from tests.api.test_corridors import api  # noqa: F401 -- a fixture
 from tests.api.test_council_corridors import _FROM, _TO, corridor, corridors  # noqa: F401 -- fixtures
+from tests.api.test_report_csv_credit import AOMORI, CREDIT_LINES, _set_feed
 from tests.fixtures.users import seed_session
 
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -86,6 +87,18 @@ async def test_the_workbook_is_english_on_request(corridors, api):  # noqa: F811
     wb = load_workbook(io.BytesIO((await _live(api, corridors["a"], "xlsx", lang="en")).content))
     assert _header(wb["summary"])["Method version"] == METHOD_VERSION
     assert any(r[3] == "Weekday" for r in wb["corridors"].iter_rows(values_only=True))
+
+
+async def test_the_files_credit_is_in_the_files_language_not_the_browsers(corridors, pg_conn, api):  # noqa: F811
+    _set_feed(pg_conn, corridors["a"], AOMORI)
+    response = await api.get(
+        f"/api/{corridors['a']}/reports/council_summary",
+        params={"from": _FROM, "to": _TO, "format": "xlsx"},
+        headers={"Accept-Language": "en"},
+    )
+    header = _header(load_workbook(io.BytesIO(response.content))["summary"])
+    assert header["事業者"] == "A交通"
+    assert header["データ出典"] == CREDIT_LINES[AOMORI]["ja"]
 
 
 async def test_the_slides_are_three_each_footed_with_the_method_version(corridors, api):  # noqa: F811
