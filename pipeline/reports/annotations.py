@@ -50,10 +50,10 @@ KIND_ORDER: tuple[AnnotationKind, ...] = (
     "live_sampled_day",
 )
 
-#: A day with at least this much observed rain (mm, the station's daily total)
-#: is marked. It is the lower edge of the heaviest bucket the rain-vs-delay
-#: comparison splits days into (pipeline.reports.weather.RAIN_BUCKET_LABELS),
-#: so a marked day is one that comparison counts among its wettest.
+#: A day with at least this much rain (mm) is marked: the station's daily total,
+#: aggregated here from JMA AMeDAS 10-minute readings (pipeline.weather). The
+#: rain-vs-delay comparison's heaviest bucket (pipeline.reports.weather) starts
+#: just above it, so a day of exactly 20 mm is marked but filed there under 5-20mm.
 HEAVY_RAIN_PRECIP_MM = 20.0
 
 #: A day observed at less than this share of the median day of its own day

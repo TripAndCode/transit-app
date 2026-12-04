@@ -42,7 +42,7 @@ def test_no_gap_is_claimed_without_enough_peers_or_on_a_day_with_no_observation(
     assert feed_gap_days(counts, lambda _d: "weekday", _MON, _MON) == []
 
 
-def test_heavy_rain_starts_at_the_rain_comparisons_heaviest_bucket():
+def test_heavy_rain_sits_at_the_edge_of_the_rain_comparisons_heaviest_bucket():
     assert RAIN_BUCKET_LABELS[-1] == f"{HEAVY_RAIN_PRECIP_MM:g}mm+"
 
 

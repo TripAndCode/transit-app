@@ -27,8 +27,10 @@ column, so it cannot hold one.
 Every automatic kind covers the whole agency. A route note is returned only when
 that route is asked for. The constants are:
 
-- **Heavy rain:** 20 mm is the lower edge of the heaviest bucket the
-  rain-vs-delay comparison uses (`RAIN_BUCKET_LABELS`). The observations hold no
+- **Heavy rain:** 20 mm or more in the day, from the JMA AMeDAS daily totals
+  aggregated here (`pipeline.weather`). The rain-vs-delay comparison's heaviest
+  bucket (`20mm+`) starts just above it, so a day of exactly 20 mm is marked but
+  counted there under `5-20mm`. The observations hold no
   snowfall, so snow is not marked. A day the station did not observe (NULL
   precipitation) is not a dry day, and it is not marked. Any weather mark
   carries the source's attribution (`weather_attribution`).
