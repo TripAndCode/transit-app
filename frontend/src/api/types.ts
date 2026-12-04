@@ -926,6 +926,8 @@ export type AnnotationsResponse = {
   to_date: string;
   thresholds: { heavy_rain_mm: number; feed_gap_share: number };
   weather_attribution: string | null;
+  /** Kinds whose read failed on the server and are missing from `annotations`. */
+  failed_kinds: AnnotationKind[];
 };
 
 /** One route over all of its observations. */

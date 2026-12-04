@@ -457,6 +457,15 @@ function TrendBlock({
               pickedDay={isAdmin ? picked : null}
               routeName={routeNames.format}
             />
+            {(annotations.error || (annotations.data?.failed_kinds.length ?? 0) > 0) && (
+              <p className="chart-annotation-note" data-testid="annotations-unavailable">
+                {annotations.error
+                  ? t("annotations.unavailable")
+                  : t("annotations.partly_unavailable", {
+                      kinds: annotations.data!.failed_kinds.map((k) => t(`annotations.kind.${k}`)).join(t("common.list_separator")),
+                    })}
+              </p>
+            )}
             {isAdmin && picked && agencyId != null && (
               <AnnotationNotePanel
                 key={picked}

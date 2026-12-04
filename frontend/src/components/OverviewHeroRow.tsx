@@ -177,9 +177,16 @@ export function OverviewHeroRow({
   const latestDay = latestDayStanding(daily, headline.window_to);
   // Pulse is the agency's, so only the agency's notes and the automatic kinds can explain its day.
   const { data: latestDayAnnotations } = useAnnotations(agencyId, latestDay?.date ?? null, latestDay?.date ?? null, null);
+  // latestDayStanding ranks only a day it judged fully observed, by its own
+  // peers, so the chart's partly-collected mark is not named against it.
   const latestDayNames =
     latestDay && latestDayAnnotations
-      ? explanationNames(latestDayAnnotations.annotations, latestDay.date, latestDay.date, t)
+      ? explanationNames(
+          latestDayAnnotations.annotations.filter((a) => a.kind !== "feed_outage"),
+          latestDay.date,
+          latestDay.date,
+          t,
+        )
       : null;
   const share = topRoutesShare(concentration);
 

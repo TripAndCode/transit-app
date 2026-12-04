@@ -91,19 +91,33 @@ def _client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
 
 
-async def _validate(conn: asyncpg.Connection, agency_id: int, body: AnnotationEdit) -> None:
-    """422 unless the agency is live and, for a route note, its loaded timetable has the route."""
+# A route the agency's loaded timetable names, or one it has observations of:
+# a retired route, or an agency whose timetable is not loaded, still has days a
+# note can explain.
+_ROUTE_KNOWN_SQL = f"""
+    SELECT EXISTS (
+        SELECT 1 FROM static_routes WHERE agency_id = $1 AND {route_code_sql("route_id")} = $2
+    ) OR EXISTS (
+        SELECT 1 FROM agg_route_daily WHERE agency_id = $1 AND route_code = $2
+    )
+"""
+
+
+async def _validate(
+    conn: asyncpg.Connection, agency_id: int, body: AnnotationEdit, before: asyncpg.Record | None = None
+) -> None:
+    """422 unless the agency is live and a route note's route is known to it. A
+    replacement keeping the note's route is not checked again, so a note on a
+    route since gone from every source stays editable."""
     agency = await conn.fetchval("SELECT 1 FROM agencies WHERE agency_id = $1 AND deleted_at IS NULL", agency_id)
     if agency is None:
         raise HTTPException(status_code=422, detail="agency_id: unknown agency")
-    if body.scope == "route":
-        route = await conn.fetchval(
-            f"SELECT 1 FROM static_routes WHERE agency_id = $1 AND {route_code_sql('route_id')} = $2 LIMIT 1",
-            agency_id,
-            body.scope_id,
-        )
-        if route is None:
-            raise HTTPException(status_code=422, detail="scope_id: not in the agency's timetable")
+    if body.scope != "route":
+        return
+    if before is not None and before["scope"] == "route" and before["scope_id"] == body.scope_id:
+        return
+    if not await conn.fetchval(_ROUTE_KNOWN_SQL, agency_id, body.scope_id):
+        raise HTTPException(status_code=422, detail="scope_id: not a route of the agency")
 
 
 @router.post("", response_model=AnnotationAdminOut, status_code=201)
@@ -158,7 +172,7 @@ async def replace_annotation(
         before = await conn.fetchrow(f"SELECT {_COLUMNS} FROM annotations WHERE id = $1 FOR UPDATE", annotation_id)
         if before is None:
             raise HTTPException(status_code=404, detail="unknown annotation")
-        await _validate(conn, before["agency_id"], body)
+        await _validate(conn, before["agency_id"], body, before)
         row = await conn.fetchrow(
             f"""
             UPDATE annotations SET scope = $2, scope_id = $3, start_date = $4, end_date = $5, title = $6,

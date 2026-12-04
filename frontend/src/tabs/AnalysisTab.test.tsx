@@ -361,6 +361,7 @@ describe("AnalysisTab", () => {
         to_date: "2026-08-07",
         thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
         weather_attribution: null,
+        failed_kinds: [],
       },
     } as never);
     const isAdmin = vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
@@ -377,6 +378,34 @@ describe("AnalysisTab", () => {
     fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
     fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
     expect(screen.getByTestId("annotation-note-panel").getAttribute("aria-label")).toBe("Notes for Aug 6, 2026");
+  });
+
+  it("says calmly when the chart's marks could not be read, in whole or in part", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    const days = ["2026-08-05", "2026-08-06"].map((date) => ({ date, avg_min: 2, samples: 40, top_offenders: [] }));
+    const rows: TrendPayload[] = [{ days, hourly: [], dow_band: { grid: [], worst: null } }];
+    vi.spyOn(hooks, "useReport").mockReturnValue({ data: { ...reportResponse("trend"), rows } as ReportResponse, isFetching: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
+    const annotations = vi.spyOn(annotationsApi, "useAnnotations").mockReturnValue({
+      data: {
+        annotations: [],
+        from_date: "2026-08-05",
+        to_date: "2026-08-06",
+        thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
+        weather_attribution: null,
+        failed_kinds: ["weather_extreme", "note"],
+      },
+      error: null,
+    } as never);
+    const path = "/agencies/1/analysis/when?report=trend&from=2026-08-05&to=2026-08-06";
+    renderAnalysis(path, ["trend"]);
+    expect(screen.getByTestId("annotations-unavailable")).toHaveTextContent("Some marks could not be read just now and are not shown: Heavy rain, Note.");
+    cleanup();
+    annotations.mockReturnValue({ data: undefined, error: new Error("503") } as never);
+    renderAnalysis(path, ["trend"]);
+    expect(screen.getByTestId("annotations-unavailable")).toHaveTextContent(/could not be read just now; the figures are unaffected/);
+    expect(screen.getByRole("img", { name: /daily/i })).toBeInTheDocument();
   });
 
   it("says a one-day period has no trend instead of drawing a single dot", () => {

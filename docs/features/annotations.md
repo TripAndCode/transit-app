@@ -13,9 +13,9 @@ One endpoint returns every kind, merged and ordered by start date, then by kind:
 |---|---|---|
 | `note` | `annotations` table (migration 0119) | An event an admin typed in, for the whole agency or one route. |
 | `holiday` | `jpholiday` | Japan's public holidays, substitute and citizens' holidays included, by their Japanese names. |
-| `timetable_version` | `agg_schedule_revision_daily` via `ScheduleDays.boundary_versions` | The first day a new timetable version is in force. It is the same read that names the timetables in the definition stamp. |
+| `timetable_version` | `agg_schedule_revision_daily` via `ScheduleDays.boundary_versions` | The first day a new timetable version is in force. |
 | `weather_extreme` | `weather_daily_observations` at the agency's `agency_weather_stations` station | Observed daily rainfall at or over `HEAVY_RAIN_PRECIP_MM` (20 mm). |
-| `feed_outage` | `agg_feed_health.raw_samples` | A day observed at under `FEED_GAP_SHARE` (half) of the median of the other observed days of its day type. |
+| `feed_outage` | `agg_daily_trend.samples`, with `agg_feed_health`'s source counts | An archive-sourced day observed at under `FEED_GAP_SHARE` (half) of the median of the other archive-sourced days of its day type. |
 | `live_sampled_day` | `agg_feed_health.archive_rows` / `live_rows` | Most of the day's observations came from the live path, not the collector's archive (`pipeline.clickhouse.majority_source`). |
 
 Each automatic kind is read when it is asked for, through one reader in
@@ -35,6 +35,12 @@ that route is asked for. The constants are:
   precipitation) is not a dry day, and it is not marked. Any weather mark
   carries the source's attribution (`weather_attribution`).
 - **Feed outage:**
+  - A day's observations are counted as Pulse counts them: the deduplicated
+    stop events of `agg_daily_trend`, every route and service pooled.
+  - A live-sampled day is sparse by how it was collected, not because
+    collection failed. It is neither judged nor counted as a usual day; it
+    carries `live_sampled_day` instead. A day with no source recorded is judged
+    with the archive days.
   - The usual day is looked for over the range plus the `FEED_GAP_PEER_DAYS`
     (28) days before it, among days of the same day type
     (`pipeline.day_types.load_day_types`, the agency's calendar).
@@ -45,6 +51,9 @@ that route is asked for. The constants are:
   - The monthly outage minutes of the feed-quality scorecard are read from poll
     instants per month and are not split by day. This per-day rule is what a
     chart can place.
+  - Pulse's latest-day note judges "collected only in part" against its own
+    period's days, so it never names this kind for the day it ranks (see
+    Naming the anomaly day).
 
 ## API
 
@@ -53,7 +62,7 @@ that route is asked for. The constants are:
 
 - **Access:** public and rate-limited, like the charts. A range wider than the
   reports allow is clamped at its start, and `from` after `to` is a 422.
-- **Response:** `{annotations, from_date, to_date, thresholds, weather_attribution}`.
+- **Response:** `{annotations, from_date, to_date, thresholds, weather_attribution, failed_kinds}`.
   - Each annotation has `kind`, `start_date`, `end_date` (inclusive service
     dates), `scope` (`agency` | `route`), `scope_id`, `title`, `body`, `value`
     and `id`.
@@ -62,6 +71,9 @@ that route is asked for. The constants are:
   - `id` is set for notes only. A note's author is not returned.
   - `thresholds` carries the heavy-rain and feed-gap rules, so the chart can
     state them.
+  - `failed_kinds` names the kinds whose read failed. Each kind is read in its
+    own savepoint; a failed one is logged and left out, and the rest are still
+    returned, so one broken source cannot take the others down.
 - **Language:** the response is localized, because the weather attribution
   follows `Accept-Language`. The client fetches it through `useLocalizedQuery`.
 
@@ -102,12 +114,17 @@ Admins write notes through `/api/admin/annotations`
 - **Toggles:** one checkbox per kind present switches it off, remembered in this
   browser (`localStorage` key `transit.annotationKindsHidden`, read through
   `utils/safeStorage`). A refused store leaves every kind on.
-- **Adding a note:** an admin who clicks a day, or presses Enter on it with no
-  selection, opens `AnnotationNotePanel`. It lists that day's notes for editing
+- **Unavailable marks:** when the read fails, or some kinds failed, a calm line
+  under the chart says which marks are missing; the figures are unaffected.
+- **Adding a note:** an admin who clicks a day, or presses Enter or Space on it
+  with no selection, opens `AnnotationNotePanel`. It lists that day's notes for editing
   or deletion, and adds a note dated that day and scoped to the route in view.
   A drag still brushes the range. Non-admins get no add affordance.
 
 ## Naming the anomaly day
+
+There is no separate insight panel: the names appear where an anomaly day is
+already shown, on the trend's worst day and in Pulse's latest-day note.
 
 Deterministic, with no model. `explainingAnnotations`
 (`frontend/src/components/charts/chartAnnotations.ts`) ranks the annotations
@@ -127,7 +144,8 @@ rather than explaining the day:
   day, 8/6: 平和記念式典 交通規制").
 - **Pulse:** when the latest-day note appears (the latest day is among the
   period's slowest), it ends with "On that day: …", from the agency's
-  annotations of that day.
+  annotations of that day. `feed_outage` is left out there: the note ranks a
+  day only once it has judged the day fully observed.
 
 The strings are client-side `t()` keys, so no server sentence (`_LOCALES`) is
 involved.

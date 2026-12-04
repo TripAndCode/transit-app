@@ -31,6 +31,7 @@ function marks(...annotations: Annotation[]): AnnotationsResponse {
     to_date: "2026-05-31",
     thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
     weather_attribution: null,
+    failed_kinds: [],
   };
 }
 

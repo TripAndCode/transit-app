@@ -218,12 +218,11 @@ def _dummy_value(annotation: Any) -> Any:
 
 
 # Required fields whose validators constrain more than the annotation shows (an
-# address's shape, a list's least length); filled by name because the type alone
-# does not say so.
+# address's shape, a list's least length, a model validator tying one field to
+# another); filled by name because the type alone does not say so.
 _DUMMY_BY_FIELD_NAME: dict[str, Any] = {
     "email": "member@example.com",
     "place_ids": ["a", "b"],
-    # An annotation's agency scope, the Literal's first value, names no scope_id.
     "scope_id": None,
 }
 

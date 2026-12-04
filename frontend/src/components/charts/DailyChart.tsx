@@ -71,8 +71,8 @@ type Props = {
   /** Dated context to draw over the days (holidays, timetable versions,
    *  notes...), each kind switchable by the viewer. */
   annotations?: AnnotationsResponse | null;
-  /** Called with a day's date when the viewer clicks it, or presses Enter on
-   *  it without a selection. Only set for viewers who may add a note. */
+  /** Called with a day's date when the viewer clicks it, or presses Enter or
+   *  Space on it without a selection. Only set for viewers who may add a note. */
   onPickDay?: (date: string) => void;
   /** The day a note is being written for, washed so it stays visible. */
   pickedDay?: string | null;
@@ -156,8 +156,9 @@ export function DailyChart({
     setFocus(null);
   }
 
-  /** Apply the current selection to the shared range, or drop it if the
-   *  pointer never moved off the day it went down on. */
+  /** Apply the current selection to the shared range. A release on the day
+   *  the drag began picks that day when `pick` is set and picking is allowed
+   *  (`onPickDay`), and is dropped otherwise. */
   function commitBrush(pick = false) {
     // Cleared unconditionally, before the `drag` guard: when the selection
     // was dropped for pointing past a shrunken `days`, the raw value behind
@@ -626,7 +627,7 @@ function kindRule(kind: AnnotationKind, annotations: AnnotationsResponse | null,
 }
 
 /** The fill a kind's lane and glyph share. Neutral throughout: a note an
- *  admin wrote takes the accent, every reader-made kind the tertiary text tone. */
+ *  admin wrote takes the accent, every automatic kind the tertiary text tone. */
 function kindFill(kind: AnnotationKind): string {
   return kind === "note" ? "var(--accent)" : "var(--text-tertiary)";
 }

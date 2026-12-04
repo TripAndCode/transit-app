@@ -5,8 +5,8 @@ import { readStorage, writeStorage } from "../../utils/safeStorage";
 import { formatDateRange } from "../../utils/format";
 
 /** Display order, and the tie-break when two annotations explain a day
- *  equally: a typed note says the most. Mirrors
- *  pipeline.reports.annotations.KIND_ORDER. */
+ *  equally: a typed note says the most. The backend's `KIND_ORDER`, held
+ *  equal by tests/unit/test_annotation_rules.py. */
 export const ANNOTATION_KINDS: readonly AnnotationKind[] = [
   "note",
   "timetable_version",

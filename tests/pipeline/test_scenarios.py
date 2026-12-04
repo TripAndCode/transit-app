@@ -989,8 +989,8 @@ _REPORTS = {
 class Observed:
     """One scenario's run: the polls captured under each timetable version,
     and what the pipeline produced: each table's rows, a ``time`` or an
-    ``interval`` as its ``HH:MM:SS`` text; each route report's rows; the trend
-    report's first row; the council summary of every window ``_windows``
+    ``interval`` as its ``HH:MM:SS`` text; each route report's rows; the
+    annotations response over the whole period; the council summary of every window ``_windows``
     names, with its definition stamp's source mix; the route table's
     response for each time band the truth departs
     in; the headway quality response for every window ``_windows`` names;
@@ -1007,7 +1007,7 @@ class Observed:
     batches: list[tuple[TimetableVersion, list[Poll]]]
     tables: dict[str, list[dict]]
     reports: dict[str, list]
-    trend: dict[str, Any]
+    annotations: dict[str, Any]
     council: dict[tuple[date, date], dict[str, Any]]
     banded: dict[str, dict[str, Any]]
     headways: dict[tuple[date, date], dict[str, Any]]
@@ -1269,13 +1269,13 @@ def _hourly_actual(observed: Observed, *, after: bool) -> Cells:
     )
 
 
-def _trend_label(observed: Observed) -> str:
-    return f"GET reports/trend {_window(observed.scenario)}"
+def _annotations_label(observed: Observed) -> str:
+    return f"GET annotations {_window(observed.scenario)}"
 
 
 def _timetable_expected(observed: Observed, found: oracle.Outcome) -> Cells:
     """Each day's timetable version and planned trips, each version's trip
-    count, the trend report's revision boundaries, and the council summary's
+    count, the annotations' timetable versions, and the council summary's
     planned trips and the days they cover."""
     windows = {}
     for window in _windows(observed.scenario):
@@ -1296,8 +1296,8 @@ def _timetable_expected(observed: Observed, found: oracle.Outcome) -> Cells:
         )
         | _cells("planned_trips_daily", {(day,): {"planned_trips": s.planned} for day, s in found.service.items()})
         | _cells(
-            _trend_label(observed),
-            {"revision_boundaries": {"days": [d.isoformat() for d in oracle.revision_boundaries(found)]}},
+            _annotations_label(observed),
+            {"timetable_version": {"days": [d.isoformat() for d in oracle.timetable_version_starts(found)]}},
         )
         | _cells(_council_label("planned trips"), windows)
     )
@@ -1309,9 +1309,13 @@ def _timetable_actual(observed: Observed) -> Cells:
         _keyed("agg_schedule_revision_daily", tables["agg_schedule_revision_daily"], ("date",))
         | _keyed("agg_static_version_summary", tables["agg_static_version_summary"], ("static_version_id",))
         | _keyed("planned_trips_daily", tables["planned_trips_daily"], ("service_date",))
-        | _cells(_trend_label(observed), {"revision_boundaries": {"days": observed.trend["revision_boundaries"]}})
+        | _cells(_annotations_label(observed), {"timetable_version": {"days": _version_starts(observed.annotations)}})
         | _cells(_council_label("planned trips"), observed.council)
     )
+
+
+def _version_starts(annotations: dict[str, Any]) -> list[str]:
+    return [a["start_date"] for a in annotations["annotations"] if a["kind"] == "timetable_version"]
 
 
 def _not_run_by_route(scenario: Scenario) -> dict[tuple[date, str], int]:
@@ -2071,7 +2075,7 @@ class _Reads:
     """What the API returned for a run; ``Observed`` names each part."""
 
     reports: dict[str, list]
-    trend: dict[str, Any]
+    annotations: dict[str, Any]
     council: dict[tuple[date, date], dict[str, Any]]
     banded: dict[str, dict[str, Any]]
     headways: dict[tuple[date, date], dict[str, Any]]
@@ -2125,7 +2129,7 @@ async def _read_reports(scenario: Scenario, truth: oracle.Outcome, agency_id: in
         reports = {name: response["rows"] for name, response in responses.items()}
         (stamp,) = responses["route_table"]["definition"]["feed_quality"]
         (board,) = (await get(client, "network/summary", _window(scenario), scoped=False))["agencies"]
-        trend = (await get(client, "reports/trend", _window(scenario)))["rows"][0]
+        annotations = await get(client, "annotations", _window(scenario))
         council = {
             window: _council_figures(await get(client, "reports/council_summary", f"from={window[0]}&to={window[1]}"))
             for window in _windows(scenario)
@@ -2144,7 +2148,7 @@ async def _read_reports(scenario: Scenario, truth: oracle.Outcome, agency_id: in
             for window in _windows(scenario)
         }
         pulse = await _read_pulse(get, client, app, bands, _windows(scenario))
-    return _Reads(reports, trend, council, banded, headways, board, stamp, dwell, pulse)
+    return _Reads(reports, annotations, council, banded, headways, board, stamp, dwell, pulse)
 
 
 def _empty_stores(pg_conn, ch_client, reset_sql: str) -> None:
@@ -2240,7 +2244,7 @@ async def observed(request, reset_sql, _ch_schema, tmp_path_factory) -> Observed
         batches=batches,
         tables=tables,
         reports=reads.reports,
-        trend=reads.trend,
+        annotations=reads.annotations,
         council=reads.council,
         banded=reads.banded,
         headways=reads.headways,

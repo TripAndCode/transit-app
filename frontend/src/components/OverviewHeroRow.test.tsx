@@ -293,12 +293,41 @@ describe("OverviewHeroRow", () => {
         to_date: "2026-06-09",
         thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
         weather_attribution: null,
+        failed_kinds: [],
       },
     } as never);
     try {
       const { container } = renderHero({ daily });
       expect(spy).toHaveBeenLastCalledWith(1, "2026-06-09", "2026-06-09", null);
       expect(container.querySelector(".ov-hero-note")?.textContent).toMatch(/averaged 9\.1 min: .* On that day: 平和記念式典 交通規制\.$/);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("does not call a latest day it ranked as fully observed partly collected", () => {
+    mockFeed(0.1);
+    const daily: OverviewServiceSplitDay[] = Array.from({ length: 8 }, (_, i) => ({
+      date: `2026-06-0${i + 2}`,
+      day_type: "weekday",
+      avg_min: i === 7 ? 9.1 : 3,
+      samples: 1000,
+    }));
+    const spy = vi.spyOn(annotationsApi, "useAnnotations").mockReturnValue({
+      data: {
+        annotations: [
+          { kind: "feed_outage", start_date: "2026-06-09", end_date: "2026-06-09", scope: "agency", scope_id: null, title: null, body: null, value: 40, id: null },
+        ],
+        from_date: "2026-06-09",
+        to_date: "2026-06-09",
+        thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
+        weather_attribution: null,
+        failed_kinds: [],
+      },
+    } as never);
+    try {
+      const { container } = renderHero({ daily });
+      expect(container.querySelector(".ov-hero-note")?.textContent).not.toMatch(/On that day/);
     } finally {
       spy.mockRestore();
     }

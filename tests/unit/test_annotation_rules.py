@@ -1,8 +1,19 @@
 """The automatic annotation kinds' rules, apart from the reads that feed them."""
 
+import random
+import re
+import statistics
 from datetime import date, timedelta
+from pathlib import Path
 
-from pipeline.reports.annotations import FEED_GAP_MIN_PEERS, HEAVY_RAIN_PRECIP_MM, feed_gap_days, holidays
+from pipeline.reports.annotations import (
+    FEED_GAP_MIN_PEERS,
+    FEED_GAP_SHARE,
+    HEAVY_RAIN_PRECIP_MM,
+    KIND_ORDER,
+    feed_gap_days,
+    holidays,
+)
 from pipeline.reports.schedule_revision import ScheduleDays
 from pipeline.reports.weather import RAIN_BUCKET_LABELS
 
@@ -57,3 +68,41 @@ def test_a_boundary_carries_the_version_that_starts_on_it():
     days = ScheduleDays(date(2026, 8, 2), date(2026, 8, 3), rows)
     assert days.boundary_versions() == [(date(2026, 8, 3), "v2")]
     assert days.boundaries() == ["2026-08-03"]
+
+
+def _naive_feed_gap_days(counts, day_type, from_date, to_date):
+    """The rule written out directly: each day against the median of every other observed day of its type."""
+    gaps = []
+    d = from_date
+    while d <= to_date:
+        count = counts.get(d, 0)
+        peers = [c for p, c in counts.items() if p != d and c > 0 and day_type(p) == day_type(d)]
+        if count > 0 and len(peers) >= FEED_GAP_MIN_PEERS:
+            usual = statistics.median(peers)
+            if count < usual * FEED_GAP_SHARE:
+                gaps.append((d, round(100 * count / usual, 1)))
+        d += timedelta(days=1)
+    return gaps
+
+
+def test_the_grouped_rule_matches_the_rule_written_out_on_random_samples():
+    rng = random.Random(1515)
+    for _ in range(200):
+        days = rng.randint(1, 40)
+        counts = {
+            _MON + timedelta(days=i): rng.choice([0, 1, 5, 40, 100, 400, 999, 1000, 1000, 1001, 2000])
+            for i in range(days)
+            if rng.random() > 0.1
+        }
+        last = _MON + timedelta(days=days - 1)
+        start = _MON + timedelta(days=rng.randint(0, days - 1))
+        assert feed_gap_days(counts, _weekday_rule, start, last) == _naive_feed_gap_days(
+            counts, _weekday_rule, start, last
+        )
+
+
+def test_the_frontend_kind_order_mirrors_the_backend_one():
+    source = (Path(__file__).parents[2] / "frontend/src/components/charts/chartAnnotations.ts").read_text()
+    block = re.search(r"ANNOTATION_KINDS: readonly AnnotationKind\[\] = \[(.*?)\];", source, re.S)
+    assert block is not None
+    assert tuple(re.findall(r'"(\w+)"', block.group(1))) == KIND_ORDER

@@ -199,3 +199,48 @@ async def test_a_replacement_leaving_the_body_out_is_refused_not_reset(client, a
     r = await client.patch(f"/api/admin/annotations/{note_id}", json=edit, cookies={"sid": sid}, headers=_ORIGIN)
     assert r.status_code == 422
     assert await aconn.fetchval("SELECT body FROM annotations WHERE id = $1", note_id) == "市中心部"
+
+
+@pytest.mark.asyncio
+async def test_a_route_observed_but_not_in_the_timetable_can_be_noted(client, aconn, agency):
+    await aconn.execute(
+        "INSERT INTO agg_route_daily (agency_id, date, route_code, service_type, avg_delay_sec, worst_delay_sec, "
+        "trips_observed, samples, last_seen_at) VALUES ($1, '2026-07-01', 'RETIRED', '', 60, 120, 3, 30, now())",
+        agency,
+    )
+    sid = (await seed_session(aconn, role="admin")).sid
+    r = await client.post(
+        "/api/admin/annotations",
+        json=_body(agency, scope="route", scope_id="RETIRED"),
+        cookies={"sid": sid},
+        headers=_ORIGIN,
+    )
+    assert r.status_code == 201, r.text
+
+
+@pytest.mark.asyncio
+async def test_a_replacement_keeping_its_route_is_not_checked_again(client, aconn, agency):
+    sid = (await seed_session(aconn, role="admin")).sid
+    created = await client.post(
+        "/api/admin/annotations",
+        json=_body(agency, scope="route", scope_id="R1"),
+        cookies={"sid": sid},
+        headers=_ORIGIN,
+    )
+    note_id = created.json()["id"]
+    await aconn.execute("DELETE FROM static_routes WHERE agency_id = $1", agency)
+    kept = await client.patch(
+        f"/api/admin/annotations/{note_id}",
+        json=_edit(agency, scope="route", scope_id="R1", title="迂回（延長）"),
+        cookies={"sid": sid},
+        headers=_ORIGIN,
+    )
+    assert kept.status_code == 200, kept.text
+    moved = await client.patch(
+        f"/api/admin/annotations/{note_id}",
+        json=_edit(agency, scope="route", scope_id="R9"),
+        cookies={"sid": sid},
+        headers=_ORIGIN,
+    )
+    assert moved.status_code == 422
+    assert "scope_id" in moved.json()["detail"]

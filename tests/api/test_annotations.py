@@ -49,20 +49,28 @@ async def agency(aconn) -> int:
         "VALUES ('67437', $1, $2, 'jma_amedas')",
         [(date(2026, 8, 6), 32.54), (date(2026, 8, 7), 19.5), (date(2026, 8, 8), None), (date(2026, 8, 9), 20.0)],
     )
-    feed = []
+    # (raw polls, archive rows, live rows, deduplicated samples) per day.
+    feed = {}
     day = _FROM - timedelta(days=28)
     while day <= _TO:
-        if day == date(2026, 8, 5):
-            feed.append((day, 300, 300, 0))
-        elif day == date(2026, 8, 12):
-            feed.append((day, 1000, 100, 900))
-        else:
-            feed.append((day, 1000, 1000, 0))
+        feed[day] = (1000, 1000, 0, 1000)
         day += timedelta(days=1)
+    feed[date(2026, 8, 5)] = (300, 300, 0, 300)
+    # Live-sampled: sparse by how it was collected, not a feed outage.
+    feed[date(2026, 8, 12)] = (200, 20, 180, 200)
     await aconn.executemany(
         "INSERT INTO agg_feed_health (agency_id, date, raw_samples, clamp_count, archive_rows, live_rows) "
         "VALUES ($1, $2, $3, 0, $4, $5)",
-        [(agency_id, *row) for row in feed],
+        [(agency_id, d, raw, archive, live) for d, (raw, archive, live, _n) in feed.items()],
+    )
+    await aconn.executemany(
+        "INSERT INTO agg_daily_trend (agency_id, date, route_code, service_type, avg_min, samples, sum_delay_sec) "
+        "VALUES ($1, $2, $3, '', 1.0, $4, $4 * 60)",
+        [
+            (agency_id, d, route, part)
+            for d, (*_rest, n) in feed.items()
+            for route, part in (("R1", n // 2), ("R2", n - n // 2))
+        ],
     )
     await aconn.executemany(
         "INSERT INTO annotations (agency_id, scope, scope_id, start_date, end_date, title, body) "
@@ -99,6 +107,7 @@ async def test_every_kind_is_merged_by_start_date_with_the_route_notes_of_the_ro
         ("live_sampled_day", "2026-08-12", "2026-08-12", "agency", None, None, None),
     ]
     assert r.json()["thresholds"] == {"heavy_rain_mm": 20.0, "feed_gap_share": 0.5}
+    assert r.json()["failed_kinds"] == []
 
 
 @pytest.mark.asyncio
@@ -113,7 +122,7 @@ async def test_the_automatic_kinds_are_read_from_their_sources_not_stored(client
     await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
     assert await aconn.fetchval("SELECT count(*) FROM annotations") == 4
     await aconn.execute("UPDATE weather_daily_observations SET precip_mm = 5 WHERE obs_date = '2026-08-06'")
-    await aconn.execute("UPDATE agg_feed_health SET raw_samples = 1000 WHERE date = '2026-08-05'")
+    await aconn.execute("UPDATE agg_daily_trend SET samples = 500, sum_delay_sec = 30000 WHERE date = '2026-08-05'")
     r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
     kinds = {(a["kind"], a["start_date"]) for a in r.json()["annotations"]}
     assert ("weather_extreme", "2026-08-06") not in kinds
@@ -141,3 +150,20 @@ async def test_a_range_wider_than_the_reports_allow_is_clamped_at_its_start(clie
     r = await client.get(f"/api/{agency}/annotations?from=2020-01-01&to={_TO}")
     assert r.status_code == 200
     assert r.json()["from_date"] == str(_TO - timedelta(days=364))
+
+
+@pytest.mark.asyncio
+async def test_a_failing_kind_is_left_out_and_named_while_the_others_are_read(client, agency, monkeypatch):
+    from pipeline.reports import annotations
+
+    async def broken(*_args):
+        raise RuntimeError("weather table unreadable")
+
+    monkeypatch.setattr(annotations, "heavy_rain", broken)
+    r = await client.get(f"/api/{agency}/annotations?{_RANGE}&route=R1")
+    assert r.status_code == 200
+    assert r.json()["failed_kinds"] == ["weather_extreme"]
+    kinds = {a["kind"] for a in r.json()["annotations"]}
+    assert "weather_extreme" not in kinds
+    assert {"note", "holiday", "timetable_version", "feed_outage", "live_sampled_day"} <= kinds
+    assert r.json()["weather_attribution"] is None

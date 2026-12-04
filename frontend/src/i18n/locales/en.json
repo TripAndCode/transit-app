@@ -3248,6 +3248,8 @@
       "cancel": "Cancel",
       "save_failed": "The note could not be saved.",
       "delete_failed": "The note could not be deleted."
-    }
+    },
+    "unavailable": "The chart's marks (holidays, notes and so on) could not be read just now; the figures are unaffected.",
+    "partly_unavailable": "Some marks could not be read just now and are not shown: {{kinds}}."
   }
 }

@@ -54,6 +54,8 @@ class AnnotationsResponse(BaseModel):
     # The weather source's attribution, which travels with any weather_extreme
     # mark; None when there is none.
     weather_attribution: str | None
+    # Kinds whose read failed and are missing from `annotations`.
+    failed_kinds: list[AnnotationKind]
 
 
 @router.get("/annotations", response_model=AnnotationsResponse)
@@ -72,11 +74,12 @@ async def get_annotations(
     if to < from_:
         raise HTTPException(status_code=422, detail="from must not be after to")
     from_date = max(from_, to - timedelta(days=MAX_RANGE_DAYS - 1))
-    found = await read_annotations(conn, agency_id, from_date, to, route)
+    found, failed = await read_annotations(conn, agency_id, from_date, to, route)
     return AnnotationsResponse(
         annotations=[AnnotationOut(**a._asdict()) for a in found],
         from_date=from_date,
         to_date=to,
         thresholds=AnnotationThresholds(heavy_rain_mm=HEAVY_RAIN_PRECIP_MM, feed_gap_share=FEED_GAP_SHARE),
         weather_attribution=(weather_attribution(locale) if any(a.kind == "weather_extreme" for a in found) else None),
+        failed_kinds=failed,
     )
