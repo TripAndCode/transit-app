@@ -12,6 +12,14 @@ if TYPE_CHECKING:
     import asyncpg
 
 
+# Session defaults for every API connection, sent as startup parameters
+# rather than SET: the pool's RESET ALL on each returned connection undoes a
+# SET but restores a startup parameter. The time zone makes every date cast
+# follow the JST calendar; statement_timeout is a safety net for a runaway
+# request, not a throttle.
+PG_SESSION_SETTINGS = {"timezone": "Asia/Tokyo", "statement_timeout": "30s"}
+
+
 async def get_conn(request: Request):
     async with request.app.state.pool.acquire() as conn:
         yield conn

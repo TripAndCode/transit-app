@@ -1,31 +1,11 @@
 """DB-backed tests for build_digest."""
 
-from datetime import date
 from unittest.mock import patch
 
 import pytest
 
 from pipeline.digest.build import build_digest
-
-DAY = date(2026, 4, 2)
-
-
-class _EmptyChClient:
-    """Stub ClickHouse client: every query behaves like an agency with no
-    `updates` rows at all (max_captured_at → None), matching this file's old
-    Postgres-only fixtures which never seeded the live `updates` table
-    either — so is_stale stays False, same as before the ClickHouse port.
-
-    `result_rows = []`: `pipeline.clickhouse.max_captured_at` queries
-    `ORDER BY captured_at DESC LIMIT 1`, which returns an EMPTY result set
-    with no matching rows, and `newest_filed_date_before` reads an empty
-    result as no completed day too."""
-
-    def query(self, *_args, **_kwargs):
-        class _Result:
-            result_rows = []
-
-        return _Result()
+from tests.fixtures.digest import DAY, EmptyChClient, seed_digest_day
 
 
 class _FailingChClient:
@@ -44,36 +24,12 @@ def _stub_ch_client():
     lookup. This test file is Postgres-only and pre-dates ClickHouse, so
     stub the client out rather than requiring `make ch-test` for every
     digest test — none of them assert on ClickHouse-sourced staleness."""
-    with patch("pipeline.digest.build.get_client", return_value=_EmptyChClient()):
+    with patch("pipeline.digest.build.get_client", return_value=EmptyChClient()):
         yield
 
 
-def _seed(pg_conn, agency_id):
-    """One degraded route (anomaly) + one normal route, with baselines + feed-health."""
-    with pg_conn.cursor() as cur:
-        for route, avg_sec in (("44372", 480), ("12", 120)):
-            cur.execute(
-                "INSERT INTO agg_route_daily (agency_id, date, route_code, service_type, "
-                "avg_delay_sec, worst_delay_sec, trips_observed, samples, last_seen_at, sum_delay_sec) "
-                "VALUES (%s, %s, %s, '平日', %s, %s, 10, 50, %s, %s)",
-                (agency_id, DAY, route, avg_sec, avg_sec * 2, "2026-04-02T11:37:00+09:00", avg_sec * 50),
-            )
-        for route, avg_min, p90_min in (("44372", 3.0, 5.0), ("12", 2.0, 4.0)):
-            cur.execute(
-                "INSERT INTO agg_route_stats (agency_id, route_code, service_type, "
-                "avg_min, p50_min, p90_min, late_5min_plus, on_time_pct, late5_pct, samples, sum_delay_sec) "
-                "VALUES (%s, %s, '平日', %s, %s, %s, 0, 90.0, 1.0, 500, %s)",
-                (agency_id, route, avg_min, avg_min, p90_min, round(avg_min * 60 * 500)),
-            )
-        cur.execute(
-            "INSERT INTO agg_feed_health (agency_id, date, raw_samples, clamp_count) VALUES (%s, %s, 3400, 12)",
-            (agency_id, DAY),
-        )
-    pg_conn.commit()
-
-
 def test_build_movers_headline_and_footer(pg_conn, agency_id):
-    _seed(pg_conn, agency_id)
+    seed_digest_day(pg_conn, agency_id)
     data = build_digest(pg_conn, DAY)
     assert data.target_day == DAY
     assert data.network_avg_delay_min == 5.0
@@ -96,7 +52,7 @@ def test_build_empty_day_marks_no_data(pg_conn, agency_id):
 
 
 def test_build_digest_excludes_deleted_agency(pg_conn, agency_id):
-    _seed(pg_conn, agency_id)
+    seed_digest_day(pg_conn, agency_id)
     with pg_conn.cursor() as cur:
         cur.execute(
             "INSERT INTO agencies (agency_name, feed_url, deleted_at) VALUES (%s, %s, now()) RETURNING agency_id",
@@ -388,7 +344,7 @@ def test_build_digest_survives_ch_query_failure(pg_conn, agency_id):
     must still come through. staleness_known must flip to False so the
     renderer can tell "known fresh" apart from "staleness unknown" — see
     test_build_digest_ch_failure_does_not_render_as_fresh."""
-    _seed(pg_conn, agency_id)
+    seed_digest_day(pg_conn, agency_id)
 
     with patch("pipeline.digest.build.get_client", return_value=_FailingChClient()):
         data = build_digest(pg_conn, DAY)
@@ -404,7 +360,7 @@ def test_build_digest_survives_ch_query_failure(pg_conn, agency_id):
 def test_build_digest_survives_get_client_failure(pg_conn, agency_id):
     """get_client() itself raising (e.g. a missing ClickHouse env var) must
     not kill the whole digest either."""
-    _seed(pg_conn, agency_id)
+    seed_digest_day(pg_conn, agency_id)
 
     def boom():
         raise KeyError("CLICKHOUSE_HOST")
@@ -425,7 +381,7 @@ def test_build_digest_ch_failure_does_not_render_as_fresh(pg_conn, agency_id):
     rendered text must instead honestly signal that staleness is unknown."""
     from pipeline.digest.render import render_digest
 
-    _seed(pg_conn, agency_id)
+    seed_digest_day(pg_conn, agency_id)
 
     with patch("pipeline.digest.build.get_client", return_value=_FailingChClient()):
         data = build_digest(pg_conn, DAY)
@@ -443,11 +399,13 @@ def test_build_digest_ch_failure_does_not_render_as_fresh(pg_conn, agency_id):
 def test_cmd_digest_prints_markdown(pg_conn, agency_id, capsys):
     import gtfs_pipeline
 
-    _seed(pg_conn, agency_id)
+    seed_digest_day(pg_conn, agency_id)
 
     class _Args:
         day = "2026-04-02"
         locale = "ja"
+        to = None
+        final = False
 
     gtfs_pipeline.cmd_digest(_Args())
     out = capsys.readouterr().out

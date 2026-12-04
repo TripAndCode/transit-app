@@ -27,7 +27,7 @@ from pipeline.service_day import service_date_ch
 
 async def get_ch_client():
     """Caps any single query at 30s execution time and 200k result rows —
-    the ClickHouse-side counterpart to api.main.PG_SESSION_SETTINGS' Postgres
+    the ClickHouse-side counterpart to api.deps.PG_SESSION_SETTINGS' Postgres
     `statement_timeout`. Reports mostly serve from small precomputed agg_*
     tables, but ClickHouse is also read directly, on every call, by the live
     and per-day endpoints (/delays/live, /delays/live-progress,
