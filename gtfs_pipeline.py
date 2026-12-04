@@ -811,8 +811,9 @@ def cmd_digest(args):
         text = render_digest(data, args.locale)
         if "stdout" in sinks:
             sys.stdout.write(text)
-        if targets and (unsettled := digest_unsettled(data, jst_today())) is not None:
-            logger.error(f"delivery: digest {day} is not settled ({unsettled}); nothing was sent")
+        if targets and (unsettled := digest_unsettled(data, jst_today(), final=args.final)) is not None:
+            hint = "" if args.final else "; the day's --final run sends it as it stands"
+            logger.error(f"delivery: digest {day} is not settled ({unsettled}); nothing was sent{hint}")
             sys.exit(1)
         failures = deliver(
             conn,
@@ -1369,6 +1370,12 @@ def main():
     p_digest = sub.add_parser("digest", help="Print the daily network-health digest (Markdown)")
     p_digest.add_argument("--day", default=None, help="Target day YYYY-MM-DD (default: yesterday JST)")
     p_digest.add_argument("--locale", default="ja", choices=["ja", "en"])
+    p_digest.add_argument(
+        "--final",
+        action="store_true",
+        help="The day's last run: send even when an agency's figures are missing or stale, labelled as such "
+        "(without it, such a day is not sent)",
+    )
     p_digest.add_argument(
         "--to",
         action="append",

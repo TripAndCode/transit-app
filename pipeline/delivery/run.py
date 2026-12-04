@@ -36,14 +36,18 @@ def delivery_enabled() -> bool:
     return get_flag_state(DELIVERY_FLAG).value
 
 
-def digest_unsettled(data: DigestData, today: date) -> str | None:
-    """Why the digest for *data*'s day is not yet the day's figures, or None
-    when it is. A sent digest is never sent again, so an unsettled one would
-    stand in for the real figures for good. Any agency that is stale, has no
-    data or could not be checked holds back the whole digest: a digest
-    without one of its agencies would read as that agency's quiet day."""
+def digest_unsettled(data: DigestData, today: date, *, final: bool = False) -> str | None:
+    """Why the digest for *data*'s day is not yet to be sent, or None when it
+    is. A sent digest is never sent again, so an earlier run of the day holds
+    back while any agency is stale, has no data or could not be checked: the
+    poller may still be settling the day. The day's *final* run sends what
+    there is, each such agency labelled in the text, since a feed that has
+    died would otherwise silence the digest that should report it. A day not
+    yet over is never sent."""
     if data.target_day >= today:
         return f"{data.target_day} has not ended in Japan time"
+    if final:
+        return None
     if not data.staleness_known:
         return "the aggregates' freshness could not be checked"
     stale = [s.agency_name for s in data.sections if s.is_stale]

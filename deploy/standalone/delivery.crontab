@@ -3,5 +3,6 @@
 # Replace /path/to/transit-app with the checkout, and keep only the --to
 # channels whose settings are in .env.
 # cron's own PATH can lack Docker: include the directory `command -v docker` prints.
-0 10,13 * * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin docker compose --profile standalone exec -T app python gtfs_pipeline.py digest --to slack --to email >>"$HOME/transit-delivery.log" 2>&1
+0 10 * * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin docker compose --profile standalone exec -T app python gtfs_pipeline.py digest --to slack --to email >>"$HOME/transit-delivery.log" 2>&1
+0 13 * * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin docker compose --profile standalone exec -T app python gtfs_pipeline.py digest --final --to slack --to email >>"$HOME/transit-delivery.log" 2>&1
 15 10,13 2-31 * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin docker compose --profile standalone exec -T app python gtfs_pipeline.py deliver-council-report >>"$HOME/transit-delivery.log" 2>&1

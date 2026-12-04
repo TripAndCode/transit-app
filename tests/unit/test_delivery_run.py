@@ -49,3 +49,20 @@ def test_a_settled_day():
 )
 def test_an_unsettled_day_says_why(data, reason):
     assert reason in (digest_unsettled(data, TODAY) or "")
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        _data(_section(), known=False),
+        _data(_section(), _section(is_stale=True)),
+        _data(_section(), _section(has_data=False)),
+        _data(network=None),
+    ],
+)
+def test_the_final_run_sends_what_there_is(data):
+    assert digest_unsettled(data, TODAY, final=True) is None
+
+
+def test_the_final_run_never_sends_a_day_not_yet_over():
+    assert "has not ended" in (digest_unsettled(_data(_section(), day=TODAY), TODAY, final=True) or "")

@@ -137,3 +137,12 @@ def test_every_figure_carries_its_basis():
         DigestData(target_day=date(2026, 4, 2), network_avg_delay_min=None, sections=[], network_samples=0), "en"
     )
     assert f"Method version: {METHOD_VERSION}" in empty
+
+
+def test_a_stale_agency_is_labelled_in_its_own_section():
+    stale = AgencySection(1, "広島電鉄", True, 4.0, 2.5, 1.5, [], 3400, 12, True, samples=3400, baseline_samples=3000)
+    data = DigestData(date(2026, 4, 2), 4.0, [stale], network_samples=3400)
+    ja = render_digest(data, "ja")
+    assert "### 広島電鉄\n※この事業者の集計はこの日の取り込みに追いついていません。数値は確定前です。" in ja
+    en = render_digest(data, "en")
+    assert "### 広島電鉄\n* This agency's aggregates have not caught up with the day's data" in en

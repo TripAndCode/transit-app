@@ -78,8 +78,8 @@ def smtp(monkeypatch):
     return install_fake_smtp(monkeypatch)
 
 
-def _digest(*to):
-    gtfs_pipeline.cmd_digest(SimpleNamespace(day=DAY.isoformat(), locale="ja", to=list(to) or None))
+def _digest(*to, final=False):
+    gtfs_pipeline.cmd_digest(SimpleNamespace(day=DAY.isoformat(), locale="ja", to=list(to) or None, final=final))
 
 
 def _sent(pg_conn):
@@ -166,10 +166,28 @@ def test_an_unsettled_day_is_not_sent_until_it_settles(pg_conn, agency_id, switc
     assert [row[3] for row in _sent(pg_conn)] == ["email", "slack"]
 
 
+def test_the_final_run_sends_an_unsettled_day_labelled(pg_conn, agency_id, switched_on, slack, smtp):
+    """The day's last run sends what there is, so a feed that died is
+    reported rather than silencing the digest: the agency without figures is
+    named as such, and the day is recorded as sent."""
+    seed_digest_day(pg_conn, agency_id)
+    _add_agency(pg_conn, "止まった交通")
+    with pytest.raises(SystemExit):
+        _digest("slack", "email")
+    assert slack.posts == [] and _sent(pg_conn) == []
+
+    _digest("slack", "email", final=True)
+    ((_url, payload),) = slack.posts
+    assert "### 止まった交通\n2026-04-02 のデータなし" in payload["text"]
+    ((message, _sender, _envelope),) = _emails(smtp)
+    assert "2026-04-02 のデータなし" in message.get_body(("plain",)).get_content()
+    assert [row[3] for row in _sent(pg_conn)] == ["email", "slack"]
+
+
 def test_a_day_not_yet_over_is_not_sent(pg_conn, agency_id, switched_on, slack):
     seed_digest_day(pg_conn, agency_id, jst_today())
     with pytest.raises(SystemExit) as exited:
-        gtfs_pipeline.cmd_digest(SimpleNamespace(day=jst_today().isoformat(), locale="ja", to=["slack"]))
+        gtfs_pipeline.cmd_digest(SimpleNamespace(day=jst_today().isoformat(), locale="ja", to=["slack"], final=True))
     assert exited.value.code == 1
     assert slack.posts == []
     assert _sent(pg_conn) == []

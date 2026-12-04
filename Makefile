@@ -319,9 +319,9 @@ check-hash-token-cleanup:
 	DATABASE_URL=$(db_url) poetry run python scripts/check_hash_token_cleanup.py
 
 # TO="slack email" sends the digest to those channels instead of printing it;
-# add stdout to TO to do both.
+# add stdout to TO to do both. FINAL=1 marks the day's last run.
 digest:
-	DATABASE_URL=$(db_url) poetry run python gtfs_pipeline.py digest $(if $(DAY),--day $(DAY),) $(if $(LOCALE),--locale $(LOCALE),) $(foreach t,$(TO),--to $(t))
+	DATABASE_URL=$(db_url) poetry run python gtfs_pipeline.py digest $(if $(DAY),--day $(DAY),) $(if $(LOCALE),--locale $(LOCALE),) $(if $(FINAL),--final,) $(foreach t,$(TO),--to $(t))
 
 deliver-council-report:
 	DATABASE_URL=$(db_url) poetry run python gtfs_pipeline.py deliver-council-report $(if $(MONTH),--month $(MONTH),) $(if $(LOCALE),--locale $(LOCALE),)
