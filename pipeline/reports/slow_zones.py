@@ -14,7 +14,7 @@ ranked as bus-priority candidates here.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Literal
@@ -139,6 +139,48 @@ def window_dates(weeks: Sequence[date], day_type: SlowZoneDayType) -> list[date]
 
 
 @dataclass(frozen=True, slots=True)
+class WeekWindow:
+    """What a read of *day_type* by a last closed day covers: the window's
+    Mondays, oldest first, its dates of the day type, and the weeks with
+    such a date (``read_weeks``) with each one's last such date in step
+    (``last_days``), whose timetable the week is read under."""
+
+    weeks: list[date]
+    dates: list[date]
+    read_weeks: list[date]
+    last_days: list[date]
+
+
+def week_window(last_day: date, day_type: SlowZoneDayType) -> WeekWindow:
+    weeks = window_weeks(last_day)
+    dates = window_dates(weeks, day_type)
+    last_read: dict[date, date] = {}
+    for d in dates:
+        last_read[d - timedelta(days=d.weekday())] = d
+    read_weeks = [w for w in weeks if w in last_read]
+    return WeekWindow(weeks, dates, read_weeks, [last_read[w] for w in read_weeks])
+
+
+def week_series(rows: Iterable, weeks: Sequence[date]) -> list[SegmentWeek | None]:
+    """One entry per window week of *weeks* from the ``pooled``/``runs`` rows
+    of one group (each carrying ``week_start``), None for a week with no
+    observed run."""
+    position = {w: i for i, w in enumerate(weeks)}
+    series: list[SegmentWeek | None] = [None] * len(weeks)
+    for r in rows:
+        if not r["samples"]:
+            continue
+        series[position[r["week_start"]]] = SegmentWeek(
+            samples=r["samples"],
+            days=r["run_days"],
+            run_p50_sec=_float(r["p50"]),
+            run_p85_sec=_float(r["p85"]),
+            scheduled_run_sec=scheduled_run_sec(r),
+        )
+    return series
+
+
+@dataclass(frozen=True, slots=True)
 class SlowZoneSegment:
     from_stop_id: str
     to_stop_id: str
@@ -191,20 +233,38 @@ class SlowZones:
         )
 
 
+def weekly_ctes(
+    rows: str, *, agency: str, weeks: str, last_days: str, by: tuple[str, ...] = ("from_stop_id", "to_stop_id")
+) -> str:
+    """The CTE ``weeks``, each read week (*weeks*, a SQL array of Mondays)
+    with the timetable of *agency* in force on its last date read (*last_days*,
+    in step), then `runtime_ctes` over *rows*, which carry ``week_start``,
+    grouped by *by* and the week, each week under its own timetable."""
+    return (
+        "weeks AS (\n"
+        "    SELECT w.week_start,\n"
+        "           (SELECT r.static_version_id FROM agg_schedule_revision_daily r\n"
+        f"            WHERE r.agency_id = {agency} AND r.date <= w.last_day\n"
+        "            ORDER BY r.date DESC LIMIT 1) AS static_version_id\n"
+        f"    FROM unnest({weeks}, {last_days}) AS w(week_start, last_day)\n"
+        "),\n"
+        + runtime_ctes(
+            rows,
+            key="week_start",
+            version="(SELECT w.static_version_id FROM weeks w WHERE w.week_start = s.week_start)",
+            by=by,
+        )
+    )
+
+
 _SQL = (
-    "WITH weeks AS (\n"
-    # The timetable in force on each week's last date read.
-    "    SELECT w.week_start,\n"
-    "           (SELECT r.static_version_id FROM agg_schedule_revision_daily r\n"
-    "            WHERE r.agency_id = $1 AND r.date <= w.last_day\n"
-    "            ORDER BY r.date DESC LIMIT 1) AS static_version_id\n"
-    "    FROM unnest($3::date[], $4::date[]) AS w(week_start, last_day)\n"
-    "),\n"
-    + runtime_ctes(
+    "WITH "
+    + weekly_ctes(
         "SELECT *, date_trunc('week', date)::date AS week_start FROM agg_route_segment_runtime "
         "WHERE agency_id = $1 AND date = ANY($2::date[]) AND time_band = $5",
-        key="week_start",
-        version="(SELECT w.static_version_id FROM weeks w WHERE w.week_start = s.week_start)",
+        agency="$1",
+        weeks="$3::date[]",
+        last_days="$4::date[]",
     )
     + """
 SELECT p.from_stop_id, p.to_stop_id, p.week_start, p.run_days, p.scheduled_samples, p.scheduled_sum_sec, p.routes,
@@ -235,43 +295,20 @@ async def read_slow_zones(
     verdict."""
     if time_band not in TIME_BAND_RANGES:
         raise ValueError(f"unknown time band: {time_band}")
-    weeks = window_weeks(last_day)
+    window = week_window(last_day, day_type)
+    weeks = window.weeks
     gap = await rt_field_coverage_gap(agency_id, conn)
     if gap is not None:
         payload = gap.payload()
         return SlowZones(False, payload["unavailable_reason"], payload["last_checked"], day_type, time_band, weeks, [])
-    dates = window_dates(weeks, day_type)
-    last_read: dict[date, date] = {}
-    for d in dates:
-        last_read[d - timedelta(days=d.weekday())] = d
-    read_weeks = [w for w in weeks if w in last_read]
-    rows = await conn.fetch(
-        _SQL,
-        agency_id,
-        dates,
-        read_weeks,
-        [last_read[w] for w in read_weeks],
-        time_band,
-    )
+    rows = await conn.fetch(_SQL, agency_id, window.dates, window.read_weeks, window.last_days, time_band)
     by_pair: dict[tuple[str, str], list] = {}
     for r in rows:
         by_pair.setdefault((r["from_stop_id"], r["to_stop_id"]), []).append(r)
-    position = {w: i for i, w in enumerate(weeks)}
     segments = []
     for (from_stop, to_stop), pair_rows in by_pair.items():
-        series: list[SegmentWeek | None] = [None] * len(weeks)
-        routes: set[str] = set()
-        for r in pair_rows:
-            if not r["samples"]:
-                continue
-            routes.update(r["routes"])
-            series[position[r["week_start"]]] = SegmentWeek(
-                samples=r["samples"],
-                days=r["run_days"],
-                run_p50_sec=_float(r["p50"]),
-                run_p85_sec=_float(r["p85"]),
-                scheduled_run_sec=scheduled_run_sec(r),
-            )
+        series = week_series(pair_rows, weeks)
+        routes = {route for r in pair_rows if r["samples"] for route in r["routes"]}
         if all(week is None for week in series):
             continue
         first = pair_rows[0]

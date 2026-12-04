@@ -14,6 +14,7 @@ import { hourLabel } from "../../tabs/supply/supplyModel";
 import { EM_DASH, fixedTenth, formatDateRange } from "../../utils/format";
 import { ObservedRow } from "../places/ObservedRow";
 import { placeHref } from "../places/placesApi";
+import { CorridorSegments } from "./CorridorSegments";
 import { statusText, useCorridor, type CorridorPoint, type CorridorResponse, type Direction } from "./corridorsApi";
 
 const CorridorMap = lazy(() => import("./CorridorMap").then((m) => ({ default: m.CorridorMap })));
@@ -39,7 +40,8 @@ const LIST: CSSProperties = { ...MUTED, margin: 0, paddingInlineStart: 18 };
 
 /** One corridor as every operator serving it plans and runs it: its places
  *  in order, the trips along it by hour, the departures between each pair of
- *  neighbouring places, then each operator's own figures at each place. */
+ *  neighbouring places, each operator's running time along each of them,
+ *  then each operator's own figures at each place. */
 export function CorridorPage() {
   const { t } = useTranslation();
   const { corridorId = "" } = useParams();
@@ -66,6 +68,7 @@ export function CorridorPage() {
           <Points corridor={corridor} context={context} />
           <Planned corridor={corridor} dayType={dayType} onDayType={setDayType} />
           <Pairs corridor={corridor} />
+          <CorridorSegments corridorId={corridorId} />
           <Observed corridor={corridor} />
         </>
       )}
