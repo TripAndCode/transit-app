@@ -78,7 +78,6 @@ def test_a_boundary_carries_the_version_that_starts_on_it():
     rows = [(1, date(2026, 8, 1), "v1"), (1, date(2026, 8, 2), "v1"), (1, date(2026, 8, 3), "v2")]
     days = ScheduleDays(date(2026, 8, 2), date(2026, 8, 3), rows)
     assert days.boundary_versions() == [(date(2026, 8, 3), "v2")]
-    assert days.boundaries() == ["2026-08-03"]
 
 
 def _naive_feed_gap_days(counts, day_type, from_date, to_date):

@@ -13,8 +13,8 @@ stored: a stored copy would have to be rebuilt each time its source moved.
 - ``weather_extreme``: a day whose observed rainfall at the agency's weather
   station reached :data:`HEAVY_RAIN_PRECIP_MM`. The observations hold no
   snowfall, so no snow day is marked.
-- ``feed_outage``: an archive-sourced day observed far less than a usual
-  archive-sourced day of its own day type (:func:`feed_gap_days`).
+- ``feed_outage``: an archive-sourced day observed far less than a usual day
+  of its own day type, live-sampled days left out (:func:`feed_gap_days`).
 - ``live_sampled_day``: a day most of whose observations came from the live
   path rather than the collector's archive
   (:func:`pipeline.clickhouse.majority_source`), so they are sparser.
@@ -179,9 +179,10 @@ _FEED_GAP_SQL = """
 
 
 async def feed_gaps(conn, agency_id: int, from_date: date, to_date: date) -> list[Annotation]:
-    """``feed_outage`` days, judged only among archive-sourced days. A
-    live-sampled day is sparse by how it was collected, not because collection
-    failed, so it is neither judged nor counted as a usual day: it carries
+    """``feed_outage`` days: only archive-sourced days are judged, each against
+    a usual day of its day type, live-sampled days left out. A live-sampled
+    day is sparse by how it was collected, not because collection failed, so
+    it is neither judged nor counted as a usual day: it carries
     ``live_sampled_day`` instead. A day with no source recorded counts as a
     usual day but is not judged, since nothing says how it was collected."""
     peers_from = from_date - timedelta(days=FEED_GAP_PEER_DAYS)

@@ -66,7 +66,8 @@ function annotationName(a: Annotation, t: TFunction): string {
     case "weather_extreme":
       return a.value != null ? t("annotations.name.weather_extreme", { mm: a.value }) : t("annotations.kind.weather_extreme");
     case "feed_outage":
-      return a.value != null ? t("annotations.name.feed_outage", { pct: Math.round(a.value) }) : t("annotations.kind.feed_outage");
+      // Floored, so a day just under the threshold never prints as the threshold itself.
+      return a.value != null ? t("annotations.name.feed_outage", { pct: Math.floor(a.value) }) : t("annotations.kind.feed_outage");
     case "live_sampled_day":
       return t("annotations.kind.live_sampled_day");
   }

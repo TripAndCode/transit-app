@@ -3220,7 +3220,7 @@
       "holiday": "Japan's public holidays.",
       "timetable_version": "The first day a new timetable is in force.",
       "weather_extreme": "Days with {{mm}} mm of rain or more at the agency's weather station.",
-      "feed_outage": "Days collected from the archive but observed at under {{pct}}% of a usual archive day of the same day type: the feed or its collection was down for part of the day. Live-sampled days are not judged this way.",
+      "feed_outage": "Days collected from the archive but observed at under {{pct}}% of a usual day of the same day type, live-sampled days left out: the feed or its collection was down for part of the day. Live-sampled days are not judged this way.",
       "live_sampled_day": "Days most of whose observations came from live polling rather than the archive, so they are sparser."
     },
     "worst_day": "On the worst day, {{date}}: {{names}}",

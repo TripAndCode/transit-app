@@ -417,6 +417,32 @@ describe("AnalysisTab", () => {
     expect(screen.getByRole("img", { name: /daily/i })).toBeInTheDocument();
   });
 
+  it("offers no note writing while the marks shown are still the previous scope's placeholder", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    const days = ["2026-08-05", "2026-08-06"].map((date) => ({ date, avg_min: 2, samples: 40, top_offenders: [] }));
+    const rows: TrendPayload[] = [{ days, hourly: [], dow_band: { grid: [], worst: null } }];
+    vi.spyOn(hooks, "useReport").mockReturnValue({ data: { ...reportResponse("trend"), rows } as ReportResponse, isFetching: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(true);
+    vi.spyOn(annotationsApi, "useAnnotations").mockReturnValue({
+      data: {
+        annotations: [],
+        from_date: "2026-07-01",
+        to_date: "2026-07-31",
+        thresholds: { heavy_rain_mm: 20, feed_gap_share: 0.5 },
+        weather_attribution: null,
+        failed_kinds: [],
+      },
+      error: null,
+      isPlaceholderData: true,
+    } as never);
+    renderAnalysis("/agencies/1/analysis/when?report=trend&from=2026-08-05&to=2026-08-06", ["trend"]);
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "Enter" });
+    expect(screen.getByTestId("annotation-note-panel")).toHaveTextContent("The notes are not available just now");
+    expect(screen.queryByRole("button", { name: "Add note" })).toBeNull();
+  });
+
   it("says a one-day period has no trend instead of drawing a single dot", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend")], isLoading: false, error: null, refetch: vi.fn() } as never);

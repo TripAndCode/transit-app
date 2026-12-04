@@ -749,9 +749,12 @@ controls show without them.
   analyze writes them again, and its stamp names that one rather than the one
   analyze recorded.
   The names come from one indexed read per request
-  (`pipeline/reports/schedule_revision.py: read_schedule_days`), which also
-  gives the trend chart its `timetable_version` annotations, and they render in the
-  same four places as the method stamp.
+  (`pipeline/reports/schedule_revision.py: read_schedule_days`), and they render
+  in the same four places as the method stamp. The trend chart's
+  `timetable_version` annotations read the same stored per-day versions
+  through their own request, without the live filing, so after a load or a span
+  has moved a version they can differ from a live-scan stamp until analyze
+  reruns ([annotations.md](annotations.md)).
 - The stamp then says where each day's observations came from (観測データ).
   `source_mix` lists, per agency, how many of the request's days most of their
   observations came from the collector's archive (`archive_days`: every poll

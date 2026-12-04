@@ -13,7 +13,7 @@ function stub(status = 201) {
     vi.fn((url: string, init?: RequestInit) => {
       const method = init?.method ?? "GET";
       calls.push({ url: String(url), method, body: init?.body ? JSON.parse(String(init.body)) : null });
-      const text = status === 204 ? null : JSON.stringify(status >= 400 ? { detail: "scope_id: not in the agency's timetable" } : {});
+      const text = status === 204 ? null : JSON.stringify(status >= 400 ? { detail: "scope_id: not a route of the agency" } : {});
       return Promise.resolve(new Response(text, { status, headers: { "content-type": "application/json" } }));
     }),
   );
@@ -100,7 +100,7 @@ describe("AnnotationNotePanel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Add note" }));
     fireEvent.change(screen.getByLabelText("Title"), { target: { value: "迂回" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("scope_id: not in the agency's timetable");
+    expect(await screen.findByRole("alert")).toHaveTextContent("scope_id: not a route of the agency");
   });
 
   it("offers no add, edit or delete when the notes could not be read", () => {

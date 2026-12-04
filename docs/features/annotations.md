@@ -13,9 +13,9 @@ One endpoint returns every kind, merged and ordered by start date, then by kind:
 |---|---|---|
 | `note` | `annotations` table (migration 0119) | An event an admin typed in, for the whole agency or one route. |
 | `holiday` | `jpholiday` | Japan's public holidays, substitute and citizens' holidays included, by their Japanese names. |
-| `timetable_version` | `agg_schedule_revision_daily` via `ScheduleDays.boundary_versions` | The first day a new timetable version is in force. |
+| `timetable_version` | `agg_schedule_revision_daily` via `ScheduleDays.boundary_versions` | The first day a new timetable version is in force, by the per-day versions analyze stored. |
 | `weather_extreme` | `weather_daily_observations` at the agency's `agency_weather_stations` station | Observed daily rainfall at or over `HEAVY_RAIN_PRECIP_MM` (20 mm). |
-| `feed_outage` | `agg_daily_trend.samples`, with `agg_feed_health`'s source counts | An archive-sourced day observed at under `FEED_GAP_SHARE` (half) of the median of the other non-live days of its day type. |
+| `feed_outage` | `agg_daily_trend.samples`, with `agg_feed_health`'s source counts | An archive-sourced day observed at under `FEED_GAP_SHARE` (half) of a usual day of the same day type (the median of the other days, live-sampled days left out). |
 | `live_sampled_day` | `agg_feed_health.archive_rows` / `live_rows` | Most of the day's observations came from the live path, not the collector's archive (`pipeline.clickhouse.majority_source`). |
 
 Each automatic kind is read when it is asked for, through one reader in
@@ -23,6 +23,11 @@ Each automatic kind is read when it is asked for, through one reader in
 to be rebuilt whenever its source moved: a reloaded timetable, a revised weather
 observation, a rebuilt feed-health day. The `annotations` table has no kind
 column, so it cannot hold one.
+
+`timetable_version` reads the versions analyze stored for each day. A live-scan
+trend's definition stamp files its days by the versions in force now
+(`ScheduleDays.filed_under`), so after a timetable load or a span change the
+two can name different versions until analyze reruns.
 
 Every automatic kind covers the whole agency. A route note is returned only when
 that route is asked for. The constants are:
@@ -88,8 +93,9 @@ Admins write notes through `/api/admin/annotations`
   `end_date`, `title` (1–120 characters), `body` (up to 2,000), `created_by`,
   `created_at` and `updated_at`.
 - **Checks:** CHECK constraints enforce the scope pairing, the date order and the
-  lengths. The API additionally checks that the agency is live and that its
-  loaded timetable has the route.
+  lengths. The API additionally checks that the agency is live and that the
+  route is the agency's: in its loaded timetable or in its observations of the
+  last 400 days. A PATCH that keeps its route is not checked again.
 - **Visibility:** readers are anonymous, so every note is shown to everyone with
   the agency's charts, and only admins write them. A note is prose for any
   reader, never internal-only content. The note form says so.
@@ -103,7 +109,7 @@ Admins write notes through `/api/admin/annotations`
   when exactly one route is in scope. A route's own daily chart is this trend
   filtered to the route, which its page links to.
 - **Marks:**
-  - `timetable_version` keeps the full-height dotted "Schedule change" rule.
+  - `timetable_version` is a full-height dotted "Schedule change" rule.
   - Every other kind is a short bar in its own lane between the plot and the
     date labels, one bar per run of days.
   - A note takes the accent tone, and the other kinds take the tertiary text

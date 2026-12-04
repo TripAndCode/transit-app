@@ -124,7 +124,7 @@ def _boundaries(pg_conn, agency_id: int, first: date, last: date) -> list[str]:
         first - timedelta(days=1),
         last,
     )
-    return ScheduleDays(first, last, rows).boundaries()
+    return [d.isoformat() for d, _version in ScheduleDays(first, last, rows).boundary_versions()]
 
 
 @pytest.fixture

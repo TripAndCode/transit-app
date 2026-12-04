@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from api.deps import get_agency, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
-from api.range import MAX_RANGE_DAYS
+from api.range import MAX_RANGE_DAYS, jst_today
 from pipeline.reports.annotations import (
     FEED_GAP_SHARE,
     HEAVY_RAIN_PRECIP_MM,
@@ -69,16 +69,18 @@ async def get_annotations(
     conn: asyncpg.Connection = Depends(get_conn),
     locale: str = Depends(get_locale),
 ) -> AnnotationsResponse:
-    """Every annotation overlapping [from, to]. A range wider than the reports
-    allow is clamped at its start, as theirs is (api.range.get_range_ctx)."""
+    """Every annotation overlapping [from, to], clamped as the reports clamp
+    their range (api.range.get_range_ctx): `to` no later than today in Japan,
+    then a range wider than they allow cut at its start."""
     if to < from_:
         raise HTTPException(status_code=422, detail="from must not be after to")
-    from_date = max(from_, to - timedelta(days=MAX_RANGE_DAYS - 1))
-    found, failed = await read_annotations(conn, agency_id, from_date, to, route)
+    to_date = min(to, jst_today())
+    from_date = max(min(from_, to_date), to_date - timedelta(days=MAX_RANGE_DAYS - 1))
+    found, failed = await read_annotations(conn, agency_id, from_date, to_date, route)
     return AnnotationsResponse(
         annotations=[AnnotationOut(**a._asdict()) for a in found],
         from_date=from_date,
-        to_date=to,
+        to_date=to_date,
         thresholds=AnnotationThresholds(heavy_rain_mm=HEAVY_RAIN_PRECIP_MM, feed_gap_share=FEED_GAP_SHARE),
         weather_attribution=(weather_attribution(locale) if any(a.kind == "weather_extreme" for a in found) else None),
         failed_kinds=failed,

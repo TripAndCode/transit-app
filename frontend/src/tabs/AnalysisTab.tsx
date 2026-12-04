@@ -473,7 +473,13 @@ function TrendBlock({
                 date={picked}
                 route={route}
                 annotations={annotations.data?.annotations ?? []}
-                notesUnavailable={!!annotations.error || !annotations.data || annotations.data.failed_kinds.includes("note")}
+                notesUnavailable={
+                  // A placeholder is the previous scope's answer: its notes are not this chart's.
+                  !!annotations.error ||
+                  !annotations.data ||
+                  annotations.isPlaceholderData ||
+                  annotations.data.failed_kinds.includes("note")
+                }
                 onClose={() => setPicked(null)}
               />
             )}

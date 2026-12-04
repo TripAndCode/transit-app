@@ -60,6 +60,13 @@ describe("explanationNames", () => {
   });
 });
 
+describe("annotation names", () => {
+  it("floors a partly collected day's share, so one just under half never reads as half", () => {
+    const gap = mark({ kind: "feed_outage", start_date: "2026-08-06", value: 49.6 });
+    expect(explanationNames([gap], "2026-08-06", "2026-08-06", t)).toBe("partly collected (49% of a usual day)");
+  });
+});
+
 describe("hidden kinds", () => {
   afterEach(() => {
     localStorage.clear();

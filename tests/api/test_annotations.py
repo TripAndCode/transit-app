@@ -176,3 +176,32 @@ async def test_a_day_with_no_source_recorded_is_not_judged_a_feed_outage(client,
     r = await client.get(f"/api/{agency}/annotations?{_RANGE}")
     outages = [a["start_date"] for a in r.json()["annotations"] if a["kind"] == "feed_outage"]
     assert outages == ["2026-08-05"]
+
+
+@pytest.mark.asyncio
+async def test_a_range_running_past_today_ends_today(client, agency):
+    from api.range import jst_today
+
+    r = await client.get(f"/api/{agency}/annotations?from={_FROM}&to=2099-01-01")
+    assert r.status_code == 200
+    assert r.json()["to_date"] == str(jst_today())
+    assert all(a["start_date"] <= str(jst_today()) for a in r.json()["annotations"])
+
+
+@pytest.mark.asyncio
+async def test_a_kind_failing_inside_a_transaction_leaves_the_others_and_the_transaction_usable(
+    aconn, agency, monkeypatch
+):
+    from pipeline.reports import annotations
+
+    # A statement the server itself refuses, which aborts a transaction without a savepoint.
+    monkeypatch.setattr(
+        annotations,
+        "_HEAVY_RAIN_SQL",
+        "SELECT $1::int AS a, $2::date AS b, $3::date AS c, $4::float AS d FROM no_such_weather_table",
+    )
+    async with aconn.transaction():
+        found, failed = await annotations.read_annotations(aconn, agency, _FROM, _TO, "R1")
+        assert failed == ["weather_extreme"]
+        assert {a.kind for a in found} == {"note", "holiday", "timetable_version", "feed_outage", "live_sampled_day"}
+        assert await aconn.fetchval("SELECT count(*) FROM annotations") == 4
