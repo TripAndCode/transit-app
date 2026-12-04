@@ -28,7 +28,7 @@ pyarrow = ">=22,<27"
 # Japanese public holidays: the day-type rule for dates a feed's own calendar does not cover.
 jpholiday = "^1.0.3"
 # The council report's Excel and PowerPoint exports, built server-side.
-openpyxl = "^3.1"
+xlsxwriter = "^3.2"
 python-pptx = "^1.0"
 
 [tool.poetry.group.dev.dependencies]
@@ -40,6 +40,8 @@ ruff = ">=0.4"
 mypy = ">=1.14"
 playwright = "^1.60.0"
 packaging = ">=24"
+# Reads the exported workbooks back in tests.
+openpyxl = "^3.1"
 
 [tool.poetry.group.ml]
 optional = true

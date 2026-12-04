@@ -1971,7 +1971,7 @@ async def render_report(
             assert format in OFFICE_FORMATS
             report = council.model_dump(mode="json", by_alias=True)
             document = council_document(report, agency_name=agency_name, credit=credit, locale=text_locale)
-            return office_response(format, document)
+            return await office_response(format, document)
         return council
     elif report_type == "delay_certificate":
         threshold = DEFAULT_DELAY_CERTIFICATE_THRESHOLD_SEC if threshold_sec is None else threshold_sec

@@ -215,7 +215,8 @@ holding the id may download them, as anyone may read the snapshot.
   A snapshot taken before the corridor section existed has no `corridors`
   sheet, and its second slide says so.
 - Any other screen's snapshot, and an unknown id, get the snapshot read's
-  404.
+  404. A stored report in a shape the export can no longer read gets a 422
+  saying so, never a server error.
 
 ## Compared with today
 

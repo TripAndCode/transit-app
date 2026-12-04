@@ -117,6 +117,13 @@ _PRESET_TEXT: dict[tuple[str, str], str] = {
 }
 
 
+def preset_name(preset: str | None, locale: str) -> str | None:
+    """A named preset's reader name in *locale* (業界標準 / "industry
+    standard"), the one the footnotes call it by; None for a window no preset
+    names."""
+    return _PRESET_TEXT.get((preset or "", "en" if locale == "en" else "ja"))
+
+
 class TimetableVersion(BaseModel):
     """A timetable an agency's observations were ingested against, and on how
     many of a request's days it was the one most of them carried

@@ -236,9 +236,10 @@ function ReportScreen({ reportType, aside }: { reportType: string | null; aside?
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
               <h2 style={{ margin: 0 }}>{reportLabel(t, detail.data.report_type)}</h2>
               {hasCsv(detail.data) && <CsvLink href={`${reportHref(detail.data.report_type)}&format=csv`} />}
-              {/* The council report prints from its own button, which for
-                  an admin takes a snapshot first; the menu takes one without
-                  printing. The server writes its Excel and PowerPoint files. */}
+              {/* Every reader gets the council report's Excel and PowerPoint
+                  files here. It prints from its own button, which for an
+                  admin takes a snapshot first, so the menu has no print item;
+                  an admin's snapshot item here takes one without printing. */}
               {detail.data.report_type === "council_summary" && (
                 <ExportMenu
                   csv={null}

@@ -48,6 +48,9 @@ _STAMP = SnapshotStamp(
 )
 
 
+_SCOPE = ("from", "to", "dow", "time_band", "service", "routes")
+
+
 def _report(locale="ja", agency="A交通", section=None, **figures):
     payload = {
         "on_time_pct": 80.0,
@@ -86,7 +89,16 @@ def _report(locale="ja", agency="A交通", section=None, **figures):
                 payload["early_departure_pct"],
             ]
         ],
-        "ctx": {"from": "2026-02-01", "to": "2026-02-28", "dow": "all", "time_band": "all", "service": "all"},
+        "ctx": {
+            "from": "2026-02-01",
+            "to": "2026-02-28",
+            "dow": "all",
+            "time_band": "all",
+            "service": "all",
+            "routes": ["R1"] if payload["filtered"] else [],
+        },
+        "scope_applied": dict.fromkeys(_SCOPE, True),
+        "delivered_scope_applied": {field: field in ("from", "to") for field in _SCOPE},
         "definition": _DEFINITION.model_dump(mode="json"),
         "covered_days": payload["covered_days"],
         "window_days": payload["window_days"],
@@ -318,11 +330,108 @@ def test_a_snapshot_taken_before_the_corridor_section_exports_without_it():
     assert len(_deck(doc).slides) == 3
 
 
-def test_the_definitions_slide_caps_its_notes_and_points_to_the_workbook():
-    doc = _document()
-    assert len(doc.notes) > SLIDE_NOTE_LINES
-    texts = _slide_text(_deck(doc).slides[2])
-    assert any(f"ほか{len(doc.notes) - SLIDE_NOTE_LINES}件" in text for text in texts)
+def _head_notes(report) -> list[str]:
+    return [line for line in report["text"].split("\n\n")[0].split("\n") if line.startswith("※")]
+
+
+def test_the_definitions_slide_caps_its_notes_and_points_to_the_summary_sheet():
+    report = _report(filtered=True)
+    notes = _head_notes(report)
+    assert len(notes) > SLIDE_NOTE_LINES
+    texts = _slide_text(_deck(_document(report)).slides[2])
+    pointer = f"ほか{len(notes) - SLIDE_NOTE_LINES}件の注記はExcel版の summary シートにあります。"
+    assert any(text.endswith(pointer) for text in texts)
+
+
+_NOT_RANKED = "この事業者の数字を他事業者と順位付けて比べないでください"
+
+
+def test_the_verdict_leads_the_definitions_slide_so_no_cap_drops_it():
+    report = _report(filtered=True, is_stale=True)
+    notes = _head_notes(report)
+    assert len(notes) > SLIDE_NOTE_LINES
+    assert _NOT_RANKED in notes[-1]  # the text puts it last, past the cap
+    deck = _deck(_document(report))
+    notes = next(text for text in _slide_text(deck.slides[2]) if text.startswith("※"))
+    assert _NOT_RANKED in notes.split("\n")[0]
+    assert notes.count(_NOT_RANKED) == 1
+
+
+def test_the_first_slide_has_the_verdict_as_a_tile():
+    texts = _slide_text(_deck(_document()).slides[0])
+    assert "他事業者との比較" in texts
+    assert "比較できません" in texts
+
+
+def test_a_comparable_verdict_reads_so_on_its_tile():
+    gate = {**_GATE, "comparable": True, "reason": None, "coverage_pct": 86.0}
+    texts = _slide_text(_deck(_document(_report(comparability=gate))).slides[0])
+    assert "比較できます" in texts
+
+
+def test_a_narrower_filter_labels_the_agency_wide_figures_so():
+    doc = _document(_report(filtered=True))
+    ws = _workbook(doc)["summary"]
+    labels = [row[0] for row in ws.iter_rows(values_only=True)]
+    for name in ("計画便数", "運行便数", "運行率", "計画のある日数", "他事業者と比較できる"):
+        assert f"{name}（事業者全体）" in labels
+    assert "定時率" in labels  # the on-time figures follow the filter
+    texts = _slide_text(_deck(doc).slides[0])
+    assert "運行率（事業者全体）" in texts
+    assert "他事業者との比較（事業者全体）" in texts
+
+
+def test_an_unfiltered_report_has_no_agency_wide_labels():
+    labels = [row[0] for row in _workbook(_document())["summary"].iter_rows(values_only=True)]
+    assert "計画便数" in labels
+    assert not any("事業者全体" in (name or "") for name in labels)
+
+
+def test_a_snapshots_reasons_quote_the_thresholds_it_was_judged_by():
+    gate = {**_GATE, "thresholds": {**_GATE["thresholds"], "min_coverage_pct": 60.0}}
+    withheld = _shown(shown=False, reason="coverage_low", coverage_pct=40.0)
+    section = _section([_corridor(observed=[{"position": 0, "place_id": "p0", "observed": withheld}])])
+    report = _report(comparability=gate, section=section)
+    report["corridors"]["comparability"] = {"min_coverage_pct": 55.0, "max_ci_half_width_pp": 5.0, "max_clamp_pct": 5.0}
+    wb = _workbook(_document(report))
+    assert "60%未満" in _find(wb["comparability"], "比較できない理由")[1].value
+    place = next(r for r in wb["corridors"].iter_rows(values_only=True) if r[1] == "広島駅" and r[2] == 1200)
+    assert "55%未満" in place[8]
+
+
+def test_the_definitions_sheet_names_the_preset_as_the_footnotes_do():
+    ws = _workbook(_document())["definitions"]
+    assert _find(ws, "定時の基準")[1].value == "業界標準"
+    assert _find(ws, "定時の基準（コード）")[1].value == "standard_m1_p5"
+
+
+def test_a_snapshot_id_that_opens_like_a_formula_is_written_as_it_is():
+    stamp = SnapshotStamp(snapshot_id="-" + "a" * 21, created_at=_STAMP.created_at)
+    wb = _workbook(_document(snapshot=stamp))
+    for ws in wb.worksheets:
+        assert _header(ws)["スナップショットID"] == stamp.snapshot_id
+        assert _find(ws, "スナップショットID")[1].data_type == "s"
+
+
+def test_the_corridor_notes_sit_under_the_corridor_table_not_on_the_definitions_slide():
+    deck = _deck(_document())
+    assert any("※路線軸の便数は" in text for text in _slide_text(deck.slides[1]))
+    assert not any("※路線軸の便数は" in text for text in _slide_text(deck.slides[2]))
+
+
+def test_the_corridor_slide_shows_these_figures_of_each_place():
+    deck = _deck(_document())
+    table = next(shape.table for shape in deck.slides[1].shapes if shape.has_table)
+    rows = [[cell.text for cell in row.cells] for row in table.rows]
+    assert rows[0] == ["路線軸", "停留所", "観測した発車", "定時率(%)", "平均遅延(分)", "観測カバー率(%)"]
+    assert rows[1] == ["広島駅–紙屋町", "広島駅", "1,200", "80.0", "1.4", "80.0"]
+
+
+def test_the_corridor_slides_words_say_how_many_lines_the_workbook_holds_beyond_it():
+    many = [_corridor(id=i, name=f"路線軸{i:02d}", observed=[]) for i in range(8)]
+    deck = _deck(_document(_report(section=_section(many))))
+    words = next(text for text in _slide_text(deck.slides[1]) if "路線軸00" in text)
+    assert words.split("\n")[-1].startswith("ほか") and "corridors シート" in words
 
 
 def test_the_summary_sheet_keeps_every_caveat():

@@ -661,24 +661,31 @@ async def export_snapshot(
     figures the link shows whatever has been re-analyzed since.
 
     The same 404 as the snapshot read for an id that is malformed, unknown or
-    deleted, and for a snapshot of any other screen, which has no such file."""
+    deleted, and for a snapshot of any other screen, which has no such file.
+    A 422 for a stored report this code can no longer read, rather than a
+    500: a snapshot outlives the shape it was stored in."""
     row = await _snapshot_row(conn, snapshot_id, f"snapshot_id, created_at, {_SNAPSHOT_COLUMNS}, payloads")
     if row["screen"] != "council_report":
-        raise HTTPException(status_code=404, detail="only a council report snapshot exports to a workbook or slides")
+        raise HTTPException(status_code=404, detail=_NOT_FOUND)
     payloads = json.loads(row["payloads"])
     reports = payloads.get("report") or {}
-    report = reports.get(lang) or reports.get("ja") or next(iter(reports.values()), None)
-    if report is None:
+    # The language asked for, else Japanese, else whichever is stored.
+    used = next((key for key in (lang, "ja", *reports) if key in reports), None)
+    if used is None:
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
-    used = next(key for key, value in reports.items() if value is report)
-    document = council_document(
-        report,
-        agency_name=row["agency_name"],
-        credit=(payloads.get("credit") or {}).get(used),
-        locale=used,
-        snapshot=SnapshotStamp(snapshot_id=row["snapshot_id"], created_at=row["created_at"]),
-    )
-    return office_response(format, document)
+    try:
+        document = council_document(
+            reports[used],
+            agency_name=row["agency_name"],
+            credit=(payloads.get("credit") or {}).get(used),
+            locale=used,
+            snapshot=SnapshotStamp(snapshot_id=row["snapshot_id"], created_at=row["created_at"]),
+        )
+    except (ValidationError, KeyError):
+        raise HTTPException(
+            status_code=422, detail="this snapshot's stored report is in a shape the export cannot read"
+        ) from None
+    return await office_response(format, document)
 
 
 @router.get("/{snapshot_id}/today", response_model=SnapshotToday)

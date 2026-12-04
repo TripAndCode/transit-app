@@ -6,35 +6,33 @@ timetable names) reaches these files, so every text cell is plain text and
 never anything a viewer runs or follows:
 
 - a workbook text cell gets the CSV's formula rule (:func:`api.csv_cells.inert`)
-  and is then stored as a string, whatever it opens with, so neither Excel nor
-  openpyxl reads it as a formula or an external reference;
+  and is written as a string, with XlsxWriter's formula and URL detection off,
+  so no cell becomes a formula, an external reference or a hyperlink.
+  :class:`~pipeline.reports.council_layout.Trusted` text, which the server
+  mints, skips the formula rule and is written as a string all the same;
 - neither file carries a hyperlink: a URL in a credit is text;
 - characters XML cannot hold are dropped and a cell's text is capped, so a
   malformed name cannot fail the export or swell the file.
 
-The deck is built in code on python-pptx's default template. ``template`` is
-the hook for a tracked council template: its first layout named "Blank" (else
-its last) carries each slide.
+The deck is built in code on python-pptx's default template.
 """
 
 from __future__ import annotations
 
+import asyncio
 import io
-from pathlib import Path
+import re
 from typing import Literal
 
+import xlsxwriter
 from fastapi.responses import Response
-from openpyxl import Workbook
-from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
-from openpyxl.styles import Alignment, Font, PatternFill
-from openpyxl.worksheet.worksheet import Worksheet
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Emu, Pt
 
 from api.csv_cells import inert
-from pipeline.reports.council_layout import SLIDE_NOTE_LINES, Cell, CouncilDocument, Table, display_figure, label
+from pipeline.reports.council_layout import Cell, CouncilDocument, Table, Trusted, display_figure, label
 
 OfficeFormat = Literal["xlsx", "pptx"]
 OFFICE_FORMATS: tuple[OfficeFormat, ...] = ("xlsx", "pptx")
@@ -47,83 +45,91 @@ OFFICE_MEDIA_TYPES: dict[OfficeFormat, str] = {
     "pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
 }
 
+# The control characters XML 1.0 cannot hold; tab, newline and carriage
+# return stay.
+_NOT_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+
 # Neutral slate and grey: the deck reads as a reference document, and no
 # figure is coloured as an alarm.
 _INK = RGBColor(0x2B, 0x33, 0x3B)
 _MUTED = RGBColor(0x5F, 0x6B, 0x76)
 _TILE_FILL = RGBColor(0xEE, 0xF1, 0xF4)
 _TILE_LINE = RGBColor(0xC9, 0xD1, 0xD9)
-_HEADER_FILL = "E6EAEE"
+_HEADER_FILL = "#E6EAEE"
 # 16:9, the shape a council room's projector shows.
 _WIDESCREEN = (Emu(12192000), Emu(6858000))
 
 
-def _clean(text: str, limit: int) -> str:
-    return ILLEGAL_CHARACTERS_RE.sub("", text)[:limit]
+def _clean(text: str, limit: int = MAX_CELL_CHARS) -> str:
+    return _NOT_XML.sub("", text)[:limit]
 
 
-def _write(ws: Worksheet, row: int, column: int, value: Cell, *, bold: bool = False) -> None:
-    """One cell: a number as a number, None as an empty cell, and text as an
-    inert string."""
-    cell = ws.cell(row=row, column=column)
-    if value is None:
-        return
-    if isinstance(value, bool):
-        raise TypeError("a workbook cell takes words for a yes/no, not a bool")
-    if isinstance(value, int | float):
-        cell.value = value
-        cell.number_format = "#,##0" if isinstance(value, int) else "0.0#"
-    else:
-        cell.value = inert(_clean(str(value), MAX_CELL_CHARS))
-        cell.data_type = "s"
-        cell.alignment = Alignment(wrap_text=True, vertical="top")
-    if bold:
-        cell.font = Font(bold=True)
+class _Sheet:
+    """One worksheet's cells, each written by its own type."""
 
+    def __init__(self, wb: xlsxwriter.Workbook, ws) -> None:
+        self.ws = ws
+        self.text = wb.add_format({"text_wrap": True, "valign": "top"})
+        self.bold = wb.add_format({"bold": True, "text_wrap": True, "valign": "top"})
+        self.head = wb.add_format({"bold": True, "text_wrap": True, "valign": "top", "bg_color": _HEADER_FILL})
+        self.count = wb.add_format({"num_format": "#,##0", "valign": "top"})
+        self.decimal = wb.add_format({"num_format": "0.0#", "valign": "top"})
 
-def _write_table(ws: Worksheet, row: int, table: Table) -> int:
-    if table.title is not None:
-        _write(ws, row, 1, table.title, bold=True)
+    def write(self, row: int, column: int, value: Cell, style=None) -> None:
+        """A number as a number, None as an empty cell, and text as a string,
+        inert unless the server minted it."""
+        if value is None:
+            if style is not None:
+                self.ws.write_blank(row, column, None, style)
+            return
+        if isinstance(value, bool):
+            raise TypeError("a workbook cell takes words for a yes/no, not a bool")
+        if isinstance(value, int | float):
+            self.ws.write_number(row, column, value, self.count if isinstance(value, int) else self.decimal)
+            return
+        text = _clean(str(value))
+        self.ws.write_string(row, column, text if isinstance(value, Trusted) else inert(text), style or self.text)
+
+    def table(self, row: int, table: Table) -> int:
+        if table.title is not None:
+            self.write(row, 0, table.title, self.bold)
+            row += 1
+        for column, name in enumerate(table.header):
+            self.write(row, column, name, self.head)
         row += 1
-    for column, name in enumerate(table.header, start=1):
-        _write(ws, row, column, name, bold=True)
-        ws.cell(row=row, column=column).fill = PatternFill("solid", fgColor=_HEADER_FILL)
-    row += 1
-    for cells in table.rows:
-        for column, value in enumerate(cells, start=1):
-            _write(ws, row, column, value)
-        row += 1
-    for note in table.notes:
-        _write(ws, row, 1, note)
-        row += 1
-    return row
+        for cells in table.rows:
+            for column, value in enumerate(cells):
+                self.write(row, column, value)
+            row += 1
+        for note in table.notes:
+            self.write(row, 0, note)
+            row += 1
+        return row
 
 
 def workbook_bytes(doc: CouncilDocument) -> bytes:
     """The workbook: one sheet per :attr:`CouncilDocument.sheets`, each
     starting with the document's header block."""
-    wb = Workbook()
-    wb.remove(wb.active)
-    for sheet in doc.sheets:
-        ws = wb.create_sheet(sheet.name)
-        row = 1
-        for name, value in doc.header:
-            _write(ws, row, 1, name, bold=True)
-            _write(ws, row, 2, value)
-            row += 1
-        for block in sheet.blocks:
-            row += 1
-            if isinstance(block, Table):
-                row = _write_table(ws, row, block)
-            else:
-                for line in block:
-                    _write(ws, row, 1, line)
-                    row += 1
-        ws.column_dimensions["A"].width = 34
-        for letter in "BCDEFGHI":
-            ws.column_dimensions[letter].width = 18
     buf = io.BytesIO()
-    wb.save(buf)
+    options = {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False}
+    with xlsxwriter.Workbook(buf, options) as wb:
+        for sheet in doc.sheets:
+            out = _Sheet(wb, wb.add_worksheet(sheet.name))
+            row = 0
+            for name, value in doc.header:
+                out.write(row, 0, name, out.bold)
+                out.write(row, 1, value)
+                row += 1
+            for block in sheet.blocks:
+                row += 1
+                if isinstance(block, Table):
+                    row = out.table(row, block)
+                else:
+                    for line in block:
+                        out.write(row, 0, line)
+                        row += 1
+            out.ws.set_column(0, 0, 34)
+            out.ws.set_column(1, 8, 18)
     return buf.getvalue()
 
 
@@ -133,35 +139,29 @@ def _text(slide, left, top, width, height, lines: list[str], size: int, *, color
     for i, line in enumerate(lines):
         paragraph = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
         run = paragraph.add_run()
-        run.text = _clean(line, MAX_CELL_CHARS)
+        run.text = _clean(line)
         run.font.size = Pt(size)
         run.font.bold = bold
         run.font.color.rgb = color
 
 
-def _blank_layout(prs):
-    for layout in prs.slide_layouts:
-        if layout.name == "Blank":
-            return layout
-    return prs.slide_layouts[len(prs.slide_layouts) - 1]
-
-
-def slides_bytes(doc: CouncilDocument, template: Path | None = None) -> bytes:
+def slides_bytes(doc: CouncilDocument) -> bytes:
     """Three slides: the headline and its figures; the operator's figures
     along each corridor, or the corridor section's words; the definitions
-    and caveats. Each ends with :attr:`CouncilDocument.footer`."""
-    prs = Presentation(str(template)) if template is not None else Presentation()
-    if template is None:
-        prs.slide_width, prs.slide_height = _WIDESCREEN
-    width, height = prs.slide_width or _WIDESCREEN[0], prs.slide_height or _WIDESCREEN[1]
+    and caveats, the comparison verdict first. Each ends with
+    :attr:`CouncilDocument.footer`."""
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = _WIDESCREEN
+    width, height = _WIDESCREEN
     margin = Emu(457200)
     inner = width - 2 * margin
-    layout = _blank_layout(prs)
+    footer_top = height - Emu(650000)
+    layout = prs.slide_layouts.get_by_name("Blank")
 
     def slide(title: str):
         s = prs.slides.add_slide(layout)
         _text(s, margin, Emu(300000), inner, Emu(600000), [title], 24, bold=True)
-        _text(s, margin, height - Emu(650000), inner, Emu(560000), doc.footer, 8, color=_MUTED)
+        _text(s, margin, footer_top, inner, Emu(560000), doc.footer, 8, color=_MUTED)
         return s
 
     first = slide(doc.title)
@@ -177,43 +177,44 @@ def slides_bytes(doc: CouncilDocument, template: Path | None = None) -> bytes:
         box.fill.fore_color.rgb = _TILE_FILL
         box.line.color.rgb = _TILE_LINE
         _text(first, left, Emu(2700000), tile_w, Emu(600000), [tile.label], 11, color=_MUTED)
-        _text(first, left, Emu(3300000), tile_w, Emu(700000), [tile.display], 22, bold=True)
+        _text(first, left, Emu(3300000), tile_w, Emu(700000), [tile.display], 20, bold=True)
 
     corridor = doc.corridor_slide
     if isinstance(corridor, Table):
         second = slide(corridor.title or "")
         rows, columns = len(corridor.rows) + 1, len(corridor.header)
-        table = second.shapes.add_table(rows, columns, margin, Emu(1100000), inner, Emu(300000 * rows)).table
+        row_h = Emu(300000)
+        table = second.shapes.add_table(rows, columns, margin, Emu(1100000), inner, row_h * rows).table
         for column, name in enumerate(corridor.header):
-            table.cell(0, column).text = _clean(name, MAX_CELL_CHARS)
+            table.cell(0, column).text = _clean(name)
         for r, cells in enumerate(corridor.rows, start=1):
             for column, value in enumerate(cells):
-                table.cell(r, column).text = _clean(display_figure(value), MAX_CELL_CHARS)
+                table.cell(r, column).text = _clean(display_figure(value))
         for r in range(rows):
             for column in range(columns):
                 for paragraph in table.cell(r, column).text_frame.paragraphs:
                     for run in paragraph.runs:
                         run.font.size = Pt(10)
         if corridor.notes:
-            _text(second, margin, height - Emu(1050000), inner, Emu(350000), corridor.notes, 10, color=_MUTED)
+            notes_top = Emu(1100000 + row_h * rows + 100000)
+            _text(second, margin, notes_top, inner, footer_top - notes_top, corridor.notes, 9, color=_MUTED)
     else:
         second = slide(corridor[0] if corridor else "")
-        _text(second, margin, Emu(1100000), inner, height - Emu(1850000), corridor[1:SLIDE_NOTE_LINES], 12)
+        _text(second, margin, Emu(1100000), inner, footer_top - Emu(1200000), corridor[1:], 12)
 
     third = slide(label("slide_definitions", doc.locale))
-    notes = doc.notes[:SLIDE_NOTE_LINES]
-    if len(doc.notes) > SLIDE_NOTE_LINES:
-        notes.append(label("slide_lines_capped", doc.locale, rest=len(doc.notes) - SLIDE_NOTE_LINES))
-    _text(third, margin, Emu(1000000), inner, height - Emu(1700000), notes, 10)
+    _text(third, margin, Emu(1000000), inner, footer_top - Emu(1050000), doc.notes, 10)
 
     buf = io.BytesIO()
     prs.save(buf)
     return buf.getvalue()
 
 
-def office_response(fmt: OfficeFormat, doc: CouncilDocument) -> Response:
-    """The document as a download in *fmt*."""
-    content = workbook_bytes(doc) if fmt == "xlsx" else slides_bytes(doc)
+async def office_response(fmt: OfficeFormat, doc: CouncilDocument) -> Response:
+    """The document as a download in *fmt*, built off the event loop: writing
+    a file is CPU work that would hold up every other request."""
+    build = workbook_bytes if fmt == "xlsx" else slides_bytes
+    content = await asyncio.to_thread(build, doc)
     return Response(
         content=content,
         media_type=OFFICE_MEDIA_TYPES[fmt],

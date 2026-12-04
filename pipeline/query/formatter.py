@@ -694,14 +694,21 @@ def _threshold(value: float) -> str:
 
 def _comparison_reason(comparability: dict, locale: str) -> str:
     """The first check the gate fails, in the board's words, with the figure
-    and the threshold it missed."""
+    and the threshold it missed: the thresholds *comparability* carries, as a
+    response or a snapshot of one states them, else the gate's own."""
     reason = comparability["reason"]
+    thresholds = comparability.get("thresholds") or {}
     key = f"council_not_comparable_{reason}"
     if reason == "coverage_unknown":
         why = _t(f"council_coverage_unknown_{coverage_unknown_why(comparability)}", locale)
         return _t(key, locale, why=why)
     if reason == "coverage_low":
-        return _t(key, locale, pct=_tenth(comparability["coverage_pct"]), min=_threshold(MIN_COVERAGE_PCT))
+        return _t(
+            key,
+            locale,
+            pct=_tenth(comparability["coverage_pct"]),
+            min=_threshold(thresholds.get("min_coverage_pct", MIN_COVERAGE_PCT)),
+        )
     if reason == "ci_wide":
         # Figures withheld by the gate keep their interval's width, not its bounds.
         width = comparability.get("ci_half_width")
@@ -709,9 +716,14 @@ def _comparison_reason(comparability: dict, locale: str) -> str:
         if width is None and low is not None and high is not None:
             width = ci_half_width_as_printed(low, high)
         half = "—" if width is None else f"{width:.1f}"
-        return _t(key, locale, half=half, max=_threshold(MAX_CI_HALF_WIDTH_PP))
+        return _t(key, locale, half=half, max=_threshold(thresholds.get("max_ci_half_width_pp", MAX_CI_HALF_WIDTH_PP)))
     if reason == "clamp_high":
-        return _t(key, locale, pct=_tenth(comparability["clamp_pct"]), max=_threshold(MAX_CLAMP_PCT))
+        return _t(
+            key,
+            locale,
+            pct=_tenth(comparability["clamp_pct"]),
+            max=_threshold(thresholds.get("max_clamp_pct", MAX_CLAMP_PCT)),
+        )
     return _t(key, locale)
 
 
@@ -986,12 +998,30 @@ _CORRIDOR_OBSERVED_COLUMNS = {
 }
 _YES_NO = {"ja": ("はい", "いいえ"), "en": ("yes", "no")}
 
+# Column positions in the rows of council_corridor_tables, by the column lists
+# above, for an export that picks some of them.
+CORRIDOR_PLANNED_TRIPS = 4
+CORRIDOR_PLANNED_OWN_TRIPS = 5
+CORRIDOR_OBSERVED_NAME = 0
+CORRIDOR_OBSERVED_PLACE = 1
+CORRIDOR_OBSERVED_DEPARTURES = 2
+CORRIDOR_OBSERVED_ON_TIME = 3
+CORRIDOR_OBSERVED_AVG_DELAY = 6
+CORRIDOR_OBSERVED_COVERAGE = 7
+
 
 def council_comparison_reason(comparability: dict, locale: str = "ja") -> str:
     """Why the comparability gate withholds *comparability*'s figures, in the
     board's words with the figure and the threshold it missed: the reason
     the council report's text and its exports both state."""
     return _comparison_reason(comparability, "en" if locale == "en" else "ja")
+
+
+def council_comparison_lines(definition: DefinitionMeta, comparability: dict | None, locale: str = "ja") -> list[str]:
+    """The council report's verdict lines (whether the agencies board would
+    rank the agency, and under another tolerance that the verdict reads the
+    board's), unmarked, as its footnotes state them."""
+    return _comparison_lines(definition, {"comparability": comparability}, "en" if locale == "en" else "ja")
 
 
 def council_corridor_tables(section: dict, locale: str = "ja") -> tuple[list[list[Any]], list[list[Any]]] | None:
@@ -1007,6 +1037,8 @@ def council_corridor_tables(section: dict, locale: str = "ja") -> tuple[list[lis
         return None
     separator = _t("council_corridor_list_separator", locale)
     yes, no = _YES_NO[locale]
+    # The thresholds the section was judged by, frozen with it in a snapshot.
+    thresholds = {"thresholds": section["comparability"]} if section.get("comparability") else {}
     planned: list[list[Any]] = [_CORRIDOR_PLANNED_COLUMNS[locale]]
     observed: list[list[Any]] = [_CORRIDOR_OBSERVED_COLUMNS[locale]]
     for corridor in corridors:
@@ -1040,7 +1072,7 @@ def council_corridor_tables(section: dict, locale: str = "ja") -> tuple[list[lis
                     seen["ci_high"] if shown else None,
                     seen["avg_delay_min"] if shown else None,
                     seen["coverage_pct"],
-                    None if shown else _comparison_reason(seen, locale),
+                    None if shown else _comparison_reason({**seen, **thresholds}, locale),
                 ]
             )
     return planned, observed
@@ -1048,7 +1080,7 @@ def council_corridor_tables(section: dict, locale: str = "ja") -> tuple[list[lis
 
 # The planned table's trip counts, which the CSV writes as "unknown" rather
 # than a blank a spreadsheet would sum as zero.
-_CORRIDOR_PLANNED_TRIP_COLUMNS = (4, 5)
+_CORRIDOR_PLANNED_TRIP_COLUMNS = (CORRIDOR_PLANNED_TRIPS, CORRIDOR_PLANNED_OWN_TRIPS)
 
 
 def format_council_corridors_csv(section: dict, locale: str = "ja") -> list[list[Any]]:

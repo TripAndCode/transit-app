@@ -26,14 +26,37 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from pipeline.query.formatter import council_comparison_reason, council_corridor_tables
-from pipeline.reports.definition import METHODOLOGY_URLS, DefinitionMeta, duration_text, value_basis_text
+from pipeline.query.formatter import (
+    CORRIDOR_OBSERVED_AVG_DELAY,
+    CORRIDOR_OBSERVED_COVERAGE,
+    CORRIDOR_OBSERVED_DEPARTURES,
+    CORRIDOR_OBSERVED_NAME,
+    CORRIDOR_OBSERVED_ON_TIME,
+    CORRIDOR_OBSERVED_PLACE,
+    council_comparison_lines,
+    council_comparison_reason,
+    council_corridor_tables,
+)
+from pipeline.reports.definition import (
+    METHODOLOGY_URLS,
+    DefinitionMeta,
+    duration_text,
+    preset_name,
+    value_basis_text,
+)
 from pipeline.reports.rankings import _round1
 
 _JST = ZoneInfo("Asia/Tokyo")
 
 #: A text line the server marks as a footnote (``formatter._footnote``).
 _FOOTNOTE = re.compile(r"^(※|\* )")
+
+
+class Trusted(str):
+    """Text the server mints itself (a method version, a snapshot id), which
+    a file writes exactly as it is: the formula rule for feed and admin text
+    would quote an id that happens to start with "-"."""
+
 
 Cell = str | int | float | None
 
@@ -214,22 +237,40 @@ _LABELS: dict[tuple[str, str], str] = {
     ("slide_definitions", "en"): "Definitions and caveats",
     ("slide_lines_capped", "ja"): "ほか{rest}件の注記はExcel版の summary シートにあります。",
     ("slide_lines_capped", "en"): "{rest} more notes are on the Excel version's summary sheet.",
+    ("slide_corridor_lines_capped", "ja"): "ほか{rest}行はExcel版の corridors シートにあります。",
+    ("slide_corridor_lines_capped", "en"): "{rest} more lines are on the Excel version's corridors sheet.",
+    ("agency_wide", "ja"): "{label}（事業者全体）",
+    ("agency_wide", "en"): "{label} (whole agency)",
+    ("comparison", "ja"): "他事業者との比較",
+    ("comparison", "en"): "Comparison with other operators",
+    ("comparable_tile", "ja"): "比較できます",
+    ("comparable_tile", "en"): "Comparable",
+    ("not_comparable_tile", "ja"): "比較できません",
+    ("not_comparable_tile", "en"): "Not comparable",
+    ("preset_code", "ja"): "定時の基準（コード）",
+    ("preset_code", "en"): "On-time preset (code)",
     ("footer_separator", "ja"): "　|　",
     ("footer_separator", "en"): "  |  ",
 }
 
 #: How many corridor rows the slide's table holds, and how many caveat lines
 #: the definitions slide holds; the workbook keeps them all.
-SLIDE_TABLE_ROWS = 12
+SLIDE_TABLE_ROWS = 10
 SLIDE_NOTE_LINES = 14
 #: The most rows a workbook table holds. Well above any council report's
 #: corridor section; reaching it means a section no screen shows.
 MAX_TABLE_ROWS = 5000
 
-# The slide's corridor columns, by index into the observed table of
-# formatter.council_corridor_tables: corridor, place, departures observed,
-# on time, mean delay, coverage.
-_SLIDE_CORRIDOR_COLUMNS = (0, 1, 2, 3, 6, 7)
+#: The corridor slide's columns, of formatter.council_corridor_tables's
+#: observed table.
+SLIDE_CORRIDOR_COLUMNS = (
+    CORRIDOR_OBSERVED_NAME,
+    CORRIDOR_OBSERVED_PLACE,
+    CORRIDOR_OBSERVED_DEPARTURES,
+    CORRIDOR_OBSERVED_ON_TIME,
+    CORRIDOR_OBSERVED_AVG_DELAY,
+    CORRIDOR_OBSERVED_COVERAGE,
+)
 
 
 def label(key: str, locale: str, **values: Any) -> str:
@@ -259,8 +300,12 @@ class Sheet:
 
 
 #: The headline figures the first slide shows as tiles, by their key in
-#: :func:`_figures`; the screen's tiles, less the plan counts.
+#: :func:`_figures`; the screen's tiles, less the plan counts, then the
+#: comparison verdict.
 _TILES = ("on_time", "early", "avg_delay", "delivered", "observations")
+#: The figures that always cover the whole agency, whatever narrows the
+#: on-time figures (pipeline.reports.council.DELIVERED_HONOURS).
+_AGENCY_WIDE = ("planned", "executed", "delivered", "covered_days")
 
 
 def display_figure(value: Cell, unit: str = "") -> str:
@@ -289,7 +334,8 @@ class CouncilDocument:
     """The council report laid out for a workbook and a slide deck.
 
     ``header`` is the block of (label, value) rows every sheet starts with;
-    ``footer`` the lines every slide ends with: the stamp, then the data
+    ``notes`` the definitions slide's lines, the verdict first, within
+    :data:`SLIDE_NOTE_LINES`; ``footer`` the lines every slide ends with: the stamp, then the data
     credit whole, since its licence must be named. Both carry the method
     version and, from a snapshot, its id."""
 
@@ -360,9 +406,32 @@ def _capped(table: Table, locale: str) -> Table:
     return Table(table.header, table.rows[:MAX_TABLE_ROWS], table.title, [*table.notes, note])
 
 
+def _agency_wide(report: dict[str, Any]) -> bool:
+    """Whether the report's filter narrowed its on-time figures by a field
+    its planned and delivered figures do not honour, so those read as the
+    whole agency's: the screen's ``plannedIsWider``."""
+    ctx = report.get("ctx") or {}
+    applied = report.get("scope_applied") or {}
+    delivered = report.get("delivered_scope_applied") or {}
+    if not applied or not delivered:
+        return False
+    narrows = {
+        "dow": ctx.get("dow", "all") != "all",
+        "time_band": ctx.get("time_band", "all") != "all",
+        "service": (ctx.get("service") or "all") != "all",
+        "routes": bool(ctx.get("routes")),
+    }
+    return any(on and applied.get(field) and not delivered.get(field) for field, on in narrows.items())
+
+
+def _wide(text: str, wide: bool, locale: str) -> str:
+    return label("agency_wide", locale, label=text) if wide else text
+
+
 def _figures(report: dict[str, Any], definition: DefinitionMeta, locale: str) -> list[tuple[str, str, Cell, str]]:
-    """The headline figures as (key, label, value, unit). A plan that could
-    not be read is unknown, not a plan of nothing."""
+    """The headline figures as (key, label, value, unit), the agency-wide ones
+    labelled so under a narrower filter. A plan that could not be read is
+    unknown, not a plan of nothing."""
     row = list(report["rows"][0]) if report.get("rows") else []
     row += [None] * (7 - len(row))
     on_time, avg_delay, samples, planned, executed, delivered, early = row[:7]
@@ -383,6 +452,8 @@ def _figures(report: dict[str, Any], definition: DefinitionMeta, locale: str) ->
         ("covered_days", label("covered_days", locale), None if unreadable else covered, days),
         ("window_days", label("window_days", locale), report.get("window_days"), days),
     ]
+    if _agency_wide(report):
+        figures = [(k, _wide(n, k in _AGENCY_WIDE, locale), v, u) for k, n, v, u in figures]
     return figures
 
 
@@ -427,11 +498,12 @@ def _definitions_sheet(definition: DefinitionMeta, locale: str) -> Sheet:
     if early is None and definition.late_tolerance_sec is not None:
         early = label("early_any", locale)
     rows: list[list[Cell]] = [
-        [label("method_version", locale), definition.method_version, None],
+        [label("method_version", locale), Trusted(definition.method_version), None],
         [label("built_at", locale), built, None],
         [label("source", locale), label(f"source_{definition.source}", locale), None],
         [label("value_basis", locale), value_basis_text(definition.value_basis, locale), None],
-        [label("preset", locale), definition.preset, None],
+        [label("preset", locale), preset_name(definition.preset, locale) or definition.preset, None],
+        [label("preset_code", locale), None if definition.preset is None else Trusted(definition.preset), None],
         [label("early_tolerance", locale), early, sec],
         [label("late_tolerance", locale), definition.late_tolerance_sec, sec],
         [label("early_departure", locale), definition.early_departure_sec, sec],
@@ -488,7 +560,12 @@ def _definitions_sheet(definition: DefinitionMeta, locale: str) -> Sheet:
                     label("method_version", locale),
                 ],
                 [
-                    [m.agency_id, m.from_date.isoformat(), m.to_date.isoformat(), m.method_version]
+                    [
+                        m.agency_id,
+                        m.from_date.isoformat(),
+                        m.to_date.isoformat(),
+                        None if m.method_version is None else Trusted(m.method_version),
+                    ]
                     for m in definition.pre_floor_methods
                 ],
                 label("pre_floor", locale),
@@ -497,38 +574,65 @@ def _definitions_sheet(definition: DefinitionMeta, locale: str) -> Sheet:
     return Sheet("definitions", blocks)
 
 
+def _slide_lines(lines: list[str], key: str, locale: str) -> list[str]:
+    """*lines* within :data:`SLIDE_NOTE_LINES`, the rest pointed to in the
+    workbook by *key*'s words."""
+    if len(lines) <= SLIDE_NOTE_LINES:
+        return lines
+    return [*lines[:SLIDE_NOTE_LINES], label(key, locale, rest=len(lines) - SLIDE_NOTE_LINES)]
+
+
 def _corridors(
     report: dict[str, Any], section_lines: list[str], section_notes: list[str], locale: str
 ) -> tuple[Sheet | None, Table | list[str]]:
     """The corridors sheet, or None for a report taken before the section
     existed, and what the second slide shows: the operator's figures at each
-    place, else the section's own words."""
+    place under the section's notes, else the section's own words, its
+    heading first."""
     section = report.get("corridors")
     if section is None:
         return None, [label("corridors_title", locale), label("corridors_absent", locale)]
-    heading = section_lines[:1]
+    heading, *words = [*section_lines, *section_notes] or [label("corridors_title", locale)]
+    words_slide = [heading, *_slide_lines(words, "slide_corridor_lines_capped", locale)]
     tables = council_corridor_tables(section, locale)
     if tables is None:
-        return Sheet("corridors", [section_lines]), section_lines
+        return Sheet("corridors", [section_lines]), words_slide
     (planned_header, *planned), (observed_header, *observed) = tables
     notes = [label("blank_is_unknown", locale), *section_notes]
     sheet = Sheet(
         "corridors",
         [
-            heading,
+            section_lines[:1],
             _capped(Table(planned_header, planned), locale),
             _capped(Table(observed_header, observed, notes=notes), locale),
         ],
     )
     if not observed:
-        return sheet, section_lines
-    columns = _SLIDE_CORRIDOR_COLUMNS
+        return sheet, words_slide
+    columns = SLIDE_CORRIDOR_COLUMNS
     slide_rows = [[row[i] for i in columns] for row in observed[:SLIDE_TABLE_ROWS]]
     slide_notes = []
     if len(observed) > SLIDE_TABLE_ROWS:
         slide_notes.append(label("rows_capped", locale, shown=SLIDE_TABLE_ROWS, total=len(observed)))
-    slide = Table([observed_header[i] for i in columns], slide_rows, label("slide_corridors", locale), slide_notes)
+    slide = Table(
+        [observed_header[i] for i in columns],
+        slide_rows,
+        label("slide_corridors", locale),
+        [*slide_notes, *section_notes],
+    )
     return sheet, slide
+
+
+def _verdict(report: dict[str, Any], definition: DefinitionMeta, locale: str) -> tuple[list[str], Tile | None]:
+    """The agencies board's verdict as the report's footnotes word it, under
+    the thresholds the report carries, and as a tile; nothing without one."""
+    gate = report.get("comparability")
+    if not gate:
+        return [], None
+    mark = "* " if locale == "en" else "※"
+    lines = [f"{mark}{line}" for line in council_comparison_lines(definition, gate, locale)]
+    name = _wide(label("comparison", locale), _agency_wide(report), locale)
+    return lines, Tile(name, label("comparable_tile" if gate["comparable"] else "not_comparable_tile", locale))
 
 
 def council_document(
@@ -546,17 +650,18 @@ def council_document(
     definition = DefinitionMeta.model_validate(report["definition"])
     ctx = report.get("ctx") or {}
     prose, notes, section_lines, section_notes = _text_parts(report.get("text") or "")
+    method = Trusted(definition.method_version)
 
     header: list[tuple[str, Cell]] = [
         (label("document", locale), label("title", locale)),
         (label("agency", locale), agency_name),
         (label("period", locale), label("period_value", locale, from_date=ctx.get("from"), to_date=ctx.get("to"))),
         (label("scope", locale), _scope_text(ctx, locale)),
-        (label("method_version", locale), definition.method_version),
+        (label("method_version", locale), method),
     ]
     if snapshot is not None:
         header += [
-            (label("snapshot_id", locale), snapshot.snapshot_id),
+            (label("snapshot_id", locale), Trusted(snapshot.snapshot_id)),
             (label("snapshot_created", locale), _jst_text(snapshot.created_at)),
         ]
     header.append((label("rendered_at", locale), _jst_text(report.get("rendered_at"))))
@@ -567,7 +672,8 @@ def council_document(
     gate = report.get("comparability")
     summary_rows: list[list[Cell]] = [[name, value, unit] for _key, name, value, unit in figures]
     if gate:
-        summary_rows.append([label("comparable", locale), _yes_no(gate["comparable"], locale), None])
+        comparable = _wide(label("comparable", locale), _agency_wide(report), locale)
+        summary_rows.append([comparable, _yes_no(gate["comparable"], locale), None])
     headline = prose[1:]
     summary = Sheet(
         "summary",
@@ -587,8 +693,16 @@ def council_document(
         sheets.append(corridor_sheet)
     sheets += [_definitions_sheet(definition, locale), _comparability_sheet(report, locale)]
 
+    verdict_lines, verdict_tile = _verdict(report, definition, locale)
+    tiles = [Tile(name, display_figure(value, unit)) for key, name, value, unit in figures if key in _TILES]
+    if verdict_tile is not None:
+        tiles.append(verdict_tile)
+    # The verdict leads the definitions slide, so its cap never drops the
+    # line that says not to rank the operator.
+    slide_notes = [*verdict_lines, *(line for line in notes if line not in verdict_lines)]
+
     separator = label("footer_separator", locale)
-    footer_parts = [f"{label('method_version', locale)}: {definition.method_version}"]
+    footer_parts = [f"{label('method_version', locale)}: {method}"]
     if snapshot is not None:
         footer_parts.append(f"{label('snapshot_id', locale)}: {snapshot.snapshot_id}")
     stem = f"council_summary_{ctx.get('from')}_{ctx.get('to')}"
@@ -599,8 +713,8 @@ def council_document(
         title=f"{label('title', locale)}: {agency_name}",
         header=header,
         headline=headline,
-        tiles=[Tile(name, display_figure(value, unit)) for key, name, value, unit in figures if key in _TILES],
-        notes=[*notes, *section_notes],
+        tiles=tiles,
+        notes=_slide_lines(slide_notes, "slide_lines_capped", locale),
         sheets=sheets,
         corridor_slide=corridor_slide,
         footer=[separator.join(footer_parts), *([] if credit is None else [credit])],

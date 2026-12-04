@@ -44,9 +44,10 @@ type ExportMenuProps<T> = {
 type Status = "idle" | "copied" | "fallback" | "pngFailed" | "snapshotPending" | "snapshotCopied" | "snapshotFallback" | "snapshotFailed";
 
 /**
- * One export menu per tab header: PNG (rasterized from the tab's primary
- * SVG), CSV (via the shared `buildCsv` helper), a link to the exact current
- * view (every `useUrlState`/`useScope` key is already in the URL, so
+ * A screen's export menu: PNG (rasterized from the screen's primary SVG), CSV
+ * (via the shared `buildCsv` helper), the server's Excel workbook and
+ * PowerPoint deck where the screen names an endpoint for them, a link to the
+ * exact current view (every `useUrlState`/`useScope` key is already in the URL, so
  * this is just the current location — no separate query-string assembly to
  * keep in sync), print, and for an admin a frozen snapshot: a link to the
  * figures the screen shows now, which a later re-analyze does not change.

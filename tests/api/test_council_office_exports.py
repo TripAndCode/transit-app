@@ -170,6 +170,25 @@ async def test_a_snapshots_workbook_is_english_from_its_english_payload(corridor
 async def test_another_screens_snapshot_and_an_unknown_id_have_no_office_file(corridors, aconn, api):  # noqa: F811
     snapshot_id = await _snapshot(api, aconn, corridors["a"], screen="route_table")
     other = await api.get(f"/api/snapshots/{snapshot_id}/export", params={"format": "xlsx"})
-    assert other.status_code == 404
     unknown = await api.get("/api/snapshots/" + "x" * 22 + "/export", params={"format": "xlsx"})
-    assert unknown.status_code == 404
+    assert other.status_code == unknown.status_code == 404
+    assert other.json() == unknown.json() == {"detail": "snapshot not found"}
+
+
+async def test_a_snapshot_stored_in_a_shape_the_export_cannot_read_is_refused_not_a_crash(
+    corridors,  # noqa: F811
+    aconn,
+    pg_conn,
+    api,  # noqa: F811
+):
+    snapshot_id = await _snapshot(api, aconn, corridors["a"])
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE snapshots SET payloads = jsonb_set(payloads, '{report,ja,definition}', %s::jsonb) "
+            "WHERE snapshot_id = %s",
+            ('{"preset": null, "source": "estimated"}', snapshot_id),
+        )
+    pg_conn.commit()
+    response = await api.get(f"/api/snapshots/{snapshot_id}/export", params={"format": "xlsx"})
+    assert response.status_code == 422
+    assert "cannot read" in response.json()["detail"]
