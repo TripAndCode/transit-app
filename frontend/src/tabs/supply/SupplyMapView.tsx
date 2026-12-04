@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { FileSpreadsheet, Download } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { LayerSpecification } from "maplibre-gl";
@@ -9,6 +10,8 @@ import { useThemeSignal } from "../../styles/theme";
 import { createSafeMap } from "../map/createSafeMap";
 import { whenStyleReady } from "../map/styleReady";
 import { repaintLayer } from "../map/repaintLayer";
+import { apiUrl } from "../../api/client";
+import { contentLocale } from "../../i18n/contentLocale";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { PlaceLink } from "../../components/PlaceLink";
@@ -17,6 +20,7 @@ import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { EM_DASH, fixedTenth, formatDateRange, formatMinutes } from "../../utils/format";
 import {
   SUPPLY_DAY_TYPES,
+  monitoringPath,
   useNetworkSupply,
   useSupplyStop,
   type SupplyDayType,
@@ -33,6 +37,7 @@ import {
   LAST_HOUR,
   PER_HOUR_CLASSES,
   hourLabel,
+  listGapMin,
   mapStops,
   overGapExpression,
   perHourClassExpression,
@@ -311,7 +316,51 @@ export function SupplyMapView() {
         </details>
       )}
       <p style={MUTED}>{t("supply.note")}</p>
+      {bandValid && <MonitoringDownloads query={supplyQuery} maxGapMin={listGapMin(gapMin, hours)} />}
     </section>
+  );
+}
+
+/** The places-to-monitor list for the map's date, day type and band, as a
+ *  file: every operator's stops at a place together, against the map's gap
+ *  threshold when the list accepts it. */
+function MonitoringDownloads({ query, maxGapMin }: { query: SupplyQuery; maxGapMin: number | null }) {
+  const { t, i18n } = useTranslation();
+  const [compare, setCompare] = useState("");
+  const lang = contentLocale(i18n);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <h3 style={{ margin: 0, fontSize: "var(--text-md)" }}>{t("supply.monitoring.title")}</h3>
+      {maxGapMin == null ? (
+        <p style={MUTED}>{t("supply.monitoring.band_too_short")}</p>
+      ) : (
+        <>
+          <div style={CONTROL_ROW}>
+            <label style={FIELD}>
+              {t("supply.monitoring.compare_label")}
+              <input type="date" value={compare} onChange={(e) => setCompare(e.target.value)} />
+            </label>
+            <a
+              className="btn btn--secondary btn--sm"
+              href={apiUrl(monitoringPath(query, { format: "xlsx", maxGapMin, compare, lang }))}
+              download
+            >
+              <FileSpreadsheet size={13} aria-hidden="true" />
+              {t("supply.monitoring.xlsx")}
+            </a>
+            <a
+              className="btn btn--secondary btn--sm"
+              href={apiUrl(monitoringPath(query, { format: "csv", maxGapMin, compare, lang }))}
+              download
+            >
+              <Download size={13} aria-hidden="true" />
+              {t("supply.monitoring.csv")}
+            </a>
+          </div>
+          <p style={MUTED}>{t("supply.monitoring.note", { minutes: maxGapMin })}</p>
+        </>
+      )}
+    </div>
   );
 }
 

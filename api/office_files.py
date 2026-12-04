@@ -1,5 +1,6 @@
 """The council report as an Excel workbook or a PowerPoint deck, written
-from a :class:`~pipeline.reports.council_layout.CouncilDocument`.
+from a :class:`~pipeline.reports.council_layout.CouncilDocument`, and any
+other laid-out document (:class:`Workbook`) as a workbook or a CSV.
 
 Feed-written, admin-written and operator text (agency, corridor, place and
 timetable names) reaches these files, so every text cell is plain text and
@@ -20,9 +21,11 @@ The deck is built in code on python-pptx's default template.
 from __future__ import annotations
 
 import asyncio
+import csv
 import io
 import re
-from typing import Literal
+from collections.abc import Sequence
+from typing import Literal, Protocol
 
 import xlsxwriter
 from fastapi.responses import Response
@@ -32,7 +35,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Emu, Pt
 
 from api.csv_cells import inert
-from pipeline.reports.council_layout import Cell, CouncilDocument, Table, Trusted, display_figure, label
+from pipeline.reports.council_layout import Cell, CouncilDocument, Sheet, Table, Trusted, display_figure, label
 
 OfficeFormat = Literal["xlsx", "pptx"]
 OFFICE_FORMATS: tuple[OfficeFormat, ...] = ("xlsx", "pptx")
@@ -64,6 +67,20 @@ def _clean(text: str, limit: int = MAX_CELL_CHARS) -> str:
     return _NOT_XML.sub("", text)[:limit]
 
 
+class Workbook(Protocol):
+    """A document laid out as sheets, each starting with ``header``'s
+    (label, value) rows, and named ``file_stem`` when downloaded."""
+
+    @property
+    def header(self) -> Sequence[tuple[str, Cell]]: ...
+
+    @property
+    def sheets(self) -> Sequence[Sheet]: ...
+
+    @property
+    def file_stem(self) -> str: ...
+
+
 class _Sheet:
     """One worksheet's cells, each written by its own type."""
 
@@ -73,7 +90,8 @@ class _Sheet:
         self.bold = wb.add_format({"bold": True, "text_wrap": True, "valign": "top"})
         self.head = wb.add_format({"bold": True, "text_wrap": True, "valign": "top", "bg_color": _HEADER_FILL})
         self.count = wb.add_format({"num_format": "#,##0", "valign": "top"})
-        self.decimal = wb.add_format({"num_format": "0.0#", "valign": "top"})
+        # A coordinate keeps its five decimals; a rounded figure shows as it was rounded.
+        self.decimal = wb.add_format({"num_format": "0.0####", "valign": "top"})
 
     def write(self, row: int, column: int, value: Cell, style=None) -> None:
         """A number as a number, None as an empty cell, and text as a string,
@@ -107,9 +125,9 @@ class _Sheet:
         return row
 
 
-def workbook_bytes(doc: CouncilDocument) -> bytes:
-    """The workbook: one sheet per :attr:`CouncilDocument.sheets`, each
-    starting with the document's header block."""
+def workbook_bytes(doc: Workbook) -> bytes:
+    """The workbook: one sheet per :attr:`Workbook.sheets`, each starting
+    with the document's header block."""
     buf = io.BytesIO()
     options = {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False, "strings_to_numbers": False}
     with xlsxwriter.Workbook(buf, options) as wb:
@@ -208,6 +226,39 @@ def slides_bytes(doc: CouncilDocument) -> bytes:
     buf = io.BytesIO()
     prs.save(buf)
     return buf.getvalue()
+
+
+def _csv_cell(value: Cell) -> Cell:
+    if isinstance(value, str) and not isinstance(value, Trusted):
+        return inert(value)
+    return value
+
+
+def csv_text(doc: Workbook, table: Table, notes: Sequence[str] = ()) -> str:
+    """*table* as a report CSV: a BOM, so Excel reads the file as UTF-8, the
+    document's header block and *notes* as one-cell preamble rows, then the
+    columns and the rows. Every text cell but the server's own is inert."""
+    buf = io.StringIO()
+    buf.write("\ufeff")
+    w = csv.writer(buf)
+    for name, value in doc.header:
+        w.writerow([_csv_cell(f"{name}: {'' if value is None else value}")])
+    for line in notes:
+        w.writerow([_csv_cell(line)])
+    w.writerow([_csv_cell(name) for name in table.header])
+    for row in table.rows:
+        w.writerow([_csv_cell(value) for value in row])
+    return buf.getvalue()
+
+
+async def workbook_response(doc: Workbook) -> Response:
+    """*doc* as an xlsx download, built off the event loop."""
+    content = await asyncio.to_thread(workbook_bytes, doc)
+    return Response(
+        content=content,
+        media_type=OFFICE_MEDIA_TYPES["xlsx"],
+        headers={"Content-Disposition": f'attachment; filename="{doc.file_stem}.xlsx"'},
+    )
 
 
 async def office_response(fmt: OfficeFormat, doc: CouncilDocument) -> Response:

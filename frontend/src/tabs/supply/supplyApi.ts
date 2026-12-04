@@ -112,6 +112,25 @@ export function supplyStopPath(query: SupplyQuery, agencyId: number, stopId: str
   return `/api/network/supply/stop?${params.toString()}`;
 }
 
+/** The places-to-monitor list's thresholds the map can pass on; the
+ *  departures threshold stays the server's default. */
+export interface MonitoringOptions {
+  format: "xlsx" | "csv";
+  maxGapMin: number;
+  /** Empty for no comparison. */
+  compare: string;
+  lang: string;
+}
+
+export function monitoringPath(query: SupplyQuery, { format, maxGapMin, compare, lang }: MonitoringOptions): string {
+  const params = supplyParams(query);
+  params.set("max_gap_min", String(maxGapMin));
+  if (compare) params.set("compare", compare);
+  params.set("format", format);
+  params.set("lang", lang);
+  return `/api/network/supply/monitoring?${params.toString()}`;
+}
+
 export function useNetworkSupply(query: SupplyQuery): UseQueryResult<SupplyMapResponse> {
   return useQuery({
     queryKey: ["network-supply", query.date, query.dayType, query.fromHour, query.toHour],

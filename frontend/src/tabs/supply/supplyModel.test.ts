@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { SupplyAgency, SupplyMapResponse } from "./supplyApi";
-import { supplyPath, supplyStopPath } from "./supplyApi";
+import { monitoringPath, supplyPath, supplyStopPath } from "./supplyApi";
 import {
   hourLabel,
+  listGapMin,
   mapStops,
   overGapExpression,
   perHourClassExpression,
@@ -109,6 +110,26 @@ describe("supply model", () => {
     expect(supplyPath({ ...query, date: "2026-04-06" })).toContain("date=2026-04-06");
     expect(supplyStopPath(query, 3, "S 1")).toBe(
       "/api/network/supply/stop?day_type=weekday&from_hour=10&to_hour=16&agency_id=3&stop_id=S+1",
+    );
+  });
+});
+
+describe("the places-to-monitor list", () => {
+  it("takes the map's gap when it is an hour or more and shorter than the band", () => {
+    expect(listGapMin(90, 6)).toBe(90);
+    expect(listGapMin(60, 2)).toBe(60);
+    expect(listGapMin(30, 6)).toBe(60);
+    expect(listGapMin(120, 2)).toBe(60);
+    expect(listGapMin(60, 1)).toBeNull();
+  });
+
+  it("asks for the map's date, day type and band, and a comparison only when one is given", () => {
+    const query = { date: "2026-06-10", dayType: "saturday" as const, fromHour: 7, toHour: 9 };
+    expect(monitoringPath(query, { format: "csv", maxGapMin: 60, compare: "", lang: "ja" })).toBe(
+      "/api/network/supply/monitoring?day_type=saturday&from_hour=7&to_hour=9&date=2026-06-10&max_gap_min=60&format=csv&lang=ja",
+    );
+    expect(monitoringPath(query, { format: "xlsx", maxGapMin: 90, compare: "2025-06-11", lang: "en" })).toContain(
+      "&compare=2025-06-11&format=xlsx",
     );
   });
 });

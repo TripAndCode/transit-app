@@ -339,6 +339,20 @@ Each operator's stop at one stop a rider uses is grouped into one **place**, and
   - **Implausible readings**: the operator's whole feed's share over the period, since a feed producing many implausible readings makes the readings it kept at any stop suspect.
 - No feed's English stop names are loaded, so a place keeps its Japanese name on the English screens.
 
+### Places to monitor
+
+From the [planned departures at stops](#planned-departures-at-stops) screen, the places ([places across operators](#places-across-operators)) whose planned service falls short of a threshold download as an Excel and a CSV list. The ministry's 交通空白 listing survey collects districts that municipalities judge for themselves and publishes no column layout for a list like this one. This list screens the amount of service as material for that judgement, and its columns are the app's own until the councils settle a layout.
+
+- **A place's figures**: each operator's timetable version in force on the date, read on its typical day of the day type, with every operator's stops at the place counted together. Departures in the hours, departures per hour and the longest gap follow [planned departures at stops](#planned-departures-at-stops); the first and last departure are the whole day's. A stop with no departure on any day type, where trips end, is not counted.
+- **Tests**: a place is listed when either holds. Both can be set, and the list names the tests each place trips.
+  - Its longest gap is longer than the gap threshold (60 min by default, the map's highlight). The threshold is an hour or more.
+  - It has fewer departures per hour than the departures threshold (2 by default). Two is the app's own default, one step below the 3 to 4 an hour that the [実質化 guidance](https://www.mlit.go.jp/sogoseisaku/transport/content/001740865.pdf) gives as an example of service riders use without a timetable.
+- **How the longest gap is found**: the aggregates hold each stop's departures, first and last departure and longest gap within each hour, so gaps at the band's edges and between hours are exact. When several stops depart more than twice in one hour, a gap inside that hour is known only within a range under an hour. The gap threshold is therefore an hour or more, and a longest gap that cannot be told to the minute, always under an hour, is left blank.
+- **Operators whose timetable cannot be read**: such an operator is excluded, never counted as no departures, and named with its reason under **Operators excluded** and on the timetables sheet. Its departures could only shorten the gaps and add to the count, so a place its readable operators clear stays clear, and a place they would list reads as **cannot be judged**. A place all of whose operators are excluded is left off the list; the timetables sheet names the operators.
+- **Comparison date**: with a comparison date, each operator's timetable in force on that date is read for the same day type and hours, and each place's figures there sit beside the change: newly listed, no longer listed, still listed with the gap widened, narrowed or unchanged, no longer departed from, no departure in the comparison date's timetable, or cannot be judged. A place's stops are the current timetables', so a comparison date's timetable that knew a stop by another ID reads as having no departure there.
+- **Municipality**: the app holds no administrative boundaries, so the list has no municipality column.
+- A blank cell is unknown, not zero. Every sheet opens with the date, the comparison date, the day type, the hours, both thresholds, the method version and the data credits.
+
 ### Corridors
 
 A **corridor** is a run of places ([Places across operators](#places-across-operators)) in order that an administrator names, such as 広島駅 → 稲荷町 → 銀山町 → 八丁堀 → 紙屋町, read across every operator running along it (the **Corridors** screen).

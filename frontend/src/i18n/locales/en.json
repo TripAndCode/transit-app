@@ -2928,6 +2928,14 @@
       "col_wait": "Wait (min)",
       "wait_title": "As run on {{days}} days: half of riders waited {{p50}} min or less, 9 in 10 waited {{p90}} min or less. As timetabled: {{scheduledP50}} and {{scheduledP90}} min.",
       "wait_note": "Wait is how long a rider arriving at a random moment of the hour waits for the next departure of any route here: half wait no longer than the first figure, 9 in 10 no longer than the second, with the same departures as timetabled in brackets. It describes frequent service, which riders use without checking the times. An hour counts only the days the feed saw every departure that could serve it."
+    },
+    "monitoring": {
+      "title": "Places to monitor",
+      "compare_label": "Comparison date (optional)",
+      "xlsx": "Places to monitor (Excel)",
+      "csv": "Places to monitor (CSV)",
+      "note": "Every operator's stops at a place counted together, for this date, day type and hours: the places whose longest gap is longer than {{minutes}} min or that have fewer than 2 departures an hour. With a comparison date, each place's figures on that date and the change sit beside them. An operator whose timetable cannot be read is excluded, never counted as no departures.",
+      "band_too_short": "The list needs a band longer than an hour: its gap threshold is an hour or more."
     }
   },
   "transfers": {
