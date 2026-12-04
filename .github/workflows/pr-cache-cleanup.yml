@@ -4,24 +4,47 @@ name: PR cache cleanup
 # can read, so once it closes they are dead weight. They still count against the
 # repository's cache quota, and the eviction that quota forces takes main's caches too.
 
-# pull_request_target, not pull_request: a Dependabot or fork PR's pull_request run
-# gets a read-only token, which cannot delete caches. This job must never check out
-# PR code; test_no_pull_request_target_workflow_checks_out_code enforces that.
+# Each push to main sweeps the caches of every pull request that is no longer open;
+# most close by merging, which is such a push. Not pull_request_target: GitHub blocks
+# it on public repositories unless an Actions policy allows it, so its runs end in
+# startup_failure. Not pull_request either: a Dependabot or fork PR's run gets a
+# read-only token, which cannot delete caches.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
+    branches: [main]
+  workflow_dispatch: {}
 
-permissions:
-  actions: write
+permissions: {}
+
+concurrency:
+  group: pr-cache-cleanup
+  cancel-in-progress: false
 
 jobs:
   delete-caches:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      actions: write
+      pull-requests: read
     steps:
-      - name: Delete this PR's caches
+      - name: Delete the caches of every pull request that is no longer open
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PR_REF: refs/pull/${{ github.event.pull_request.number }}/merge
-        run: gh cache delete --all --ref "$PR_REF" --succeed-on-no-caches
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Caches are listed before the open pull requests, so one that opens in
+          # between has no listed cache to lose.
+          refs=$(gh api --paginate "repos/$GH_REPO/actions/caches?per_page=100" --jq '.actions_caches[].ref' |
+            { grep -E '^refs/pull/[0-9]+/merge$' || true; } | sort -u)
+          open=$(gh pr list --state open --limit 1000 --json number --jq '.[].number')
+          for ref in $refs; do
+            number=${ref#refs/pull/}
+            number=${number%/merge}
+            if ! grep -qx "$number" <<<"$open"; then
+              gh cache delete --all --ref "$ref" --succeed-on-no-caches
+              echo "Deleted the caches of #$number"
+            fi
+          done

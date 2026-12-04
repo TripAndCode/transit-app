@@ -429,25 +429,27 @@ def test_no_workflow_names_a_self_hosted_runner_outright() -> None:
     assert not offenders, "jobs pinned to a self-hosted runner: " + "; ".join(offenders)
 
 
-def test_no_pull_request_target_workflow_checks_out_code() -> None:
-    """A pull_request_target run holds a write token in the base repository's
-    context, even for a fork or Dependabot PR, so it must never check out code:
-    that is how PR-controlled files would end up running with that token.
+def test_no_workflow_triggers_on_pull_request_target() -> None:
+    """GitHub blocks pull_request_target on public repositories unless an Actions
+    policy allows it, so such a workflow ends in startup_failure with no jobs and
+    no failed check on the pull request. Its write token also reaches fork and
+    Dependabot PRs. Work that needs a write token after a pull request closes runs
+    from a push to main instead, as the cache cleanup does."""
+    offenders = [workflow.name for workflow, doc in _all_workflows() if "pull_request_target" in _triggers(doc)]
+    assert not offenders, "workflows triggered by pull_request_target: " + ", ".join(offenders)
 
-    The check sees inline `actions/checkout` steps only, so a job that hands its
-    steps to a reusable workflow (job-level `uses:`) fails too, because its steps
-    would go unchecked."""
-    offenders = []
-    for workflow, doc in _all_workflows():
-        if "pull_request_target" not in _triggers(doc):
-            continue
-        for job_name, job in doc["jobs"].items():
-            if "uses" in job:
-                offenders.append(f"{workflow.name} / {job_name}: calls reusable workflow {job['uses']}")
-            for step in job.get("steps", []):
-                if str(step.get("uses", "")).startswith("actions/checkout"):
-                    offenders.append(f"{workflow.name} / {job_name}: {step['uses']}")
-    assert not offenders, "pull_request_target jobs that check out code: " + "; ".join(offenders)
+
+def test_pr_cache_cleanup_lists_caches_before_the_open_pull_requests() -> None:
+    """The sweep deletes every pull request cache whose number is not open. Listing
+    the open pull requests first would let one that opens in between, and saves a
+    cache, lose that cache to the sweep."""
+    doc = yaml.load((ROOT / ".github" / "workflows" / "pr-cache-cleanup.yml").read_text(), _NoDuplicateKeys)
+    assert set(_triggers(doc)) == {"push", "workflow_dispatch"}
+    assert _triggers(doc)["push"] == {"branches": ["main"]}
+    (job,) = doc["jobs"].values()
+    assert job["permissions"] == {"actions": "write", "pull-requests": "read"}
+    script = "\n".join(step.get("run", "") for step in job["steps"])
+    assert 0 <= script.index("/actions/caches") < script.index("gh pr list --state open")
 
 
 REPORT_SCHEDULED_FAILURE = "./.github/workflows/report-scheduled-failure.yml"
