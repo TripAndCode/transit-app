@@ -99,6 +99,38 @@ async def test_a_place_is_listed_from_the_timetable_in_force_on_the_date(revised
     ]
 
 
+async def test_a_place_without_a_name_is_listed_beside_named_ones(revised, pg_conn, api):
+    # A place is unnamed when none of its stops has a name.
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE stop_places SET name_ja = NULL WHERE place_id = "
+            "(SELECT place_id FROM stop_place_members WHERE agency_id = %s AND stop_id = 'S1')",
+            (revised,),
+        )
+    pg_conn.commit()
+    for fmt in ("json", "csv", "xlsx"):
+        response = await api.get("/api/network/supply/monitoring", params={"date": ON_B, **BAND, "format": fmt})
+        assert response.status_code == 200, (fmt, response.text)
+    body = (await api.get("/api/network/supply/monitoring", params={"date": ON_B, **BAND})).json()
+    from api.routers.network import MonitoringResponse
+
+    MonitoringResponse.model_validate(body)
+    assert [p["name"] for p in body["places"]] == [None, "S2前", "S3前"]
+
+
+async def test_a_places_rebuild_reaches_a_cached_list(revised, pg_conn, api):
+    params = {"date": ON_B, **BAND}
+    assert "S1前" in _by_name((await api.get("/api/network/supply/monitoring", params=params)).json())
+    # A rebuild run on its own, as `gtfs_pipeline.py rebuild_places` runs it,
+    # moves no aggregate's build.
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE static_stops SET stop_name = '新S1前' WHERE agency_id = %s AND stop_id = 'S1'", (revised,))
+    stop_places.rebuild(pg_conn)
+    pg_conn.commit()
+    names = _by_name((await api.get("/api/network/supply/monitoring", params=params)).json())
+    assert "新S1前" in names and "S1前" not in names
+
+
 async def test_a_place_listed_only_below_the_thresholds_it_trips(revised, api):
     params = {"date": ON_B, **BAND, "max_gap_min": 80, "min_departures": 0.5}
     places = _by_name((await api.get("/api/network/supply/monitoring", params=params)).json())

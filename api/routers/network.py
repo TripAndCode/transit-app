@@ -8,12 +8,12 @@ from typing import Any, Literal
 import asyncpg
 from clickhouse_connect.driver.asyncclient import AsyncClient
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from api.deps import get_ch, get_conn
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
-from api.office_files import OFFICE_MEDIA_TYPES, csv_text, workbook_response
+from api.office_files import OFFICE_MEDIA_TYPES, csv_response, workbook_response
 from api.range import RangeCtx, get_range_ctx
 from api.scope_applied import scope_applied
 from pipeline.agg_registry import METHOD_VERSION
@@ -361,7 +361,8 @@ class MonitoringReading(BaseModel):
 
 class MonitoringPlace(MonitoringReading):
     place_id: str
-    name: str
+    # None when none of the place's stops has a name.
+    name: str | None
     lat: float | None
     lon: float | None
     # With a comparison date: its reading and how the place moved since.
@@ -435,8 +436,9 @@ async def network_supply_monitoring(
         raise HTTPException(status_code=422, detail="max_gap_min must be shorter than the band")
     day = day or service_date_of(datetime.now(timezone.utc))
     await forget_stale_builds(conn)
-    supply = await monitoring.read_supply_day(conn, ch, day, day_type)
-    before = None if compare is None else await monitoring.read_supply_day(conn, ch, compare, day_type)
+    built = await monitoring.places_built(conn)
+    supply = await monitoring.read_supply_day(conn, ch, day, day_type, built)
+    before = None if compare is None else await monitoring.read_supply_day(conn, ch, compare, day_type, built)
     thresholds = monitoring.Thresholds(max_gap_min, min_departures)
     places = await asyncio.to_thread(monitoring.monitoring_places, supply, before, from_hour, to_hour, thresholds)
     dated = [(day, supply)] + ([] if compare is None or before is None else [(compare, before)])
@@ -461,9 +463,4 @@ async def network_supply_monitoring(
     document = await asyncio.to_thread(monitoring_document, payload, credits=credits, locale=locale)
     if format == "xlsx":
         return await workbook_response(document)
-    text = await asyncio.to_thread(csv_text, document, document.list_table, document.notes, document.csv_after)
-    return Response(
-        content=text,
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{document.file_stem}.csv"'},
-    )
+    return await csv_response(document, document.listing, document.notes, [document.by_operator, document.timetables])

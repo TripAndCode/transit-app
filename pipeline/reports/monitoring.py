@@ -38,14 +38,14 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 from enum import Enum
 from itertools import pairwise
-from typing import Any
+from typing import Any, NamedTuple
 
 from pipeline.cache import async_lru_cache
-from pipeline.reports.stop_supply import AgencyStatus, agency_statuses
+from pipeline.reports.stop_supply import AgencyStatus, agency_statuses, coord
 from pipeline.stop_supply import HourCell, SupplyDayType
 
 #: The shortest gap threshold: an hour cell spans less than an hour, so a
@@ -60,14 +60,13 @@ DEFAULT_GAP_THRESHOLD_MIN = 60
 #: around rather than every stop short of a trunk line.
 DEFAULT_MIN_DEPARTURES = Decimal(2)
 MAX_MIN_DEPARTURES = 12
-# Five decimals of a degree are about a metre, finer than a stop pole.
-_COORD_DECIMALS = 5
 
 
 class PlaceStatus(str, Enum):
     LISTED = "listed"
     CLEAR = "clear"
-    # The readable operators trip a test, but an excluded one could clear it.
+    # The readable operators trip a test, but an excluded operator's
+    # departures could clear it.
     UNKNOWN = "unknown"
     # No readable operator departs there and none is excluded.
     NOT_SERVED = "not_served"
@@ -129,37 +128,60 @@ def _inside_hour(cells: Sequence[HourCell]) -> tuple[int, int]:
     return low, high
 
 
-def merged_band(stops: Iterable[Mapping[int, HourCell]], from_hour: int, to_hour: int) -> Band:
-    """The departures of every stop of *stops* together over service-day
-    hours [*from_hour*, *to_hour*), with the longest gap as
-    pipeline.stop_supply.band_supply measures one stop's: between two
-    consecutive departures within the band, from its start to the first, or
-    from the last to its end, and the whole band with none."""
+class FoldedHour(NamedTuple):
+    """Several stops' departures in one service-day hour together: how many,
+    the first and last, and the bounds on the longest wait inside the hour."""
+
+    hour: int
+    departures: int
+    first_sec: int
+    last_sec: int
+    inside_low: int
+    inside_high: int
+
+
+Folded = tuple[FoldedHour, ...]
+
+
+def fold(stops: Iterable[Mapping[int, HourCell]]) -> Folded:
+    """*stops*' hourly cells together, one FoldedHour per hour any of them
+    departs in, in hour order. Everything a band reads of the stops is per
+    hour, so a fold holds it for every band."""
+    by_hour: dict[int, list[HourCell]] = {}
+    for cells in stops:
+        for hour, cell in cells.items():
+            by_hour.setdefault(hour, []).append(cell)
+    return tuple(
+        FoldedHour(
+            hour,
+            sum(c.departures for c in cells),
+            min(c.first_sec for c in cells),
+            max(c.last_sec for c in cells),
+            *_inside_hour(cells),
+        )
+        for hour, cells in sorted(by_hour.items())
+    )
+
+
+def band_of(folded: Folded, from_hour: int, to_hour: int) -> Band:
+    """The departures of *folded* over service-day hours [*from_hour*,
+    *to_hour*), with the longest gap as pipeline.stop_supply.band_supply
+    measures one stop's: between two consecutive departures within the band,
+    from its start to the first, or from the last to its end, and the whole
+    band with none."""
     if to_hour <= from_hour:
         raise ValueError(f"empty band [{from_hour}, {to_hour})")
     start, end = from_hour * 3600, to_hour * 3600
-    by_hour: dict[int, list[HourCell]] = {}
-    first_sec: int | None = None
-    last_sec: int | None = None
-    for cells in stops:
-        for hour, cell in cells.items():
-            first_sec = cell.first_sec if first_sec is None else min(first_sec, cell.first_sec)
-            last_sec = cell.last_sec if last_sec is None else max(last_sec, cell.last_sec)
-            if from_hour <= hour < to_hour:
-                by_hour.setdefault(hour, []).append(cell)
-    hours = sorted(by_hour)
+    first_sec = folded[0].first_sec if folded else None
+    last_sec = max((h.last_sec for h in folded), default=None)
+    hours = [h for h in folded if from_hour <= h.hour < to_hour]
     if not hours:
         return Band(0, end - start, end - start, first_sec, last_sec)
-    firsts = {hour: min(c.first_sec for c in by_hour[hour]) for hour in hours}
-    lasts = {hour: max(c.last_sec for c in by_hour[hour]) for hour in hours}
-    exact = [firsts[hours[0]] - start, end - lasts[hours[-1]]]
-    exact += [firsts[later] - lasts[earlier] for earlier, later in pairwise(hours)]
-    low = high = max(exact)
-    for hour in hours:
-        inside_low, inside_high = _inside_hour(by_hour[hour])
-        low, high = max(low, inside_low), max(high, inside_high)
-    departures = sum(c.departures for hour in hours for c in by_hour[hour])
-    return Band(departures, low, high, first_sec, last_sec)
+    exact = [hours[0].first_sec - start, end - hours[-1].last_sec]
+    exact += [later.first_sec - earlier.last_sec for earlier, later in pairwise(hours)]
+    low = max(exact + [h.inside_low for h in hours])
+    high = max(exact + [h.inside_high for h in hours])
+    return Band(sum(h.departures for h in hours), low, high, first_sec, last_sec)
 
 
 @dataclass(frozen=True)
@@ -167,20 +189,20 @@ class Thresholds:
     max_gap_min: int
     min_departures: Decimal
 
+    def __post_init__(self) -> None:
+        if self.max_gap_min < MIN_GAP_THRESHOLD_MIN:
+            raise ValueError(f"gap threshold {self.max_gap_min} min is under {MIN_GAP_THRESHOLD_MIN}")
 
-def tripped(band: Band, hours: int, thresholds: Thresholds) -> tuple[list[str], bool]:
-    """The tests *band* trips, "gap" then "departures", and whether the gap
-    test could not be decided from the hourly cells."""
-    limit = thresholds.max_gap_min * 60
+
+def tripped(band: Band, hours: int, thresholds: Thresholds) -> list[str]:
+    """The tests *band* trips, "gap" then "departures". A gap the hourly
+    cells only bound is under an hour, so it never passes a threshold."""
     out: list[str] = []
-    undecided = False
-    if band.gap_low_sec > limit:
+    if band.gap_low_sec > thresholds.max_gap_min * 60:
         out.append("gap")
-    elif band.gap_high_sec > limit:
-        undecided = True
     if band.departures < thresholds.min_departures * hours:
         out.append("departures")
-    return out, undecided
+    return out
 
 
 @dataclass(frozen=True)
@@ -191,14 +213,16 @@ class Operator:
 
 @dataclass(frozen=True)
 class PlaceDay:
-    """One place on one date as the aggregates hold it: each readable
-    operator's departing stops' hourly cells, and the operators at the place
-    whose timetable cannot be read."""
+    """One place on one date as the aggregates hold it: every readable
+    operator's departing stops folded together, each such operator's folded
+    alone, and the operators at the place whose timetable cannot be read.
+    ``name`` is None when none of the place's stops has one."""
 
-    name: str
+    name: str | None
     lat: float | None
     lon: float | None
-    readable: tuple[tuple[Operator, tuple[Mapping[int, HourCell], ...]], ...]
+    combined: Folded
+    readable: tuple[tuple[Operator, Folded], ...]
     excluded: tuple[Operator, ...]
 
 
@@ -242,10 +266,6 @@ _PLACES_SQL = """
 """
 
 
-def _coord(value: float | None) -> float | None:
-    return None if value is None else round(value, _COORD_DECIMALS)
-
-
 def place_days(rows: Iterable[Mapping[str, Any]], agencies: Sequence[Mapping[str, Any]]) -> dict[str, PlaceDay]:
     """_PLACES_SQL's *rows* as PlaceDays, the operators of *agencies*
     (agency_statuses') that are not OK excluded wherever they have a stop."""
@@ -255,7 +275,7 @@ def place_days(rows: Iterable[Mapping[str, Any]], agencies: Sequence[Mapping[str
     for r in rows:
         place = gathered.setdefault(
             r["place_id"],
-            {"name": r["name_ja"], "lat": _coord(r["lat"]), "lon": _coord(r["lon"]), "readable": {}, "excluded": {}},
+            {"name": r["name_ja"], "lat": coord(r["lat"]), "lon": coord(r["lon"]), "readable": {}, "excluded": {}},
         )
         agency_id = r["agency_id"]
         if agency_id not in operators:
@@ -270,7 +290,8 @@ def place_days(rows: Iterable[Mapping[str, Any]], agencies: Sequence[Mapping[str
             p["name"],
             p["lat"],
             p["lon"],
-            tuple((operators[a], tuple(stops)) for a, stops in sorted(p["readable"].items())),
+            fold(cells for stops in p["readable"].values() for cells in stops),
+            tuple((operators[a], fold(stops)) for a, stops in sorted(p["readable"].items())),
             tuple(p["excluded"][a] for a in sorted(p["excluded"])),
         )
         for place_id, p in gathered.items()
@@ -278,12 +299,21 @@ def place_days(rows: Iterable[Mapping[str, Any]], agencies: Sequence[Mapping[str
     }
 
 
+async def places_built(conn) -> datetime | None:
+    """When the places were last rebuilt, which a cached read of them is
+    keyed on: a rebuild moves no aggregate's build, and may run in another
+    process, so no eviction reaches the API's cache."""
+    return await conn.fetchval("SELECT built_at FROM stop_place_builds")
+
+
 @async_lru_cache(maxsize=8, ttl_seconds=300)
-async def read_supply_day(conn, ch, day: date, day_type: SupplyDayType) -> SupplyDay:
+async def read_supply_day(conn, ch, day: date, day_type: SupplyDayType, places_built_at: datetime | None) -> SupplyDay:
     """Every place's departing stops' hours on *day_type* from each operator's
-    version in force on *day*, whatever the band and thresholds, so a change
-    of either reads nothing again. Cached like the supply map and dropped by
-    every analyze rebuild; the result is shared and must not be modified."""
+    version in force on *day*, folded per hour, whatever the band and
+    thresholds, so a change of either reads nothing again. Cached like the
+    supply map and dropped by every analyze rebuild; *places_built_at*
+    (:func:`places_built`) keys it to the places it read. The result is
+    shared and must not be modified."""
     agencies, readable = await agency_statuses(conn, ch, day, day_type)
     ids = list(readable)
     rows = await conn.fetch(_PLACES_SQL, ids, [readable[a][0] for a in ids], [readable[a][1] for a in ids], day_type)
@@ -294,42 +324,38 @@ async def read_supply_day(conn, ch, day: date, day_type: SupplyDayType) -> Suppl
 @dataclass(frozen=True)
 class Reading:
     """A place judged on one date: its status, the tests its readable
-    operators trip, their departures together and one by one, and the
-    operators excluded there."""
+    operators trip, their departures together, whether any of them departs
+    there, and the operators excluded there."""
 
     status: PlaceStatus
     tripped: list[str]
     band: Band
-    operators: list[tuple[Operator, Band]]
+    served: bool
     excluded: tuple[Operator, ...]
 
 
 def judge(place: PlaceDay | None, from_hour: int, to_hour: int, thresholds: Thresholds) -> Reading:
     """*place* on one date, None for a place absent from that date's
     readings (no departing stop and no excluded operator)."""
-    hours = to_hour - from_hour
-    readable = () if place is None else place.readable
+    served = place is not None and bool(place.readable)
     excluded = () if place is None else place.excluded
-    stops = [cells for _operator, operator_stops in readable for cells in operator_stops]
-    band = merged_band(stops, from_hour, to_hour)
-    operators = [(operator, merged_band(s, from_hour, to_hour)) for operator, s in readable]
-    if not readable and not excluded:
-        return Reading(PlaceStatus.NOT_SERVED, [], band, operators, excluded)
-    trips, undecided = tripped(band, hours, thresholds)
+    band = band_of(() if place is None else place.combined, from_hour, to_hour)
+    if not served and not excluded:
+        return Reading(PlaceStatus.NOT_SERVED, [], band, served, excluded)
+    trips = tripped(band, to_hour - from_hour, thresholds)
     if excluded:
-        status = PlaceStatus.CLEAR if not trips and not undecided else PlaceStatus.UNKNOWN
-    elif trips:
-        status = PlaceStatus.LISTED
+        status = PlaceStatus.UNKNOWN if trips else PlaceStatus.CLEAR
     else:
-        status = PlaceStatus.UNKNOWN if undecided else PlaceStatus.CLEAR
-    return Reading(status, trips, band, operators, excluded)
+        status = PlaceStatus.LISTED if trips else PlaceStatus.CLEAR
+    return Reading(status, trips, band, served, excluded)
 
 
 def _qualifies(reading: Reading) -> bool:
     """Whether a reading puts its place on the list by itself: listed, or
     unknown with a readable operator departing there. A place every one of
-    whose operators is excluded is left to the operators' sheet."""
-    return reading.status == PlaceStatus.LISTED or (reading.status == PlaceStatus.UNKNOWN and bool(reading.operators))
+    whose operators is excluded is left to the header's excluded operators
+    and the timetables sheet."""
+    return reading.status == PlaceStatus.LISTED or (reading.status == PlaceStatus.UNKNOWN and reading.served)
 
 
 def change(now: Reading, before: Reading) -> Change | None:
@@ -374,17 +400,25 @@ def _operator(operator: Operator) -> dict[str, Any]:
 _NO_FIGURES = dict.fromkeys(("departures", "per_hour", "longest_gap_min", "first_sec", "last_sec"))
 
 
-def reading_figures(reading: Reading, hours: int, reasons: Mapping[int, str]) -> dict[str, Any]:
-    """A reading as the response states it. The figures are the readable
-    operators' alone, and None with no readable operator departing there:
-    a timetable with no departure from the place's stops may know them by
-    other ids, so that is not stated as none. *reasons* name each excluded
-    operator's status."""
+def reading_figures(
+    reading: Reading, place: PlaceDay | None, from_hour: int, to_hour: int, reasons: Mapping[int, str]
+) -> dict[str, Any]:
+    """A place's *reading* as the response states it, with each readable
+    operator's own figures there. The figures are the readable operators'
+    alone, and None with no readable operator departing there: a timetable
+    with no departure from the place's stops may know them by other ids, so
+    that is not stated as none. *reasons* name each excluded operator's
+    status."""
+    hours = to_hour - from_hour
+    operators = () if place is None else place.readable
     return {
         "status": reading.status.value,
         "tripped": reading.tripped,
-        **(_band_figures(reading.band, hours) if reading.operators else _NO_FIGURES),
-        "operators": [{**_operator(operator), **_band_figures(band, hours)} for operator, band in reading.operators],
+        **(_band_figures(reading.band, hours) if reading.served else _NO_FIGURES),
+        "operators": [
+            {**_operator(operator), **_band_figures(band_of(folded, from_hour, to_hour), hours)}
+            for operator, folded in operators
+        ],
         "excluded": [{**_operator(o), "reason": reasons[o.agency_id]} for o in reading.excluded],
     }
 
@@ -403,7 +437,6 @@ def monitoring_places(
     either date or no longer departed from, each with the comparison date's
     reading and the change between them. Listed first, then unknown, then
     the rest, each by name and place id."""
-    hours = to_hour - from_hour
     reasons = {a["agency_id"]: a["status"] for a in day.agencies}
     before_reasons = {} if compare is None else {a["agency_id"]: a["status"] for a in compare.agencies}
     ids = set(day.places) | (set() if compare is None else set(compare.places))
@@ -411,29 +444,28 @@ def monitoring_places(
     for place_id in ids:
         place = day.places.get(place_id)
         now = judge(place, from_hour, to_hour, thresholds)
-        row: dict[str, Any]
         if compare is None:
             if not _qualifies(now):
                 continue
-            before_figures, moved = None, None
+            before_figures, moved, known = None, None, place
         else:
             old = compare.places.get(place_id)
             before = judge(old, from_hour, to_hour, thresholds)
             moved = change(now, before)
             if not (_qualifies(now) or _qualifies(before) or moved == Change.NO_DEPARTURES):
                 continue
-            before_figures = reading_figures(before, hours, before_reasons)
-            place = place or old
-        assert place is not None
+            before_figures = reading_figures(before, old, from_hour, to_hour, before_reasons)
+            known = place or old
+        assert known is not None
         row = {
             "place_id": place_id,
-            "name": place.name,
-            "lat": place.lat,
-            "lon": place.lon,
-            **reading_figures(now, hours, reasons),
+            "name": known.name,
+            "lat": known.lat,
+            "lon": known.lon,
+            **reading_figures(now, place, from_hour, to_hour, reasons),
             "compare": before_figures,
             "change": None if moved is None else moved.value,
         }
-        out.append((_ORDER[now.status], place.name, place_id, row))
+        out.append((_ORDER[now.status], known.name or "", place_id, row))
     out.sort(key=lambda item: item[:3])
     return [row for *_key, row in out]

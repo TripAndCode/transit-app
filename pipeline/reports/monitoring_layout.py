@@ -10,7 +10,7 @@ the councils' walkthroughs settle a layout. Its columns live here and nowhere
 else, so a council's own layout changes this module alone.
 
 Everything is read from the list's JSON response, so the files and the
-screen state the same figures. A figure is a number or None; None is
+JSON response state the same figures. A figure is a number or None; None is
 unknown, which a file writes as an empty cell, never as 0.
 """
 
@@ -20,7 +20,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from pipeline.reports.council_layout import Cell, Sheet, Table, Trusted, _jst_text
+from pipeline.reports.council_layout import Cell, Sheet, Table, Trusted, jst_text
 
 _LABELS: dict[tuple[str, str], str] = {
     ("title", "ja"): "要モニタリング地点一覧（計画の運行本数から）",
@@ -234,9 +234,10 @@ def _tripped(reading: dict[str, Any], locale: str) -> str | None:
     return label("tripped_readable", locale, tests=tests)
 
 
-Reading = dict[str, Any]
+#: A place's reading on one date, as the JSON response states it.
+ReadingJson = dict[str, Any]
 #: A column of a reading: its label's key and its cell, from the reading.
-_ReadingColumn = tuple[str, Callable[[Reading, str], Cell]]
+_ReadingColumn = tuple[str, Callable[[ReadingJson, str], Cell]]
 
 _READING_COLUMNS: tuple[_ReadingColumn, ...] = (
     ("status", lambda r, loc: label(f"status_{r['status']}", loc)),
@@ -276,7 +277,7 @@ def list_row(place: dict[str, Any], compare: bool, locale: str) -> list[Cell]:
     return row
 
 
-def _operator_rows(place: dict[str, Any], reading: Reading, day: str, locale: str) -> list[list[Cell]]:
+def _operator_rows(place: dict[str, Any], reading: ReadingJson, day: str, locale: str) -> list[list[Cell]]:
     head: list[Cell] = [Trusted(place["place_id"]), place["name"], Trusted(day)]
     rows = [
         [
@@ -301,28 +302,29 @@ def _operator_rows(place: dict[str, Any], reading: Reading, day: str, locale: st
 class MonitoringDocument:
     """The list laid out for a workbook and a CSV: ``header`` is the block of
     (label, value) rows every sheet and the CSV start with; ``notes`` the
-    lines under the list."""
+    lines under the list; ``by_operator`` each operator's figures at each
+    place and ``timetables`` the timetables read, which the workbook gives a
+    sheet each and a CSV, which has one sheet, sets after the list."""
 
-    locale: str
     header: list[tuple[str, Cell]]
     notes: list[str]
-    sheets: list[Sheet]
+    listing: Table
+    by_operator: Table
+    timetables: Table
+    #: The sheets' names, the list's, the operators' and the timetables', and
+    #: the heading over the notes.
+    sheet_names: tuple[str, str, str]
+    notes_heading: str
     file_stem: str
 
     @property
-    def list_table(self) -> Table:
-        return self._table(0)
-
-    @property
-    def csv_after(self) -> list[Table]:
-        """The tables a CSV, which has one sheet, carries after the list:
-        each operator's figures at each place, and the timetables read."""
-        return [self._table(1), self._table(2)]
-
-    def _table(self, sheet: int) -> Table:
-        table = self.sheets[sheet].blocks[0]
-        assert isinstance(table, Table)
-        return table
+    def sheets(self) -> list[Sheet]:
+        list_name, operators_name, timetables_name = self.sheet_names
+        return [
+            Sheet(list_name, [self.listing, [self.notes_heading, *self.notes]]),
+            Sheet(operators_name, [self.by_operator]),
+            Sheet(timetables_name, [self.timetables]),
+        ]
 
 
 def monitoring_document(payload: dict[str, Any], *, credits: Sequence[str], locale: str) -> MonitoringDocument:
@@ -348,7 +350,7 @@ def monitoring_document(payload: dict[str, Any], *, credits: Sequence[str], loca
             label("departures_threshold_value", locale, count=f"{payload['min_departures']:g}"),
         ),
         (label("method_version", locale), Trusted(payload["method_version"])),
-        (label("rendered_at", locale), _jst_text(payload["rendered_at"])),
+        (label("rendered_at", locale), jst_text(payload["rendered_at"])),
     ]
     header += [
         (
@@ -409,13 +411,12 @@ def monitoring_document(payload: dict[str, Any], *, credits: Sequence[str], loca
     if compare is not None:
         stem += f"_vs_{compare}"
     return MonitoringDocument(
-        locale=locale,
         header=header,
         notes=notes,
-        sheets=[
-            Sheet(label("sheet_list", locale), [listing, [label("notes", locale), *notes]]),
-            Sheet(label("sheet_operators", locale), [by_operator]),
-            Sheet(label("sheet_timetables", locale), [timetables]),
-        ],
+        listing=listing,
+        by_operator=by_operator,
+        timetables=timetables,
+        sheet_names=(label("sheet_list", locale), label("sheet_operators", locale), label("sheet_timetables", locale)),
+        notes_heading=label("notes", locale),
         file_stem=stem,
     )

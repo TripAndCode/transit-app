@@ -6,14 +6,15 @@ Feed-written, admin-written and operator text (agency, corridor, place and
 timetable names) reaches these files, so every text cell is plain text and
 never anything a viewer runs or follows:
 
-- a workbook text cell gets the CSV's formula rule (:func:`api.csv_cells.inert`)
-  and is written as a string, with XlsxWriter's formula and URL detection off,
-  so no cell becomes a formula, an external reference or a hyperlink.
+- a workbook or CSV text cell gets the formula rule
+  (:func:`api.csv_cells.inert`); a workbook writes it as a string, with
+  XlsxWriter's formula and URL detection off, so no cell becomes a formula,
+  an external reference or a hyperlink.
   :class:`~pipeline.reports.council_layout.Trusted` text, which the server
   mints, skips the formula rule and is written as a string all the same;
-- neither file carries a hyperlink: a URL in a credit is text;
-- characters XML cannot hold are dropped and a cell's text is capped, so a
-  malformed name cannot fail the export or swell the file.
+- no file carries a hyperlink: a URL in a credit is text;
+- in every file, characters XML cannot hold are dropped and a cell's text is
+  capped, so a malformed name cannot fail the export or swell the file.
 
 The deck is built in code on python-pptx's default template.
 """
@@ -90,7 +91,6 @@ class _Sheet:
         self.bold = wb.add_format({"bold": True, "text_wrap": True, "valign": "top"})
         self.head = wb.add_format({"bold": True, "text_wrap": True, "valign": "top", "bg_color": _HEADER_FILL})
         self.count = wb.add_format({"num_format": "#,##0", "valign": "top"})
-        # A coordinate keeps its five decimals; a rounded figure shows as it was rounded.
         self.decimal = wb.add_format({"num_format": "0.0####", "valign": "top"})
 
     def write(self, row: int, column: int, value: Cell, style=None) -> None:
@@ -229,9 +229,10 @@ def slides_bytes(doc: CouncilDocument) -> bytes:
 
 
 def _csv_cell(value: Cell) -> Cell:
-    if isinstance(value, str) and not isinstance(value, Trusted):
-        return inert(value)
-    return value
+    if not isinstance(value, str):
+        return value
+    text = _clean(value)
+    return text if isinstance(value, Trusted) else inert(text)
 
 
 def csv_text(doc: Workbook, table: Table, notes: Sequence[str] = (), after: Sequence[Table] = ()) -> str:
@@ -255,23 +256,30 @@ def csv_text(doc: Workbook, table: Table, notes: Sequence[str] = (), after: Sequ
     return buf.getvalue()
 
 
-async def workbook_response(doc: Workbook) -> Response:
-    """*doc* as an xlsx download, built off the event loop."""
-    content = await asyncio.to_thread(workbook_bytes, doc)
+def _download(content: bytes | str, media_type: str, filename: str) -> Response:
     return Response(
         content=content,
-        media_type=OFFICE_MEDIA_TYPES["xlsx"],
-        headers={"Content-Disposition": f'attachment; filename="{doc.file_stem}.xlsx"'},
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+async def workbook_response(doc: Workbook) -> Response:
+    """*doc* as an xlsx download, built off the event loop: writing a file is
+    CPU work that would hold up every other request."""
+    content = await asyncio.to_thread(workbook_bytes, doc)
+    return _download(content, OFFICE_MEDIA_TYPES["xlsx"], f"{doc.file_stem}.xlsx")
+
+
+async def csv_response(doc: Workbook, table: Table, notes: Sequence[str] = (), after: Sequence[Table] = ()) -> Response:
+    """:func:`csv_text` as a download, built off the event loop."""
+    content = await asyncio.to_thread(csv_text, doc, table, notes, after)
+    return _download(content, "text/csv; charset=utf-8", f"{doc.file_stem}.csv")
 
 
 async def office_response(fmt: OfficeFormat, doc: CouncilDocument) -> Response:
-    """The document as a download in *fmt*, built off the event loop: writing
-    a file is CPU work that would hold up every other request."""
-    build = workbook_bytes if fmt == "xlsx" else slides_bytes
-    content = await asyncio.to_thread(build, doc)
-    return Response(
-        content=content,
-        media_type=OFFICE_MEDIA_TYPES[fmt],
-        headers={"Content-Disposition": f'attachment; filename="{doc.file_stem}.{fmt}"'},
-    )
+    """The document as a download in *fmt*, built off the event loop."""
+    if fmt == "xlsx":
+        return await workbook_response(doc)
+    content = await asyncio.to_thread(slides_bytes, doc)
+    return _download(content, OFFICE_MEDIA_TYPES[fmt], f"{doc.file_stem}.{fmt}")

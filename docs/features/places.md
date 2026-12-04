@@ -118,13 +118,17 @@ day type and band.
 
 - **Read.** `read_supply_day` reads every member stop's hours on the day type
   from each operator's version in force on the date in one query
-  (`_PLACES_SQL`), whatever the band and thresholds, and is cached like the
-  supply map, so a change of band or threshold reads nothing again. A
+  (`_PLACES_SQL`), whatever the band and thresholds, folds each place's
+  stops per hour (`fold`), and is cached like the supply map, so a change of
+  band or threshold reads nothing again. The cache is also keyed on
+  `stop_place_builds.built_at`: a places rebuild moves no aggregate's build
+  and may run in another process, so no eviction would reach it. A
   comparison date is a second read of the same shape. The merge and the
   file build run off the event loop.
 - **Stops counted.** Only a stop the version departs from on some day type,
   as on the map: a terminus departs nothing on any day.
-- **Combined gap.** `merged_band` merges the stops' hourly cells. Gaps at the
+- **Combined gap.** `fold` merges the stops' hourly cells and `band_of`
+  reads a band from them. Gaps at the
   band's edges and between hours are exact; inside an hour where several
   stops depart more than twice, only a bound under an hour is known. Hence
   `max_gap_min` is at least `MIN_GAP_THRESHOLD_MIN` (60), and a gap the

@@ -7,9 +7,11 @@ import io
 
 from openpyxl import load_workbook
 
-from api.office_files import csv_text, workbook_bytes
+from api.office_files import MAX_CELL_CHARS, csv_text, workbook_bytes
 from pipeline.agg_registry import METHOD_VERSION
+from pipeline.reports.council_layout import council_document
 from pipeline.reports.monitoring_layout import list_columns, monitoring_document
+from tests.unit.test_council_office_files import _report
 
 _FORMULA = '=HYPERLINK("http://example.com","駅前")'
 
@@ -136,7 +138,7 @@ def test_the_operator_sheet_names_the_excluded_operator_and_why():
 
 def test_the_csv_is_the_list_with_its_preamble_and_every_text_inert():
     doc = monitoring_document(_payload(), credits=["=出典"], locale="ja")
-    text = csv_text(doc, doc.list_table, doc.notes)
+    text = csv_text(doc, doc.listing, doc.notes)
     assert text.startswith("﻿")
     rows = list(csv.reader(io.StringIO(text.removeprefix("﻿"))))
     head = rows.index(list_columns(False, "ja"))
@@ -162,7 +164,7 @@ def test_an_unknown_place_does_not_read_as_tripping_the_tests():
     payload = _payload()
     payload["places"][0].update(status="unknown")
     doc = monitoring_document(payload, credits=[], locale="ja")
-    row = dict(zip(doc.list_table.header, doc.list_table.rows[0], strict=True))
+    row = dict(zip(doc.listing.header, doc.listing.rows[0], strict=True))
     assert row["判定"] == "判定できない"
     assert row["該当した基準"] == "読めた事業者だけで：最長間隔、発車本数"
 
@@ -172,10 +174,40 @@ def test_the_csv_names_an_operator_excluded_from_every_place_it_serves():
     payload = _payload()
     payload["places"][0]["excluded"] = []
     doc = monitoring_document(payload, credits=[], locale="ja")
-    text = csv_text(doc, doc.list_table, doc.notes, doc.csv_after)
+    text = csv_text(doc, doc.listing, doc.notes, [doc.by_operator, doc.timetables])
     rows = list(csv.reader(io.StringIO(text.removeprefix("\ufeff"))))
     head = rows.index(list_columns(False, "ja"))
     assert ["除外した事業者（2026-06-10）: +Bバス（時刻表がまだ集計されていない）"] in rows[:head]
     # The operators' figures and the timetables follow the list in the CSV too.
     assert ["場所ID", "場所名", "日付", "事業者", "時刻表の状態"] == rows[head + 3][:5]
     assert ["日付", "事業者", "時刻表の状態", "時刻表の版", "代表日"] in rows
+
+
+def test_a_coordinate_keeps_its_decimals_and_a_council_percentage_its_tenth():
+    doc = monitoring_document(_payload(), credits=[], locale="ja")
+    lat = next(c for c in _cells(workbook_bytes(doc), 0) if c.value == 34.39612)
+    assert lat.number_format == "0.0####"
+    # The council report's on-time rate, rounded to a tenth, keeps its one
+    # required decimal: 80.0 shows as 80.0, not 80.
+    council = council_document(_report(), agency_name="A交通", credit=None, locale="ja")
+    on_time = next(c for c in _cells(workbook_bytes(council), 0) if c.value == 80.0)
+    assert on_time.number_format == "0.0####"
+
+
+def test_a_place_with_no_name_is_an_empty_cell():
+    payload = _payload()
+    payload["places"][0]["name"] = None
+    doc = monitoring_document(payload, credits=[], locale="ja")
+    rows = _sheet_rows(workbook_bytes(doc), 0)
+    head = rows.index(tuple(list_columns(False, "ja")))
+    assert dict(zip(list_columns(False, "ja"), rows[head + 1], strict=True))["場所名"] is None
+
+
+def test_a_csv_cell_is_capped_and_cleaned_like_a_workbook_cell():
+    payload = _payload()
+    payload["places"][0]["name"] = "駅\x00前" + "あ" * 5000
+    doc = monitoring_document(payload, credits=[], locale="ja")
+    rows = list(csv.reader(io.StringIO(csv_text(doc, doc.listing).removeprefix("\ufeff"))))
+    head = rows.index(list_columns(False, "ja"))
+    name = dict(zip(rows[head], rows[head + 1], strict=True))["場所名"]
+    assert name.startswith("駅前") and len(name) == MAX_CELL_CHARS

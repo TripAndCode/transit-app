@@ -359,7 +359,7 @@ class SnapshotStamp:
     created_at: datetime
 
 
-def _jst_text(moment: datetime | str | None) -> str | None:
+def jst_text(moment: datetime | str | None) -> str | None:
     if moment is None:
         return None
     if isinstance(moment, str):
@@ -493,7 +493,7 @@ def _definitions_sheet(definition: DefinitionMeta, locale: str) -> Sheet:
     if definition.source == "live":
         built: Cell = label("built_live", locale)
     else:
-        built = _jst_text(definition.built_at) or label("built_unknown", locale)
+        built = jst_text(definition.built_at) or label("built_unknown", locale)
     early: Cell = definition.early_tolerance_sec
     if early is None and definition.late_tolerance_sec is not None:
         early = label("early_any", locale)
@@ -671,9 +671,9 @@ def council_document(
     if snapshot is not None:
         header += [
             (label("snapshot_id", locale), Trusted(snapshot.snapshot_id)),
-            (label("snapshot_created", locale), _jst_text(snapshot.created_at)),
+            (label("snapshot_created", locale), jst_text(snapshot.created_at)),
         ]
-    header.append((label("rendered_at", locale), _jst_text(report.get("rendered_at"))))
+    header.append((label("rendered_at", locale), jst_text(report.get("rendered_at"))))
     if credit is not None:
         header.append((label("credit", locale), credit))
 
