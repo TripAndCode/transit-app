@@ -461,7 +461,7 @@ async def network_supply_monitoring(
     document = await asyncio.to_thread(monitoring_document, payload, credits=credits, locale=locale)
     if format == "xlsx":
         return await workbook_response(document)
-    text = await asyncio.to_thread(csv_text, document, document.list_table, document.notes)
+    text = await asyncio.to_thread(csv_text, document, document.list_table, document.notes, document.csv_after)
     return Response(
         content=text,
         media_type="text/csv; charset=utf-8",

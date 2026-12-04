@@ -234,10 +234,11 @@ def _csv_cell(value: Cell) -> Cell:
     return value
 
 
-def csv_text(doc: Workbook, table: Table, notes: Sequence[str] = ()) -> str:
+def csv_text(doc: Workbook, table: Table, notes: Sequence[str] = (), after: Sequence[Table] = ()) -> str:
     """*table* as a report CSV: a BOM, so Excel reads the file as UTF-8, the
     document's header block and *notes* as one-cell preamble rows, then the
-    columns and the rows. Every text cell but the server's own is inert."""
+    columns and the rows, and each table of *after* below a blank row. Every
+    text cell but the server's own is inert."""
     buf = io.StringIO()
     buf.write("\ufeff")
     w = csv.writer(buf)
@@ -245,9 +246,12 @@ def csv_text(doc: Workbook, table: Table, notes: Sequence[str] = ()) -> str:
         w.writerow([_csv_cell(f"{name}: {'' if value is None else value}")])
     for line in notes:
         w.writerow([_csv_cell(line)])
-    w.writerow([_csv_cell(name) for name in table.header])
-    for row in table.rows:
-        w.writerow([_csv_cell(value) for value in row])
+    for i, block in enumerate([table, *after]):
+        if i:
+            w.writerow([])
+        w.writerow([_csv_cell(name) for name in block.header])
+        for row in block.rows:
+            w.writerow([_csv_cell(value) for value in row])
     return buf.getvalue()
 
 

@@ -206,7 +206,12 @@ async def test_the_hiroshima_list_holds_together(hiroshima, api):
     assert places and {p["status"] for p in places} == {"listed"}
     for place in places:
         assert place["tripped"]
-        assert ("gap" in place["tripped"]) == (place["longest_gap_min"] is not None and place["longest_gap_min"] > 60)
+        # The test is on seconds; a gap of 60 min and a few seconds prints as 60.0.
+        gap = place["longest_gap_min"]
+        if "gap" in place["tripped"]:
+            assert gap is not None and gap >= 60
+        else:
+            assert gap is None or gap <= 60
         assert ("departures" in place["tripped"]) == (place["departures"] < 12)
         assert place["departures"] == sum(o["departures"] for o in place["operators"])
     shared = [p for p in places if len(p["operators"]) == 2]

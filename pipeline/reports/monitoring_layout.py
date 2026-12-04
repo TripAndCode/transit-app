@@ -111,6 +111,10 @@ _LABELS: dict[tuple[str, str], str] = {
     ("status_unknown", "en"): "Cannot be judged",
     ("status_not_served", "ja"): "時刻表に発車なし",
     ("status_not_served", "en"): "No departure in the timetable",
+    ("tripped_readable", "ja"): "読めた事業者だけで：{tests}",
+    ("tripped_readable", "en"): "readable operators alone: {tests}",
+    ("excluded_on", "ja"): "除外した事業者（{date}）",
+    ("excluded_on", "en"): "Operator excluded ({date})",
     ("tripped_gap", "ja"): "最長間隔",
     ("tripped_gap", "en"): "gap",
     ("tripped_departures", "ja"): "発車本数",
@@ -221,13 +225,22 @@ def _excluded(entries: Sequence[dict[str, Any]], locale: str) -> str | None:
     )
 
 
+def _tripped(reading: dict[str, Any], locale: str) -> str | None:
+    """The tests a reading trips. An unknown place's are its readable
+    operators' alone, and say so: the place is not listed by them."""
+    tests = _names([label(f"tripped_{t}", locale) for t in reading["tripped"]], locale)
+    if tests is None or reading["status"] != "unknown":
+        return tests
+    return label("tripped_readable", locale, tests=tests)
+
+
 Reading = dict[str, Any]
 #: A column of a reading: its label's key and its cell, from the reading.
 _ReadingColumn = tuple[str, Callable[[Reading, str], Cell]]
 
 _READING_COLUMNS: tuple[_ReadingColumn, ...] = (
     ("status", lambda r, loc: label(f"status_{r['status']}", loc)),
-    ("tripped", lambda r, loc: _names([label(f"tripped_{t}", loc) for t in r["tripped"]], loc)),
+    ("tripped", lambda r, loc: _tripped(r, loc)),
     ("per_hour", lambda r, _loc: r["per_hour"]),
     ("departures", lambda r, _loc: r["departures"]),
     ("longest_gap", lambda r, _loc: r["longest_gap_min"]),
@@ -298,7 +311,16 @@ class MonitoringDocument:
 
     @property
     def list_table(self) -> Table:
-        table = self.sheets[0].blocks[0]
+        return self._table(0)
+
+    @property
+    def csv_after(self) -> list[Table]:
+        """The tables a CSV, which has one sheet, carries after the list:
+        each operator's figures at each place, and the timetables read."""
+        return [self._table(1), self._table(2)]
+
+    def _table(self, sheet: int) -> Table:
+        table = self.sheets[sheet].blocks[0]
         assert isinstance(table, Table)
         return table
 
@@ -327,6 +349,14 @@ def monitoring_document(payload: dict[str, Any], *, credits: Sequence[str], loca
         ),
         (label("method_version", locale), Trusted(payload["method_version"])),
         (label("rendered_at", locale), _jst_text(payload["rendered_at"])),
+    ]
+    header += [
+        (
+            label("excluded_on", locale, date=t["date"]),
+            label("excluded_entry", locale, name=t["agency_name"], reason=label(t["status"], locale)),
+        )
+        for t in payload["timetables"]
+        if t["status"] != "ok"
     ]
     header += [(label("credit", locale), credit) for credit in credits]
     notes = [

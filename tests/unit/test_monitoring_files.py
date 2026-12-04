@@ -156,3 +156,26 @@ def test_a_blank_figure_is_an_empty_cell_not_zero():
     head = rows.index(tuple(list_columns(False, "ja")))
     row = dict(zip(list_columns(False, "ja"), rows[head + 1], strict=True))
     assert (row["最長間隔（分）"], row["始発"], row["終発"]) == (None, None, None)
+
+
+def test_an_unknown_place_does_not_read_as_tripping_the_tests():
+    payload = _payload()
+    payload["places"][0].update(status="unknown")
+    doc = monitoring_document(payload, credits=[], locale="ja")
+    row = dict(zip(doc.list_table.header, doc.list_table.rows[0], strict=True))
+    assert row["判定"] == "判定できない"
+    assert row["該当した基準"] == "読めた事業者だけで：最長間隔、発車本数"
+
+
+def test_the_csv_names_an_operator_excluded_from_every_place_it_serves():
+    # Bバス is not built and serves no listed place: only the header names it.
+    payload = _payload()
+    payload["places"][0]["excluded"] = []
+    doc = monitoring_document(payload, credits=[], locale="ja")
+    text = csv_text(doc, doc.list_table, doc.notes, doc.csv_after)
+    rows = list(csv.reader(io.StringIO(text.removeprefix("\ufeff"))))
+    head = rows.index(list_columns(False, "ja"))
+    assert ["除外した事業者（2026-06-10）: +Bバス（時刻表がまだ集計されていない）"] in rows[:head]
+    # The operators' figures and the timetables follow the list in the CSV too.
+    assert ["場所ID", "場所名", "日付", "事業者", "時刻表の状態"] == rows[head + 3][:5]
+    assert ["日付", "事業者", "時刻表の状態", "時刻表の版", "代表日"] in rows
