@@ -3188,7 +3188,7 @@
       "col_runs": "Runs",
       "slow_for_weeks": "{{weeks}} (slow for weeks)",
       "too_few_runs": "Too few runs to read: {{runs}} in the newest week, {{min}} needed.",
-      "no_direct_pair": "Not read: none of its timetables in force over these weeks runs a stop pair directly between these places, so its trips call at a stop between them.",
+      "no_direct_pair": "Not read: none of its timetables in force over these weeks runs a stop pair directly between these places; its trips call at a stop between them or do not run between them.",
       "unavailable": "Not shown: this operator's feed is not confirmed to send arrival times.",
       "no_operator": "No operator has stops at both places.",
       "broken": "A place of the corridor cannot be found now, or repeats an earlier one, so the stretches across it are not read.",

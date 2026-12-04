@@ -18,7 +18,9 @@ pair, not for such a sum.
 **What the timetable says.** A stretch with no observed run says why only
 from the operator's archived timetables in force over the window: a stretch
 none of them runs directly is ``no_direct_pair``; one some of them run, or
-whose timetables cannot be read, is ``no_observed_runs``. The aggregate alone
+whose timetables cannot be read, is ``no_observed_runs``. A timetable whose
+trips call at no stop of one of the two places, as when stops are renumbered
+between versions, cannot say either and counts as unread. The aggregate alone
 cannot tell the two apart, since a direct pair no run of which was observed,
 or whose rows are under another timetable than the week's, leaves no row.
 
@@ -33,13 +35,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import date, datetime
 from typing import Any, Literal, NamedTuple
 
 from api.range import TIME_BAND_RANGES
 from pipeline import perf, static_archive
-from pipeline.cache import async_lru_cache
+from pipeline.cache import async_lru_cache, cache_briefly
 from pipeline.reports.corridors import Direction, _pairs, _point_rows, _resolved
 from pipeline.reports.definition import VALUE_BASIS
 from pipeline.reports.slow_zones import (
@@ -115,11 +117,13 @@ LEFT JOIN runs r USING (low, direction, week_start)
 """
 )
 
-# Each pair of consecutive calls of a trip of one archived timetable between
-# two of the stops, whatever stop the trip calls at before or after them.
+# Over the trips of one archived timetable calling at any of the stops: each
+# of the stops they call at (``call``), and each pair of consecutive calls
+# between two of them (``pair``), whatever stop a trip calls at before or
+# after it. The stops are matched as rows after ARRAY JOIN, never inside a
+# lambda.
 _DIRECT_PAIRS_SQL = f"""
-    SELECT DISTINCT pair.1, pair.2
-    FROM (
+    WITH trips AS (
         SELECT arrayMap(c -> c.2, arraySort(c -> c.1, groupArray((stop_sequence, stop_id)))) AS calls
         FROM {static_archive.ARCHIVE}
         WHERE agency_id = {{agency:Int32}} AND content_hash = {{content:String}}
@@ -130,15 +134,28 @@ _DIRECT_PAIRS_SQL = f"""
           )
         GROUP BY trip_id
     )
-    ARRAY JOIN arrayZip(arrayPopBack(calls), arrayPopFront(calls)) AS pair
+    SELECT DISTINCT 'call' AS kind, stop AS a, '' AS b
+    FROM trips ARRAY JOIN calls AS stop
+    WHERE has({{stops:Array(String)}}, stop)
+    UNION ALL
+    SELECT DISTINCT 'pair' AS kind, pair.1 AS a, pair.2 AS b
+    FROM trips ARRAY JOIN arrayZip(arrayPopBack(calls), arrayPopFront(calls)) AS pair
     WHERE has({{stops:Array(String)}}, pair.1) AND has({{stops:Array(String)}}, pair.2)
 """
 
 
-async def _planned_pairs(ch, agency_id: int, stops: Iterable[str], days: Iterable[date]) -> set[tuple[str, str]] | None:
-    """The consecutive calls between *stops* in the operator's archived
-    timetables in force on any of *days*; None when none is in force or
-    reading one fails, so whether a direct pair is planned is unknown."""
+class VersionCalls(NamedTuple):
+    """One archived timetable's trips at the corridor: the operator's stops
+    they call at, and their consecutive calls between two of those stops."""
+
+    called: frozenset[str]
+    pairs: frozenset[tuple[str, str]]
+
+
+async def _planned_calls(ch, agency_id: int, stops: Iterable[str], days: Iterable[date]) -> list[VersionCalls] | None:
+    """Each of the operator's archived timetables in force on any of *days*,
+    read at *stops*; None when none is in force or a read fails, so what is
+    planned there is unknown. A failed read is cached briefly."""
     try:
         segments = await in_force(ch, agency_id)
         contents = {found[1] for day in days if (found := version_on(segments, day)) is not None}
@@ -150,8 +167,32 @@ async def _planned_pairs(ch, agency_id: int, stops: Iterable[str], days: Iterabl
         )
     except Exception:
         logger.exception(f"agency {agency_id}'s archived timetable could not be read for its corridor stop pairs")
+        cache_briefly()
         return None
-    return {(a, b) for result in results for a, b in result.result_rows}
+    return [
+        VersionCalls(
+            frozenset(a for kind, a, _b in result.result_rows if kind == "call"),
+            frozenset((a, b) for kind, a, b in result.result_rows if kind == "pair"),
+        )
+        for result in results
+    ]
+
+
+def direct_pair_planned(
+    versions: Sequence[VersionCalls] | None, stretch: Iterable[StretchPair], ends: tuple[Iterable[str], Iterable[str]]
+) -> bool | None:
+    """Whether the timetables *versions* run one of *stretch*'s stop pairs
+    directly, the operator's stops at the stretch's two places being *ends*.
+    None when that is unknown: no timetable read, or one whose trips call at
+    no stop of one of the places, as when stops are renumbered between versions."""
+    if not versions:
+        return None
+    if any((p.from_stop_id, p.to_stop_id) in v.pairs for v in versions for p in stretch):
+        return True
+    first, second = frozenset(ends[0]), frozenset(ends[1])
+    if any(not (v.called & first and v.called & second) for v in versions):
+        return None
+    return False
 
 
 def stretch_figures(series: list[SegmentWeek | None], *, planned: bool | None) -> dict[str, Any]:
@@ -205,7 +246,10 @@ async def _operator_stretches(
         [p.low for p in pairs],
         [p.direction for p in pairs],
     )
-    planned_pairs = await _planned_pairs(ch, agency_id, (s for s, _ in stops), window.last_days)
+    versions = await _planned_calls(ch, agency_id, (s for s, _ in stops), window.last_days)
+    at: dict[int, list[str]] = {}
+    for stop_id, ordinal in stops:
+        at.setdefault(ordinal, []).append(stop_id)
     grouped: dict[tuple[int, Direction], list] = {}
     for r in rows:
         grouped.setdefault((r["low"], r["direction"]), []).append(r)
@@ -213,13 +257,8 @@ async def _operator_stretches(
     for low in sorted(lows):
         for direction in _DIRECTIONS:
             found = grouped.get((low, direction), [])
-            planned = None
-            if planned_pairs is not None:
-                planned = any(
-                    (p.from_stop_id, p.to_stop_id) in planned_pairs
-                    for p in pairs
-                    if (p.low, p.direction) == (low, direction)
-                )
+            stretch = [p for p in pairs if (p.low, p.direction) == (low, direction)]
+            planned = direct_pair_planned(versions, stretch, (at.get(low, []), at.get(low + 1, [])))
             newest = [r for r in found if r["week_start"] == window.weeks[-1] and r["samples"]]
             out[(low, direction)] = {
                 **stretch_figures(week_series(found, window.weeks), planned=planned),

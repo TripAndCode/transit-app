@@ -117,9 +117,13 @@ zones' window (`pipeline.reports.slow_zones.week_window`: the newest
   stretch with no observed run in the window asks the operator's archived
   timetables in force on the weeks' last dates read (`stop_supply.in_force`)
   for consecutive calls between its corridor stops (`_DIRECT_PAIRS_SQL`).
-  None running one directly reads `no_direct_pair`; some running one, or
-  none in force, or a failed read, reads `no_observed_runs`, which claims no
-  pair is missing.
+  None running one directly reads `no_direct_pair`, which says only that:
+  the trips may call between the places or not run between them. Some
+  running one, none in force, a failed read (cached briefly,
+  `cache_briefly`), or a timetable whose trips call at no stop of one of the
+  two places, as when stops are renumbered between versions
+  (`direct_pair_planned`), reads `no_observed_runs`, which claims no pair is
+  missing.
 - **Reads.** Field coverage is read once for every listed operator
   (`rt_field_coverage_states`); each operator's stretches are one Postgres
   query and its timetable check, cached per agency like slow zones.

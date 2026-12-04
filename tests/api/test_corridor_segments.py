@@ -35,8 +35,9 @@ NEWEST = date(2026, 4, 7)
 SCHEDULED = 120
 PLACES = (("P0", "広島駅"), ("P1", "八丁堀"), ("P2", "紙屋町"))
 STOPS = {"S1": "P0", "H1": "P1", "K1": "P2"}
-# Every stop a loaded timetable may call at: the corridor's, 立町 and one past 広島駅.
-_COORDS = {"S1": 132.450, "X1": 132.452, "H1": 132.455, "T1": 132.4575, "K1": 132.460}
+# Every stop a loaded timetable may call at: the corridor's, 立町, one past 広島駅 and
+# K7, 紙屋町 renumbered.
+_COORDS = {"S1": 132.450, "X1": 132.452, "H1": 132.455, "T1": 132.4575, "K1": 132.460, "K7": 132.4601}
 
 
 def _timetable(pg_conn, ch_client, tmp_path, agency_id: int, trips: dict[str, list[str]]) -> None:
@@ -273,6 +274,20 @@ async def test_a_planned_direct_pair_with_no_observed_run_is_not_called_missing(
 
     assert (a["status"], a["samples"], a["run_p50_sec"]) == ("no_observed_runs", None, None)
     assert b["status"] == "no_direct_pair"
+
+
+@pytest.mark.asyncio
+async def test_a_timetable_whose_stops_at_a_place_were_renumbered_says_nothing_of_a_pair(
+    aconn, ch_async_client, pg_conn, ch_client, tmp_path
+):
+    """A交通's timetable calls at K7 for 紙屋町, a stop the corridor does not
+    hold: it cannot tell whether a direct pair runs to 紙屋町."""
+    ids = await _corridor(aconn)
+    _timetable(pg_conn, ch_client, tmp_path, ids["a"], {"f1": ["H1", "K7"]})
+
+    a = _operators(await _read(aconn, ch_async_client, ids["id"]), 1, "forward")[0]
+
+    assert (a["status"], a["samples"]) == ("no_observed_runs", None)
 
 
 @pytest.mark.asyncio

@@ -3,7 +3,17 @@ it read (pipeline.reports.corridor_segments)."""
 
 from __future__ import annotations
 
-from pipeline.reports.corridor_segments import StretchPair, stretch_figures, stretch_pairs
+import asyncio
+from datetime import date
+
+from pipeline.reports import corridor_segments
+from pipeline.reports.corridor_segments import (
+    StretchPair,
+    VersionCalls,
+    direct_pair_planned,
+    stretch_figures,
+    stretch_pairs,
+)
 from pipeline.reports.slow_zones import MIN_WEEK_SAMPLES, WINDOW_WEEKS, SegmentWeek, slow_streak
 
 
@@ -85,3 +95,61 @@ def test_the_streak_is_slow_zones_own():
     ]
 
     assert stretch_figures(series, planned=True)["slow_weeks"] == slow_streak(series) == 2
+
+
+_FORWARD = [StretchPair("H1", "K1", 1, "forward")]
+_ENDS = (["H1"], ["K1"])
+
+
+def _version(called: set[str], pairs: set[tuple[str, str]]) -> VersionCalls:
+    return VersionCalls(frozenset(called), frozenset(pairs))
+
+
+def test_a_direct_call_in_any_version_plans_the_pair():
+    versions = [_version({"H1", "K1"}, set()), _version({"H1", "K1"}, {("H1", "K1")})]
+
+    assert direct_pair_planned(versions, _FORWARD, _ENDS) is True
+
+
+def test_versions_calling_at_both_places_without_the_pair_plan_none():
+    versions = [_version({"H1", "K1"}, {("K1", "H1")})]
+
+    assert direct_pair_planned(versions, _FORWARD, _ENDS) is False
+
+
+def test_a_version_calling_at_neither_stop_of_a_place_leaves_it_unknown():
+    """Its stops at 紙屋町 were renumbered: whether it runs the pair cannot be told."""
+    versions = [_version({"H1", "K1"}, set()), _version({"H1", "K7"}, {("H1", "K7")})]
+
+    assert direct_pair_planned(versions, _FORWARD, _ENDS) is None
+    assert direct_pair_planned([], _FORWARD, _ENDS) is None
+    assert direct_pair_planned(None, _FORWARD, _ENDS) is None
+
+
+def _in_force(segments):
+    async def found(ch, agency_id):
+        return segments
+
+    return found
+
+
+def test_a_failed_timetable_read_is_cached_briefly(monkeypatch):
+    marks: list[bool] = []
+    monkeypatch.setattr(corridor_segments, "cache_briefly", lambda: marks.append(True))
+    monkeypatch.setattr(corridor_segments, "in_force", _in_force([(date(2026, 1, 1), date(2026, 12, 31), "v1", "c1")]))
+
+    class Down:
+        async def query(self, *args, **kwargs):
+            raise ConnectionError("down")
+
+    assert asyncio.run(corridor_segments._planned_calls(Down(), 1, ["H1", "K1"], [date(2026, 4, 7)])) is None
+    assert marks == [True]
+
+
+def test_no_timetable_in_force_is_unknown_and_cached_as_usual(monkeypatch):
+    marks: list[bool] = []
+    monkeypatch.setattr(corridor_segments, "cache_briefly", lambda: marks.append(True))
+    monkeypatch.setattr(corridor_segments, "in_force", _in_force([]))
+
+    assert asyncio.run(corridor_segments._planned_calls(object(), 1, ["H1", "K1"], [date(2026, 4, 7)])) is None
+    assert marks == []
