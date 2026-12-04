@@ -256,6 +256,8 @@ _LABELS: dict[tuple[str, str], str] = {
 #: How many corridor rows the slide's table holds, and how many caveat lines
 #: the definitions slide holds; the workbook keeps them all.
 SLIDE_TABLE_ROWS = 10
+#: The longest text a slide table's cell keeps before it is shortened.
+SLIDE_CELL_CHARS = 14
 SLIDE_NOTE_LINES = 14
 #: The most rows a workbook table holds. Well above any council report's
 #: corridor section; reaching it means a section no screen shows.
@@ -379,19 +381,17 @@ def _text_parts(text: str) -> tuple[list[str], list[str], list[str], list[str]]:
     return prose, notes, section, section_notes
 
 
-def _scope_text(ctx: dict[str, Any], locale: str) -> str:
-    """The filter fields the report was asked with, by their parameter names
-    and values, or a word saying there was none."""
+def _scope_text(ctx: dict[str, Any], applied: dict[str, bool], locale: str) -> str:
+    """The filter fields the report was asked with and applied
+    (``scope_applied``), by their parameter names and values, or a word
+    saying there was none: a field the report does not honour shaped no
+    figure, so the file does not name it."""
     parts = []
-    for key in ("dow", "time_band", "service"):
+    for key in ("dow", "time_band", "service", "routes", "hour", "stop", "dir"):
         value = ctx.get(key)
-        if value and value != "all":
-            parts.append(f"{key}={value}")
-    if ctx.get("routes"):
-        parts.append(f"routes={','.join(str(code) for code in ctx['routes'])}")
-    for key in ("hour", "stop", "dir"):
-        if ctx.get(key) is not None:
-            parts.append(f"{key}={ctx[key]}")
+        if not applied.get(key) or value in (None, "all", [], ""):
+            continue
+        parts.append(f"{key}={','.join(map(str, value)) if isinstance(value, list) else value}")
     return "; ".join(parts) if parts else label("scope_none", locale)
 
 
@@ -574,6 +574,15 @@ def _definitions_sheet(definition: DefinitionMeta, locale: str) -> Sheet:
     return Sheet("definitions", blocks)
 
 
+def _short(value: Cell) -> Cell:
+    """A slide table's text cell kept to one line, so its row keeps the
+    height the notes below the table are placed by; the workbook keeps the
+    whole name."""
+    if isinstance(value, str) and len(value) > SLIDE_CELL_CHARS:
+        return value[: SLIDE_CELL_CHARS - 1] + "…"
+    return value
+
+
 def _slide_lines(lines: list[str], key: str, locale: str) -> list[str]:
     """*lines* within :data:`SLIDE_NOTE_LINES`, the rest pointed to in the
     workbook by *key*'s words."""
@@ -610,7 +619,7 @@ def _corridors(
     if not observed:
         return sheet, words_slide
     columns = SLIDE_CORRIDOR_COLUMNS
-    slide_rows = [[row[i] for i in columns] for row in observed[:SLIDE_TABLE_ROWS]]
+    slide_rows = [[_short(row[i]) for i in columns] for row in observed[:SLIDE_TABLE_ROWS]]
     slide_notes = []
     if len(observed) > SLIDE_TABLE_ROWS:
         slide_notes.append(label("rows_capped", locale, shown=SLIDE_TABLE_ROWS, total=len(observed)))
@@ -656,7 +665,7 @@ def council_document(
         (label("document", locale), label("title", locale)),
         (label("agency", locale), agency_name),
         (label("period", locale), label("period_value", locale, from_date=ctx.get("from"), to_date=ctx.get("to"))),
-        (label("scope", locale), _scope_text(ctx, locale)),
+        (label("scope", locale), _scope_text(ctx, report.get("scope_applied") or {}, locale)),
         (label("method_version", locale), method),
     ]
     if snapshot is not None:

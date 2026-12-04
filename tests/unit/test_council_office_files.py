@@ -15,6 +15,7 @@ from pipeline.agg_registry import METHOD_VERSION
 from pipeline.data_sources import credit_line
 from pipeline.query.formatter import format_council_summary_text
 from pipeline.reports.council_layout import (
+    SLIDE_CELL_CHARS,
     SLIDE_NOTE_LINES,
     SLIDE_TABLE_ROWS,
     SnapshotStamp,
@@ -440,3 +441,29 @@ def test_the_summary_sheet_keeps_every_caveat():
     notes = lines[lines.index("注記") + 1 :]
     assert notes == [line for line in report["text"].split("\n\n")[0].split("\n") if line.startswith("※")]
     assert any("集計遅延" in line for line in notes)  # the stale caveat a snapshot keeps only in its text
+
+
+def test_the_filter_row_names_only_the_fields_the_report_applied():
+    report = _report(filtered=True)
+    report["ctx"]["hour"] = "7"  # asked, but the council report does not honour an hour
+    assert _header(_workbook(_document(report))["summary"])["絞り込み"] == "routes=R1"
+    report["ctx"]["routes"] = []
+    assert _header(_workbook(_document(report))["summary"])["絞り込み"] == "なし"
+
+
+def test_a_long_name_is_shortened_on_the_slide_and_kept_whole_in_the_workbook():
+    name = "広島駅–紙屋町–八丁堀–白島–横川駅–西広島"
+    doc = _document(_report(section=_section([_corridor(name=name)])))
+    table = next(shape.table for shape in _deck(doc).slides[1].shapes if shape.has_table)
+    shown = table.cell(1, 0).text
+    assert shown == name[: SLIDE_CELL_CHARS - 1] + "…"
+    assert name in [r[0] for r in _workbook(doc)["corridors"].iter_rows(values_only=True)]
+
+
+def test_the_snapshot_exports_422_is_declared_with_the_body_it_sends():
+    from api.main import app
+
+    responses = app.openapi()["paths"]["/api/snapshots/{snapshot_id}/export"]["get"]["responses"]
+    schema = app.openapi()["components"]["schemas"]["ExportRefused"]["properties"]["detail"]
+    assert "422" in responses
+    assert {"type": "string"} in schema["anyOf"]

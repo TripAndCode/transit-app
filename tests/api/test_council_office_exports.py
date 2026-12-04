@@ -192,3 +192,24 @@ async def test_a_snapshot_stored_in_a_shape_the_export_cannot_read_is_refused_no
     response = await api.get(f"/api/snapshots/{snapshot_id}/export", params={"format": "xlsx"})
     assert response.status_code == 422
     assert "cannot read" in response.json()["detail"]
+
+
+@pytest.mark.parametrize("fmt", ["xlsx", "pptx"])
+async def test_a_snapshot_whose_figures_are_of_an_unexpected_shape_is_refused_not_a_crash(
+    corridors,  # noqa: F811
+    aconn,
+    pg_conn,
+    api,  # noqa: F811
+    fmt,
+):
+    snapshot_id = await _snapshot(api, aconn, corridors["a"])
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "UPDATE snapshots SET payloads = jsonb_set(payloads, '{report,ja,rows}', '[5]'::jsonb) "
+            "WHERE snapshot_id = %s",
+            (snapshot_id,),
+        )
+    pg_conn.commit()
+    response = await api.get(f"/api/snapshots/{snapshot_id}/export", params={"format": fmt})
+    assert response.status_code == 422
+    assert "cannot read" in response.json()["detail"]

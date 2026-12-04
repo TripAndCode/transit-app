@@ -643,10 +643,23 @@ async def read_snapshot(
     )
 
 
+_UNREADABLE = "this snapshot's stored report is in a shape the export cannot read"
+
+
+class ExportRefused(BaseModel):
+    """The export's 422: a string for a stored report it cannot read, or the
+    query validation's list of errors."""
+
+    detail: str | list[dict[str, Any]]
+
+
 @router.get(
     "/{snapshot_id}/export",
     response_class=Response,
-    responses={200: {"content": {media_type: {} for media_type in OFFICE_MEDIA_TYPES.values()}}},
+    responses={
+        200: {"content": {media_type: {} for media_type in OFFICE_MEDIA_TYPES.values()}},
+        422: {"model": ExportRefused, "description": "A stored report the export cannot read, or an invalid query."},
+    },
 )
 @limiter.limit(DEFAULT_LIMIT)
 async def export_snapshot(
@@ -681,11 +694,9 @@ async def export_snapshot(
             locale=used,
             snapshot=SnapshotStamp(snapshot_id=row["snapshot_id"], created_at=row["created_at"]),
         )
-    except (ValidationError, KeyError):
-        raise HTTPException(
-            status_code=422, detail="this snapshot's stored report is in a shape the export cannot read"
-        ) from None
-    return await office_response(format, document)
+        return await office_response(format, document)
+    except (KeyError, TypeError, ValueError):  # pydantic's ValidationError is a ValueError
+        raise HTTPException(status_code=422, detail=_UNREADABLE) from None
 
 
 @router.get("/{snapshot_id}/today", response_model=SnapshotToday)
