@@ -34,7 +34,13 @@ from pipeline.strategies.static_join import rt_field_coverage_gap
 _BAND_ORDER = {band: i for i, band in enumerate(TIME_BAND_RANGES)}
 
 
-def runtime_ctes(rows: str, *, key: Literal["time_band", "week_start"], version: str) -> str:
+def runtime_ctes(
+    rows: str,
+    *,
+    key: Literal["time_band", "week_start"],
+    version: str,
+    by: tuple[str, ...] = ("from_stop_id", "to_stop_id"),
+) -> str:
     """The CTEs ``ranged``, ``kept``, ``pooled`` and ``runs`` over *rows*, a
     SELECT of ``agg_route_segment_runtime`` rows carrying a *key* column.
 
@@ -42,11 +48,13 @@ def runtime_ctes(rows: str, *, key: Literal["time_band", "week_start"], version:
     expression evaluated per row (aliased ``s``), so one version can cover a
     whole range or each row's week its own. Pooling two timetables' scheduled
     times would state a timetable neither ran. ``pooled`` and ``runs`` group
-    by stop pair and *key*: ``runs`` takes the exact, linearly interpolated
+    by the columns *by* (the stop pair unless a caller pools several pairs
+    under one key) and *key*: ``runs`` takes the exact, linearly interpolated
     median and 85th percentile of every pooled ``run_sec`` (Postgres
     ``percentile_cont``); ``pooled`` the scheduled sums, holds, the dates (``run_days``) and
     the routes with an observed run, and the lowest ``to_stop_sequence``.
     """
+    group = ", ".join(by)
     return f"""ranged AS (
     SELECT s.*, r.static_version_id
     FROM ({rows}) s
@@ -54,19 +62,19 @@ def runtime_ctes(rows: str, *, key: Literal["time_band", "week_start"], version:
 ),
 kept AS (SELECT * FROM ranged s WHERE s.static_version_id IS NOT DISTINCT FROM {version}),
 pooled AS (
-    SELECT from_stop_id, to_stop_id, {key}, MIN(to_stop_sequence) AS to_stop_sequence,
+    SELECT {group}, {key}, MIN(to_stop_sequence) AS to_stop_sequence,
            COUNT(DISTINCT date) FILTER (WHERE cardinality(run_sec) > 0) AS run_days,
            array_agg(DISTINCT route_code) FILTER (WHERE cardinality(run_sec) > 0) AS routes,
            SUM(scheduled_samples) AS scheduled_samples, SUM(scheduled_sum_sec) AS scheduled_sum_sec,
            SUM(hold_eligible) AS hold_eligible, SUM(holds) AS holds
-    FROM kept GROUP BY from_stop_id, to_stop_id, {key}
+    FROM kept GROUP BY {group}, {key}
 ),
 runs AS (
-    SELECT from_stop_id, to_stop_id, {key}, COUNT(*) AS samples,
+    SELECT {group}, {key}, COUNT(*) AS samples,
            percentile_cont(0.5) WITHIN GROUP (ORDER BY x) AS p50,
            percentile_cont(0.85) WITHIN GROUP (ORDER BY x) AS p85
     FROM kept, unnest(run_sec) AS x
-    GROUP BY from_stop_id, to_stop_id, {key}
+    GROUP BY {group}, {key}
 )"""
 
 

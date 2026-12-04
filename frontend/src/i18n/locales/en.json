@@ -3177,6 +3177,24 @@
     "status": {
       "read_failed": "{{name}}: its timetable could not be read just now",
       "calendar_missing": "{{name}}: no calendar is kept for its timetable, so the trips of this day type cannot be told"
+    },
+    "segments": {
+      "title": "Running time between places",
+      "estimate_note": "Each operator's figures are estimates from the delays its own feed predicted, not observed passages. They stand side by side and are never added up or ranked across operators: ranking stretches by minutes lost waits for observed vehicle positions.",
+      "caption": "Each operator's runs in the week of {{week}}, the newest of the {{weeks}} complete weeks read, in seconds",
+      "col_median": "Median running time (s)",
+      "col_scheduled": "Timetable (s)",
+      "col_slow_weeks": "Weeks slow in a row",
+      "col_runs": "Runs",
+      "slow_for_weeks": "{{weeks}} (slow for weeks)",
+      "too_few_runs": "Too few runs to read: {{runs}} in the newest week, {{min}} needed.",
+      "no_runs": "No run observed in the newest week.",
+      "no_direct_pair": "Not measured: no stop pair of its timetable runs directly between these places in this band and on these days. Its trips may call at a stop between them, or not run here then.",
+      "unavailable": "Not shown: this operator's feed is not confirmed to send arrival times.",
+      "no_operator": "No operator has stops at both places.",
+      "broken": "A place of the corridor cannot be found now, so the stretches across it are not read.",
+      "rule": "A week is slow when the median running time is {{excess}} s or more over the timetable, on a stretch the timetable gives at least {{scheduled}} s, with {{samples}} or more runs that week; a stretch is slow for weeks when its newest {{weeks}} or more weeks in a row were slow. This is the slow-segments map's rule, applied operator by operator.",
+      "note": "A stretch is read from the stop pairs of each operator's timetable that run directly between the two places; an operator whose trips call at a stop between them is not measured there. The timetable figure here is that of the runs observed, so it can differ from the planned median above, which reads every trip of the typical day."
     }
   }
 }

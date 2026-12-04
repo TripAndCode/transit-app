@@ -112,6 +112,9 @@ describe("CorridorPage", () => {
   beforeEach(async () => {
     await i18n.changeLanguage("en");
     vi.spyOn(hooks, "useAgencies").mockReturnValue({ data: [] } as unknown as ReturnType<typeof hooks.useAgencies>);
+    vi.spyOn(corridorsApi, "useCorridorSegments").mockReturnValue({ data: undefined, error: null } as unknown as ReturnType<
+      typeof corridorsApi.useCorridorSegments
+    >);
   });
   afterEach(() => vi.restoreAllMocks());
 

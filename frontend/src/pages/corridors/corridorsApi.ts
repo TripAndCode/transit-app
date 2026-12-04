@@ -1,7 +1,9 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { TFunction } from "i18next";
 import { apiGet } from "../../api/client";
-import type { ComparabilityThresholds, DefinitionMeta } from "../../api/types";
+import type { Band } from "../../api/timeBands";
+import type { ComparabilityThresholds, CoverageGapReason, DefinitionMeta } from "../../api/types";
+import type { SlowZoneDayType, SlowZonesResponse } from "../../tabs/segments/slowZonesApi";
 import type { SupplyDayType } from "../../tabs/supply/supplyApi";
 import type { OperatorObserved } from "../places/placesApi";
 
@@ -127,6 +129,66 @@ export function useCorridors(placeId?: string): UseQueryResult<{ corridors: Corr
     queryKey: ["corridors", placeId ?? null],
     queryFn: ({ signal }) => apiGet<{ corridors: CorridorSummary[] }>(`/api/corridors${search}`, { signal }),
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+/** `measured` alone has figures: `too_few_runs` has fewer runs in the newest
+ *  week than the floor, `no_runs` none, `no_direct_pair` no stop pair running
+ *  directly between the two places, and `unavailable` an untrusted feed. */
+type StretchStatus = "measured" | "too_few_runs" | "no_runs" | "no_direct_pair" | "unavailable";
+
+/** One operator's running time on a stretch in one direction, in seconds,
+ *  over the newest complete week; never pooled with another operator's. */
+export interface StretchOperator {
+  agency_id: number;
+  agency_name: string;
+  status: StretchStatus;
+  unavailable_reason: CoverageGapReason | null;
+  last_checked: string | null;
+  value_basis: "feed_prediction";
+  /** The newest week's runs; null without one. */
+  samples: number | null;
+  run_p50_sec: number | null;
+  scheduled_run_sec: number | null;
+  excess_sec: number | null;
+  /** The newest weeks slow in a row, by the slow-zone rule. */
+  slow_weeks: number;
+  routes: string[];
+}
+
+interface CorridorStretch {
+  from_position: number;
+  to_position: number;
+  /** Each operator with stops at both places, by name. */
+  directions: Record<Direction, { operators: StretchOperator[] }>;
+}
+
+export interface CorridorSegmentsResponse {
+  id: number;
+  name: string;
+  day_type: SlowZoneDayType;
+  time_band: Band;
+  /** The Mondays of the complete weeks read, oldest first. */
+  weeks: string[];
+  thresholds: SlowZonesResponse["thresholds"];
+  points: CorridorPoint[];
+  stretches: CorridorStretch[];
+}
+
+export function useCorridorSegments(
+  id: string,
+  band: Band,
+  dayType: SlowZoneDayType,
+): UseQueryResult<CorridorSegmentsResponse> {
+  const params = new URLSearchParams({ time_band: band, day_type: dayType });
+  return useQuery({
+    queryKey: ["corridor-segments", id, band, dayType],
+    queryFn: ({ signal }) =>
+      apiGet<CorridorSegmentsResponse>(`/api/corridors/${encodeURIComponent(id)}/slow-segments?${params.toString()}`, {
+        signal,
+      }),
+    staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
   });
 }
 

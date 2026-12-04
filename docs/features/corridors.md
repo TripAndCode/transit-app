@@ -87,6 +87,44 @@ No aggregate keeps on-time counts by route and stop, so a figure of the
 serving routes alone is not read. Nothing is pooled across operators or
 places.
 
+## Running time between places
+
+`pipeline.reports.corridor_segments.read_corridor_segments` reads each
+stretch between neighbouring places, each direction, with every operator that
+has stops at both places, by name, from `agg_route_segment_runtime` over slow
+zones' window (`pipeline.reports.slow_zones.week_window`: the newest
+`WINDOW_WEEKS` complete weeks, a time band, weekdays or 土日祝).
+
+- **Which segments.** An operator's stretch is its stop pairs running directly
+  from one of its stops at the first place to one at the second, in that
+  direction (`stretch_pairs`); their runs pool, as slow zones pool a pair
+  over its routes. One query per operator joins those pairs and groups them
+  by stretch through `slow_zones.weekly_ctes(..., by=("low", "direction"))`,
+  so each week reads under the operator's own timetable in force on its last
+  date read.
+- **Direct pairs only.** A trip calling at a stop between the two places has
+  no direct pair, and the stretch reads `no_direct_pair`: the aggregate keeps
+  each pair's runs with no trip, so two pairs' runs cannot be joined into one
+  run, a sum of their medians is not a run's median, the second pair is banded
+  by the departure from the stop between, and slow zones' thresholds are set
+  for one stop pair. On the Hiroshima example below, 広島交通 always runs
+  八丁堀 → 立町 → 紙屋町, so neither direction of that stretch is measured
+  for it; 広島バス has direct pairs on every stretch both ways, and its
+  trips there via 立町 are simply not in them.
+- **Figures.** The newest week's median, the mean scheduled running time of
+  the same trip-days, the excess and slow zones' own `slow_streak`. Below
+  `MIN_WEEK_SAMPLES` the figures are withheld (`too_few_runs`, with the run
+  count), unlike the slow-segments map, which still shows such a week's
+  median. A newest week with no run reads `no_runs`; an operator whose
+  arrivals are not trusted reads `unavailable` with its coverage reason. No
+  status reads as zero.
+- **Never pooled, never ranked.** Operators stand side by side; nothing
+  ranks stretches by minutes lost or lists bus-priority candidates, which
+  wait for an observed-position basis (`value_basis`).
+- **Two scheduled times.** The planned running time between neighbouring
+  places above reads every trip of the typical day, calls between included;
+  this one is the observed runs' trip-days, so the two can differ.
+
 ## API
 
 Public reads, outside any agency's scope (`api/routers/corridors.py`):
@@ -100,13 +138,19 @@ Public reads, outside any agency's scope (`api/routers/corridors.py`):
   neighbouring places' departures in each direction merged into one timeline
   (average interval, longest wait in the hour, median planned running time),
   and each operator's observed figures per place with its definition stamp.
+- `GET /api/corridors/{id}/slow-segments?time_band=&day_type=` reads one
+  active corridor's running time between places (`read_corridor_segments`),
+  with slow zones' thresholds; `day_type` is `weekday` or `weekend_holiday`.
 
 ## Screens
 
 `/corridors` (list) and `/corridors/:corridorId` are lazy pages outside the
 agency routes, reached from the sidebar's Corridors link and from a place's
 screen. The corridor's map is its own chunk
-(`frontend/src/pages/corridors/CorridorMap.tsx`).
+(`frontend/src/pages/corridors/CorridorMap.tsx`). The running time between
+places (`CorridorSegments.tsx`) reads its own endpoint, with its own day type
+and band in the URL (`segment_days`, `segment_band`), since its weeks and
+day types are slow zones', not the screen's date and supply day type.
 
 ## Council report
 
@@ -169,5 +213,9 @@ fixtures and reads its combined departures. No environment is seeded with it.
   rebuild of it, and a figure across places must count each trip-day once.
   Until then each place's own figures stand, labelled as including the
   operator's routes off the corridor;
-- slow segments across operators;
+- running time across a stretch whose trips call at stops between its places,
+  which needs runs kept per trip rather than per stop pair;
+- a ranking of stretches by minutes lost and a bus-priority candidate list:
+  nothing is ranked across operators on feed-predicted delays until an
+  observed-position basis exists;
 - a corridor's planned trips across timetable versions over time.

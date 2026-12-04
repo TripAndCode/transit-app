@@ -11,11 +11,20 @@ from pydantic import BaseModel, Field
 
 from api.deps import get_ch, get_conn
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
-from api.range import clamp_range_ctx
+from api.range import clamp_range_ctx, last_closed_jst_day
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
 from api.routers.places import PLACE_ID_MAX_LEN, OperatorObserved, observed_definition
+from api.routers.segments import SlowZoneThresholds, TimeBand
+from pipeline.reports.corridor_segments import StretchStatus, read_corridor_segments
 from pipeline.reports.corridors import list_corridors, read_corridor
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds
+from pipeline.reports.slow_zones import (
+    MIN_SCHEDULED_SEC,
+    MIN_SLOW_WEEKS,
+    MIN_WEEK_SAMPLES,
+    SLOW_EXCESS_SEC,
+    SlowZoneDayType,
+)
 from pipeline.service_day import service_date_of
 from pipeline.stop_supply import SupplyDayType
 
@@ -231,6 +240,62 @@ class CouncilCorridors(BaseModel):
     comparability: ComparabilityThresholds = COMPARABILITY_THRESHOLDS
 
 
+class StretchOperator(BaseModel):
+    """One operator's running time on a stretch in one direction, over its
+    stop pairs running directly between the two places. The figures are the
+    newest complete week's, None unless ``status`` is "measured";
+    ``samples`` is that week's runs, None without one. ``slow_weeks`` is
+    the newest weeks slow in a row by the slow-zone rule."""
+
+    agency_id: int
+    agency_name: str
+    status: StretchStatus
+    # Set when status is "unavailable" (pipeline.strategies.static_join.CoverageGap).
+    unavailable_reason: str | None
+    last_checked: str | None
+    value_basis: str
+    samples: int | None
+    run_p50_sec: float | None
+    scheduled_run_sec: float | None
+    excess_sec: float | None
+    slow_weeks: int
+    # The routes with an observed run in the newest week.
+    routes: list[str]
+
+
+class StretchDirection(BaseModel):
+    # Each operator with stops at both places, by name, never by a figure.
+    operators: list[StretchOperator]
+
+
+class StretchDirections(BaseModel):
+    forward: StretchDirection
+    reverse: StretchDirection
+
+
+class CorridorStretch(BaseModel):
+    from_position: int
+    to_position: int
+    directions: StretchDirections
+
+
+class CorridorSegmentsResponse(BaseModel):
+    """``weeks`` are the Mondays of the complete weeks read, oldest first."""
+
+    id: int
+    name: str
+    day_type: SlowZoneDayType
+    time_band: TimeBand
+    weeks: list[date]
+    thresholds: SlowZoneThresholds
+    points: list[CorridorPoint]
+    stretches: list[CorridorStretch]
+
+
+def _round(value: float | None) -> float | None:
+    return None if value is None else round(value, 1)
+
+
 @router.get("", response_model=CorridorList)
 @limiter.limit(DEFAULT_LIMIT)
 async def corridors(
@@ -273,3 +338,41 @@ async def corridor(
             operator["definition"] = await observed_definition(conn, operator["agency_id"], ctx.from_date, ctx.to_date)
     found["from_"] = found.pop("from")
     return CorridorResponse(**found, comparability=COMPARABILITY_THRESHOLDS)
+
+
+@router.get(
+    "/{corridor_id}/slow-segments",
+    response_model=CorridorSegmentsResponse,
+    responses={404: {"description": "No such corridor"}},
+)
+@limiter.limit(DEFAULT_LIMIT)
+async def corridor_segments(
+    request: Request,
+    corridor_id: int,
+    conn: asyncpg.Connection = Depends(get_conn),
+    time_band: TimeBand = Query("morning", description="The band of the scheduled departure from the first place."),
+    day_type: SlowZoneDayType = Query("weekday", description="Dates by the calendar: weekdays, or 土日祝."),
+) -> CorridorSegmentsResponse:
+    """Each stretch between neighbouring places of the corridor, in each
+    direction, with every operator's running time over the timetable in the
+    complete weeks ending by the last closed day and its slow streak, side
+    by side and never pooled."""
+    found = await read_corridor_segments(
+        conn, corridor_id, last_day=last_closed_jst_day(), day_type=day_type, time_band=time_band
+    )
+    if found is None:
+        raise HTTPException(status_code=404, detail="no such corridor")
+    for stretch in found["stretches"]:
+        for direction in stretch["directions"].values():
+            for operator in direction["operators"]:
+                for key in ("run_p50_sec", "scheduled_run_sec", "excess_sec"):
+                    operator[key] = _round(operator[key])
+    return CorridorSegmentsResponse(
+        **found,
+        thresholds=SlowZoneThresholds(
+            excess_sec=SLOW_EXCESS_SEC,
+            min_scheduled_sec=MIN_SCHEDULED_SEC,
+            min_weeks=MIN_SLOW_WEEKS,
+            min_samples=MIN_WEEK_SAMPLES,
+        ),
+    )
