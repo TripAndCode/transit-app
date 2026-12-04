@@ -177,6 +177,13 @@ async def place_of_a_stop(
     return PlaceOfStop(place_id=found)
 
 
+async def observed_definition(conn: asyncpg.Connection, agency_id: int, first: date, last: date) -> DefinitionMeta:
+    """The stamp of an operator's observed figures at a place over [*first*,
+    *last*], which always read the default on-time window."""
+    meta = resolve_definition_meta("on_time", DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC)
+    return await stamp_build(conn, meta, agency_id, await read_schedule_days(conn, agency_id, first, last))
+
+
 @router.get("/{place_id}", response_model=PlaceResponse, responses={404: {"description": "No such place"}})
 @limiter.limit(DEFAULT_LIMIT)
 async def place(
@@ -200,10 +207,8 @@ async def place(
     found = await read_place(conn, ch, place_id, day, day_type, ctx.from_date, ctx.to_date)
     if found is None:
         raise HTTPException(status_code=404, detail="no such place")
-    meta = resolve_definition_meta("on_time", DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC)
     for operator in found["operators"]:
         if operator["observed"]["days"]:
-            schedule = await read_schedule_days(conn, operator["agency_id"], ctx.from_date, ctx.to_date)
-            operator["definition"] = await stamp_build(conn, meta, operator["agency_id"], schedule)
+            operator["definition"] = await observed_definition(conn, operator["agency_id"], ctx.from_date, ctx.to_date)
     found["from_"] = found.pop("from")
     return PlaceResponse(**found, comparability=COMPARABILITY_THRESHOLDS)

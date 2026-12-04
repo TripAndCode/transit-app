@@ -245,6 +245,125 @@ _LOCALES: dict[tuple[str, str], str] = {
         for (why, locale), text in COVERAGE_MISSING_TEXT.items()
         if why != "no_data"
     },
+    # The council report's corridor section (pipeline.reports.corridors.council_corridors).
+    ("council_corridors_header", "ja"): "【この事業者が走る路線軸（時刻表は{date}に有効なもの、代表日）】",
+    (
+        "council_corridors_header",
+        "en",
+    ): "[Corridors this operator runs along (timetables in force on {date}, typical days)]",
+    ("council_corridors_unavailable", "ja"): "路線軸を読み込めませんでした。",
+    ("council_corridors_unavailable", "en"): "The corridors could not be read.",
+    (
+        "council_corridors_none",
+        "ja",
+    ): "この事業者が走る路線軸（隣り合う{k}か所以上の停留所に続けて停まる）はありません。",
+    ("council_corridors_none", "en"): (
+        "This operator runs along no corridor (calling at {k} or more of its neighbouring places in a row)."
+    ),
+    ("council_corridor_title", "ja"): "{name}：{places}",
+    ("council_corridor_title", "en"): "{name}: {places}",
+    ("council_corridor_arrow", "ja"): " → ",
+    ("council_corridor_arrow", "en"): " → ",
+    ("council_corridor_unresolved", "ja"): "（見つからなくなった停留所）",
+    ("council_corridor_unresolved", "en"): "(a place that can no longer be found)",
+    ("council_corridor_broken", "ja"): (
+        "この路線軸は、見つからなくなった停留所か、前の地点と同じ場所になった停留所で途切れています。"
+    ),
+    ("council_corridor_broken", "en"): (
+        "This corridor is broken at a place that can no longer be found or is now the same as an earlier point."
+    ),
+    ("council_corridor_day_weekday", "ja"): "平日",
+    ("council_corridor_day_weekday", "en"): "Weekday",
+    ("council_corridor_day_saturday", "ja"): "土曜",
+    ("council_corridor_day_saturday", "en"): "Saturday",
+    ("council_corridor_day_sunday_holiday", "ja"): "日祝",
+    ("council_corridor_day_sunday_holiday", "en"): "Sunday & holiday",
+    ("council_corridor_planned", "ja"): "{day}の計画便数：全事業者 {trips}、うちこの事業者 {own}{share}",
+    ("council_corridor_planned", "en"): "{day} planned trips: {trips} by all operators, {own} by this operator{share}",
+    ("council_corridor_trips", "ja"): "{n}便",
+    ("council_corridor_trips", "en"): "{n}",
+    ("council_corridor_unknown", "ja"): "不明",
+    ("council_corridor_unknown", "en"): "unknown",
+    ("council_corridor_share", "ja"): "（{pct}%）",
+    ("council_corridor_share", "en"): " ({pct}%)",
+    ("council_corridor_not_read", "ja"): "。時刻表を読めない事業者があるため割合は出しません：{operators}",
+    (
+        "council_corridor_not_read",
+        "en",
+    ): "; no share is given, since these operators' timetables were not read: {operators}",
+    ("council_corridor_operator_status", "ja"): "{name}（{reason}）",
+    ("council_corridor_operator_status", "en"): "{name} ({reason})",
+    ("council_corridor_status_no_timetable", "ja"): "この日に有効な時刻表がありません",
+    ("council_corridor_status_no_timetable", "en"): "no timetable in force on this date",
+    ("council_corridor_status_not_built", "ja"): "この時刻表はまだ集計されていません",
+    ("council_corridor_status_not_built", "en"): "this timetable has not been computed yet",
+    ("council_corridor_status_unknown_day", "ja"): "時刻表からこの曜日区分を判断できません",
+    ("council_corridor_status_unknown_day", "en"): "its timetable cannot tell this day type",
+    ("council_corridor_status_calendar_missing", "ja"): "時刻表の運行日の情報が保存されていません",
+    ("council_corridor_status_calendar_missing", "en"): "no calendar is kept for its timetable",
+    ("council_corridor_status_read_failed", "ja"): "時刻表をいま読み込めませんでした",
+    ("council_corridor_status_read_failed", "en"): "its timetable could not be read just now",
+    ("council_corridor_observed", "ja"): (
+        "{place}でのこの事業者の実績：定時率 {pct}%（95%区間 {low}〜{high}%）、平均遅延 {avg}分、"
+        "観測 {samples}件、観測カバー率 {coverage}%"
+    ),
+    ("council_corridor_observed", "en"): (
+        "This operator at {place}: on time {pct}% (95% interval {low}–{high}%), mean delay {avg} min, "
+        "{samples} departures observed, coverage {coverage}%"
+    ),
+    ("council_corridor_withheld", "ja"): "{place}でのこの事業者の実績：表示しません（{reason}）、観測 {samples}件",
+    (
+        "council_corridor_withheld",
+        "en",
+    ): "This operator at {place}: not shown ({reason}), {samples} departures observed",
+    ("council_corridor_no_place", "ja"): (
+        "この事業者の実績：路線軸を走る便が停まる停留所を時刻表から確かめられないため、示しません。"
+    ),
+    ("council_corridor_no_place", "en"): (
+        "This operator's observed figures: not given, since its timetables confirm no place its trips along "
+        "the corridor call at."
+    ),
+    ("council_corridor_others", "ja"): "ほかにこの路線軸を走る事業者：{names}",
+    ("council_corridor_others", "en"): "Other operators running along it: {names}",
+    ("council_corridor_others_none", "ja"): "ほかにこの路線軸を走る事業者：なし（読めた時刻表による）",
+    ("council_corridor_others_none", "en"): "Other operators running along it: none (by the timetables read)",
+    ("council_corridor_list_separator", "ja"): "、",
+    ("council_corridor_list_separator", "en"): ", ",
+    ("council_corridors_planned_note", "ja"): (
+        "路線軸の便数は、隣り合う{k}か所以上の停留所に続けて停まる便を路線軸で一度だけ数えた時刻表の値で、"
+        "事業者をまたいで合計できます。時刻表を読めない事業者は合計に含めず、0便とも数えません。"
+    ),
+    ("council_corridors_planned_note", "en"): (
+        "Corridor trips count, once each, the timetabled trips calling at {k} or more of the corridor's "
+        "neighbouring places in a row, and may be added across operators. An operator whose timetable cannot be "
+        "read is left out of the total and never counted as zero trips."
+    ),
+    ("council_corridors_observed_note", "ja"): (
+        "路線軸の実績は各停留所の画面と同じ値です。この事業者のその停留所でのすべての発車で、"
+        "路線軸を走らない系統も含みます。路線軸を走る系統だけの値はありません。"
+    ),
+    ("council_corridors_observed_note", "en"): (
+        "The corridors' observed figures are each place's own, the same as on the place's screen: every "
+        "departure of this operator there, its routes that do not run along the corridor included. No figure "
+        "is kept for the corridor's routes alone."
+    ),
+    ("council_corridors_not_pooled", "ja"): (
+        "ほかの事業者の実績は示さず、順位も付けません。各値はその事業者のフィードが予測した遅延で、"
+        "予測と実際の運行とのずれは事業者ごとに異なるためです。"
+    ),
+    ("council_corridors_not_pooled", "en"): (
+        "Other operators' figures are not given and nothing is ranked: each figure is the delay that "
+        "operator's feed predicted, and how far a feed's predictions differ from its buses' actual running "
+        "differs by operator."
+    ),
+    ("council_corridors_definition", "ja"): (
+        "路線軸の実績は、ここで選んだ定時の幅と系統・曜日・ダイヤ・時間帯の絞り込みによらず、"
+        "期間のすべての発車を次の定義で読んでいます。{rule}"
+    ),
+    ("council_corridors_definition", "en"): (
+        "The corridors' observed figures read every departure of the period, whatever on-time tolerance or "
+        "route, day, service and time-band filter is chosen here, under this definition. {rule}"
+    ),
     ("delay_certificate_day_marker", "ja"): "({offset:+d}日)",
     ("delay_certificate_day_marker", "en"): " ({offset:+d} day)",
     ("delay_certificate_empty", "ja"): "遅延{threshold}秒超の便はありませんでした。",
@@ -584,8 +703,12 @@ def _comparison_reason(comparability: dict, locale: str) -> str:
     if reason == "coverage_low":
         return _t(key, locale, pct=_tenth(comparability["coverage_pct"]), min=_threshold(MIN_COVERAGE_PCT))
     if reason == "ci_wide":
+        # Figures withheld by the gate keep their interval's width, not its bounds.
+        width = comparability.get("ci_half_width")
         low, high = comparability["ci_low"], comparability["ci_high"]
-        half = "—" if low is None or high is None else f"{ci_half_width_as_printed(low, high):.1f}"
+        if width is None and low is not None and high is not None:
+            width = ci_half_width_as_printed(low, high)
+        half = "—" if width is None else f"{width:.1f}"
         return _t(key, locale, half=half, max=_threshold(MAX_CI_HALF_WIDTH_PP))
     if reason == "clamp_high":
         return _t(key, locale, pct=_tenth(comparability["clamp_pct"]), max=_threshold(MAX_CLAMP_PCT))
@@ -660,6 +783,7 @@ def format_council_summary_text(
     from_date: Any,
     to_date: Any,
     locale: str = "ja",
+    corridors: dict | None = None,
 ) -> str:
     """Locale-aware prose body for the monthly/annual council report
     template: a headline (on-time rate, early-departure rate with the
@@ -670,6 +794,10 @@ def format_council_summary_text(
     metadata and this agency's freshness/quality caveats
     (:func:`format_council_summary_footnotes`). ``payload`` is
     ``pipeline.reports.council.compute_council_summary``'s own dict shape.
+    Given ``corridors``, the report's corridor section
+    (:func:`format_council_corridors`) follows after one blank line, the only
+    blank line in the text, so a reader showing that section its own way can
+    cut it off there.
     """
     header = _t("council_header", locale, agency=agency_name, from_date=from_date, to_date=to_date)
     if not payload.get("samples"):
@@ -694,8 +822,224 @@ def format_council_summary_text(
         if delivered is not None:
             key = "council_headline_delivered_agency_wide" if payload.get("filtered") else "council_headline_delivered"
             body += _t(key, locale, delivered=_r(delivered))
-    footnotes = "\n".join(_footnote(f, locale) for f in format_council_summary_footnotes(definition, payload, locale))
-    return f"{header}\n{body}\n{footnotes}"
+    lines = [
+        header,
+        body,
+        *(_footnote(f, locale) for f in format_council_summary_footnotes(definition, payload, locale)),
+    ]
+    text = "\n".join(lines)
+    if corridors is None:
+        return text
+    section, notes = format_council_corridors(corridors, definition, payload, locale)
+    return text + "\n\n" + "\n".join([*section, *(_footnote(f, locale) for f in notes)])
+
+
+def _corridor_trips(n: int | None, locale: str) -> str:
+    return _t("council_corridor_unknown", locale) if n is None else _t("council_corridor_trips", locale, n=f"{n:,}")
+
+
+def _corridor_status(operator: dict, locale: str) -> str:
+    reason = _t(f"council_corridor_status_{operator['status']}", locale)
+    return _t("council_corridor_operator_status", locale, name=operator["agency_name"], reason=reason)
+
+
+def _corridor_planned(day: dict, locale: str) -> str:
+    share = day["own_share_pct"]
+    line = _t(
+        "council_corridor_planned",
+        locale,
+        day=_t(f"council_corridor_day_{day['day_type']}", locale),
+        trips=_corridor_trips(day["trips"], locale),
+        own=_corridor_trips(day["own_trips"], locale),
+        share="" if share is None else _t("council_corridor_share", locale, pct=_r(share)),
+    )
+    if day["not_read"]:
+        separator = _t("council_corridor_list_separator", locale)
+        operators = separator.join(_corridor_status(o, locale) for o in day["not_read"])
+        line += _t("council_corridor_not_read", locale, operators=operators)
+    return line
+
+
+def _corridor_observed(place: str, seen: dict, locale: str) -> str:
+    samples = f"{seen['samples']:,}"
+    if not seen["shown"]:
+        reason = _comparison_reason(seen, locale)
+        return _t("council_corridor_withheld", locale, place=place, reason=reason, samples=samples)
+    return _t(
+        "council_corridor_observed",
+        locale,
+        place=place,
+        pct=_r(seen["on_time_pct"]),
+        low=_tenth(seen["ci_low"]),
+        high=_tenth(seen["ci_high"]),
+        avg=_r(seen["avg_delay_min"]),
+        samples=samples,
+        coverage=_tenth(seen["coverage_pct"]),
+    )
+
+
+def _corridor_lines(corridor: dict, locale: str) -> list[str]:
+    """One corridor: its places in order, its planned trips by day type, the
+    operator's own figures at each place, and the other operators by name."""
+    names = {p["position"]: p["name"] for p in corridor["points"]}
+
+    def place(position: int) -> str:
+        return names.get(position) or _t("council_corridor_unresolved", locale)
+
+    arrow = _t("council_corridor_arrow", locale)
+    places = arrow.join(place(p["position"]) for p in corridor["points"])
+    lines = [_t("council_corridor_title", locale, name=corridor["name"], places=places)]
+    if corridor["broken"]:
+        lines.append(_t("council_corridor_broken", locale))
+    lines.extend(_corridor_planned(day, locale) for day in corridor["planned"])
+    if not corridor["observed"]:
+        lines.append(_t("council_corridor_no_place", locale))
+    lines.extend(_corridor_observed(place(row["position"]), row["observed"], locale) for row in corridor["observed"])
+    others = [o["agency_name"] for o in corridor["others"]]
+    if others:
+        lines.append(
+            _t("council_corridor_others", locale, names=_t("council_corridor_list_separator", locale).join(others))
+        )
+    else:
+        lines.append(_t("council_corridor_others_none", locale))
+    return lines
+
+
+def format_council_corridors(
+    section: dict, definition: DefinitionMeta, payload: dict, locale: str = "ja"
+) -> tuple[list[str], list[str]]:
+    """The council report's corridor section
+    (:func:`pipeline.reports.corridors.council_corridors` with its date and
+    stamp) as ``(lines, footnotes)``: each corridor in the order given, which
+    is by name. A section that could not be read says so, never that no
+    corridor is run along; one with no corridor says so in one line."""
+    lines = [_t("council_corridors_header", locale, date=section["date"])]
+    corridors = section["corridors"]
+    k = section["min_consecutive_places"]
+    if corridors is None:
+        return [*lines, _t("council_corridors_unavailable", locale)], []
+    if not corridors:
+        return [*lines, _t("council_corridors_none", locale, k=k)], []
+    for corridor in corridors:
+        lines.extend(_corridor_lines(corridor, locale))
+    notes = [
+        _t("council_corridors_planned_note", locale, k=k),
+        _t("council_corridors_observed_note", locale),
+        _t("council_corridors_not_pooled", locale),
+    ]
+    own: DefinitionMeta | None = section.get("definition")
+    if own is not None:
+        window = (own.early_tolerance_sec, own.late_tolerance_sec)
+        if payload.get("filtered") or window != (definition.early_tolerance_sec, definition.late_tolerance_sec):
+            rule = format_definition_footnotes(own, locale)[0]
+            notes.append(_t("council_corridors_definition", locale, rule=rule))
+    return lines, notes
+
+
+_CORRIDOR_PLANNED_COLUMNS = {
+    "ja": [
+        "路線軸",
+        "停留所の並び",
+        "途切れ",
+        "曜日区分",
+        "全事業者の計画便数",
+        "この事業者の計画便数",
+        "この事業者の割合(%)",
+        "時刻表を読めない事業者",
+        "ほかに走る事業者",
+    ],
+    "en": [
+        "Corridor",
+        "Places in order",
+        "Broken",
+        "Day type",
+        "Planned trips, all operators",
+        "Planned trips, this operator",
+        "This operator's share (%)",
+        "Operators whose timetable was not read",
+        "Other operators running along it",
+    ],
+}
+_CORRIDOR_OBSERVED_COLUMNS = {
+    "ja": [
+        "路線軸",
+        "停留所",
+        "観測した発車",
+        "定時率(%)",
+        "定時率95%区間下限(%)",
+        "定時率95%区間上限(%)",
+        "平均遅延(分)",
+        "観測カバー率(%)",
+        "表示しない理由",
+    ],
+    "en": [
+        "Corridor",
+        "Place",
+        "Departures observed",
+        "On time (%)",
+        "On time 95% interval low (%)",
+        "On time 95% interval high (%)",
+        "Mean delay (min)",
+        "Coverage (%)",
+        "Why not shown",
+    ],
+}
+_YES_NO = {"ja": ("はい", "いいえ"), "en": ("yes", "no")}
+
+
+def format_council_corridors_csv(section: dict, locale: str = "ja") -> list[list[Any]]:
+    """The corridor section as CSV rows: its heading, then either one line
+    saying it could not be read or that no corridor is run along, or two
+    tables, the planned trips per corridor and day type and the operator's
+    own figures per corridor and place. An unknown count reads "unknown",
+    never a blank a spreadsheet would sum as zero."""
+    locale = "en" if locale == "en" else "ja"
+    rows: list[list[Any]] = [[_t("council_corridors_header", locale, date=section["date"])]]
+    corridors = section["corridors"]
+    if corridors is None:
+        return [*rows, [_t("council_corridors_unavailable", locale)]]
+    if not corridors:
+        return [*rows, [_t("council_corridors_none", locale, k=section["min_consecutive_places"])]]
+    separator = _t("council_corridor_list_separator", locale)
+    yes, no = _YES_NO[locale]
+    unknown = _t("council_corridor_unknown", locale)
+    rows.append(_CORRIDOR_PLANNED_COLUMNS[locale])
+    observed: list[list[Any]] = [_CORRIDOR_OBSERVED_COLUMNS[locale]]
+    for corridor in corridors:
+        names = {p["position"]: p["name"] or _t("council_corridor_unresolved", locale) for p in corridor["points"]}
+        places = _t("council_corridor_arrow", locale).join(names[p["position"]] for p in corridor["points"])
+        others = separator.join(o["agency_name"] for o in corridor["others"])
+        for day in corridor["planned"]:
+            rows.append(
+                [
+                    corridor["name"],
+                    places,
+                    yes if corridor["broken"] else no,
+                    _t(f"council_corridor_day_{day['day_type']}", locale),
+                    unknown if day["trips"] is None else day["trips"],
+                    unknown if day["own_trips"] is None else day["own_trips"],
+                    "" if day["own_share_pct"] is None else day["own_share_pct"],
+                    separator.join(_corridor_status(o, locale) for o in day["not_read"]),
+                    others,
+                ]
+            )
+        for row in corridor["observed"]:
+            seen = row["observed"]
+            shown = seen["shown"]
+            observed.append(
+                [
+                    corridor["name"],
+                    names[row["position"]],
+                    seen["samples"],
+                    seen["on_time_pct"] if shown else "",
+                    seen["ci_low"] if shown else "",
+                    seen["ci_high"] if shown else "",
+                    seen["avg_delay_min"] if shown else "",
+                    "" if seen["coverage_pct"] is None else seen["coverage_pct"],
+                    "" if shown else _comparison_reason(seen, locale),
+                ]
+            )
+    return [*rows, [], *observed]
 
 
 def _footnote(line: str, locale: str) -> str:
