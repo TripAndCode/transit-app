@@ -940,7 +940,7 @@ def delivered_rate_shown(found: Outcome, last: date) -> bool:
     return any(s.reported_not_run for day, s in found.service.items() if day <= last)
 
 
-def revision_boundaries(found: Outcome) -> list[date]:
+def timetable_version_starts(found: Outcome) -> list[date]:
     """The service days whose timetable version differs from the previous
     calendar day's, both days having one."""
     return sorted(

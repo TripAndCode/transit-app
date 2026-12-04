@@ -1,0 +1,6 @@
+.chart-annotation-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 4px; font-size: var(--text-xs); color: var(--text-tertiary); }
+.chart-annotation-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; cursor: pointer; }
+.chart-annotation-toggle input { margin: 0; }
+.chart-annotation-note { margin: 4px 0 0; font-size: var(--text-xs); color: var(--text-secondary); }
+.chart-annotation-hover { margin: 4px 0 0; padding: 0; list-style: none; color: var(--text-secondary); }
+.chart-annotation-panel { margin-top: 8px; padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: 6px; background: var(--bg-surface); }

@@ -27,6 +27,7 @@ import re
 import types
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Literal, Union, get_args, get_origin
 
 import httpx
@@ -204,6 +205,8 @@ def _dummy_value(annotation: Any) -> Any:
         return 1
     if annotation is bool:
         return True
+    if annotation is date:
+        return "2026-01-01"
     if origin in (list, set, frozenset):
         inner = _dummy_value(args[0]) if args else "x"
         return [inner]
@@ -215,9 +218,13 @@ def _dummy_value(annotation: Any) -> Any:
 
 
 # Required fields whose validators constrain more than the annotation shows (an
-# address's shape, a list's least length); filled by name because the type alone
-# does not say so.
-_DUMMY_BY_FIELD_NAME: dict[str, Any] = {"email": "member@example.com", "place_ids": ["a", "b"]}
+# address's shape, a list's least length, a model validator tying one field to
+# another); filled by name because the type alone does not say so.
+_DUMMY_BY_FIELD_NAME: dict[str, Any] = {
+    "email": "member@example.com",
+    "place_ids": ["a", "b"],
+    "scope_id": None,
+}
 
 
 def _dummy_body(model_cls: type[BaseModel]) -> dict[str, Any]:

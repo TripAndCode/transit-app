@@ -394,6 +394,32 @@ an `admin_audit` entry in its own transaction (`corridor.create`, `.update`,
 corridors through `/api/corridors` (`api/routers/corridors.py`,
 `pipeline/reports/corridors.py`).
 
+## Annotations
+
+No page of its own: an admin clicks a day on Time's trend chart, or presses
+Enter or Space on it, to open that day's notes (`AnnotationNotePanel`), then adds,
+edits or deletes one there ([annotations.md](annotations.md)).
+
+Endpoints:
+- `POST /api/admin/annotations` — create a note for `agency_id`.
+- `PATCH /api/admin/annotations/{id}` — replace a note's whole content; it stays
+  with its agency.
+- `DELETE /api/admin/annotations/{id}` — delete a note.
+
+A note names its scope (`agency`, or `route` with the route's code in
+`scope_id`), its first and last service dates, a title of at most 120
+characters and a body of at most 2,000. A write is refused with 422 unless the
+agency is live, the dates are in order and, for a route note, the route is the
+agency's: in its loaded timetable or in its observations of the last
+`ROUTE_OBSERVED_DAYS` (400) days (`agg_route_daily`), so a retired route can be
+noted. A replacement that keeps its route is not
+checked again. Readers see every note anonymously through
+`GET /api/{agency_id}/annotations`, so a note holds nothing internal-only.
+
+Tables: reads and writes `annotations`. Every write records an `admin_audit`
+entry in its own transaction (`annotation.create`, `.update`, `.delete`, with
+the row before and after).
+
 ## Snapshots
 
 No page of its own: an admin takes a snapshot from the Export menu of the

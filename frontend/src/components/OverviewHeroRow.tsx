@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { useTodayRouteSummary } from "../api/hooks";
+import { useAnnotations } from "../api/annotations";
 import type { TFunction } from "i18next";
 import type {
   OverviewConcentration,
@@ -14,6 +15,7 @@ import { useCountUp } from "../hooks/useCountUp";
 import { InsightHint } from "./InsightHint";
 import { InlineSparkline } from "./InlineSparkline";
 import { latestDayStanding, storyVerdict, topRoutesShare, windowDays } from "./overview/storySentence";
+import { explanationNames } from "./charts/chartAnnotations";
 import { DayPulseRibbon } from "./overview/DayPulseRibbon";
 import { HeadlineReference } from "./overview/HeadlineReference";
 import { MetricDefinition } from "./overview/MetricDefinition";
@@ -173,6 +175,19 @@ export function OverviewHeroRow({
   // this case cannot back).
   const verdict = hasBaseline ? storyVerdict(headline, t) : null;
   const latestDay = latestDayStanding(daily, headline.window_to);
+  // Pulse is the agency's, so only the agency's notes and the automatic kinds can explain its day.
+  const { data: latestDayAnnotations } = useAnnotations(agencyId, latestDay?.date ?? null, latestDay?.date ?? null, null);
+  // latestDayStanding ranks only a day it judged fully observed, by its own
+  // peers, so the chart's partly-collected mark is not named against it.
+  const latestDayNames =
+    latestDay && latestDayAnnotations
+      ? explanationNames(
+          latestDayAnnotations.annotations.filter((a) => a.kind !== "feed_outage"),
+          latestDay.date,
+          latestDay.date,
+          t,
+        )
+      : null;
   const share = topRoutesShare(concentration);
 
   return (
@@ -192,6 +207,7 @@ export function OverviewHeroRow({
               days: latestDay.days,
               range: periodRange,
             })}
+            {latestDayNames && <> {t("overview.story.latest_day_annotated", { names: latestDayNames })}</>}
           </p>
         )}
         <p className="ov-hero-pointer" data-tour="pulse-on-time">

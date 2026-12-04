@@ -84,7 +84,7 @@ def test_the_stamp_of_a_live_scan_names_the_version_each_day_was_filed_under():
         (8, date(2026, 10, 2), "v2"),
         (9, date(2026, 10, 1), "other"),
     ]
-    assert filed.boundaries() == ["2026-10-01"]
+    assert filed.boundary_versions() == [(date(2026, 10, 1), "v2")]
 
 
 def test_a_day_no_version_covers_keeps_the_version_analyze_recorded():

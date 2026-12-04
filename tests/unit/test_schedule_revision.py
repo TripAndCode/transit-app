@@ -25,7 +25,8 @@ def _row(d: str, version: str) -> tuple:
 
 
 async def _boundaries(conn, agency_id, from_date, to_date):
-    return (await read_schedule_days(conn, agency_id, from_date, to_date)).boundaries()
+    schedule = await read_schedule_days(conn, agency_id, from_date, to_date)
+    return [d.isoformat() for d, _version in schedule.boundary_versions()]
 
 
 async def test_no_boundary_when_version_is_constant():
@@ -101,4 +102,4 @@ def test_one_agencys_last_day_is_never_compared_with_the_next_agencys_first():
         (2, date(2026, 5, 4), "b2"),
     ]
     schedule = ScheduleDays(date(2026, 5, 1), date(2026, 5, 4), rows)
-    assert schedule.boundaries() == ["2026-05-04"]
+    assert schedule.boundary_versions() == [(date(2026, 5, 4), "b2")]

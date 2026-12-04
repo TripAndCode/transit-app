@@ -42,20 +42,22 @@ _SQL = """
 
 class ScheduleDays(NamedTuple):
     """Each day's dominant timetable over [from_date, to_date], plus the day
-    before it, for one agency or every agency the board lists. One read serves
-    both the definition stamp's timetables
-    (:func:`pipeline.reports.definition.stamp_build`) and the trend chart's
-    :meth:`boundaries`. *rows* are ``(agency_id, date, static_version_id)``,
-    by agency then date; the date is None for an agency with none recorded."""
+    before it, for one agency or every agency the board lists, as analyze
+    stored it. It names the definition stamp's timetables
+    (:func:`pipeline.reports.definition.stamp_build`), through
+    :meth:`filed_under` for a live scan, and gives the ``timetable_version``
+    annotations their days (:meth:`boundary_versions`) as stored. *rows* are
+    ``(agency_id, date, static_version_id)``, by agency then date; the date is
+    None for an agency with none recorded."""
 
     from_date: date
     to_date: date
     rows: list
 
-    def boundaries(self) -> list[str]:
-        """ISO date strings in ``[from_date, to_date]`` where the static
-        schedule version running that day differs from the previous CALENDAR
-        day's of the same agency.
+    def boundary_versions(self) -> list[tuple[date, str | None]]:
+        """Each day in ``[from_date, to_date]`` where the static schedule
+        version running that day differs from the previous CALENDAR day's of
+        the same agency, with the version that starts on it.
 
         A day whose immediately preceding calendar day has no row in
         `agg_schedule_revision_daily` at all (a gap — unknown version) is never
@@ -64,7 +66,7 @@ class ScheduleDays(NamedTuple):
         landing exactly on from_date is still detected against it, not just
         treated as the series' start.
         """
-        boundaries: list[str] = []
+        boundaries: list[tuple[date, str | None]] = []
         prev_agency: int | None = None
         prev_date: date | None = None
         prev_version: str | None = None
@@ -79,7 +81,7 @@ class ScheduleDays(NamedTuple):
                 and version != prev_version
                 and d >= self.from_date
             ):
-                boundaries.append(d.isoformat())
+                boundaries.append((d, version))
             prev_date, prev_version = d, version
         return boundaries
 

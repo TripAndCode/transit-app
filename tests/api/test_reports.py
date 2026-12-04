@@ -1378,9 +1378,9 @@ async def test_reports_trend_reads_agg(reports_client, ch_client):
 
 
 @pytest.mark.asyncio
-async def test_reports_trend_surfaces_schedule_revision_boundary(reports_client, ch_client):
+async def test_a_timetable_reload_surfaces_as_a_timetable_version_annotation(reports_client, ch_client):
     """A static feed reload visible in `updates.static_version_id`
-    surfaces as a `revision_boundaries` date on the trend report, so a
+    surfaces as a `timetable_version` annotation on the trend chart, so a
     metric shift there isn't misread as a service-quality change.
 
     2026-05-01/02 are stamped 'v1', 2026-05-03 is stamped 'v2' -> the only
@@ -1435,11 +1435,14 @@ async def test_reports_trend_surfaces_schedule_revision_boundary(reports_client,
     finally:
         conn.close()
 
+    marks = await client.get(f"/api/{agency_id}/annotations?from=2026-05-01&to=2026-05-03")
+    assert [(a["start_date"], a["title"]) for a in marks.json()["annotations"] if a["kind"] == "timetable_version"] == [
+        ("2026-05-03", "v2")
+    ]
     resp = await client.get(f"/api/{agency_id}/reports/trend?from=2026-05-01&to=2026-05-03")
     assert resp.status_code == 200
-    rows_out = resp.json()["rows"]
-    assert rows_out[0]["revision_boundaries"] == ["2026-05-03"]
-    # The same read names the timetables in the definition.
+    assert "revision_boundaries" not in resp.json()["rows"][0]
+    # The read the annotations take their versions from names the timetables in the definition.
     assert resp.json()["definition"]["timetable_versions"] == [
         {"agency_id": agency_id, "name": "v1", "fetched_on": None, "days": 2, "content_hash": None},
         {"agency_id": agency_id, "name": "v2", "fetched_on": None, "days": 1, "content_hash": None},

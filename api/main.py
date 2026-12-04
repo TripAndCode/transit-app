@@ -43,11 +43,13 @@ from api.query_timeout import clickhouse_error_handler
 from api.range_not_retained import range_not_retained_handler, recheck_live_reads
 from api.routers.admin import router as admin_router
 from api.routers.admin_agencies import router as admin_agencies_router
+from api.routers.admin_annotations import router as admin_annotations_router
 from api.routers.admin_ask import router as admin_ask_router
 from api.routers.admin_corridors import router as admin_corridors_router
 from api.routers.admin_flags import router as admin_flags_router
 from api.routers.admin_transfers import router as admin_transfers_router
 from api.routers.agencies import router as agencies_router
+from api.routers.annotations import router as annotations_router
 from api.routers.ask import router as ask_router
 from api.routers.auth import router as auth_router
 from api.routers.auth import seed_local_admin
@@ -387,12 +389,14 @@ app.add_middleware(ForwardedClientMiddleware, hops=forwarded_hops())
 
 app.include_router(admin_router)
 app.include_router(admin_agencies_router)
+app.include_router(admin_annotations_router)
 app.include_router(admin_ask_router)
 app.include_router(admin_flags_router)
 app.include_router(admin_corridors_router)
 app.include_router(admin_transfers_router)
 app.include_router(admin_snapshots_router)
 app.include_router(agencies_router)
+app.include_router(annotations_router)
 app.include_router(ask_router)
 app.include_router(auth_router)
 app.include_router(conversations_router)

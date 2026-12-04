@@ -577,7 +577,8 @@
       "change": "{{delta}}分",
       "latest_day_1": "最新日の{{date}}は{{avg}}分で、{{range}}に観測した{{days}}日のうち最も遅い日でした。",
       "latest_day_2": "最新日の{{date}}は{{avg}}分で、{{range}}に観測した{{days}}日のうち2番目に遅い日でした。",
-      "latest_day_3": "最新日の{{date}}は{{avg}}分で、{{range}}に観測した{{days}}日のうち3番目に遅い日でした。"
+      "latest_day_3": "最新日の{{date}}は{{avg}}分で、{{range}}に観測した{{days}}日のうち3番目に遅い日でした。",
+      "latest_day_annotated": "この日: {{names}}。"
     },
     "reference": {
       "line": "過去{{days}}日（{{range}}）の平均遅延 {{value}}分",
@@ -3197,5 +3198,59 @@
       "no_runs_newest_week": "最新の週に観測された走行がありません。",
       "no_observed_runs": "この時間帯・曜日に、この二つの停留所の間を直接結ぶ停留所の組の走行は、これらの週に観測されていません。"
     }
+  },
+  "annotations": {
+    "kind": {
+      "note": "メモ",
+      "holiday": "祝日",
+      "timetable_version": "ダイヤ改正",
+      "weather_extreme": "大雨",
+      "feed_outage": "欠測のある日",
+      "live_sampled_day": "ライブ取得の日"
+    },
+    "name": {
+      "timetable_version": "時刻表 {{version}}",
+      "weather_extreme": "大雨（{{mm}}mm）",
+      "feed_outage": "欠測あり（通常日の{{pct}}%）"
+    },
+    "hover": "{{kind}}：{{name}}（{{dates}}）",
+    "hover_more": "ほか{{count}}件",
+    "rule": {
+      "note": "管理者が事業者・路線について登録したメモ",
+      "holiday": "国民の祝日",
+      "timetable_version": "新しい時刻表が適用された最初の日",
+      "weather_extreme": "事業者の気象観測地点で日降水量が{{mm}}mm以上の日",
+      "feed_outage": "アーカイブから集めた日のうち、同じ日種別のふだんの日（ライブ取得の日を除く）の{{pct}}%未満しか観測できなかった日（フィードまたは収集が一部止まっていた日）。ライブ取得の日はこの判定をしません。",
+      "live_sampled_day": "観測の大半がアーカイブではなくライブ取得による日（観測がまばら）"
+    },
+    "worst_day": "最も遅い日（{{date}}）: {{names}}",
+    "worst_day_week": "最も遅い週（{{date}}〜）: {{names}}",
+    "worst_day_month": "最も遅い月（{{date}}〜）: {{names}}",
+    "pick_hint": "日をクリックしてメモを追加",
+    "panel": {
+      "aria": "{{date}}のメモ",
+      "title": "メモ・{{date}}",
+      "close": "閉じる",
+      "add": "メモを追加",
+      "edit": "編集",
+      "delete": "削除",
+      "delete_confirm": "メモ「{{title}}」を削除しますか？",
+      "field_title": "タイトル",
+      "field_body": "詳細（任意）",
+      "field_start": "開始日",
+      "field_end": "終了日",
+      "field_scope": "対象",
+      "scope_agency": "事業者全体",
+      "scope_route": "この路線",
+      "scope_route_short": "路線",
+      "public_notice": "メモはこの事業者のグラフを見るすべての閲覧者に表示されます。内部向けの情報は書かないでください。",
+      "save": "保存",
+      "cancel": "キャンセル",
+      "save_failed": "メモを保存できませんでした。",
+      "delete_failed": "メモを削除できませんでした。",
+      "notes_unavailable": "メモをいま表示できないため、ここでは追加・変更できません。しばらくしてからお試しください。"
+    },
+    "unavailable": "グラフの印（祝日・メモなど）をいま読み込めませんでした。数値には影響ありません。",
+    "partly_unavailable": "一部の印をいま読み込めず、表示していません: {{kinds}}。"
   }
 }

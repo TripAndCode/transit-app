@@ -1712,7 +1712,7 @@ async def render_report(
     # Resolved from the same (now-validated) params compute_on_time/
     # compute_worst_5min themselves consume below, so this can never show a
     # tolerance different from the one the rows were actually computed with.
-    definition, schedule = await report_definition(
+    definition, _schedule = await report_definition(
         conn,
         ch,
         agency_id,
@@ -1843,23 +1843,12 @@ async def render_report(
         days = series["days"]
         if format == "csv":
             return _csv_response(report_type, days, ctx, definition, credit=credit)
-        # Schedule-revision boundary dates — dates within this
-        # range where the static feed version running that day changed —
-        # so the Trend chart can mark a timetable revision instead of
-        # letting a metric shift there be misread as a service-quality
-        # change. Empty (not missing) when this agency has no
-        # agg_schedule_revision_daily coverage at all (its ingest strategy
-        # never joins static data, or its RT rows carry no static_version_id
-        # yet).
-        # Drawn from the read the definition's timetables came from; the CSV
-        # export above has no chart to annotate, so it skips them.
-        revision_boundaries = schedule.boundaries()
         text = format_trend_text(days, ctx.from_date, ctx.to_date, locale=locale)
         return ReportResponse(
             report_type=report_type,
             rendered_at=datetime.now(timezone.utc),
             text=text,
-            rows=[{"days": days, "hourly": hourly, "dow_band": dow_band, "revision_boundaries": revision_boundaries}],
+            rows=[{"days": days, "hourly": hourly, "dow_band": dow_band}],
             ctx=_report_ctx(ctx),
             definition=definition,
             scope_applied=report_scope_applied(report_type),

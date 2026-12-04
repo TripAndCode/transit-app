@@ -196,7 +196,7 @@ def test_a_revision_is_in_force_from_its_first_day_and_ships_as_its_own_zip():
     found = oracle.outcome(scenario)
     assert found.day_versions == {DAY: "scenario_revised", NEXT: "timetable_b"}
     assert found.version_trips == {"scenario_revised": 2, "timetable_b": 2}
-    assert oracle.revision_boundaries(found) == [NEXT]
+    assert oracle.timetable_version_starts(found) == [NEXT]
     assert {(d.service_date, d.trip_id, d.scheduled_sec) for d in found.departures if d.stop_sequence == 1} == {
         (DAY, "R_0700", gtfs_seconds("07:00:00")),
         (DAY, "R_2350", gtfs_seconds("23:50:00")),

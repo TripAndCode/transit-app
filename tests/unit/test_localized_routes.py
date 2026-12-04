@@ -18,6 +18,7 @@ from api.deps import get_locale
 from api.main import app
 
 LOCALIZED_GET_ROUTES = {
+    ("GET", "/api/{agency_id}/annotations"),
     ("GET", "/api/{agency_id}/forecast/heatmap"),
     ("GET", "/api/{agency_id}/forecast/overview"),
     ("GET", "/api/{agency_id}/performance_standards"),
