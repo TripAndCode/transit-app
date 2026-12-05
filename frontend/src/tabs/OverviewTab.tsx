@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -17,13 +18,13 @@ import { buildFilterCtxRecoveries, buildFilterCtxReasons } from "../components/e
 import { AsyncSection } from "../components/AsyncSection";
 import { OverviewHeroRow, type HeroFact } from "../components/OverviewHeroRow";
 import { OverviewModal } from "../components/OverviewModal";
-import { PeakHourSummary } from "../components/PeakHourSummary";
 import { RevealSection } from "../components/overview/RevealSection";
 import { RoutesPreview } from "../components/overview/RoutesPreview";
 import { ServiceSplit } from "../components/ServiceSplit";
 import { SkeletonKpiRow, SkeletonTable } from "../components/Skeleton";
 import { ScopeHeaderProvider, ScopePageHeader } from "../components/scope/ScopePageHeader";
 import { ScopeBar } from "../components/scope/ScopeBar";
+import { periodDays } from "../components/scope/scopePhrases";
 import { reportHref } from "../routes/destinations";
 import { formatDateRange } from "../utils/format";
 import { prefersReducedMotion } from "../utils/motion";
@@ -32,15 +33,21 @@ import "../styles/overview.css";
 
 type OpenCard = "concentration" | null;
 
-/** The headline's window as text, shared by the hero and the routes-to-check
- *  header so both name it the same way. */
-function headlineRange(summary: OverviewSummary): string {
-  return formatDateRange(summary.headline.window_from, summary.headline.window_to, { year: false });
+/** The headline's window as text, only where it is not the period: it ends
+ *  on the last day with data, which falls short of the period's last day
+ *  while the feed lags. The hero and the routes-to-check header share it, so
+ *  both name the window the same way. */
+function headlineWindow(summary: OverviewSummary): string | null {
+  const { window_from: from, window_to: to } = summary.headline;
+  return from === summary.period_from && to === summary.period_to ? null : formatDateRange(from, to, { year: false });
 }
 
-/** The period the period-wide figures count, as text. */
-function periodRange(summary: OverviewSummary): string {
-  return formatDateRange(summary.period_from, summary.period_to, { year: false });
+/** The period the screen names, as its heading line: its range and length. */
+function periodLine(t: TFunction, summary: OverviewSummary): string {
+  return t("overview.period_line", {
+    range: formatDateRange(summary.period_from, summary.period_to, { year: false }),
+    count: periodDays({ from: summary.period_from, to: summary.period_to }),
+  });
 }
 
 /** The scope a figure was counted over: the screen's filters on the days the
@@ -89,8 +96,6 @@ export function OverviewTab() {
   // (it's only consumed inside ConcentrationBar). Checking it would let an
   // agency with movers but no other signal skip EmptyState and render a
   // hero row of "—" plus an empty routes list and no revealed sections.
-  // peak_hour adds nothing to the check: it reads the same window as
-  // concentration, so it has data exactly when concentration does.
   const hasAnyData = (summary: NonNullable<typeof data>) =>
     summary.headline.samples > 0 ||
     summary.concentration.top_routes.length > 0 ||
@@ -133,7 +138,7 @@ export function OverviewTab() {
       {/* The heading and the scope bar share the page's column, so they line
           up with each other and with the cards below. */}
       <div className="ov-page-head" data-tour="pulse-scope">
-        <ScopePageHeader title={t("nav.pulse")} />
+        <ScopePageHeader title={t("nav.pulse")} subtitle={data ? periodLine(t, data) : undefined} />
         <ScopeBar applied={query.data?.scope_applied} />
       </div>
       <div className="ov-page">
@@ -175,8 +180,7 @@ export function OverviewTab() {
               agencyId={agencyId}
               sparklinePoints={data.sparkline_points}
               periodAvgMin={data.period_avg_min ?? null}
-              headlineRange={headlineRange(data)}
-              periodRange={periodRange(data)}
+              headlineWindow={headlineWindow(data)}
               peakHour={data.peak_hour}
               concentration={data.concentration}
               daily={data.service_split_daily ?? []}
@@ -187,7 +191,7 @@ export function OverviewTab() {
               <RoutesPreview
                 agencyId={agencyId}
                 scope={countedScope(ctx, data.headline.window_from, data.headline.window_to)}
-                range={headlineRange(data)}
+                windowRange={headlineWindow(data)}
               />
             </div>
             {/* The stagger index counts the sections that actually render.
@@ -201,18 +205,10 @@ export function OverviewTab() {
                     node: (
                       <ConcentrationBar
                         concentration={data.concentration}
-                        periodRange={periodRange(data)}
+                        minSamples={data.top_delayed.min_samples}
                         movers={data.movers}
                         onClick={() => setOpen("concentration")}
                       />
-                    ),
-                  }
-                : null,
-              data.peak_hour != null
-                ? {
-                    key: "peak_hour",
-                    node: (
-                      <PeakHourSummary peak_hour={data.peak_hour} timeHref={reportHref(agencyId, "trend", periodQuery)} />
                     ),
                   }
                 : null,
@@ -248,7 +244,7 @@ export function OverviewTab() {
         {data && open === "concentration" && (
           <ConcentrationBar
             concentration={data.concentration}
-            periodRange={periodRange(data)}
+            minSamples={data.top_delayed.min_samples}
             movers={data.movers}
             limit={20}
             variant="modal"

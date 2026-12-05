@@ -204,7 +204,7 @@ export function RouteTableScreen() {
               )}
               <div className="route-table__notes">
                 <OnTimeDefinition definition={data.definition} />
-                {data.definition.early_departure_sec != null && (
+                {showStatistics && data.definition.early_departure_sec != null && (
                   <p>{t("routeTable.early_note", { early: formatDuration(data.definition.early_departure_sec) })}</p>
                 )}
                 <p>{t("routeTable.late5_note")}</p>
