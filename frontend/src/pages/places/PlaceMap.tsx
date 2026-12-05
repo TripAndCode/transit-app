@@ -7,7 +7,7 @@ import { accentColorResolved, surfaceColorResolved } from "../../styles/tokens";
 import { createSafeMap } from "../../tabs/map/createSafeMap";
 import { whenStyleReady } from "../../tabs/map/styleReady";
 import type { PlaceMember } from "./placesApi";
-import { memberFeatures, placed } from "./placeMapModel";
+import { PLACE_MAP_HEIGHT, memberFeatures, placed } from "./placeMapModel";
 
 const SOURCE = "place-stops";
 const LAYER = "place-stops-circles";
@@ -71,7 +71,7 @@ export function PlaceMap({ members }: { members: PlaceMember[] }) {
         ref={container}
         role="img"
         aria-label={t("places.map_label")}
-        style={{ height: failed ? 0 : 260, borderRadius: 6 }}
+        style={{ height: failed ? 0 : PLACE_MAP_HEIGHT, borderRadius: 6 }}
       />
       {failed && <p style={{ color: "var(--text-secondary)", fontSize: "var(--text-sm)" }}>{t("supply.map_unavailable")}</p>}
     </div>
