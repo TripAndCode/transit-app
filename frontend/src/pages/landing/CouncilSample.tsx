@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { REPORT, REPORT_ROUTES, ON_TIME_THRESHOLD_SECONDS } from "./welcomeSample";
+import { REPORT, REPORT_ROUTES, ON_TIME_WINDOW_MIN } from "./welcomeSample";
 import { contentLocale } from "../../i18n/contentLocale";
 import { fixedTenth, formatNumber } from "../../utils/format";
 
@@ -48,7 +48,7 @@ export function CouncilSample() {
             <article className="landing-report" aria-label={t("landing.report.aria_label")}>
               <div className="landing-report__head">
                 <span>{t("header.app_tagline")}</span>
-                <span className="landing-report__badge">{t("landing.report.badge")}</span>
+                <span className="landing-report__badge">{t("landing.sample_label")}</span>
               </div>
               <div className="landing-muted">{t("landing.report.addressee")}</div>
               <div className="landing-report__title">{t("landing.report.title")}</div>
@@ -64,7 +64,7 @@ export function CouncilSample() {
                 <div className="landing-report__kpi">
                   <div className="landing-muted">{t("landing.report.kpi_ontime_label")}</div>
                   <div className="landing-report__kpi-value">{fixedTenth(REPORT.onTimePct)}%</div>
-                  <div className="landing-muted">{t("landing.report.kpi_ontime_sub", { seconds: ON_TIME_THRESHOLD_SECONDS })}</div>
+                  <div className="landing-muted">{t("landing.report.kpi_ontime_sub", ON_TIME_WINDOW_MIN)}</div>
                 </div>
                 <div className="landing-report__kpi">
                   <div className="landing-muted">{t("landing.report.kpi_coverage_label")}</div>
@@ -97,7 +97,7 @@ export function CouncilSample() {
               )}
               <p className="landing-report__footnote">
                 {t("landing.report.footnote", {
-                  seconds: ON_TIME_THRESHOLD_SECONDS,
+                  ...ON_TIME_WINDOW_MIN,
                   timetableDate: `${REPORT.timetableYear}-${String(REPORT.timetableMonth).padStart(2, "0")}-${String(REPORT.timetableDay).padStart(2, "0")}`,
                   version: REPORT.definitionVersion,
                   unobserved: formatNumber(REPORT.unobservedTrips),
