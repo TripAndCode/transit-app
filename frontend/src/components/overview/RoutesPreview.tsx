@@ -8,7 +8,6 @@ import { ErrorBanner } from "../ErrorBanner";
 import { ReportTable } from "../ReportTable";
 import { SkeletonTable } from "../Skeleton";
 import { MetricDefinition } from "./MetricDefinition";
-import { windowDays } from "./storySentence";
 
 /** The first rows of the Routes table at its default sort and order, so the
  *  preview and the table it opens list the same routes with the same figures. */
@@ -22,8 +21,9 @@ function routesPreviewHref(agencyId: number, scope: Scope): string {
 }
 
 /** Pulse's routes to check: the Routes table's own rows for `scope`, cut to
- *  the first few, and a link to the whole table. */
-export function RoutesPreview({ agencyId, scope, range }: { agencyId: number; scope: Scope; range: string }) {
+ *  the first few, and a link to the whole table. `windowRange` names the scope's
+ *  days only where they are not the period the screen names. */
+export function RoutesPreview({ agencyId, scope, windowRange }: { agencyId: number; scope: Scope; windowRange: string | null }) {
   const { t } = useTranslation();
   const report = useReport(agencyId, "route_table", scope, PREVIEW_OPTIONS);
   const data = report.data?.report_type === "route_table" ? report.data : undefined;
@@ -32,7 +32,8 @@ export function RoutesPreview({ agencyId, scope, range }: { agencyId: number; sc
   return (
     <div>
       <p className="ov-check-section-hd">
-        {t("overview.routes_to_check.title", { count: windowDays(scope.from, scope.to), range })}{" "}
+        {t("overview.routes_to_check.title")}
+        {windowRange && <span className="ov-check-window"> {t("overview.window_note", { range: windowRange })}</span>}{" "}
         <MetricDefinition
           title={t("overview.definition.routes_to_check.title")}
           body={t("overview.definition.routes_to_check.body", { floor: data?.reliable_min_samples ?? "—" })}

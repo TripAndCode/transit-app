@@ -38,34 +38,14 @@ describe("overview.css hover affordances change colour or opacity only", () => {
   });
 });
 
-describe("overview.css living hero", () => {
-  it("the breath loop lives inside the motion block, on --ease-in-out at 3 × --dur-4", () => {
-    const motion = ruleBody(css, "@media (prefers-reduced-motion: no-preference)");
-    expect(motion).toMatch(/\.ov-fresh-dot--live\s*\{[^}]*animation:\s*ov-breath calc\(var\(--dur-4\) \* 3\) var\(--ease-in-out\) infinite/);
-    expect(css.replace(motion, "")).not.toMatch(/ov-breath/);
-  });
-  it("a stale feed's dot drops the ok green for a neutral tone", () => {
-    expect(decl(ruleBody(css, ".ov-fresh-dot {"), "background")).toBe("var(--delay-text-ok)");
-    expect(decl(ruleBody(css, ".ov-fresh-dot--stale {"), "background")).toBe("var(--text-tertiary)");
-  });
-  it("only brightens the live dot to full opacity where the ring can actually run", () => {
-    expect(decl(ruleBody(css, ".ov-fresh-dot.live-dot {"), "opacity")).toBeNull();
-    const motion = ruleBody(css, "@media (prefers-reduced-motion: no-preference) {");
-    expect(decl(ruleBody(motion, ".ov-fresh-dot.live-dot {"), "opacity")).toBe("1");
-  });
-  it("the ribbon's path transitions its geometry on --dur-3 only", () => {
-    expect(decl(ruleBody(css, ".ov-pulse-ribbon path {"), "transition")).toBe("d var(--dur-3) var(--ease-out)");
-  });
-  it("the ribbon takes no pointer, and the figure column clips both charts under its text", () => {
-    const ribbon = ruleBody(css, ".ov-pulse-ribbon {");
-    expect(decl(ribbon, "pointer-events")).toBe("none");
-    expect(decl(ribbon, "position")).toBe("absolute");
-    expect(decl(ribbon, "z-index")).toBeNull();
+describe("overview.css hero", () => {
+  it("nothing is drawn behind the figure: the hero figure neither positions nor clips, and the sparkline is an in-flow block", () => {
     const figure = ruleBody(css, ".ov-hero-figure {");
-    expect(decl(figure, "position")).toBe("relative");
-    expect(decl(figure, "overflow")).toBe("hidden");
-    // A non-positioned child would paint under the absolutely-filled charts.
-    expect(decl(ruleBody(css, ".ov-hero-feed {"), "position")).toBe("relative");
+    expect(decl(figure, "position")).toBeNull();
+    expect(decl(figure, "overflow")).toBeNull();
+    const spark = ruleBody(css, ".ov-hero-sparkline {");
+    expect(decl(spark, "position")).toBeNull();
+    expect(decl(spark, "display")).toBe("block");
   });
   it("the fact list sits on the card's plain surface, which does not clip the rows' focus ring", () => {
     const hero = ruleBody(css, ".ov-hero {");
