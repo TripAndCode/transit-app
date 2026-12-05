@@ -35,6 +35,8 @@
   --p-series-blue-dark: #3987E5;
   --p-series-orange-light: #EB6834;
   --p-series-orange-dark: #D95926;
+  --p-series-aqua-light: #1BAF7A;
+  --p-series-aqua-dark: #199E70;
   --p-blue-25: #E6EBFF;
   --p-blue-200: #BCCBFF;
   --p-blue-375: #86A2FF;
@@ -127,13 +129,14 @@
   --d2: var(--p-amber-525);
   --d3: var(--p-clay-700);
   --d4: var(--p-rust-900);
-  /* Categorical series, in fixed order: the first two slots of the dataviz
-     reference palette, validated as a pair against --bg-surface in each
+  /* Categorical series, in fixed order: the first three slots of the dataviz
+     reference palette, validated together against --bg-surface in each
      theme. A chart draws series 1 then series 2 and never reorders them, and
      pairs the colour with a second channel (mark shape). Distinct from the
      delay ramp (magnitude) and the accent (interaction). */
   --series-1: var(--p-series-blue-light);
   --series-2: var(--p-series-orange-light);
+  --series-3: var(--p-series-aqua-light);
   /* A separate identity from the accent, not a second accent: it marks a
      route (the operations route badge) and the pre-auth wordmark, and nothing
      else. --on-brand is theme-split because the dark brand is
@@ -384,6 +387,7 @@
   --on-accent: var(--p-slate-950);
   --series-1: var(--p-series-blue-dark);
   --series-2: var(--p-series-orange-dark);
+  --series-3: var(--p-series-aqua-dark);
   --d0: var(--p-teal-625);
   --d1: var(--p-teal-500);
   --d2: var(--p-amber-650);

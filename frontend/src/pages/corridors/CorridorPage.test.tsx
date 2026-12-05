@@ -167,7 +167,7 @@ describe("CorridorPage", () => {
     expect(rows).toHaveLength(6);
     expect(rows[1]).toHaveTextContent("広島駅");
     expect(rows[2]).toHaveTextContent("A交通1,08080.0% (77.5–82.4)1.0 min100.0%");
-    expect(rows[3]).toHaveTextContent("Not shown: Observation coverage can't be measured");
+    expect(rows[3]).toHaveTextContent("Not shown. Observation coverage can't be measured");
     expect(rows[4]).toHaveTextContent("紙屋町");
     expect(rows[5]).toHaveTextContent("A交通1,08070.0% (66.0–74.0)");
     expect(table).not.toHaveTextContent("八丁堀");
