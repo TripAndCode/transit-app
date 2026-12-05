@@ -1,0 +1,33 @@
+.dwell-bars { display: grid; gap: 14px; }
+.dwell-bars__head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.dwell-bars__view { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; overflow: hidden; background: var(--bg-surface); }
+.dwell-bars__view button { border: 0; background: transparent; padding: 5px 10px; font-size: var(--text-xs); color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.dwell-bars__view button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
+.dwell-bars__legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--text-base); color: var(--text-primary); }
+.dwell-bars__legend-item { display: inline-flex; align-items: center; gap: 8px; }
+.dwell-bars__list { display: grid; gap: 4px; }
+.dwell-bars__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.dwell-row { position: relative; display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(0, 3fr) 6em; gap: 12px; align-items: center; min-height: 32px; font-size: var(--text-sm); border-radius: var(--radius); transition: background var(--dur-1) var(--ease-out); }
+.dwell-row:hover { background: var(--bg-soft); }
+.dwell-row__route { min-width: 0; font-weight: 500; }
+.dwell-row__share { display: grid; justify-items: end; gap: 2px; color: var(--text-secondary); }
+.dwell-row__share-label { font-size: var(--text-xs); white-space: nowrap; }
+.dwell-row__plot { display: grid; gap: 2px; margin: 0 8px; }
+.dwell-row__names { display: flex; justify-content: space-between; gap: 12px; font-size: var(--text-xs); color: var(--text-secondary); }
+.dwell-row__names > span { display: inline-flex; align-items: center; gap: 6px; }
+
+/* The two segments take the fixed-order series pair, split by a 2px gap in the
+   surface colour; text never takes them. */
+.dwell-bar { display: flex; gap: 2px; height: 16px; background: var(--bg-surface); }
+.dwell-bar__seg { min-width: 0; height: 100%; }
+.dwell-bar__seg--dwell { background: var(--series-1); border-radius: 2px 0 0 2px; }
+.dwell-bar__seg--run { background: var(--series-2); border-radius: 0 2px 2px 0; }
+.dwell-bars__swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.dwell-bars__swatch--dwell { background: var(--series-1); }
+.dwell-bars__swatch--run { background: var(--series-2); }
+
+@media (max-width: 640px) {
+  .dwell-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .dwell-row__plot { grid-column: 1 / -1; grid-row: 2; }
+}

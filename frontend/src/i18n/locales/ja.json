@@ -1407,7 +1407,20 @@
         "run_samples": "走行観測数"
       },
       "see_when": "いつ遅れるかを見る",
-      "compare_day_types": "平日と土日祝を比べる"
+      "compare_day_types": "平日と土日祝を比べる",
+      "bars": {
+        "aria": "滞留と走行を100%の棒で、滞留の割合が大きい順",
+        "legend_dwell": "滞留",
+        "legend_run": "走行",
+        "view_label": "表示",
+        "view_chart": "グラフ",
+        "view_table": "表",
+        "share_label": "滞留の割合",
+        "tip_dwell_one": "滞留 {{sec}}(観測 {{samples}} 件)",
+        "tip_dwell_other": "滞留 {{sec}}(観測 {{samples}} 件)",
+        "tip_run_one": "走行 {{sec}}(観測 {{samples}} 件)",
+        "tip_run_other": "走行 {{sec}}(観測 {{samples}} 件)"
+      }
     },
     "headway_quality": {
       "title": "運行間隔の質",
