@@ -15,7 +15,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { InlineSparkline } from "../../components/InlineSparkline";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
-import { buildStyle, getMapStyleOverride, readMapStylePref } from "../../styles/mapStyle";
+import { buildStyle, getMapStyleOverride, JAPAN_VIEW, readMapStylePref } from "../../styles/mapStyle";
 import { accentColorResolved } from "../../styles/tokens";
 import { useThemeSignal } from "../../styles/theme";
 import { EM_DASH, formatDate, formatNumber } from "../../utils/format";
@@ -219,6 +219,7 @@ function SlowZonesMap({
       {
         container: container.current,
         style: getMapStyleOverride() ?? buildStyle(readMapStylePref(), initialLanguage.current),
+        ...JAPAN_VIEW,
       },
       () => setFailed(true),
     );

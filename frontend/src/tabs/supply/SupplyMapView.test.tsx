@@ -11,6 +11,7 @@ import * as placesApi from "../../pages/places/placesApi";
 import * as supplyApi from "./supplyApi";
 import type { SupplyMapResponse, SupplyStopDetail } from "./supplyApi";
 import { SupplyMapView } from "./SupplyMapView";
+import { JAPAN_VIEW } from "../../styles/mapStyle";
 
 type Handler = (event?: unknown) => void;
 type Captured = {
@@ -317,7 +318,7 @@ describe("SupplyMapView", () => {
     stubSupply(undefined);
     renderView();
     expect(stopBoundsHook.mock.calls[0]).toEqual([9]);
-    expect(maps[0].options).not.toHaveProperty("center");
+    expect(maps[0].options).toMatchObject({ center: JAPAN_VIEW.center, zoom: JAPAN_VIEW.zoom });
     expect(maps[0].fitBounds).toHaveBeenCalledWith(
       [
         [140.6, 40.7],

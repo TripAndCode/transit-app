@@ -4,7 +4,7 @@ import { FileSpreadsheet, Download } from "lucide-react";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { LayerSpecification } from "maplibre-gl";
-import { buildStyle, getMapStyleOverride, readMapStylePref } from "../../styles/mapStyle";
+import { buildStyle, getMapStyleOverride, JAPAN_VIEW, readMapStylePref } from "../../styles/mapStyle";
 import { accentColorResolved, surfaceColorResolved } from "../../styles/tokens";
 import { useThemeSignal } from "../../styles/theme";
 import { createSafeMap } from "../map/createSafeMap";
@@ -134,6 +134,7 @@ export function SupplyMapView() {
       {
         container: container.current,
         style: getMapStyleOverride() ?? buildStyle(readMapStylePref(), initialLanguage.current),
+        ...JAPAN_VIEW,
       },
       () => setFailed(true),
     );

@@ -9,6 +9,7 @@ import * as hooks from "../../api/hooks";
 import * as slowZonesApi from "./slowZonesApi";
 import type { SlowZoneSegmentData, SlowZonesResponse } from "./slowZonesApi";
 import { SlowZonesView } from "./SlowZonesView";
+import { JAPAN_VIEW } from "../../styles/mapStyle";
 
 type Handler = (event?: unknown) => void;
 const maps: Array<{ handlers: Record<string, Handler[]>; options: Record<string, unknown>; fitBounds: ReturnType<typeof vi.fn> }> = [];
@@ -159,7 +160,7 @@ describe("SlowZonesView", () => {
     stub(undefined);
     open();
     expect(bounds).toHaveBeenCalledWith(9);
-    expect(maps[0].options).not.toHaveProperty("center");
+    expect(maps[0].options).toMatchObject({ center: JAPAN_VIEW.center, zoom: JAPAN_VIEW.zoom });
     expect(maps[0].fitBounds).toHaveBeenCalledWith(
       [
         [140.6, 40.7],
