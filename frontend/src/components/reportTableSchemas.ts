@@ -87,7 +87,7 @@ export const SCHEMAS: Record<string, Schema[]> = {
           ? { mark: t("reports.wide_margin_mark"), tip: t("reports.wide_margin_tip", { margin: fixedTenth(Number(row[8])) }) }
           : undefined,
     },
-    { index: 6, labelKey: "reports.col.early_share", align: "right", early: true, format: (v, t) => fmtPct(v, t) },
+    { index: 6, labelKey: "reports.col.early_share", align: "right", early: true, stat: true, format: (v, t) => fmtPct(v, t) },
     { index: 3, labelKey: "reports.col.over_5min_share", align: "right", bar: "pct", format: (v, t) => fmtPct(v, t), sort: "late5_share" },
     { index: 4, labelKey: "reports.col.over_5min_count", align: "right", bar: "raw", format: (v, t) => fmtNum(v, t), sort: "late5_count" },
     { index: 5, labelKey: "reports.col.samples", align: "right", samples: true, stat: true, format: (v, t) => fmtNum(v, t) },

@@ -220,7 +220,8 @@ describe("RouteTableScreen", () => {
     expect(screen.getByText(/^Over 5 min = departures more than 5 minutes late/)).toBeInTheDocument();
   });
 
-  it("shows each route's early-departure rate, naming the threshold it counts past", () => {
+  it("shows each route's early-departure rate under Show statistics, naming the threshold it counts past", () => {
+    localStorage.setItem("transit.showStatistics", "1");
     setup("/agencies/1/routes");
     expect(screen.getByRole("columnheader", { name: "Early (> 1 min)" })).toBeInTheDocument();
     const row = screen.getAllByRole("row")[1];
@@ -228,7 +229,14 @@ describe("RouteTableScreen", () => {
     expect(screen.getByText(/^Early = departures more than 1 min early/)).toBeInTheDocument();
   });
 
+  it("hides the early-departure column and its note until statistics are shown", () => {
+    setup("/agencies/1/routes");
+    expect(screen.queryByRole("columnheader", { name: /^Early/ })).toBeNull();
+    expect(screen.queryByText(/^Early = departures/)).toBeNull();
+  });
+
   it("follows the threshold the response names", () => {
+    localStorage.setItem("transit.showStatistics", "1");
     setup("/agencies/1/routes?early=120", tableResponse({ definition: { ...DEFINITION, preset: "custom", early_tolerance_sec: 120, early_departure_sec: 120 } }));
     expect(screen.getByRole("columnheader", { name: "Early (> 2 min)" })).toBeInTheDocument();
   });

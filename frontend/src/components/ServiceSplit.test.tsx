@@ -39,7 +39,7 @@ describe("ServiceSplit card", () => {
     ).toBeInTheDocument();
   });
 
-  it("draws no chart of its own: weekday against weekend is drawn on Day types & agencies", () => {
+  it("draws bars, not an svg chart: the route-by-route comparison is on Day types & agencies", () => {
     const { container } = renderSplit(TYPICAL);
     expect(container.querySelector("svg")).toBeNull();
     expect(screen.getByRole("link", { name: "Compare weekdays and weekends/holidays route by route →" })).toHaveAttribute(
@@ -67,9 +67,35 @@ describe("ServiceSplit card", () => {
     expect(screen.getByText("Delay is about the same whatever the day type.")).toBeInTheDocument();
   });
 
-  it("prints each day type's mean, or why it has none, under the sentence", () => {
-    renderSplit(split([3.2, 18, 5000], [6.0, 1, 900, true], [null, 0, 0]));
-    expect(screen.getByText("Weekdays 3.2 min · Saturdays not enough data · Sundays & holidays no data")).toBeInTheDocument();
+  it("draws one bar per day type on a shared scale, with its mean beside it", () => {
+    const { container } = renderSplit(split([4.0, 18, 5000], [2.0, 4, 900], [1.0, 4, 800]));
+    const rows = [...container.querySelectorAll(".ov-split-row")];
+    expect(rows).toHaveLength(3);
+    const widths = rows.map((r) => (r.querySelector(".ov-split-fill") as HTMLElement).style.width);
+    expect(widths).toEqual(["100%", "50%", "25%"]);
+    expect(rows[0]).toHaveTextContent("Weekdays");
+    expect(rows[0].querySelector(".ov-pareto-pct")).toHaveTextContent("4.0 min");
+    expect(rows[0].querySelector(".ov-pareto-track")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("draws a weekday and a weekend row for a feed with one weekend timetable", () => {
+    const { container } = renderSplit([entry("weekday", [3.0, 18, 5000]), entry("weekend_holiday", [1.5, 8, 2000])]);
+    expect(container.querySelectorAll(".ov-split-row")).toHaveLength(2);
+  });
+
+  it("gives a day type without enough data no bar, and says why in its place", () => {
+    const { container } = renderSplit(split([3.2, 18, 5000], [6.0, 1, 900, true], [null, 0, 0]));
+    const rows = [...container.querySelectorAll(".ov-split-row")];
+    expect(rows.map((r) => (r.querySelector(".ov-split-fill") as HTMLElement).style.width)).toEqual(["100%", "0%", "0%"]);
+    expect(rows[1].querySelector(".ov-pareto-pct")).toHaveTextContent("not enough data");
+    expect(rows[2].querySelector(".ov-pareto-pct")).toHaveTextContent("no data");
+  });
+
+  it("shows a negative mean's value with an empty bar", () => {
+    const { container } = renderSplit(split([3.0, 18, 5000], [-0.5, 4, 900], [2.0, 4, 800]));
+    const rows = [...container.querySelectorAll(".ov-split-row")];
+    expect((rows[1].querySelector(".ov-split-fill") as HTMLElement).style.width).toBe("0%");
+    expect(rows[1].querySelector(".ov-pareto-pct")?.textContent).toMatch(/0\.5/);
   });
 
   it("compares only the day types with data", () => {

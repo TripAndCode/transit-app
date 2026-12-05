@@ -10,8 +10,9 @@ import { fixedTenth } from "../utils/format";
 
 type Props = {
   concentration: OverviewConcentration;
-  /** The period the shares are of, as text. */
-  periodRange: string;
+  /** The observation floor of the Routes table: the shares are of every
+   *  route, those under it included. */
+  minSamples: number;
   movers?: OverviewMovers | null;
   /** How many top routes to render. Card variant: 5 (default).
    *  Modal variant: 20 (matches backend top-N). */
@@ -25,7 +26,7 @@ type Props = {
 
 export function ConcentrationBar({
   concentration,
-  periodRange,
+  minSamples,
   movers,
   limit = CONCENTRATION_TOP_N,
   variant = "card",
@@ -126,7 +127,7 @@ export function ConcentrationBar({
           count: visibleRoutes.length,
           pct: topPct,
           total: totalRoutes,
-          range: periodRange,
+          min: minSamples,
         })}
       </p>
 
@@ -157,7 +158,7 @@ export function ConcentrationBar({
           restSharePct={concentration.rest_share_pct}
           restRouteCount={concentration.rest_route_count ?? 0}
           totalRoutes={totalRoutes}
-          periodRange={periodRange}
+          minSamples={minSamples}
         />
       )}
     </div>
@@ -245,13 +246,13 @@ function LorenzCurve({
   restSharePct,
   restRouteCount,
   totalRoutes,
-  periodRange,
+  minSamples,
 }: {
   topRoutes: OverviewConcentration["top_routes"];
   restSharePct: number;
   restRouteCount: number;
   totalRoutes: number;
-  periodRange: string;
+  minSamples: number;
 }) {
   const { t } = useTranslation();
   const { path, ticks20, share20Pct } = buildLorenzCurve(topRoutes, restSharePct, restRouteCount);
@@ -343,7 +344,7 @@ function LorenzCurve({
         {t("overview.concentration.lorenz_caption", {
           pct: share20Pct.toFixed(0),
           total: totalRoutes,
-          range: periodRange,
+          min: minSamples,
         })}
       </p>
     </div>

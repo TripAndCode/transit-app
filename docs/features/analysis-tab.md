@@ -214,8 +214,9 @@ Given up with the second renderings, accepted as such:
 `RouteTableScreen` asks `GET /api/{agency_id}/reports/route_table` for one row
 per route over the scope:
 
-- **Columns.** Average delay, on-time rate, early-departure rate, the share
-  and the count of departures over five minutes late, and observations. The
+- **Columns.** Average delay, on-time rate, the share and the count of
+  departures over five minutes late, and observations; the early-departure rate
+  joins them under 「統計を表示」. The
   on-time cell carries the 「誤差大」 badge when its 95% interval is wider than
   ±5 points. The early-departure rate counts the departures more than the
   definition's `early_departure_sec` early: the window's early tolerance, one

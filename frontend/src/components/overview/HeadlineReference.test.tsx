@@ -41,8 +41,8 @@ function headline(ref: OverviewHeadlineReference | undefined, partial: Partial<O
   };
 }
 
-function renderReference(h: OverviewHeadline, hasBaseline = true) {
-  return renderWithProviders(<HeadlineReference headline={h} hasBaseline={hasBaseline} />);
+function renderReference(h: OverviewHeadline) {
+  return renderWithProviders(<HeadlineReference headline={h} />);
 }
 
 describe("HeadlineReference", () => {
@@ -107,18 +107,13 @@ describe("HeadlineReference", () => {
   });
 
   it("shows the reference without a judgement when the period has no figure", () => {
-    renderReference(headline(reference({ delta_min: null, delta_pct: null }), { avg_min: null }), false);
+    renderReference(headline(reference({ delta_min: null, delta_pct: null }), { avg_min: null }));
     expect(screen.getByText(`Past 90 days (${RANGE}): average delay 2.5 min`)).toBeInTheDocument();
     expect(screen.queryByText(/than the past 90 days|as the past 90 days/)).not.toBeInTheDocument();
   });
 
-  it("leaves the comparison to the verdict when the window before is these same 90 days", () => {
-    const ninety = headline(reference(), { window_from: "2026-05-18", window_to: "2026-08-15" });
-    const { container, unmount } = renderReference(ninety);
-    expect(container).toBeEmptyDOMElement();
-    unmount();
-    // Without a verdict, the reference is the only comparison left to show.
-    renderReference(ninety, false);
+  it("is the one baseline whatever the period's length: a 90-day period still shows it", () => {
+    renderReference(headline(reference(), { window_from: "2026-05-18", window_to: "2026-08-15" }));
     expect(screen.getByText(`Past 90 days (${RANGE}): average delay 2.5 min`)).toBeInTheDocument();
   });
 
