@@ -16,12 +16,12 @@ describe("English pluralization", () => {
   });
 
   it("overview.concentration_legend uses the singular noun for count=1", () => {
-    const of = { pct: 40, total: 9, range: "Sep 24 – Oct 23" };
+    const of = { pct: 40, total: 9, min: 100 };
     expect(i18n.t("overview.concentration_legend", { count: 1, ...of })).toBe(
-      "Top 1 route carries 40% of the delay of the 9 routes observed in Sep 24 – Oct 23.",
+      "Of the delay on all 9 routes, including those observed fewer than 100 times, the top 1 route carries 40%.",
     );
     expect(i18n.t("overview.concentration_legend", { count: 2, ...of })).toBe(
-      "Top 2 routes carry 40% of the delay of the 9 routes observed in Sep 24 – Oct 23.",
+      "Of the delay on all 9 routes, including those observed fewer than 100 times, the top 2 routes carry 40%.",
     );
   });
 

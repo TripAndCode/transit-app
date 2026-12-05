@@ -131,7 +131,7 @@ describe("OverviewTab", () => {
         top_delayed: lateRoutes(1, 1),
       }),
     );
-    expect(screen.getByText(/^Routes to check \(/)).toBeInTheDocument();
+    expect(screen.getByText(/^Routes to check/)).toBeInTheDocument();
     // Asserted on the map container MapLibre itself creates, not on a class
     // name this screen once used: `.ov-map-strip` exists in no stylesheet and
     // no component, so asserting its absence could never fail and guarded
@@ -141,7 +141,7 @@ describe("OverviewTab", () => {
     expect(document.querySelector("canvas")).not.toBeInTheDocument();
   });
 
-  it("renders peak-hour, concentration, and service-split content inline, with nothing to disclose", () => {
+  it("renders concentration and service-split content inline, with nothing to disclose", () => {
     renderOverview(
       summary({
         headline: { avg_min: 3.2, baseline_avg_min: 2.8, delta_min: 0.4, delta_pct: 14.3, samples: 50, window_from: "2026-06-01", window_to: "2026-06-07" },
@@ -155,7 +155,7 @@ describe("OverviewTab", () => {
       }),
     );
     expect(screen.getByText("Delay concentration")).toBeInTheDocument();
-    expect(screen.getByText("Worst hour of day")).toBeInTheDocument();
+    expect(screen.queryByText("Worst hour of day")).toBeNull();
     expect(screen.getByText("By service day")).toBeInTheDocument();
     // Progressively revealed, not gated behind a disclosure widget.
     expect(document.querySelector("details")).not.toBeInTheDocument();
@@ -200,14 +200,6 @@ describe("OverviewTab", () => {
       );
     });
 
-    it("links the heaviest hour to Time's trend over the period and the screen's filters", () => {
-      renderOverview(figures(), SCOPED);
-      expect(screen.getByRole("link", { name: "See every hour by day on Time →" })).toHaveAttribute(
-        "href",
-        `/agencies/8/time?${PERIOD_SCOPE}&report=trend`,
-      );
-    });
-
     it("links the sparkline to Time's trend over the period and the screen's filters", () => {
       renderOverview(figures(), SCOPED);
       expect(screen.getByRole("link", { name: "See the trend on Time →" })).toHaveAttribute(
@@ -224,9 +216,9 @@ describe("OverviewTab", () => {
       );
     });
 
-    it("draws no hour chart or day-type chart of its own", () => {
+    it("draws no day-type chart of its own: bars are not an svg or an image", () => {
       renderOverview(figures(), SCOPED);
-      for (const title of ["Worst hour of day", "By service day"]) {
+      for (const title of ["By service day"]) {
         const card = screen.getByText(title).closest(".ov-card")!;
         expect(card.querySelector("svg")).toBeNull();
         expect(within(card as HTMLElement).queryByRole("img")).toBeNull();
@@ -285,7 +277,7 @@ describe("OverviewTab", () => {
       try {
         renderOverview(withFacts());
         await userEvent.click(lateRow());
-        const list = screen.getByText(/^Routes to check \(/).closest(".ov-routes-anchor");
+        const list = screen.getByText(/^Routes to check/).closest(".ov-routes-anchor");
         expect(list).not.toBeNull();
         expect(scrollIntoView.mock.contexts).toEqual([list]);
         expect(document.activeElement).toBe(list);

@@ -22,11 +22,6 @@ export const FLAT_MAX_DELTA_PP = 1.0;
 
 type StoryBranch = "behind" | "ahead" | "flat";
 
-/** Inclusive length, in days, of a window from `from` to `to` (ISO dates). */
-export function windowDays(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
-}
-
 /** "About the same" is claimed only for a change under either bound. With no
  *  share to judge by (a window before at 0 min), minutes alone decide. */
 function branchFor(deltaMin: number, deltaPct: number | null): StoryBranch {

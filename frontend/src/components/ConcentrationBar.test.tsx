@@ -16,8 +16,6 @@ const concentration: OverviewConcentration = {
   rest_route_count: 4,
 };
 
-const PERIOD = "Sep 24 – Oct 23";
-
 function renderBar(ui: ReactElement) {
   return renderWithProviders(
     <MemoryRouter initialEntries={["/agencies/1/pulse"]}>
@@ -51,7 +49,7 @@ describe("ConcentrationBar", () => {
 
   it("renders the shared lift primitive on its clickable card", () => {
     const { container } = renderBar(
-      <ConcentrationBar periodRange={PERIOD} concentration={concentration} onClick={() => {}} />,
+      <ConcentrationBar minSamples={100} concentration={concentration} onClick={() => {}} />,
     );
     expect(container.querySelector(".ov-card")).toHaveClass("ov-clickable", "lift");
   });
@@ -59,7 +57,7 @@ describe("ConcentrationBar", () => {
   it("draws the largest share at full width and the rest in proportion to it", () => {
     const { container } = renderBar(
       <ConcentrationBar
-        periodRange={PERIOD}
+        minSamples={100}
         concentration={{
           top_routes: [
             { route_code: "A", route_short_name: null, share_pct: 3.9 },
@@ -76,7 +74,7 @@ describe("ConcentrationBar", () => {
   });
 
   it("leaves each fill's colour to the stylesheet's one neutral tone, with no rank fade", () => {
-    const { container } = renderBar(<ConcentrationBar periodRange={PERIOD} concentration={concentration} />);
+    const { container } = renderBar(<ConcentrationBar minSamples={100} concentration={concentration} />);
     const fills = [...container.querySelectorAll<HTMLElement>(".ov-pareto-fill")];
     expect(fills).toHaveLength(2);
     expect(fills.map((f) => f.style.background)).toEqual(["", ""]);
@@ -88,7 +86,7 @@ describe("ConcentrationBar", () => {
     mockRoutes();
     const { container } = renderBar(
       <ConcentrationBar
-        periodRange={PERIOD}
+        minSamples={100}
         concentration={{
           top_routes: [
             { route_code: "360868713", route_short_name: "3", share_pct: 6.2 },
@@ -111,7 +109,7 @@ describe("ConcentrationBar", () => {
     mockRoutes();
     const { container } = renderBar(
       <ConcentrationBar
-        periodRange={PERIOD}
+        minSamples={100}
         concentration={{
           top_routes: [
             { route_code: "360868713", route_short_name: "3", share_pct: 6.2 },
@@ -131,7 +129,7 @@ describe("ConcentrationBar", () => {
 
   it("names a route by the payload's short name until the static routes load", () => {
     const { container } = renderBar(
-      <ConcentrationBar periodRange={PERIOD} concentration={{ top_routes: [{ route_code: "1471981638", route_short_name: "70-3", share_pct: 4 }, ...concentration.top_routes], rest_share_pct: 46 }} />,
+      <ConcentrationBar minSamples={100} concentration={{ top_routes: [{ route_code: "1471981638", route_short_name: "70-3", share_pct: 4 }, ...concentration.top_routes], rest_share_pct: 46 }} />,
     );
     expect(container.querySelector(".ov-pareto-label .route-label__plate")).toHaveTextContent("70-3");
     expect(container).not.toHaveTextContent("1471981638");
@@ -140,7 +138,7 @@ describe("ConcentrationBar", () => {
   it("names the one observed route by its label in the spotlight sentence", () => {
     mockRoutes();
     const { container } = renderBar(
-      <ConcentrationBar periodRange={PERIOD} concentration={{ top_routes: [{ route_code: "1471981638", route_short_name: "70-3", share_pct: 100 }], rest_share_pct: 0 }} />,
+      <ConcentrationBar minSamples={100} concentration={{ top_routes: [{ route_code: "1471981638", route_short_name: "70-3", share_pct: 100 }], rest_share_pct: 0 }} />,
     );
     expect(container.querySelector(".ov-conc-spotlight")).toHaveTextContent(
       "70-3 あさひが丘線 accounts for 100% — only 1 route counted.",
@@ -151,7 +149,7 @@ describe("ConcentrationBar", () => {
   it("spotlights the one route without a sparkline when the movers could not be read", () => {
     mockRoutes();
     const { container } = renderBar(
-      <ConcentrationBar periodRange={PERIOD} movers={null} concentration={{ top_routes: [{ route_code: "1471981638", route_short_name: "70-3", share_pct: 100 }], rest_share_pct: 0 }} />,
+      <ConcentrationBar minSamples={100} movers={null} concentration={{ top_routes: [{ route_code: "1471981638", route_short_name: "70-3", share_pct: 100 }], rest_share_pct: 0 }} />,
     );
     expect(container.querySelector(".ov-conc-spotlight")).toHaveTextContent("70-3 あさひが丘線 accounts for 100%");
     expect(container.querySelector(".ov-conc-spotlight-spark")).toBeNull();
@@ -161,7 +159,7 @@ describe("ConcentrationBar", () => {
     mockRoutes();
     const { container } = renderBar(
       <ConcentrationBar
-        periodRange={PERIOD}
+        minSamples={100}
         movers={{
           worse: [
             {
@@ -184,14 +182,14 @@ describe("ConcentrationBar", () => {
     expect(container.querySelector(".glint")).toBeNull();
   });
 
-  it("states every share as one of the delay of the routes it counts, and says how many and when", () => {
-    const { container } = renderBar(<ConcentrationBar periodRange={PERIOD} concentration={concentration} limit={20} variant="modal" />);
+  it("states every share as one of the delay of the routes it counts, and says how many and under what floor", () => {
+    const { container } = renderBar(<ConcentrationBar minSamples={100} concentration={concentration} limit={20} variant="modal" />);
     // Two listed routes and four more the API only counts.
     expect(container.querySelector(".ov-conc-headline")).toHaveTextContent(
-      "Top 2 routes carry 50% of the delay of the 6 routes observed in Sep 24 – Oct 23.",
+      "Of the delay on all 6 routes, including those observed fewer than 100 times, the top 2 routes carry 50%.",
     );
     expect(container.querySelector(".ov-lorenz-caption")?.textContent).toMatch(
-      /^Top 20% of the 6 routes observed in Sep 24 – Oct 23 carry \d+% of their delay\.$/,
+      /^Of all 6 routes, including those observed fewer than 100 times, the top 20% carry \d+% of the delay\.$/,
     );
     expect(container.querySelector(".ov-modal-explainer")).toHaveTextContent(
       "Route codes the current timetable no longer runs, and routes whose feed always reports zero delay, are not counted.",
@@ -204,7 +202,7 @@ describe("ConcentrationBar", () => {
     const shares = [5.0, 4.1, 4.0, 3.5, 3.2, ...Array.from({ length: 15 }, () => 2.0)];
     const { container } = renderBar(
       <ConcentrationBar
-        periodRange={PERIOD}
+        minSamples={100}
         concentration={{
           top_routes: shares.map((share_pct, i) => ({ route_code: `R${i}`, route_short_name: null, share_pct })),
           rest_share_pct: 50.3,
@@ -212,7 +210,7 @@ describe("ConcentrationBar", () => {
         }}
       />,
     );
-    expect(container.querySelector(".ov-conc-headline")).toHaveTextContent(/carry 20% of the delay of the 174 routes/);
+    expect(container.querySelector(".ov-conc-headline")).toHaveTextContent(/Of the delay on all 174 routes, .* the top 5 routes carry 20%\./);
     expect(container.querySelector(".ov-pareto-rest")).toHaveTextContent("Remaining 169 routes: 80%");
   });
 });

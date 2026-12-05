@@ -65,15 +65,8 @@ describe("overview.css hero facts", () => {
     expect(decl(chip, "background")).toBe("var(--bg-soft)");
   });
 
-  it("keeps the trailing reference inside the column the sparkline fades under, wrapping there", () => {
-    const mask = decl(ruleBody(css, ".ov-hero-figure > svg {"), "mask-image") ?? "";
-    const faded = mask.match(/rgb\(0 0 0 \/ 20%\) (\d+px)/)?.[1];
-    expect(faded).toBeDefined();
-    const reference = ruleBody(css, ".ov-hero-reference {");
-    expect(decl(reference, "max-width")).toBe(faded);
-    expect(decl(reference, "flex-wrap")).toBe("wrap");
-    expect(decl(reference, "position")).toBe("relative");
-    // The chip is one unbroken pill; the line wraps around it instead.
+  it("wraps the reference line around its unbroken chip", () => {
+    expect(decl(ruleBody(css, ".ov-hero-reference {"), "flex-wrap")).toBe("wrap");
     expect(decl(ruleBody(css, ".ov-hero-reference-chip {"), "white-space")).toBe("nowrap");
   });
 
@@ -133,19 +126,6 @@ describe("overview.css phone layout (BP.sm)", () => {
 
   it("shrinks the page title under the page's own wrapper, not the shared header class six tabs share", () => {
     expect(decl(ruleBody(css, ".ov-page-head .ui-page-header__title {"), "font-size")).toBe("var(--text-xl)");
-  });
-
-  it("keeps the feed line inside the column the sparkline fades under, matching the reference beside it", () => {
-    const mask = decl(ruleBody(css, ".ov-hero-figure > svg {"), "mask-image") ?? "";
-    const faded = mask.match(/rgb\(0 0 0 \/ 20%\) (\d+px)/)?.[1];
-    expect(faded).toBeDefined();
-    expect(decl(ruleBody(css, ".ov-hero-feed {"), "max-width")).toBe(faded);
-  });
-
-  it("gives the sparkline top headroom at the phone breakpoint without moving its bottom edge", () => {
-    const rule = ruleBody(heroPhone, ".ov-hero-sparkline {");
-    expect(decl(rule, "top")).toBe("8px");
-    expect(decl(rule, "height")).toBe("calc(100% - 8px)");
   });
 
   it("stacks a fact row's label over its value at the phone breakpoint, the chevron spanning both", () => {
