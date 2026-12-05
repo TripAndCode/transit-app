@@ -14,8 +14,7 @@ import { SIDEBAR_NAV_ITEMS } from "./sidebarNavItems";
 import "./sidebarLineMap.css";
 import { fixedTenth } from "../utils/format";
 
-const chordFor = (to: string) =>
-  GO_TO_TARGETS.find((target) => target.to === to)?.chordKey;
+const chordFor = (to: string) => GO_TO_TARGETS.find((target) => target.to === to)?.chordKey;
 
 function Chord({ to }: { to: string }) {
   const key = chordFor(to);
@@ -50,22 +49,12 @@ export function SidebarLineMap({
   const figureId = useId();
   // Today's figures share the top bar's query for the summary, so the two
   // never fetch it twice.
-  const { data: today } = useTodayRouteSummary(Number(agencyId), {
-    autoRefresh: false,
-  });
+  const { data: today } = useTodayRouteSummary(Number(agencyId), { autoRefresh: false });
   const meanMinutes = todayMeanMinutes(today?.routes);
   const unusual = unusualRouteCount(today?.routes);
   const figures: Partial<Record<Destination, string>> = {
-    pulse:
-      meanMinutes == null
-        ? undefined
-        : t("nav.station_figure_mean", {
-            delay: t("common.minutes_value", {
-              value: fixedTenth(meanMinutes),
-            }),
-          }),
-    live:
-      unusual > 0 ? t("nav.station_figure_unusual", { n: unusual }) : undefined,
+    pulse: meanMinutes == null ? undefined : t("nav.station_figure_mean", { delay: t("common.minutes_value", { value: fixedTenth(meanMinutes) }) }),
+    live: unusual > 0 ? t("nav.station_figure_unusual", { n: unusual }) : undefined,
   };
 
   return (
@@ -80,20 +69,14 @@ export function SidebarLineMap({
         />
         {SIDEBAR_NAV_ITEMS.map((item) => {
           const label = t(item.labelKey);
-          const railLabel =
-            "railLabelKey" in item ? t(item.railLabelKey) : label;
+          const railLabel = "railLabelKey" in item ? t(item.railLabelKey) : label;
           const figure = collapsed ? undefined : figures[item.to];
           return (
             <RailTooltip key={item.to} collapsed={collapsed} label={label}>
               <PendingNavLink
-                to={withQuery(
-                  `/agencies/${agencyId}/${item.to}`,
-                  screenQuery(agencyId, item.to),
-                )}
+                to={withQuery(`/agencies/${agencyId}/${item.to}`, screenQuery(agencyId, item.to))}
                 className="rail-station"
-                aria-label={
-                  collapsed || figure || railLabel !== label ? label : undefined
-                }
+                aria-label={collapsed || figure || railLabel !== label ? label : undefined}
                 aria-describedby={figure ? `${figureId}-${item.to}` : undefined}
                 onMouseEnter={() => prefetchRouteChunk(item.to)}
                 onFocus={() => prefetchRouteChunk(item.to)}
@@ -102,20 +85,14 @@ export function SidebarLineMap({
                   <item.Icon size={18} strokeWidth={2} />
                 </span>
                 {!collapsed && (
-                  <span
-                    className="rail-name"
-                    title={railLabel !== label ? label : undefined}
-                  >
+                  <span className="rail-name" title={railLabel !== label ? label : undefined}>
                     {railLabel}
                   </span>
                 )}
                 {/* The link keeps the screen's name through aria-label and
-                      reads the figure as its description. */}
+                    reads the figure as its description. */}
                 {figure && (
-                  <span
-                    id={`${figureId}-${item.to}`}
-                    className="rail-figure num"
-                  >
+                  <span id={`${figureId}-${item.to}`} className="rail-figure num">
                     {figure}
                   </span>
                 )}
@@ -130,19 +107,13 @@ export function SidebarLineMap({
       <div className="rail-transfer">
         <RailTooltip collapsed={collapsed} label={askLabel}>
           <PendingNavLink
-            to={withQuery(
-              `/agencies/${agencyId}/ask`,
-              screenQuery(agencyId, "ask"),
-            )}
+            to={withQuery(`/agencies/${agencyId}/ask`, screenQuery(agencyId, "ask"))}
             className="rail-station rail-station--transfer"
             aria-label={collapsed ? askLabel : undefined}
             onMouseEnter={() => prefetchRouteChunk("ask")}
             onFocus={() => prefetchRouteChunk("ask")}
           >
-            <span
-              className="rail-badge rail-badge--transfer"
-              aria-hidden="true"
-            >
+            <span className="rail-badge rail-badge--transfer" aria-hidden="true">
               {askChord?.toUpperCase()}
             </span>
             {!collapsed && <span className="rail-name">{askLabel}</span>}

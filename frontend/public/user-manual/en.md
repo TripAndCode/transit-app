@@ -79,7 +79,7 @@ Next to it, “Analyzed through …” shows the last service day the reports in
 
 ### On a phone
 
-On a narrow screen the sidebar becomes a bar along the bottom with **Pulse**, **Routes**, **Live**, **Notebook** and **More**. **More** holds the agency menu, the other screens, Help and the account menu; an administrator also sees Model evaluation there.
+On a narrow screen the sidebar becomes a bar along the bottom with **Pulse**, **Routes**, **Time**, **Reports** and **More**. **More** holds the agency menu, the other screens, Help and the account menu; an administrator also sees Model evaluation there.
 
 ### Notices at the top
 
@@ -154,28 +154,28 @@ If the period has no observations, the screen says so and suggests a change to t
 
 ### 5-1. The report screens
 
-**Time** and the council report and the delay record (for reference) in **Reports** share one layout. **Why** and **Day types & agencies** (weekdays and weekends/holidays) each show their one report across the whole page, with no list beside it, and **Routes** holds every route in one table (5-3).
+**Time** and the council report and the delay record (for reference) in **Reports** share one layout. **Why** and **Day types & agencies** (weekdays and weekends/holidays) each show their one report across the whole page, with no report row above it, and **Routes** holds every route in one table (5-3).
 
 | Area | Where | What it holds |
 |---|---|---|
 | Scope bar | Top | The conditions the report counts (section 3) |
-| Report list | Left | This screen’s reports in groups such as “Rankings” and “Punctuality”, each with a one-line description |
-| Report | Center | The chosen report: a table or charts, the period it covers (“Range: …”), and **Download CSV** where the report has rows to export |
+| Report row | Above the report | This screen’s reports as one row of buttons, with the chosen report’s one-line description under it |
+| Report | Below | The chosen report: a table or charts, the period it covers (“Range: …”), and **Download CSV** where the report has rows to export |
 
-A screen with a list opens with its first report already showing; click another in the list to switch. On a phone, the list becomes a drop-down above the report.
+A screen with a report row opens with its first report already showing; click another in the row to switch. On a phone, the row folds into two columns.
 
 If a report takes a while to count, after a few seconds it says “Still working on it…”. For a period longer than a week it says “Still working: a long period takes longer to count.” and offers **Narrow to the last 7 days of the period**.
 
 ### 5-2. Not sure how to read a report? Use the ⓘ icon
 
-Click the small ⓘ next to the “Reports” heading above the list. A popup, “How to read these reports”, explains what each kind of report is for.
+Click the small ⓘ at the right end of the report row. A popup, “How to read these reports”, explains what each kind of report is for.
 
 ![How to read these reports](./06-reports-hint.en.png)
 
 - Rankings find the routes that are chronically late or consistently on time.
 - The trend shows whether things are improving or worsening; a rising line means delays are growing.
 - The time-band heatmap shows the peak times of the day, such as commuter peaks against midday.
-- Routes on weekdays and on weekends and holidays give each route’s average delay, with days split by the timetable the agency ran that day, so public holidays count as weekends and holidays; compare the two to see which routes run later on weekends and holidays.
+- Weekday routes and Weekend & holiday routes give each route’s average delay, with days split by the timetable the agency ran that day, so public holidays count as weekends and holidays; compare the two to see which routes run later on weekends and holidays.
 - CSV export hands the data to Excel or other tools.
 
 Click anywhere else, or press Escape, to close it.
@@ -206,7 +206,7 @@ The columns:
 | **Share over 5 min** | Highest share over 5 min first |
 | **Impact (count)** | Most departures over 5 min first; busy routes rise to the top |
 
-**Best first** starts from the other end. The sorted column’s figures are bold, and only that column carries a bar. The same four sorts sit under **Routes** in the sidebar.
+**Best first** starts from the other end. The sorted column’s figures are bold, and only that column carries a bar.
 
 If you are not sure where to start, sort by **Average delay** to see which routes are worst, then open the **Trend** on **Time** to see when.
 
@@ -444,7 +444,7 @@ The analyses you saved with **Save analysis** on a route’s page. Click one to 
 
 ### 10-3. Council report & delay record
 
-The list on the left holds **Council report** and **Delay record (for reference)**.
+The report row above the report switches between **Council report** and **Delay record (for reference)**.
 
 **Council report** is the period’s service, summarised for the council: seven headline figures (“On time”, “Early departures”, “Average delay”, “Observations (stop level)”, “Planned trips”, “Service delivered %”, “Comparison with other operators”), a written summary with its notes, and **Print / Save as PDF**.
 
