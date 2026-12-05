@@ -14,7 +14,6 @@
      with: a color-mix() computation would change how getComputedStyle
      serialises the value. */
   --p-slate-25: #F6F7FB;
-  --p-slate-100: #EEF1F5;
   --p-slate-125: #EDF0F7;
   --p-slate-150: #E6ECF4;
   --p-slate-250: #E5E9EF;
@@ -30,7 +29,6 @@
   --p-slate-700: #1F2A37;
   --p-slate-750: #1A2431;
   --p-slate-775: #14213D;
-  --p-slate-800: #18212D;
   --p-slate-900: #131B26;
   --p-slate-950: #0C1219;
   --p-series-blue-light: #2A78D6;
@@ -50,37 +48,37 @@
   --p-indigo-425: #30385A;
   --p-indigo-625: #202642;
   --p-indigo-800: #0F1119;
-  --p-teal-50: #D7EDE7;
-  --p-teal-275: #A6D5C7;
-  --p-teal-525: #2C6758;
-  --p-teal-750: #1E3934;
+  --p-teal-300: #90BFBC;
+  --p-teal-500: #236E59;
+  --p-teal-625: #07564F;
   --p-green-50: #4ADE80;
+  --p-green-200: #71B381;
   --p-green-250: #31B483;
   --p-green-425: #2EA87A;
   --p-green-625: #207454;
   --p-green-800: #166534;
   --p-amber-50: #FDF6E3;
-  --p-amber-150: #F0CD7A;
   --p-amber-250: #E0B45C;
   --p-amber-375: #FBBF24;
   --p-amber-475: #C99A2E;
-  --p-amber-575: #8C7331;
+  --p-amber-525: #B1870A;
+  --p-amber-650: #976613;
   --p-amber-675: #8A6F1C;
   --p-amber-775: #81631D;
   --p-amber-900: #2A1F14;
   --p-clay-50: #E08A61;
-  --p-clay-175: #E39556;
   --p-clay-325: #E08A54;
   --p-clay-450: #C4501F;
-  --p-clay-600: #A45E2E;
+  --p-clay-500: #BE7B33;
+  --p-clay-700: #AD5F0F;
   --p-clay-725: #A74D21;
   --p-clay-850: #B45309;
   --p-rust-50: #F0837A;
+  --p-rust-100: #DC8479;
   --p-rust-200: #E0685B;
-  --p-rust-375: #BC523A;
-  --p-rust-525: #B84F3A;
   --p-rust-675: #C0392B;
   --p-rust-850: #A8391F;
+  --p-rust-900: #9C4438;
   --p-graphite-50: #FFFFFF;
   --p-graphite-275: #F5F5F5;
   --p-graphite-525: #ECECEC;
@@ -119,14 +117,19 @@
   --accent-soft: var(--p-blue-25);
   --on-accent: var(--p-graphite-50);
   /* Delay magnitude, calm to heavy: < 1.5, < 2.5, < 3.5, < 5 and >= 5
-     minutes. Magnitude, never alarm: rust is reserved for this ramp's last
-     step. --none fills a cell with no observations. */
-  --d0: var(--p-teal-50);
-  --d1: var(--p-teal-275);
-  --d2: var(--p-amber-150);
-  --d3: var(--p-clay-175);
-  --d4: var(--p-rust-375);
-  --none: var(--p-slate-100);
+     minutes (tokens.ts's DELAY_RAMP_STEPS holds the cuts). Magnitude, never
+     alarm: rust is reserved for this ramp's last step. Lightness moves one
+     way across the steps in each theme -- darker toward heavy on the light
+     surface, lighter toward heavy on the dark one -- so the order still
+     reads without hue. --d0 still clears 2:1 on the surface: most map marks
+     sit in it, and a paler step vanishes into the basemap. A cell with no
+     observations is hatched instead (charts/NoDataHatch.tsx), never a sixth
+     flat colour. */
+  --d0: var(--p-teal-300);
+  --d1: var(--p-green-200);
+  --d2: var(--p-amber-525);
+  --d3: var(--p-clay-700);
+  --d4: var(--p-rust-900);
   /* Categorical series, in fixed order: the first three slots of the dataviz
      reference palette, validated together against --bg-surface in each
      theme. A chart draws series 1 then series 2 and never reorders them, and
@@ -200,11 +203,10 @@
      in both themes, so it needs no separate dark-block entry. */
   --delay-flag-soft: var(--bg-soft);
   --delay-flag-soft: color-mix(in srgb, var(--delay-flag) 10%, transparent);
-  /* Low tier of the delay ramp (DELAY_RAMP.ok / delayColor(<1.5)), mirrored
-     from tokens.ts's BASE_RAMP.ok by hand -- the same relationship
-     --delay-severe below has with SEVERE_FALLBACK. Unlike --delay-severe this
-     tier never carries text on top of it, so it needs no per-theme AA split:
-     same value in both themes. */
+  /* The "all is well" status green: a fresh feed, a finished pipeline stage,
+     the landing page's on-time tier. A status, not a delay magnitude (the
+     --d0..--d4 ramp carries those). It never carries text on top of it, so
+     it needs no per-theme AA split: same value in both themes. */
   --delay-ok: var(--p-green-425);
   --card-border: var(--p-slate-275);
   --card-radius: var(--radius-lg);
@@ -226,9 +228,10 @@
      theme instead of always rendering a light-mode pill in a dark app. */
   --glass: color-mix(in srgb, var(--bg-surface) 82%, transparent);
   --glass-line: var(--card-border);
-  /* Severe-delay tone (DELAY_RAMP.severe / delayColor(>=5)) — the deep end of
-     the warm ramp, not an alarm red: it is the loudest colour in the product
-     and still has to sit in a calm interface.
+  /* Severe tone for text and status marks (an error line, a down service,
+     the landing page's lowest tier): a deep rust, not an alarm red -- it is
+     the loudest colour in the product and still has to sit in a calm
+     interface. Delay magnitude on a chart or map uses the --d0..--d4 ramp.
 
      Invariant, enforced by tokens.test.ts: each theme's value clears WCAG AA
      (4.5:1) as text on that theme's own --bg-surface. The token is split per
@@ -242,12 +245,12 @@
      of truth; its SEVERE_FALLBACK mirrors this light value by hand and is
      held to it by the same test. */
   --delay-severe: var(--p-rust-850);
-  /* Text-safe counterpart to the ok/mild/moderate delay-ramp fills
-     (tokens.ts's DELAY_RAMP), which are 2.6-3.8:1 as text against
-     --bg-surface -- under WCAG AA. Darkened along each fill's own hue rather
-     than desaturating to grey. The severe tier needs no text variant: it is
-     already per-theme and AA-passing (--delay-severe above). Each theme's
-     values are tuned per tier to clear AA on every surface they land on. */
+  /* Text tones for the landing and overview copy's ok/mild/moderate tiers:
+     green, amber and clay darkened along their own hue until they clear WCAG
+     AA as text, rather than desaturated to grey. The severe tier needs no
+     text variant: --delay-severe above is already per-theme and AA-passing.
+     Each theme's values are tuned per tier to clear AA on every surface they
+     land on. */
   --delay-text-ok: var(--p-green-625);
   --delay-text-mild: var(--p-amber-775);
   --delay-text-moderate: var(--p-clay-725);
@@ -386,12 +389,11 @@
   --series-1: var(--p-series-blue-dark);
   --series-2: var(--p-series-orange-dark);
   --series-3: var(--p-series-aqua-dark);
-  --d0: var(--p-teal-750);
-  --d1: var(--p-teal-525);
-  --d2: var(--p-amber-575);
-  --d3: var(--p-clay-600);
-  --d4: var(--p-rust-525);
-  --none: var(--p-slate-800);
+  --d0: var(--p-teal-625);
+  --d1: var(--p-teal-500);
+  --d2: var(--p-amber-650);
+  --d3: var(--p-clay-500);
+  --d4: var(--p-rust-100);
   --brand: var(--p-indigo-50);
   /* Dark ink, not white: the dark brand is light enough that white on it
      lands around 3.2:1. */

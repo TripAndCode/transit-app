@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import type { TFunction } from "i18next";
-import { DELAY_THRESHOLDS, delayColor } from "../styles/tokens";
+import { HEAVY_DELAY_MIN, delayRampVar } from "../styles/tokens";
 import { useRouteNames, type RouteNames } from "../api/useRouteNames";
 import { RouteLabel } from "./RouteLabel";
 import { PendingNavLink } from "./navPending";
@@ -308,7 +308,7 @@ function Table({
                     <td key={c.labelKey} className={className} style={td({ align: c.align ?? "right" })}>
                       <BarCell
                         ratio={ratio}
-                        color={c.bar === "delay" ? delayColor(v) : "var(--accent)"}
+                        color={c.bar === "delay" ? delayRampVar(v) : "var(--accent)"}
                         marked={!!c.severeMarker && isSevere(raw)}
                       >
                         {value}
@@ -458,10 +458,10 @@ function shownMinutes(raw: unknown): number {
   return roundTenth(Number(raw));
 }
 
-/** At or past the colour ramp's severe threshold, as printed. */
+/** In the colour ramp's heaviest step, as printed. */
 function isSevere(raw: unknown): boolean {
   const v = shownMinutes(raw);
-  return Number.isFinite(v) && v >= DELAY_THRESHOLDS.severe;
+  return Number.isFinite(v) && v >= HEAVY_DELAY_MIN;
 }
 
 function DelayMarker() {

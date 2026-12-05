@@ -15,7 +15,7 @@ import type { Scope } from "../api/scope";
 import type { WeatherDelayBucket } from "../api/types";
 import { Skeleton } from "./Skeleton";
 import { ErrorBanner } from "./ErrorBanner";
-import { delayColor } from "../styles/tokens";
+import { delayRampVar } from "../styles/tokens";
 import { SHARED_TABLE, th, td } from "./tableStyles";
 import { fixedTenth, formatNumber, roundTenth } from "../utils/format";
 
@@ -145,7 +145,7 @@ function WeatherBucketChart({ buckets }: { buckets: WeatherDelayBucket[] }) {
           const barHeight = hasData
             ? Math.max(4, (b.avg_delay_sec! / maxSec) * BUCKET_TRACK_HEIGHT)
             : 4;
-          const color = hasData ? delayColor(b.avg_delay_sec! / 60) : "var(--border-soft)";
+          const color = hasData ? delayRampVar(b.avg_delay_sec! / 60) : "var(--border-soft)";
           const valueLabel = hasData
             ? fmtDelaySec(b.avg_delay_sec, t)
             : t("reports.weather_delay.buckets.no_data");

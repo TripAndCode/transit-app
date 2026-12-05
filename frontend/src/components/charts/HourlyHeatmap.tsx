@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useId, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { useScope } from "../../api/scope";
 import { bandOf, serviceDayHours } from "../../api/timeBands";
@@ -7,6 +7,7 @@ import { useFirstData } from "../../hooks/useFirstData";
 import { useRovingCells } from "../../hooks/useRovingCells";
 import { staggerDelay } from "./ChartEnter";
 import { DelayScaleLegend } from "./DelayScaleLegend";
+import { NoDataPattern } from "./NoDataHatch";
 import { isoDow, useTrendFocus } from "./trendFocus";
 import { onActivateKey } from "../../utils/a11y";
 import { formatDate, formatMinutes, formatNumber, formatShortDate } from "../../utils/format";
@@ -30,7 +31,8 @@ const HOUR_LABEL_PX = 12;
  *
  * Cells are shaded by the shared delay steps (`delayRampVar`), the scale the
  * weekday × hour surface above it uses, so a colour means the same minutes in
- * both; no outline is drawn over the heavy cells. Hover publishes the cell's
+ * both; no outline is drawn over the heavy cells, and an hour without
+ * observations takes the shared no-data hatch. Hover publishes the cell's
  * hour and weekday to `TrendFocusContext`, which dims the non-matching marks
  * in the sibling charts, and shows a tooltip with the exact
  * date/hour/avg/samples — the shading answers "where", the tooltip answers
@@ -42,6 +44,7 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
   const [, setCtx] = useScope();
   const { setFocus } = useTrendFocus();
   const entered = useFirstData(cells.length > 0);
+  const noDataId = `heat-no-data-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   const dates = Array.from(new Set(cells.map((c) => c.date))).sort();
   const hours = serviceDayHours(cells.map((c) => c.hour));
@@ -99,6 +102,9 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
       </div>
       <div style={{ overflowX: "auto" }}>
       <svg width={padL + innerW + 8} height={chartHeight} role="group" aria-label={t("reports.heatmap.svg_aria")}>
+        <defs>
+          <NoDataPattern id={noDataId} />
+        </defs>
         {Array.from({ length: hours }, (_, h) => (
           <text
             key={`h-${h}`}
@@ -158,7 +164,7 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
                 const x = padL + i * cellW;
                 const y = padT + h * cellH;
                 const value = c?.avg_min ?? null;
-                const fill = value != null ? delayRampVar(value) : "var(--none)";
+                const fill = value != null ? delayRampVar(value) : `url(#${noDataId})`;
                 const index = h * dates.length + i;
                 // One "has data" gate for the name and the tooltip, so a cell
                 // read out as having no data never shows a 0-minute tooltip.

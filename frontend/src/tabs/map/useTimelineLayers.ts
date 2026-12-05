@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
 import type { LayerSpecification, Map as MLMap } from "maplibre-gl";
 import type { TimelineFrame } from "../../api/types";
-import { DELAY_THRESHOLDS, severityStepColors, surfaceColorResolved } from "../../styles/tokens";
+import { HEAVY_DELAY_MIN, delayRampStops, surfaceColorResolved } from "../../styles/tokens";
 import { useThemeSignal } from "../../styles/theme";
 import { CROSS_FADE_MS, GHOST_OPACITY, timelineFeatures } from "./playbackFrames";
 import { whenStyleReady } from "./styleReady";
@@ -39,10 +39,10 @@ export function timelineCirclePaint(crossFadeMs: number): TimelinePaint {
   return {
     "circle-radius": [
       "case",
-      [">=", ["get", "delay_min"], DELAY_THRESHOLDS.severe], 9,
+      [">=", ["get", "delay_min"], HEAVY_DELAY_MIN], 9,
       6,
     ],
-    "circle-color": ["step", ["get", "delay_min"], ...severityStepColors()],
+    "circle-color": ["step", ["get", "delay_min"], ...delayRampStops()],
     "circle-opacity": [
       "match", ["get", "age"], 0, GHOST_OPACITY[0], 1, GHOST_OPACITY[1], 2, GHOST_OPACITY[2], 0,
     ],

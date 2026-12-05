@@ -18,7 +18,7 @@ import { AsyncSection } from "../../components/AsyncSection";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/EmptyState";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { DelayBandLegend } from "../../components/analysis/StopChart";
+import { DelayScaleLegend } from "../../components/charts/DelayScaleLegend";
 import { formatDate, formatMinutes } from "../../utils/format";
 import { useBusTownReplay, type BusTownReplay } from "./useBusTownReplay";
 import { useBusTownPlayback } from "./useBusTownPlayback";
@@ -185,7 +185,7 @@ function BusTownPageForAgency({ agencyId }: { agencyId: number | null }) {
                 <SpeedPills speed={speed} onChange={setSpeed} t={t} />
               </div>
               <div className="bus-town-legend">
-                <DelayBandLegend />
+                <DelayScaleLegend />
               </div>
               <p className="bus-town-estimate-note">{t("busTown.estimate_note")}</p>
             </div>

@@ -256,7 +256,7 @@ default order is still by delay among the comparable agencies.
 | `frontend/src/components/comparabilityReason.ts` | `unrankedReason()` — an unranked agency's reason in words, shared with the council report's comparison tile |
 | `frontend/src/tabs/CompareTab.tsx` | Compare screen: the `by` switch between this board and `compare_ranking` |
 | `frontend/src/routes/legacyRedirects.tsx` (`RedirectNetworkToAgencyNetwork`) | Bare `/network` → `/agencies/{lastAgencyId}/compare?by=agencies` redirect (or `/` with no remembered agency) |
-| `frontend/src/styles/tokens.ts` | `delayColor()` — shared warm-ramp coloring used by the delay bar |
+| `frontend/src/styles/tokens.ts` | `delayRampVar()` — the shared delay ramp the delay bar is coloured by |
 | `frontend/src/api/hooks.ts` | `useNetworkSummary` |
 
 **Backend**

@@ -10,13 +10,14 @@ import { useAgencyId } from "../../api/useAgencyId";
 import { useCapabilityTier } from "../../api/useCapabilityTier";
 import { useIsAdmin } from "../../api/useIsAdmin";
 import { CsvLink } from "../../components/analysis/CsvLink";
+import { DelayScaleLegend } from "../../components/charts/DelayScaleLegend";
 import { segmentRuntimeNotShown } from "../../components/analysis/notShown";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { InlineSparkline } from "../../components/InlineSparkline";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { buildStyle, getMapStyleOverride, JAPAN_VIEW, readMapStylePref } from "../../styles/mapStyle";
-import { accentColorResolved } from "../../styles/tokens";
+import { delayRampStops, mutedColorResolved } from "../../styles/tokens";
 import { useThemeSignal } from "../../styles/theme";
 import { EM_DASH, formatDate, formatNumber } from "../../utils/format";
 import { createSafeMap } from "../map/createSafeMap";
@@ -33,7 +34,6 @@ import {
   type SlowZoneSegmentData,
 } from "./slowZonesApi";
 import {
-  EXCESS_CLASS_EDGES_SEC,
   observedExcess,
   segmentBounds,
   segmentFeatures,
@@ -44,32 +44,23 @@ import {
 
 const SOURCE = "slow-segments";
 const LAYER = "slow-segments-lines";
-// Opacity per excess class, the first for a segment observed too little.
-const CLASS_OPACITY = [0.12, 0.22, 0.4, 0.6, 0.8, 0.95] as const;
+// A segment observed too little that week: a thin, faded neutral line, so it
+// never reads as a step of the ramp.
+const FEW_OPACITY = 0.45;
+const FEW_WIDTH = 1.5;
+const LINE_WIDTH = 2.5;
+const SLOW_ZONE_WIDTH = 5;
 
 type LinePaint = NonNullable<Extract<LayerSpecification, { type: "line" }>["paint"]>;
 
-/** One colour deepened by the newest week's excess; a slow zone is drawn
- *  wider rather than in another hue, so nothing reads as an alarm. */
+/** The newest week's excess on the delay ramp, the same steps and colours as
+ *  every other delay view; a slow zone is drawn wider rather than in another
+ *  hue. */
 function linePaint(): LinePaint {
   return {
-    "line-color": accentColorResolved(),
-    "line-width": ["case", ["get", "slow"], 5, 2.5],
-    "line-opacity": [
-      "step",
-      ["get", "excess_class"],
-      CLASS_OPACITY[0],
-      0,
-      CLASS_OPACITY[1],
-      1,
-      CLASS_OPACITY[2],
-      2,
-      CLASS_OPACITY[3],
-      3,
-      CLASS_OPACITY[4],
-      4,
-      CLASS_OPACITY[5],
-    ],
+    "line-color": ["case", ["get", "measured"], ["step", ["get", "excess_min"], ...delayRampStops()], mutedColorResolved()],
+    "line-width": ["case", ["get", "slow"], SLOW_ZONE_WIDTH, ["get", "measured"], LINE_WIDTH, FEW_WIDTH],
+    "line-opacity": ["case", ["get", "measured"], 1, FEW_OPACITY],
   };
 }
 
@@ -393,27 +384,19 @@ function SegmentDetail({ segment }: { segment: SlowZoneSegmentData }) {
 
 function Legend() {
   const { t } = useTranslation();
-  const [e0, e1, e2, e3] = EXCESS_CLASS_EDGES_SEC;
-  const items = [
-    { label: t("slow_zones.legend.few"), opacity: CLASS_OPACITY[0], width: 3 },
-    { label: t("slow_zones.legend.within", { sec: e0 }), opacity: CLASS_OPACITY[1], width: 3 },
-    { label: t("slow_zones.legend.range", { from: e0, to: e1 }), opacity: CLASS_OPACITY[2], width: 3 },
-    { label: t("slow_zones.legend.range", { from: e1, to: e2 }), opacity: CLASS_OPACITY[3], width: 3 },
-    { label: t("slow_zones.legend.range", { from: e2, to: e3 }), opacity: CLASS_OPACITY[4], width: 3 },
-    { label: t("slow_zones.legend.over", { sec: e3 }), opacity: CLASS_OPACITY[5], width: 3 },
-    { label: t("slow_zones.legend.slow_zone"), opacity: CLASS_OPACITY[5], width: 6 },
-  ];
   return (
-    <ul style={{ display: "flex", flexWrap: "wrap", gap: 12, listStyle: "none", margin: 0, padding: 0, ...MUTED }}>
-      {items.map((item) => (
-        <li key={item.label} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-          <span
-            aria-hidden="true"
-            style={{ width: 18, height: item.width, borderRadius: 2, background: "var(--accent)", opacity: item.opacity }}
-          />
-          {item.label}
-        </li>
-      ))}
-    </ul>
+    <DelayScaleLegend title={t("slow_zones.legend.title")}>
+      <span className="delay-scale-legend__item">
+        <i
+          aria-hidden="true"
+          style={{ width: 18, height: FEW_WIDTH, background: "var(--text-tertiary)", opacity: FEW_OPACITY }}
+        />
+        {t("slow_zones.legend.few")}
+      </span>
+      <span className="delay-scale-legend__item">
+        <i aria-hidden="true" style={{ width: 18, height: SLOW_ZONE_WIDTH, background: "var(--text-tertiary)" }} />
+        {t("slow_zones.legend.slow_zone")}
+      </span>
+    </DelayScaleLegend>
   );
 }

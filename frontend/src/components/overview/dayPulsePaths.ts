@@ -1,14 +1,14 @@
-import { DELAY_THRESHOLDS, delayRampVar } from "../../styles/tokens";
+import { HEAVY_DELAY_MIN, delayRampVar } from "../../styles/tokens";
 import { fixedTenth } from "../../utils/format";
 
 export const RIBBON_W = 960;
 export const RIBBON_H = 160;
 const PAD_TOP = 12;
 const PAD_BOTTOM = 8;
-/** Minutes at the ribbon's top: a little past the severe threshold, so a
- *  severe hour reads as near the top rather than every hour from five
- *  minutes up flattening against it. */
-export const RIBBON_MAX_MIN = DELAY_THRESHOLDS.severe + 0.5;
+/** Minutes at the ribbon's top: a little past where the ramp's heaviest step
+ *  begins, so an hour in that step reads as near the top rather than every
+ *  hour from there up flattening against it. */
+export const RIBBON_MAX_MIN = HEAVY_DELAY_MIN + 0.5;
 /** Hours the gradient samples, spread across the day. */
 const GRADIENT_HOURS = [3, 8, 13, 18, 23];
 

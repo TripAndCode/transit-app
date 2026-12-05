@@ -1,10 +1,10 @@
 import type { TFunction } from "i18next";
 import type { RouteReference, RouteReferences } from "../../api/types";
 import { fixedTenth, formatDateRange, formatNumber } from "../../utils/format";
-import { avgDelayReferenceJudgement, onTimeReferenceJudgement } from "../overview/storySentence";
+import { avgDelayReferenceJudgement, late5ReferenceJudgement, onTimeReferenceJudgement } from "../overview/storySentence";
 
 /** The figure a reference stands beside. */
-export type ReferenceFigure = "on_time" | "avg";
+export type ReferenceFigure = "on_time" | "avg" | "late5";
 
 export const rangeOf = (refs: RouteReferences) => formatDateRange(refs.window_from, refs.window_to, { year: false });
 
@@ -38,13 +38,14 @@ export function valueText(refs: RouteReferences, value: number, figure: Referenc
   const partial = refs.days_collected < refs.days_selected;
   const vars = { days: refs.days, range: rangeOf(refs), count: refs.days_collected, value: fixedTenth(value) };
   if (figure === "avg") return t(partial ? "overview.reference.line_partial" : "overview.reference.line", vars);
+  if (figure === "late5") return t(partial ? "routeReference.late5_partial" : "routeReference.late5", vars);
   return t(partial ? "routeReference.on_time_partial" : "routeReference.on_time", vars);
 }
 
 export function judge(figure: ReferenceFigure, value: number | null, ref: RouteReference) {
-  return figure === "avg"
-    ? avgDelayReferenceJudgement(value, ref.avg_min)
-    : onTimeReferenceJudgement(value, ref.on_time_pct);
+  if (figure === "avg") return avgDelayReferenceJudgement(value, ref.avg_min);
+  if (figure === "late5") return late5ReferenceJudgement(value, ref.late5_pct);
+  return onTimeReferenceJudgement(value, ref.on_time_pct);
 }
 
 /** The Routes table's mark on a route's on-time rate: how it compares with the

@@ -8,6 +8,7 @@ import * as isAdmin from "../api/useIsAdmin";
 import { BAND_ORDER } from "../api/timeBands";
 import { type ForecastDay, type ForecastOverview } from "../api/types";
 import { delayRampVar } from "../styles/tokens";
+import { NO_DATA_FILL } from "./charts/NoDataHatch";
 
 function fullGrid(populate: { dow: number; band: string; v: number; n?: number }[] = []) {
   const set = new Map(populate.map((p) => [`${p.dow}-${p.band}`, p]));
@@ -603,6 +604,17 @@ describe("RouteForecastSection", () => {
     expect(badge).not.toHaveAttribute("tabindex");
     const cell = badge.closest('[role="gridcell"]');
     expect(cell?.getAttribute("aria-label")).toMatch(/·.*·/);
+  });
+
+  it("hatches an hour without measurements, the same hatch its legend shows", () => {
+    renderSection(overview(), "100");
+    fireEvent.click(screen.getByText(/Show day . hour detail/i));
+    const grid = screen.getAllByRole("grid").find((g) => g.querySelectorAll('[role="gridcell"]').length === 168)!;
+    const cells = [...grid.querySelectorAll<HTMLElement>('[role="gridcell"]')];
+    expect(cells[0].style.background).toBe(NO_DATA_FILL);
+    expect(cells[12].style.background).toBe(delayRampVar(6));
+    const legend = within(screen.getByTestId("fc-detail-fullgrid")).getByTestId("delay-scale-legend");
+    expect(within(legend).getByTestId("delay-scale-no-data").style.background).toBe(NO_DATA_FILL);
   });
 
   it("is one tab stop per grid, with the arrow keys moving inside it", () => {

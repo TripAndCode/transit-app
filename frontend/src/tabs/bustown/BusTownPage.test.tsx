@@ -109,8 +109,9 @@ describe("BusTownPage", () => {
     expect(screen.getByText("On time right now")).toBeInTheDocument();
     expect(screen.getByText("Slowest route")).toBeInTheDocument();
     expect(screen.getByText(/Red Line/)).toBeInTheDocument();
-    // DelayBandLegend's own band labels.
-    expect(screen.getByText("Under 1.5 min")).toBeInTheDocument();
+    // The shared delay legend's own step labels.
+    expect(screen.getByText("under 1.5 min")).toBeInTheDocument();
+    expect(screen.getByText("5 min or more")).toBeInTheDocument();
   });
 
   it("toggles play and pause", () => {
