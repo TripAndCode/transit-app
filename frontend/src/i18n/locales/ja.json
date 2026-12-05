@@ -40,16 +40,16 @@
     "mode_periods": "平日と土日祝",
     "mode_agencies": "事業者どうし",
     "bars": {
-      "aria": "路線ごとの平日と土日祝の平均遅延（{{order}}、軸は{{max}}分まで）",
-      "order_label": "並び順",
-      "order_gap": "差の大きい順",
-      "order_side": "{{side}}の遅い順",
-      "legend": "塗り＝{{solid}}・破線＝{{ghost}}・軸 0〜{{max}}分",
-      "col_route": "路線",
-      "col_side": "{{side}}（分）",
+      "aria": "路線ごとの平均遅延（平日と土日祝）、差の大きい順、軸は{{min}}〜{{max}}分",
       "col_gap": "差",
-      "gap_later": "{{side}}のほうが{{minutes}}分遅い",
-      "gap_even": "差なし"
+      "gap_even": "差なし",
+      "axis_title": "平均遅延（分）",
+      "gap": "+{{minutes}}分 {{side}}",
+      "fold": "ほか{{count}}系統",
+      "tip_side": "{{side}} {{minutes}}分（{{samples}}件）",
+      "view_label": "表示",
+      "view_chart": "グラフ",
+      "view_table": "表"
     },
     "mode_supply": "運行本数",
     "mode_transfers": "乗継ぎ"

@@ -40,16 +40,16 @@
     "mode_periods": "Weekdays and weekends/holidays",
     "mode_agencies": "Agencies",
     "bars": {
-      "aria": "Average delay by route, weekday and weekend/holiday ({{order}}, axis to {{max}} min)",
-      "order_label": "Order",
-      "order_gap": "Largest gap",
-      "order_side": "{{side}}: latest first",
-      "legend": "Solid = {{solid}} · Dashed = {{ghost}} · Axis 0–{{max}} min",
-      "col_route": "Route",
-      "col_side": "{{side}} (min)",
+      "aria": "Average delay by route, weekday and weekend/holiday, largest gap first, axis {{min}} to {{max}} min",
       "col_gap": "Gap",
-      "gap_later": "{{side}} {{minutes}} min later",
-      "gap_even": "No gap"
+      "gap_even": "No gap",
+      "axis_title": "Average delay (min)",
+      "gap": "+{{minutes}} min {{side}}",
+      "fold": "{{count}} more routes",
+      "tip_side": "{{side}} {{minutes}} min ({{samples}} observations)",
+      "view_label": "View",
+      "view_chart": "Chart",
+      "view_table": "Table"
     },
     "mode_supply": "Planned departures",
     "mode_transfers": "Transfers"

@@ -1,39 +1,46 @@
 .compare-bars { display: grid; gap: 14px; }
-.compare-bars__head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.compare-bars__head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .compare-bars__seg { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; overflow: hidden; background: var(--bg-surface); }
 .compare-bars__seg button { border: 0; background: transparent; padding: 5px 10px; font-size: var(--text-xs); color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
 .compare-bars__seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
-.compare-bars__legend { font-size: var(--text-xs); color: var(--text-tertiary); }
-.compare-bars__list { display: grid; gap: 10px; }
-/* A re-ranked row travels (useFlipRows); background is the only other
-   thing that moves on it. */
-/* The heading row shares the rows' grid and font size, so its columns line
-   up with theirs; only its text is set smaller. */
-.compare-bar-row { display: grid; grid-template-columns: minmax(140px, 1.2fr) minmax(0, 2fr) 5.5em 5.5em minmax(7.5em, 1fr); gap: 12px; align-items: center; font-size: var(--text-sm); border-radius: var(--radius); transition: transform var(--dur-3) var(--ease-out), background var(--dur-1) var(--ease-out); }
-.compare-bar-row:not(.compare-bar-row--head):hover { background: var(--bg-soft); }
-.compare-bar-row--head { align-items: end; }
-.compare-bar-row--head > span { font-size: var(--text-xs); color: var(--text-tertiary); }
-.compare-bar__route { min-width: 0; font-weight: 500; }
-.compare-bar__route a { color: inherit; text-decoration: none; }
-.compare-bar__route a:hover { text-decoration: underline; text-underline-offset: 2px; }
-.compare-bar__track { position: relative; height: 14px; border-radius: 4px; background: var(--track-bg); overflow: hidden; }
-/* --bar-share is the bar's share of the fixed axis, set per row. The bar is
-   the track's full width slid left by the rest, so a period switch is one
-   transform morph and the ghost's dashed edge and the corners keep their
-   drawn size, which scaling would squash. */
-.compare-bar__track i { position: absolute; inset: 0; transform: translateX(calc((var(--bar-share, 0) - 1) * 100%)); border-radius: 4px; transition: transform var(--dur-3) var(--ease-out), background-color var(--dur-3) var(--ease-out); }
-.compare-bar__ghost { background: transparent; border: 1px dashed var(--border-subtle); opacity: .9; }
-.compare-bar__value { text-align: right; color: var(--text-secondary); }
-.compare-bar__value--solid { color: var(--text-primary); font-weight: 600; }
-/* The gap is told in words and a neutral ink: which side runs later is in
-   the sentence, never in a red or green the reader has to decode. */
-.compare-bar__gap { font-size: var(--text-xs); color: var(--text-secondary); }
+/* The legend is body-size text: it names the two marks the whole chart reads by. */
+.compare-bars__legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--text-base); color: var(--text-primary); }
+.compare-bars__legend-item { display: inline-flex; align-items: center; gap: 8px; }
+.compare-bars__list { display: grid; gap: 4px; }
+.compare-bars__fold { justify-self: start; margin-top: 6px; }
 .compare-bars__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-/* On a narrow screen the route keeps both figures beside it, the bar takes
-   the next line and the gap sentence the one after, so nothing is dropped. */
+
+/* The axis row shares the rows' grid, so its ticks sit over their plots. */
+.compare-row { position: relative; display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(0, 3fr) minmax(9em, 1fr); gap: 12px; align-items: center; min-height: 32px; font-size: var(--text-sm); border-radius: var(--radius); transition: background var(--dur-1) var(--ease-out); }
+.compare-row:not(.compare-row--axis):hover { background: var(--bg-soft); }
+.compare-row--axis { min-height: 0; align-items: end; }
+.compare-row--axis > span { font-size: var(--text-xs); color: var(--text-tertiary); }
+.compare-row__route { min-width: 0; font-weight: 500; }
+.compare-row__route a { color: inherit; text-decoration: none; }
+.compare-row__route a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.compare-row__gap { color: var(--text-secondary); font-size: var(--text-sm); }
+.compare-row__plot { position: relative; height: 24px; margin: 0 8px; }
+.compare-row__plot--axis { height: 1.4em; }
+.compare-row__tick { position: absolute; top: 0; transform: translateX(-50%); }
+.compare-row__grid { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border-soft); }
+
+/* Marks: a 2px line, dots of 12px, and a 2px ring in the surface colour so
+   two dots that overlap stay two shapes. Colours are the fixed-order series
+   pair; text never takes them. */
+.compare-dumbbell__line { position: absolute; top: calc(50% - 1px); height: 2px; background: var(--text-tertiary); }
+.compare-dumbbell__dot { position: absolute; top: 50%; left: calc(var(--bar-share, 0) * 100%); width: 0; height: 0; }
+.compare-dumbbell__mark { display: inline-block; width: 12px; height: 12px; box-shadow: 0 0 0 2px var(--bg-surface); }
+.compare-dumbbell__dot > .compare-dumbbell__mark { position: absolute; transform: translate(-50%, -50%); }
+.compare-dumbbell__dot > .compare-dumbbell__mark--weekend { transform: translate(-50%, -50%) rotate(45deg); }
+.compare-dumbbell__mark--weekday { background: var(--series-1); border-radius: 50%; }
+.compare-dumbbell__mark--weekend { background: var(--series-2); border-radius: 2px; }
+.compare-bars__legend-item > .compare-dumbbell__mark--weekend { transform: rotate(45deg); width: 10px; height: 10px; }
+
+/* On a narrow screen the route and its gap share the first line and the plot
+   takes the next, so nothing is dropped. */
 @media (max-width: 640px) {
-  .compare-bar-row { grid-template-columns: minmax(0, 1fr) 5.5em 5.5em; row-gap: 6px; }
-  .compare-bar__track { grid-column: 1 / -1; grid-row: 2; }
-  .compare-bar__gap { grid-column: 1 / -1; grid-row: 3; }
-  .compare-bar-row--head > span:nth-child(2), .compare-bar-row--head > .compare-bar__gap { display: none; }
+  .compare-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
+  .compare-row__plot { grid-column: 1 / -1; grid-row: 2; }
+  .compare-row--axis > .compare-row__axis-title, .compare-row--axis > .compare-row__gap { display: none; }
+  .compare-row--axis { grid-template-columns: minmax(0, 1fr); }
 }
