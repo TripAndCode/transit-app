@@ -61,5 +61,6 @@ export function onTimeReferenceMark(refs: RouteReferences, row: unknown[], t: TF
     mark: t(`routeReference.chip_${judgement}`),
     tip: valueText(refs, ref.on_time_pct, "on_time", t),
     tone: "reference" as const,
+    judgement,
   };
 }

@@ -1143,3 +1143,31 @@ describe("every dark-theme token has a light counterpart", () => {
     expect(unknown).toEqual([]);
   });
 });
+
+describe("reference chip tokens", () => {
+  const JUDGEMENTS = ["worse", "better", "flat"];
+
+  it.each(JUDGEMENTS.flatMap((j) => [[j, "light", rootBlock], [j, "dark", darkBlock]] as const))(
+    "%s ink clears 4.5:1 on its own ground, %s theme",
+    (judgement, _theme, block) => {
+      const ink = resolveDecl(block, `--chip-${judgement}-ink`)!;
+      const bg = resolveDecl(block, `--chip-${judgement}-bg`)!;
+      expect(contrastRatio(ink, bg)).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
+  it("gives each judgement its own pair, so direction does not rest on one shared tone", () => {
+    for (const block of [rootBlock, darkBlock]) {
+      const bgs = JUDGEMENTS.map((j) => resolveDecl(block, `--chip-${j}-bg`));
+      expect(new Set(bgs).size).toBe(3);
+    }
+  });
+
+  it("styles each judgement class from its tokens", () => {
+    for (const j of JUDGEMENTS) {
+      const rule = ruleBody(globalCss, `.reference-chip--${j} {`);
+      expect(decl(rule, "background")).toBe(`var(--chip-${j}-bg)`);
+      expect(decl(rule, "color")).toBe(`var(--chip-${j}-ink)`);
+    }
+  });
+});
