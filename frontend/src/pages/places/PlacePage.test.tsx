@@ -5,8 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import i18n from "../../i18n";
 import * as hooks from "../../api/hooks";
-import type { Agency } from "../../api/types";
-import type { DefinitionMeta } from "../../api/types";
+import type { Agency, DefinitionMeta } from "../../api/types";
 import * as corridorsApi from "../corridors/corridorsApi";
 import * as placesApi from "./placesApi";
 import type { OperatorObserved, PlaceResponse } from "./placesApi";
@@ -248,6 +247,16 @@ describe("PlacePage", () => {
     expect(hook).toHaveBeenCalledWith("86319b5721cea2b6", { date: "", dayType: "weekday", from: "2025-12-12", to: "2026-01-10" }, { enabled: true });
     expect(hook).toHaveBeenLastCalledWith("86319b5721cea2b6", { date: "", dayType: "weekday", from: "2026-01-29", to: "2026-02-27" });
     localStorage.removeItem("transit.lastAgency");
+  });
+
+  it("shows nothing for a bare place URL until its operators' data end is known", () => {
+    vi.spyOn(hooks, "useAgencies").mockReturnValue({ data: undefined, isPending: true } as unknown as ReturnType<typeof hooks.useAgencies>);
+    const hook = stubPlace(place, { data: undefined });
+    renderPage("/places/86319b5721cea2b6");
+    // Only the disabled probe is asked for: no request goes out for a provisional period.
+    expect(hook.mock.calls.every((call) => call[2]?.enabled === false)).toBe(true);
+    expect(screen.getByText("Loading...")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Planned departures by hour" })).toBeNull();
   });
 
   it("keeps a period the URL states and asks for no provisional place", () => {

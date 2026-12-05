@@ -10,6 +10,7 @@ import { ErrorBanner } from "../../components/ErrorBanner";
 import { ScopeBar } from "../../components/scope/ScopeBar";
 import type { ScopeApplied } from "../../components/scope/scopePhrases";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
+import { ChunkLoading } from "../../components/RoutePlaceholders";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { SUPPLY_DAY_TYPES, type SupplyDayType } from "../../tabs/supply/supplyApi";
 import { hourLabel } from "../../tabs/supply/supplyModel";
@@ -43,22 +44,29 @@ const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: 
 
 /** The newest day any operator of the place has data for, which ends the
  *  default period when the URL states none: the place is read in the same
- *  days as the operators' own screens. Until the place is known, or when none
- *  of its operators has a data day, the last-chosen agency's stands in. The
- *  place is fetched once for its operators; the period it then settles on
- *  changes the request only when it differs from the provisional one. */
-function usePlaceDataEnd(placeId: string): string | null {
+ *  days as the operators' own screens. When none of its operators has a data
+ *  day, the last-chosen agency's stands in. The place is fetched once, in that
+ *  agency's period, for its operators; the period it then settles on changes
+ *  the request only when it differs. `settled` stays false until that end is
+ *  known, so nothing is shown or fetched for a period about to be replaced. */
+function usePlaceDataEnd(placeId: string): { end: string | null; settled: boolean } {
   const [params] = useSearchParams();
   const [dayType] = useUrlState<SupplyDayType>("day_type", "weekday", SUPPLY_DAY_TYPES);
   const [date] = useUrlState<string>("date", "");
-  const agencies = useAgencies().data;
+  const agenciesQuery = useAgencies();
+  const agencies = agenciesQuery.data;
   const [remembered] = useState(readLastAgency);
   const stated = new URLSearchParams(explicitScopeQuery(params.toString()));
+  const statesPeriod = stated.has("from") && stated.has("to");
   const endOf = (id: number | null) => agencies?.find((a) => a.agency_id === id)?.latest_data_date ?? null;
   const rememberedEnd = endOf(remembered);
-  const probe = usePlace(placeId, { date, dayType, ...defaultPeriod(rememberedEnd) }, { enabled: agencies != null && !(stated.has("from") && stated.has("to")) });
-  const ends = (probe.data?.operators ?? []).map((o) => endOf(o.agency_id)).filter((e): e is string => e != null);
-  return ends.length > 0 ? ends.reduce((a, b) => (a > b ? a : b)) : rememberedEnd;
+  const probe = usePlace(placeId, { date, dayType, ...defaultPeriod(rememberedEnd) }, { enabled: agencies != null && !statesPeriod });
+  const operatorsKnown = probe.data != null && !probe.isPlaceholderData;
+  const ends = (operatorsKnown ? probe.data.operators : []).map((o) => endOf(o.agency_id)).filter((e): e is string => e != null);
+  return {
+    end: ends.length > 0 ? ends.reduce((a, b) => (a > b ? a : b)) : rememberedEnd,
+    settled: statesPeriod || agenciesQuery.isError || operatorsKnown || probe.isError,
+  };
 }
 
 /** One place as every operator serving it plans and runs it: the planned
@@ -66,11 +74,8 @@ function usePlaceDataEnd(placeId: string): string | null {
  *  then each operator's own observed figures side by side, never pooled. */
 export function PlacePage() {
   const { placeId = "" } = useParams();
-  return (
-    <DataEndContext value={usePlaceDataEnd(placeId)}>
-      <PlaceView placeId={placeId} />
-    </DataEndContext>
-  );
+  const { end, settled } = usePlaceDataEnd(placeId);
+  return <DataEndContext value={end}>{settled ? <PlaceView placeId={placeId} /> : <ChunkLoading />}</DataEndContext>;
 }
 
 function PlaceView({ placeId }: { placeId: string }) {

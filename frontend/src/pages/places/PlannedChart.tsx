@@ -62,7 +62,7 @@ export function PlannedChart({ place, bars }: { place: PlaceResponse; bars: Hour
               return (
                 <Tooltip key={bar.hour} label={label}>
                   <button type="button" className="place-chart__col" aria-label={label} data-testid="place-bar" data-hour={bar.hour}>
-                    <div className="place-chart__bar" style={{ height: `${(bar.departures / axis.top) * 100}%` }}>
+                    <span className="place-chart__bar" style={{ height: `${(bar.departures / axis.top) * 100}%` }}>
                       {bar.segments.map((s) => (
                         <i
                           key={s.slot}
@@ -70,7 +70,7 @@ export function PlannedChart({ place, bars }: { place: PlaceResponse; bars: Hour
                           style={{ flexGrow: s.departures }}
                         />
                       ))}
-                    </div>
+                    </span>
                   </button>
                 </Tooltip>
               );

@@ -18,6 +18,5 @@ export function memberFeatures(members: PlaceMember[]): GeoJSON.FeatureCollectio
   };
 }
 
-
 /** The map's height in px, which the page also holds while the map's chunk loads. */
 export const PLACE_MAP_HEIGHT = 260;
