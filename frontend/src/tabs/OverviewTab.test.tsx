@@ -186,6 +186,18 @@ describe("OverviewTab", () => {
       expect(screen.getByText(`${range} (30 days)`)).toBeInTheDocument();
     });
 
+    it("counts a one-day period in the singular", () => {
+      renderOverview(
+        summary({
+          period_from: "2026-06-09",
+          period_to: "2026-06-09",
+          headline: { avg_min: 3.2, baseline_avg_min: 2.8, delta_min: 0.4, delta_pct: 14.3, samples: 50, window_from: "2026-06-09", window_to: "2026-06-09" },
+        }),
+      );
+      const day = formatDateRange("2026-06-09", "2026-06-09", { year: false });
+      expect(screen.getByText(`${day} (1 day)`)).toBeInTheDocument();
+    });
+
     it("leaves the period out of every card, the hero and the routes to check when the headline covers it", () => {
       renderOverview(full("2026-06-09"));
       const container = document.body;

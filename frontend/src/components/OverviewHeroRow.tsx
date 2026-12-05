@@ -86,9 +86,15 @@ export function OverviewHeroRow({
   const avgMinDisplay = useCountUp(headline.avg_min ?? 0, { decimals: 1 });
   const severeCountDisplay = useCountUp(severeCount, { decimals: 0 });
 
-  // Without a reference figure there is nothing to compare against, so the
-  // plain "no comparison data" text stands and no chip claims a direction.
+  // Without a reference figure (absent, withheld or without data) the line
+  // says there is nothing to compare against. With one but a negative average,
+  // where a lower figure is no longer a better one, the line is left out: the
+  // hero's number and the reference line state both figures, and no chip
+  // claims a direction.
   const verdict = storyVerdict(headline, t);
+  const ref = headline.reference;
+  const hasReferenceFigure = ref != null && ref.reason == null && ref.avg_min != null;
+  const story = verdict ? verdict.sentence : hasReferenceFigure ? null : t("overview.hero_row.avg_delay_no_baseline");
   const latestDay = latestDayStanding(daily, headline.window_to);
   // Pulse is the agency's, so only the agency's notes and the automatic kinds can explain its day.
   const { data: latestDayAnnotations } = useAnnotations(agencyId, latestDay?.date ?? null, latestDay?.date ?? null, null);
@@ -108,7 +114,7 @@ export function OverviewHeroRow({
   return (
     <>
       <div className="ov-hero-verdict">
-        <p className="ov-hero-story">{verdict ? verdict.sentence : t("overview.hero_row.avg_delay_no_baseline")}</p>
+        {story && <p className="ov-hero-story">{story}</p>}
         {latestDay && (
           <p className="ov-hero-note">
             {t(`overview.story.latest_day_${latestDay.rank}`, {

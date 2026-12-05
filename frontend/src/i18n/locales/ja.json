@@ -640,8 +640,9 @@
         "body": "この期間の「路線」の表の上位の行です。平均遅延の大きい順に、{{floor}}回以上観測された系統だけを対象にし、路線の表が既定で外す系統（今の時刻表にない系統コードと、遅れを常に0と伝える配信の系統）は含めません。系統をクリックするとそのページが、下のリンクからはすべての系統が開きます。"
       }
     },
-    "period_line": "{{range}}（{{count}}日）",
-    "window_note": "{{range}}（データのある最新日まで）"
+    "window_note": "{{range}}（データのある最新日まで）",
+    "period_line_one": "{{range}}（{{count}}日）",
+    "period_line_other": "{{range}}（{{count}}日）"
   },
   "markdownMermaid": {
     "diagram_fallback_label": "図"

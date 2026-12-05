@@ -341,12 +341,12 @@
 }
 
 /* ---------- Story hero ----------
-   A one-line verdict (a neutral status chip and one sentence) above the
-   hero card: one primary number, its label and one comparison line (left
-   column), and the period's findings as a short list of rows (right
-   column). The trend sits in its own full-width row below the card. Two columns even inside the 880px .ov-page column -- this
-   collapses to one only below the shared 640px breakpoint (BP.sm), not at a
-   wider off-scale breakpoint, since 880px already reads fine as two
+   A one-line verdict sentence above the hero card: one primary number, its
+   label and one comparison line (left column), and the period's findings as
+   a short list of rows (right column). The trend sits in its own full-width
+   row below the card. Two columns even inside the 880px .ov-page column --
+   this collapses to one only below the shared 640px breakpoint (BP.sm), not
+   at a wider off-scale breakpoint, since 880px already reads fine as two
    columns. */
 .ov-hero-verdict {
   display: flex;
@@ -498,8 +498,9 @@
 .ov-hero-pointer a:hover {
   color: var(--text-secondary);
 }
-/* The findings: a label over the days it counts, the value in the numeral
-   face as the anchor, and a chevron. Each row is a button that opens the
+/* The findings: a label, with the days it counts only where they differ
+   from the period, the value in the numeral face as the anchor, and a
+   chevron. Each row is a button that opens the
    card explaining it. */
 .ov-hero-facts {
   list-style: none;

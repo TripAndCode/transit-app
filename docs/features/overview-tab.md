@@ -80,8 +80,9 @@ What the user sees/does:
   `frontend/src/components/overview/storySentence.ts`: under 0.1 min or under
   5%), and judges nothing when either average is below 0 min, where a lower
   figure is no longer a better one. It is the one baseline: the
-  story sentence's branch and figures come from it too, and a withheld or
-  missing reference leaves "No comparison data" with no chip.
+  story sentence's branch and figures come from it too. A withheld or
+  missing reference leaves "No comparison data" with no chip; a reference
+  figure beside a negative average leaves no sentence and no chip.
   - The figure is withheld, with a stated reason, when the agency's feed has
     data on fewer than four fifths of the window's days the scope selects
     (`insufficient_days`: a new agency, or a long outage), when it rests on

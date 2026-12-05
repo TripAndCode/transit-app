@@ -640,8 +640,9 @@
         "body": "The first rows of the Routes table for these days: the routes with the highest average delay, among the routes observed {{floor}} or more times, leaving out the routes Routes leaves out by default (retired route codes and feeds that always report zero delay). Click a route to open its page, or the link below for every route."
       }
     },
-    "period_line": "{{range}} ({{count}} days)",
-    "window_note": "{{range}}, through the latest day with data"
+    "window_note": "{{range}}, through the latest day with data",
+    "period_line_one": "{{range}} ({{count}} day)",
+    "period_line_other": "{{range}} ({{count}} days)"
   },
   "markdownMermaid": {
     "diagram_fallback_label": "Diagram"

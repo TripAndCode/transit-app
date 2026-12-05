@@ -11,7 +11,7 @@ import { fixedTenth, roundTo } from "../../utils/format";
 /** A change under this many minutes is about the same: the figures print to
  *  0.1 min, so a smaller change is one a reader cannot see in them. */
 export const FLAT_MAX_DELTA_MIN = 0.1;
-/** A change under this share (percent) of the window before is about the
+/** A change under this share (percent) of the reference is about the
  *  same, whatever its minutes: an agency averaging nine minutes moves by more
  *  than 0.1 min from one period to the next without anything having changed. */
 export const FLAT_MAX_DELTA_PCT = 5;
@@ -23,7 +23,7 @@ export const FLAT_MAX_DELTA_PP = 1.0;
 type StoryBranch = "behind" | "ahead" | "flat";
 
 /** "About the same" is claimed only for a change under either bound. With no
- *  share to judge by (a window before at 0 min), minutes alone decide. */
+ *  share to judge by (a reference at 0 min), minutes alone decide. */
 function branchFor(deltaMin: number, deltaPct: number | null): StoryBranch {
   const flat = Math.abs(deltaMin) < FLAT_MAX_DELTA_MIN || (deltaPct != null && Math.abs(deltaPct) < FLAT_MAX_DELTA_PCT);
   if (flat) return "flat";
@@ -92,9 +92,8 @@ export function late5ReferenceJudgement(pct: number | null, referencePct: number
 type ComparedHeadline = Pick<OverviewHeadline, "avg_min" | "reference">;
 
 /**
- * The period-overview hero's verdict: a short status chip and one sentence
- * stating the headline's average, the trailing reference's, and the change
- * between them. The branch is `referenceJudgement`'s, so the chip beside the
+ * The period-overview hero's verdict: one sentence stating the headline's
+ * average, the trailing reference's, and the change between them. The branch is `referenceJudgement`'s, so the chip beside the
  * hero figure and this sentence share one rule and one baseline. Pure
  * template selection plus i18n interpolation -- no LLM, no randomness, same
  * inputs always produce the same keys and values.

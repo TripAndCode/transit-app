@@ -322,6 +322,16 @@ describe("OverviewHeroRow", () => {
     }
   });
 
+  it("leaves the comparison line out, with no chip, when the average is negative but the reference has a figure", () => {
+    const { container } = renderHero({
+      headline: headline({ avg_min: -0.4, reference: reference({ avg_min: 0.2, delta_min: -0.6, delta_pct: null }) }),
+    });
+    expect(screen.queryByText("No comparison data")).toBeNull();
+    expect(container.querySelector(".ov-hero-story")).toBeNull();
+    expect(container.querySelector(".ov-hero-reference-chip")).toBeNull();
+    expect(container.querySelector(".ov-hero-reference-text")).toHaveTextContent("0.2");
+  });
+
   it("does not repeat the period on the facts, and names only the floor of the late-route count", () => {
     renderHero();
     expect(document.querySelector(".ov-hero-fact-period")).not.toBeNull();
