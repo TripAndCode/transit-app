@@ -123,6 +123,18 @@ describe("ReportsHomeTab", () => {
     expect(screen.getByText("Of the period you chose, data covers Oct 24 – Nov 14")).toBeInTheDocument();
   });
 
+  it.each(["dow=mon,tue,wed,thu,fri", "service=平日"])("says nothing of coverage under %s, which leaves out whole days itself", (filter) => {
+    mockReports(
+      trendResponse([
+        { date: "2026-10-19", avg_min: 2, samples: 10, top_offenders: [] },
+        { date: "2026-11-13", avg_min: 3, samples: 10, top_offenders: [] },
+      ]),
+      rankingResponse(),
+    );
+    renderTab(`/agencies/1/reports?from=2026-10-16&to=2026-11-14&${filter}`);
+    expect(screen.queryByText(/Of the period you chose/)).toBeNull();
+  });
+
   it("says nothing of coverage when the data fills the selected period", () => {
     mockReports(
       trendResponse([
@@ -174,6 +186,17 @@ describe("ReportsHomeTab", () => {
     expect(screen.getByText(/the 2 routes observed 20 or more times/)).toBeInTheDocument();
   });
 
+  it("keeps the mean and observations when no route reaches the floor, and says why the shares are missing", () => {
+    mockReports(trendResponse(), rankingResponse(), tableResponse([]));
+    renderTab();
+    const tile = (label: string) => screen.getAllByText(label).find((el) => el.classList.contains("stat-tile__label"))!.closest(".stat-tile") as HTMLElement;
+    expect(tile("Mean delay")).toHaveTextContent("2.4 min");
+    expect(tile("Observations")).toHaveTextContent("12,345");
+    expect(tile("On time")).toHaveTextContent("—");
+    expect(tile("Over 5 min late")).toHaveTextContent("—");
+    expect(screen.getByText(/no route was observed 20 or more times/)).toBeInTheDocument();
+  });
+
   it("compares the mean delay with the past 90 days where the overview carries a reference", () => {
     const reference = { avg_min: 1.5, delta_min: 0.9, delta_pct: 60, samples: 9000, window_from: "2026-03-03", window_to: "2026-06-01", days: 90, days_selected: 90, days_collected: 90, min_days: 14, min_samples: 1000, reason: null };
     mockReports(trendResponse(), rankingResponse(), tableResponse([tableRow("101", 3, 80, 10, 10, 100)]), overviewData({ reference }));
@@ -197,7 +220,7 @@ describe("ReportsHomeTab", () => {
   });
 
   it("shows the empty state for both trend and ranking sections when there are no rows", () => {
-    mockReports(trendResponse([]), rankingResponse([]), tableResponse([]));
+    mockReports(trendResponse([]), rankingResponse([]), tableResponse([]), overviewData({ avg_min: null, samples: 0 }));
     renderTab();
     expect(screen.getAllByText("No observations match these filters")).toHaveLength(2);
     expect(screen.queryByText("Mean delay")).toBeNull();

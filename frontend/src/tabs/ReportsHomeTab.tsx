@@ -124,7 +124,11 @@ export function ReportsHomeTab() {
   const firstDay = days[0]?.date;
   const lastDay = days.at(-1)?.date;
   const judgement = headline?.reference && headline.reference.reason === null ? referenceJudgement(headline.avg_min, headline.reference) : null;
-  const partialCoverage = firstDay != null && lastDay != null && (firstDay > ctx.from || lastDay < ctx.to);
+  // A day-of-week or timetable filter leaves out whole days, so a first day
+  // with data after `from` can be the filter rather than a gap; the page has
+  // no calendar to tell the two apart, so it states coverage only without one.
+  const daysUnfiltered = ctx.dow === "all" && ctx.service === "all";
+  const partialCoverage = daysUnfiltered && firstDay != null && lastDay != null && (firstDay > ctx.from || lastDay < ctx.to);
   const spike = spikeDay(days);
   const coverageCsv = truncated ? [["rows_shown", String(rows.length), "rows_total", String(rowsTotal)]] : [];
   const queryString = scopeToQueryString(ctx);
@@ -166,17 +170,17 @@ export function ReportsHomeTab() {
       <ScopeBar applied={trend.data?.scope_applied} />
       <h2>{agencies.data?.find((a) => a.agency_id === id)?.agency_name}{FILTER_SEPARATOR}{formatDateRange(ctx.from, ctx.to)}</h2>
       {partialCoverage && <p className="focus-muted">{tc("reports.home.partial_period", { range: formatDateRange(firstDay, lastDay, { year: false }) })}</p>}
-      {tableData && shares && <section className="reports-kpi">
+      {(shares || (headline != null && headline.samples > 0)) && <section className="reports-kpi">
         <div className="reports-kpi__tiles">
           <div className="reports-kpi__cell">
             <StatTile label={t("summaryAvg")} value={headline?.avg_min == null ? "—" : t("summaryAvgValue", { value: fixedTenth(headline.avg_min) })} />
             {headline?.reference?.reason === null && judgement && <ReferenceChip judgement={judgement}>{tc(`overview.reference.judgement_${judgement}`, { days: headline.reference.days })}</ReferenceChip>}
           </div>
-          <div className="reports-kpi__cell"><StatTile label={t("summaryOnTime")} value={t("summaryPct", { value: fixedTenth(shares.onTimePct) })} /></div>
-          <div className="reports-kpi__cell"><StatTile label={t("summaryLate5")} value={t("summaryPct", { value: fixedTenth(shares.late5Pct) })} /></div>
+          <div className="reports-kpi__cell"><StatTile label={t("summaryOnTime")} value={shares ? t("summaryPct", { value: fixedTenth(shares.onTimePct) }) : "—"} /></div>
+          <div className="reports-kpi__cell"><StatTile label={t("summaryLate5")} value={shares ? t("summaryPct", { value: fixedTenth(shares.late5Pct) }) : "—"} /></div>
           <div className="reports-kpi__cell"><StatTile label={t("samples")} value={headline ? formatNumber(headline.samples) : "—"} /></div>
         </div>
-        <p className="focus-muted">{tc("reports.home.basis", { range: formatDateRange(ctx.from, ctx.to), count: routesTotal, min: tableData.reliable_min_samples ?? 0 })}</p>
+        <p className="focus-muted">{tc(shares ? "reports.home.basis" : "reports.home.basis_none", { range: formatDateRange(ctx.from, ctx.to), count: tableRows.length, min: tableData?.reliable_min_samples ?? 0 })}</p>
       </section>}
       <section><h2>{t("trend")}</h2>
       <AsyncSection loading={trend.isPending} error={trend.error} onRetry={() => void trend.refetch()} data={trend.data} hasContent={() => days.length > 0} empty={<EmptyState title={t("empty")} reasons={emptyReasons} recoveries={emptyRecoveries} />}>

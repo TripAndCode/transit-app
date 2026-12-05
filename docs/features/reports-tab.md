@@ -246,7 +246,9 @@ What the user sees/does:
     home of the trend and day × hour questions, over the same scope.
   - **Period** — the heading states the selected period once. When the days
     with data cover less of it, a line under it names the first and last of
-    those days.
+    those days. Under a day-of-week or timetable filter the line is left out,
+    because the filter itself leaves out whole days and the page has no
+    calendar to tell those from a gap in the data.
   - **Headline figures** — four tiles over the period: mean delay, on-time
     rate, share over 5 minutes late and observations, then one sentence on
     their basis. Mean delay and observations are the overview summary's
@@ -256,7 +258,8 @@ What the user sees/does:
     agency. Only the mean delay is compared with the past 90 days, by the
     overview's `headline.reference` and a `ReferenceChip`, and only when the
     reference stands; the shares carry no comparison because no response
-    holds an agency-wide reference for them.
+    holds an agency-wide reference for them. When no route reaches the
+    floor, the two share tiles show "—" and the sentence says why.
   - **Routes-to-check section** — the ten slowest routes as the Routes
     table's own rows (`ReportTable` over `route_table`, sorted by mean
     delay), so the bars, labels and few-data marks match it. The route cell
