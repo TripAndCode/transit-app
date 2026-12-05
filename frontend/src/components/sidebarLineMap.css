@@ -21,9 +21,6 @@
   border-radius: 2px;
   background: var(--accent);
 }
-.rail-line[data-ends-in-stops]::before {
-  bottom: 15px;
-}
 
 /* The walkway from the line's end to the transfer below it. */
 .rail-line::after {
@@ -33,10 +30,6 @@
   left: 37px;
   height: 18px;
   border-left: 2px dashed var(--text-tertiary);
-}
-.rail-line[data-ends-in-stops]::after {
-  top: calc(100% - 10px);
-  height: 25px;
 }
 
 .rail-station {
@@ -63,7 +56,6 @@
 /* Outranks the global `a:hover` underline: the rail's links are rows,
    not inline text. */
 .rail-station:hover,
-.rail-stop:hover,
 .rail-pin:hover {
   text-decoration: none;
 }
@@ -177,66 +169,6 @@
   border-radius: 50%;
 }
 
-.rail-stops {
-  display: flex;
-  flex-direction: column;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .rail-stops {
-    animation: rail-stops-in var(--dur-2) var(--ease-out);
-  }
-}
-@keyframes rail-stops-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-
-.rail-stop {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 26px;
-  height: 30px;
-  padding: 0 14px 0 33px;
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-  text-decoration: none;
-  transition: color var(--transition);
-}
-.rail-stop:hover {
-  color: var(--text-primary);
-}
-.rail-stop[aria-current="true"] {
-  color: var(--accent-strong);
-  font-weight: 700;
-}
-.rail-stop-dot {
-  position: relative;
-  flex: none;
-  box-sizing: border-box;
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--accent);
-  border-radius: 50%;
-  background: var(--bg-surface);
-  transition: transform var(--transition), background var(--transition);
-}
-.rail-stop:hover .rail-stop-dot {
-  transform: scale(1.25);
-}
-.rail-stop[aria-current="true"] .rail-stop-dot,
-.rail-stop[aria-busy="true"] .rail-stop-dot {
-  background: var(--accent);
-}
-.rail-stop-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .rail-transfer {
   position: relative;
   padding-top: 12px;
@@ -256,8 +188,7 @@
   background: var(--accent-soft);
 }
 
-.rail-line-map[data-collapsed] .rail-station,
-.rail-line-map[data-collapsed] .rail-stop {
+.rail-line-map[data-collapsed] .rail-station {
   padding-right: 0;
 }
 .rail-line-map[data-collapsed] .rail-station::before,

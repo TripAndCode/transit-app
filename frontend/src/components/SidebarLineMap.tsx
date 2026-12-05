@@ -1,17 +1,15 @@
-import { Fragment, useId } from "react";
+import { useId } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useTodayRouteSummary } from "../api/hooks";
 import { withQuery } from "../api/screenScope";
 import { todayMeanMinutes, unusualRouteCount } from "../api/todayRouteFigures";
-import { destHref, type Destination } from "../routes/destinations";
+import type { Destination } from "../routes/destinations";
 import { prefetchRouteChunk } from "../routes/lazyTabs";
 import { NavIndicator } from "./NavIndicator";
 import { PendingNavLink } from "./navPending";
-import { usePendingNavTarget } from "./navPendingContext";
 import { GO_TO_TARGETS } from "./paletteNavTargets";
 import { RailTooltip } from "./RailTooltip";
-import { RAIL_STOPS, railPlace } from "./railStops";
 import { SIDEBAR_NAV_ITEMS } from "./sidebarNavItems";
 import "./sidebarLineMap.css";
 import { fixedTenth } from "../utils/format";
@@ -32,12 +30,9 @@ function Chord({ to }: { to: string }) {
 /** The desktop rail's destinations as stations on one line, each marked
  *  with its screen's own icon, the one the phone's tab bar and More sheet
  *  show: a station code would number the stations without saying what any of
- *  them is, and a collapsed rail shows the marks alone. The current station
- *  opens its stops (the reports or boards
- *  its screen switches between) below itself, and Ask is a transfer off the
- *  line's end. Which station is open follows a navigation as soon as it
- *  starts, so a click opens the next station's stops before its screen
- *  arrives. */
+ *  them is, and a collapsed rail shows the marks alone. The rail lists
+ *  screens only: the views a screen switches between are switched on the
+ *  screen itself. Ask is a transfer off the line's end. */
 export function SidebarLineMap({
   collapsed,
   agencyId,
@@ -48,11 +43,7 @@ export function SidebarLineMap({
   screenQuery: (agencyId: string | number, screen: string) => string;
 }) {
   const { t } = useTranslation();
-  const { pathname, search } = useLocation();
-  const pendingTo = usePendingNavTarget();
-  const place = (pendingTo != null ? railPlace(pendingTo) : null) ?? railPlace(`${pathname}${search}`);
-  const openStops = place ? RAIL_STOPS[place.dest] : undefined;
-  const endsInStops = place?.dest === SIDEBAR_NAV_ITEMS[SIDEBAR_NAV_ITEMS.length - 1].to && openStops != null;
+  const { pathname } = useLocation();
   const askLabel = t("nav.ask");
   const askChord = chordFor("ask");
   const figureId = useId();
@@ -68,7 +59,7 @@ export function SidebarLineMap({
 
   return (
     <div className="rail-line-map" data-collapsed={collapsed || undefined}>
-      <nav aria-label={t("nav.destinations_label")} className="rail-line" data-ends-in-stops={endsInStops || undefined}>
+      <nav aria-label={t("nav.destinations_label")} className="rail-line">
         <NavIndicator
           axis="y"
           watch={pathname}
@@ -79,62 +70,35 @@ export function SidebarLineMap({
         {SIDEBAR_NAV_ITEMS.map((item) => {
           const label = t(item.labelKey);
           const railLabel = "railLabelKey" in item ? t(item.railLabelKey) : label;
-          const stops = place?.dest === item.to ? openStops : undefined;
           const figure = collapsed ? undefined : figures[item.to];
           return (
-            <Fragment key={item.to}>
-              <RailTooltip collapsed={collapsed} label={label}>
-                <PendingNavLink
-                  to={withQuery(`/agencies/${agencyId}/${item.to}`, screenQuery(agencyId, item.to))}
-                  className="rail-station"
-                  aria-label={collapsed || figure || railLabel !== label ? label : undefined}
-                  aria-describedby={figure ? `${figureId}-${item.to}` : undefined}
-                  onMouseEnter={() => prefetchRouteChunk(item.to)}
-                  onFocus={() => prefetchRouteChunk(item.to)}
-                >
-                  <span className="rail-badge" aria-hidden="true">
-                    <item.Icon size={18} strokeWidth={2} />
+            <RailTooltip key={item.to} collapsed={collapsed} label={label}>
+              <PendingNavLink
+                to={withQuery(`/agencies/${agencyId}/${item.to}`, screenQuery(agencyId, item.to))}
+                className="rail-station"
+                aria-label={collapsed || figure || railLabel !== label ? label : undefined}
+                aria-describedby={figure ? `${figureId}-${item.to}` : undefined}
+                onMouseEnter={() => prefetchRouteChunk(item.to)}
+                onFocus={() => prefetchRouteChunk(item.to)}
+              >
+                <span className="rail-badge" aria-hidden="true">
+                  <item.Icon size={18} strokeWidth={2} />
+                </span>
+                {!collapsed && (
+                  <span className="rail-name" title={railLabel !== label ? label : undefined}>
+                    {railLabel}
                   </span>
-                  {!collapsed && (
-                    <span className="rail-name" title={railLabel !== label ? label : undefined}>
-                      {railLabel}
-                    </span>
-                  )}
-                  {/* The link keeps the screen's name through aria-label and
-                      reads the figure as its description. */}
-                  {figure && (
-                    <span id={`${figureId}-${item.to}`} className="rail-figure num">
-                      {figure}
-                    </span>
-                  )}
-                  {!collapsed && <Chord to={item.to} />}
-                </PendingNavLink>
-              </RailTooltip>
-              {stops && (
-                <div role="group" aria-label={t("nav.stops_label", { screen: label })} className="rail-stops">
-                  {stops.map((stop) => {
-                    const name = stop.label(t);
-                    const current = place?.stop === stop.id;
-                    return (
-                      <RailTooltip key={stop.id} collapsed={collapsed} label={name}>
-                        <PendingNavLink
-                          to={destHref(agencyId, item.to, screenQuery(agencyId, item.to), stop.extra)}
-                          className="rail-stop"
-                          // Every stop shares its station's path, so the
-                          // router would call each one the current page.
-                          aria-current={current ? "true" : "false"}
-                          aria-label={collapsed ? name : undefined}
-                          spinner={false}
-                        >
-                          <span className="rail-stop-dot" aria-hidden="true" />
-                          {!collapsed && <span className="rail-stop-name">{name}</span>}
-                        </PendingNavLink>
-                      </RailTooltip>
-                    );
-                  })}
-                </div>
-              )}
-            </Fragment>
+                )}
+                {/* The link keeps the screen's name through aria-label and
+                    reads the figure as its description. */}
+                {figure && (
+                  <span id={`${figureId}-${item.to}`} className="rail-figure num">
+                    {figure}
+                  </span>
+                )}
+                {!collapsed && <Chord to={item.to} />}
+              </PendingNavLink>
+            </RailTooltip>
           );
         })}
       </nav>

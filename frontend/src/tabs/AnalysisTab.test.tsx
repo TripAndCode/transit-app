@@ -111,8 +111,7 @@ describe("AnalysisTab", () => {
     } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
     renderAnalysis("/agencies/1/analysis/rider");
-    expect(screen.getByText("Reports")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Delay ranking/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "Delay ranking" })).toBeChecked();
     expect(useReport.mock.calls.at(-1)?.[1]).toBe("ranking");
   });
 
@@ -267,10 +266,11 @@ describe("AnalysisTab", () => {
     } as never);
     vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
     renderAnalysis("/agencies/1/analysis/when", WHEN_TYPES);
-    expect(screen.getByRole("button", { name: /^Trend/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Route forecast/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^Dwell\/running time/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^Delay ranking/ })).toBeNull();
+    expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
+      "Trend",
+      "Weekday routes",
+      "Route forecast",
+    ]);
   });
 
   it("falls back to its first report when the report param belongs to another screen", () => {
@@ -283,9 +283,32 @@ describe("AnalysisTab", () => {
     } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
     renderAnalysis("/agencies/1/analysis/when?report=dwell_run", ["dow_weekday", "dow_weekend"]);
-    expect(screen.getByRole("button", { name: /^Routes on weekdays/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("radio", { name: "Weekday routes" })).toBeChecked();
     expect(useReport.mock.calls.at(-1)?.[1]).toBe("dow_weekday");
   });
+
+  it.each([
+    ["trend", "Trend"],
+    ["dow_weekday", "Weekday routes"],
+    ["dow_weekend", "Weekend & holiday routes"],
+    ["route_forecast", "Route forecast"],
+  ])(
+    "an existing ?report=%s link opens that report in the segmented row",
+    (report, label) => {
+      mockSupportHooks();
+      vi.spyOn(hooks, "useReports").mockReturnValue({
+        data: [reportMeta("trend"), reportMeta("dow_weekday"), reportMeta("dow_weekend")],
+        isLoading: false,
+        error: null,
+        refetch: vi.fn(),
+      } as never);
+      const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
+      renderAnalysis(`/agencies/1/analysis/when?report=${report}&routes=50`, WHEN_TYPES);
+      expect(screen.getByRole("radio", { name: label })).toBeChecked();
+      expect(screen.getAllByRole("radio", { checked: true })).toHaveLength(1);
+      if (report !== "route_forecast") expect(useReport.mock.calls.at(-1)?.[1]).toBe(report);
+    },
+  );
 
   it("selecting a report sets the report param, keeps the filters, and adds a history entry", async () => {
     mockSupportHooks();
@@ -297,7 +320,7 @@ describe("AnalysisTab", () => {
     } as never);
     vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
     const { router } = renderAnalysis("/agencies/1/analysis/when?routes=50", WHEN_TYPES);
-    await userEvent.click(screen.getByRole("button", { name: /^Routes on weekdays/ }));
+    await userEvent.click(screen.getByRole("radio", { name: "Weekday routes" }));
     const params = new URLSearchParams(router.state.location.search);
     expect(params.get("report")).toBe("dow_weekday");
     expect(params.get("routes")).toBe("50");
@@ -467,15 +490,15 @@ describe("AnalysisTab", () => {
     vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
     renderAnalysis("/agencies/1/analysis/rider");
 
-    // The grouped list puts the report's one-line description inside the
-    // same button, so its accessible name is the label plus that sentence.
-    const onTimeButton = screen.getByRole("button", { name: /^On-time rate/ });
-    expect(onTimeButton).toHaveAttribute("aria-pressed", "false");
+    const onTime = screen.getByRole("radio", { name: "On-time rate" });
+    expect(onTime).not.toBeChecked();
 
-    await userEvent.click(onTimeButton);
+    await userEvent.click(onTime);
 
-    expect(onTimeButton).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: /^Delay ranking/ })).toHaveAttribute("aria-pressed", "false");
+    expect(onTime).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Delay ranking" })).not.toBeChecked();
+    // The open report's description is the row's subtitle.
+    expect(screen.getByText(/Share of departures inside the on-time threshold/)).toBeInTheDocument();
   });
 });
 
@@ -783,7 +806,7 @@ describe("AnalysisTab route list coverage", () => {
 
   it("offers no sort, order or observation floor: those belong to the Routes table", () => {
     const { useReport } = setup("/agencies/1/analysis/when?report=dow_weekday&sparse=1&order=best", dowResponse());
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
     expect(screen.queryByRole("checkbox", { name: /observed fewer than/ })).not.toBeInTheDocument();
     expect(useReport.mock.calls.at(-1)?.[3]).toEqual({ includeRetired: false, includeZeroDelay: false });
     expect(screen.getByRole("link", { name: /CSV/ }).getAttribute("href") ?? "").not.toMatch(/include_sparse|order=/);

@@ -1,11 +1,10 @@
 import type { TFunction } from "i18next";
 
 /**
- * The 12 analysis/report type ids, in the order AnalysisTab's report list
- * groups them. Its own home (not inside AnalysisTab.tsx, a lazy-loaded
- * route) so other, eagerly-mounted UI — the command palette — can reuse the
- * id set without statically pulling AnalysisTab's chart dependencies into
- * the entry bundle.
+ * The 12 analysis/report type ids. Its own home (not inside AnalysisTab.tsx,
+ * a lazy-loaded route) so other, eagerly-mounted UI — the command palette —
+ * can reuse the id set without statically pulling AnalysisTab's chart
+ * dependencies into the entry bundle.
  */
 export const REPORT_TYPE_IDS = [
   "ranking",
