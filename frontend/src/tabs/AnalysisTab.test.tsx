@@ -728,9 +728,9 @@ describe("AnalysisTab evidence panels", () => {
     expect(screen.queryByText("standards-panel")).toBeNull();
   });
 
-  it("draws compare_ranking as morphing bars rather than a table", () => {
+  it("draws compare_ranking as dumbbells rather than a table", () => {
     show("/agencies/1/analysis/rider", "compare_ranking", [["3", 3.4, 2.7, 0.7, 0.7], ["12", 3.8, 3.1, 0.7, 0.7]]);
-    expect(screen.getAllByTestId("compare-bar-row")).toHaveLength(2);
+    expect(screen.getAllByTestId("compare-row")).toHaveLength(2);
     expect(screen.queryByRole("table")).toBeNull();
   });
 });
@@ -819,7 +819,7 @@ describe("AnalysisTab route list coverage", () => {
       { ...reportResponse("compare_ranking"), rows, rows_total: 812 } as ReportResponse,
       ["compare_ranking"],
     );
-    expect(screen.getAllByTestId("compare-bar-row")).toHaveLength(2);
+    expect(screen.getAllByTestId("compare-row")).toHaveLength(2);
     expect(screen.getByText("Showing 2 of 812")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Show all" })).not.toBeInTheDocument();
   });

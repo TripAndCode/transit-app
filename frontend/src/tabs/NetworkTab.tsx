@@ -16,7 +16,7 @@ import { useCountUp } from "../hooks/useCountUp";
 import { delayAxisMax, delayAxisShare } from "../components/charts/delayAxis";
 import { byAgencyName, hasStopped } from "../components/agencyDirectory";
 import { coverageOutsideTier, unrankedReason } from "../components/comparabilityReason";
-import { fixedTenth, fmtPct, formatDate, formatDateRange, formatNumber, roundTenth } from "../utils/format";
+import { fixedTenth, fmtPct, formatDate, formatDateRange, formatNumber } from "../utils/format";
 import { useFlipRows } from "../hooks/useFlipRows";
 import { useCappedList } from "../hooks/useCappedList";
 import { useUrlState } from "../api/useUrlState";
@@ -116,7 +116,6 @@ function AgencyDelayFigure({ avgDelayMin }: { avgDelayMin: number | null }) {
   if (avgDelayMin == null) return <>—</>;
   return (
     <span>
-      {roundTenth(displayed) >= 0 ? "+" : ""}
       {fixedTenth(displayed)}
       <span className="network-row__unit">{t("network.delay_unit")}</span>
     </span>
@@ -154,19 +153,23 @@ function AgencyRow({
   const coverage =
     a.data_to == null
       ? t("network.no_data_in_range")
-      : a.data_from !== windowFrom || a.data_to !== windowTo
-        ? formatDateRange(a.data_from ?? a.data_to, a.data_to)
-        : null;
+      : a.data_from != null && a.data_from > windowFrom && a.data_to === windowTo
+        ? t("network.data_from_only", {
+            date: formatDate(a.data_from, { year: a.data_from.slice(0, 4) !== windowTo.slice(0, 4) }),
+          })
+        : a.data_from !== windowFrom || a.data_to !== windowTo
+          ? formatDateRange(a.data_from ?? a.data_to, a.data_to)
+          : null;
   const planned =
     a.delivered_missing === "unreadable"
-      ? t("network.planned_trips_unknown")
+      ? "—"
       : isPartlyTimetabled(a)
-        ? t("network.planned_trips_partly", {
+        ? t("network.planned_trips_partly_value", {
             count: formatNumber(a.planned_trips),
             covered: a.covered_days,
             window: a.window_days,
           })
-        : t("network.planned_trips", { count: formatNumber(a.planned_trips) });
+        : t("network.planned_trips_value", { count: formatNumber(a.planned_trips) });
   const basic = a.capability_tier === "basic";
   const delivered =
     a.service_delivered_pct != null
@@ -179,14 +182,15 @@ function AgencyRow({
   const reason = unrankedReason(a, limits, t);
   const observedCoverage =
     a.coverage_pct != null && a.observed_trips != null && a.coverage_planned_trips != null
-      ? t("network.observed_coverage", {
+      ? t("network.observed_coverage_value", {
           pct: fixedTenth(a.coverage_pct),
           observed: formatNumber(a.observed_trips),
           planned: formatNumber(a.coverage_planned_trips),
         })
       : coverageOutsideTier(a)
-        ? `${t("network.col_observed_coverage")} ${t("capability.basic.figure")}`
-        : t("network.observed_coverage_missing");
+        ? t("capability.basic.figure")
+        : "—";
+  const coverageOver100 = a.coverage_pct != null && a.coverage_pct > 100;
   // The interval describes the plain on-time rate, never the weighted one.
   const interval =
     !weightedView && a.on_time_pct != null && a.ci_low != null && a.ci_high != null
@@ -249,54 +253,81 @@ function AgencyRow({
         {interval != null && <span className="network-row__ci"> {interval}</span>}
       </span>
 
-      <div className="network-row__meta">
-        <span>{observedCoverage}</span>
-        <span>{planned}</span>
-        <span>
-          {t("network.col_delivered")} {delivered}
-        </span>
+      <dl className="network-row__meta">
+        <div className="network-row__fact">
+          <dt>{t("network.col_observed_coverage")}</dt>
+          <dd>
+            {observedCoverage}
+            {coverageOver100 && (
+              <span className="network-row__note" data-testid="coverage-over-100-note">
+                {t("network.coverage_over_100")}
+              </span>
+            )}
+          </dd>
+        </div>
+        <div className="network-row__fact">
+          <dt>{t("network.col_planned_trips")}</dt>
+          <dd>{planned}</dd>
+        </div>
+        <div className="network-row__fact">
+          <dt>{t("network.col_delivered")}</dt>
+          <dd>{delivered}</dd>
+        </div>
         {/* Vehicle-km delivered is the delivered rate applied to the current
             timetable's planned vehicle-km, so without a rate there is nothing
             to add to the reason the rate already gives. */}
         {a.service_delivered_pct != null && (
-          <ScheduleVersionTooltip
-            label={
-              a.static_version_id
-                ? t("network.schedule_version_title", { version: a.static_version_id })
-                : null
-            }
-          >
-            <span>
-              {t("network.col_vehicle_km_delivered")}{" "}
-              {a.vehicle_km_delivered_pct != null
-                ? `${fixedTenth(a.vehicle_km_delivered_pct)}%`
-                : t("network.vehicle_km_no_shapes")}
-            </span>
-          </ScheduleVersionTooltip>
+          <div className="network-row__fact">
+            <dt>{t("network.col_vehicle_km_delivered")}</dt>
+            <dd>
+              <ScheduleVersionTooltip
+                label={
+                  a.static_version_id
+                    ? t("network.schedule_version_title", { version: a.static_version_id })
+                    : null
+                }
+              >
+                <span>
+                  {a.vehicle_km_delivered_pct != null
+                    ? `${fixedTenth(a.vehicle_km_delivered_pct)}%`
+                    : t("network.vehicle_km_no_shapes")}
+                </span>
+              </ScheduleVersionTooltip>
+            </dd>
+          </div>
         )}
-        <span>
-          {t("network.col_samples")} {formatNumber(a.samples)}
-        </span>
+        <div className="network-row__fact">
+          <dt>{t("network.col_samples")}</dt>
+          <dd>{formatNumber(a.samples)}</dd>
+        </div>
         {a.clamp_pct != null && a.clamp_pct > CLAMP_NOTABLE_PCT && (
-          <span>
-            <span data-testid="clamp-dot" aria-hidden className="network-row__clamp-dot">
-              ●
-            </span>
-            {fmtPct(a.clamp_pct, t)}
-          </span>
+          <div className="network-row__fact">
+            <dt>{t("network.col_clamp")}</dt>
+            <dd>
+              <span data-testid="clamp-dot" aria-hidden className="network-row__clamp-dot">
+                ●
+              </span>
+              {fmtPct(a.clamp_pct, t)}
+            </dd>
+          </div>
         )}
         {a.is_stale && (
-          <Tooltip label={t("network.help_freshness")}>
-            <span
-              className="network-row__stale"
-              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- plain badge, not a control; keyboard-focusable only so the tooltip explaining staleness is reachable
-              tabIndex={0}
-            >
-              {t("network.stale_badge")}
-            </span>
-          </Tooltip>
+          <div className="network-row__fact">
+            <dt>{t("network.col_freshness")}</dt>
+            <dd>
+              <Tooltip label={t("network.help_freshness")}>
+                <span
+                  className="network-row__stale"
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- plain badge, not a control; keyboard-focusable only so the tooltip explaining staleness is reachable
+                  tabIndex={0}
+                >
+                  {t("network.stale_badge")}
+                </span>
+              </Tooltip>
+            </dd>
+          </div>
         )}
-      </div>
+      </dl>
     </div>
   );
 }
@@ -357,28 +388,6 @@ export function NetworkTab() {
         title={t("network.title")}
         description={t("network.help")}
       />
-      <details className="network-howto" style={{ marginBottom: 16 }}>
-        <summary>{t("network.howto_title")}</summary>
-        <ul className="network-howto-list">
-          <li><strong>{t("network.col_avg_delay")}</strong> — {t("network.help_avg_delay")}</li>
-          <li><strong>{t("network.col_on_time")}</strong> — {t("network.help_on_time")}</li>
-          <li><strong>{t("network.col_observed_coverage")}</strong> — {t("network.help_observed_coverage")}</li>
-          {data && (
-            <li><strong>{t("network.col_ranking")}</strong> — {t("network.help_ranking", thresholdValues(data.comparability))}</li>
-          )}
-          {ridershipWeightingAvailable && (
-            <li><strong>{t("network.ridership_weighted_toggle")}</strong> — {t("network.help_ridership_weighted")}</li>
-          )}
-          <li><strong>{t("network.col_planned_trips")}</strong> — {t("network.help_planned_trips")}</li>
-          <li><strong>{t("network.col_delivered")}</strong> — {t("network.help_delivered")}</li>
-          <li><strong>{t("network.col_vehicle_km_delivered")}</strong> — {t("network.help_vehicle_km_delivered")}</li>
-          <li><strong>{t("network.col_samples")}</strong> — {t("network.help_samples")}</li>
-          <li><strong>{t("network.col_feed")}</strong> — {t("network.help_feed")}</li>
-          <li><strong>{t("network.col_freshness")}</strong> — {t("network.help_freshness")}</li>
-          <li><strong>{t("network.col_coverage")}</strong> — {t("network.help_coverage")}</li>
-        </ul>
-      </details>
-
       {/* The board ranks every agency over one period, so the period is its
           only condition, and it draws no one agency's figures. */}
       <ScopeBar applied={data?.scope_applied ?? BOARD_SCOPE_APPLIED} actions={false} figures={false} />
@@ -481,6 +490,28 @@ export function NetworkTab() {
           </>
         )}
       </AsyncSection>
+
+      <details className="network-howto">
+        <summary>{t("network.howto_title")}</summary>
+        <ul className="network-howto-list">
+          <li><strong>{t("network.col_avg_delay")}</strong> — {t("network.help_avg_delay")}</li>
+          <li><strong>{t("network.col_on_time")}</strong> — {t("network.help_on_time")}</li>
+          <li><strong>{t("network.col_observed_coverage")}</strong> — {t("network.help_observed_coverage")}</li>
+          {data && (
+            <li><strong>{t("network.col_ranking")}</strong> — {t("network.help_ranking", thresholdValues(data.comparability))}</li>
+          )}
+          {ridershipWeightingAvailable && (
+            <li><strong>{t("network.ridership_weighted_toggle")}</strong> — {t("network.help_ridership_weighted")}</li>
+          )}
+          <li><strong>{t("network.col_planned_trips")}</strong> — {t("network.help_planned_trips")}</li>
+          <li><strong>{t("network.col_delivered")}</strong> — {t("network.help_delivered")}</li>
+          <li><strong>{t("network.col_vehicle_km_delivered")}</strong> — {t("network.help_vehicle_km_delivered")}</li>
+          <li><strong>{t("network.col_samples")}</strong> — {t("network.help_samples")}</li>
+          <li><strong>{t("network.col_feed")}</strong> — {t("network.help_feed")}</li>
+          <li><strong>{t("network.col_freshness")}</strong> — {t("network.help_freshness")}</li>
+          <li><strong>{t("network.col_coverage")}</strong> — {t("network.help_coverage")}</li>
+        </ul>
+      </details>
     </div>
   );
 }

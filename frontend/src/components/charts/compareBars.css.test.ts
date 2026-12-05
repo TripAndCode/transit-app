@@ -5,28 +5,22 @@ import { describe, it, expect } from "vitest";
 import { ruleBody, decl } from "../../test/cssRules";
 const css = readFileSync(resolve(process.cwd(), "src/components/charts/compareBars.css"), "utf8");
 describe("compareBars.css", () => {
-  it("bars morph by transform on --dur-3 and rows travel by transform", () => {
-    const bar = ruleBody(css, ".compare-bar__track i {");
-    // Slid rather than scaled, so the ghost's dashed edge and the bars'
-    // corners keep their drawn size at any share.
-    expect(decl(bar, "transform")).toBe("translateX(calc((var(--bar-share, 0) - 1) * 100%))");
-    expect(decl(ruleBody(css, ".compare-bar__track {"), "overflow")).toBe("hidden");
-    expect(decl(bar, "transition")).toBe("transform var(--dur-3) var(--ease-out), background-color var(--dur-3) var(--ease-out)");
-    expect(decl(ruleBody(css, ".compare-bar-row {"), "transition")).toBe("transform var(--dur-3) var(--ease-out), background var(--dur-1) var(--ease-out)");
-    expect(css).not.toMatch(/transition:[^;]*\b(width|height|left|top)\b/);
+  it("the two marks take the fixed-order series pair, never the delay ramp or the accent", () => {
+    expect(decl(ruleBody(css, "\n.compare-dumbbell__mark--weekday {"), "background")).toBe("var(--series-1)");
+    expect(decl(ruleBody(css, "\n.compare-dumbbell__mark--weekend {"), "background")).toBe("var(--series-2)");
+    expect(css).not.toMatch(/var\(--(d[0-4]|accent)\)/);
   });
-  it("on a narrow screen the bar takes the second row and the gap the third, so the gap is never dropped", () => {
+  it("marks are at least 8px, ringed 2px in the surface colour, on a 2px line", () => {
+    const mark = ruleBody(css, ".compare-dumbbell__mark {");
+    expect(parseInt(decl(mark, "width")!, 10)).toBeGreaterThanOrEqual(8);
+    expect(decl(mark, "box-shadow")).toBe("0 0 0 2px var(--bg-surface)");
+    expect(decl(ruleBody(css, ".compare-dumbbell__line {"), "height")).toBe("2px");
+  });
+  it("the legend reads at body size", () => {
+    expect(decl(ruleBody(css, ".compare-bars__legend {"), "font-size")).toBe("var(--text-base)");
+  });
+  it("on a narrow screen the plot takes the second line", () => {
     const narrow = ruleBody(css, "@media (max-width: 640px) {");
-    expect(decl(ruleBody(narrow, ".compare-bar__track {"), "grid-row")).toBe("2");
-    const gap = ruleBody(narrow, ".compare-bar__gap {");
-    expect(decl(gap, "grid-row")).toBe("3");
-    expect(decl(gap, "display")).toBeNull();
-  });
-  it("the gap reads in a neutral ink, with no up/down colour pair", () => {
-    expect(decl(ruleBody(css, ".compare-bar__gap {"), "color")).toBe("var(--text-secondary)");
-    expect(css).not.toMatch(/--delay-text-(ok|moderate)/);
-  });
-  it("the ghost is a dashed outline in the border colour", () => {
-    expect(decl(ruleBody(css, ".compare-bar__ghost {"), "border")).toBe("1px dashed var(--border-subtle)");
+    expect(decl(ruleBody(narrow, ".compare-row__plot {"), "grid-row")).toBe("2");
   });
 });

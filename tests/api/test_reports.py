@@ -1213,6 +1213,9 @@ async def test_reports_dow_weekend_reads_agg(reports_client, ch_client):
 async def test_reports_compare_ranking_reads_agg(reports_client, ch_client):
     """compare_ranking reads agg_daily_trend: weekday (Tue 05-19) vs weekend
     (Sat 05-23) per-route avg + delta."""
+    import csv
+    import io
+
     client, agency_id, pool = reports_client
     await _seed_route(pool, agency_id, "R_CMP", "平日", "2026-05-19", [120] * 15)  # 2.0 min weekday
     await _seed_route(pool, agency_id, "R_CMP", "土日祝", "2026-05-23", [360] * 15)  # 6.0 min weekend
@@ -1224,6 +1227,13 @@ async def test_reports_compare_ranking_reads_agg(reports_client, ch_client):
     assert float(r[1]) == 2.0  # heijitsu (weekday)
     assert float(r[2]) == 6.0  # kyujitsu (weekend)
     assert float(r[3]) == 4.0  # abs delta
+    assert (r[5], r[6]) == (15, 15)  # samples behind each side
+
+    resp = await client.get(f"/api/{agency_id}/reports/compare_ranking?from=2026-05-18&to=2026-05-24&format=csv")
+    assert resp.status_code == 200
+    header, *data_rows = list(csv.reader(io.StringIO(resp.text)))[1:]
+    assert header == ["系統コード", "平日(分)", "土日祝(分)", "差(絶対値)", "差(符号付き)"]
+    assert all(len(row) == len(header) for row in data_rows)
 
 
 @pytest.mark.asyncio
@@ -1513,9 +1523,11 @@ async def test_compare_ranking_splits_days_as_the_dow_reports_do(reports_client,
     weekend = (await client.get(f"/api/{agency_id}/reports/dow_weekend?{window}")).json()
 
     row = next(r for r in compared["rows"] if r[0] == "R_HOL")
-    assert [float(v) for v in row[1:]] == [2.0, 7.5, 5.5, 5.5]
+    assert [float(v) for v in row[1:5]] == [2.0, 7.5, 5.5, 5.5]
     assert float(row[1]) == _dow_row(weekday, "R_HOL")[0][2]
     assert float(row[2]) == _dow_row(weekend, "R_HOL")[0][2]
+    assert row[5] == _dow_row(weekday, "R_HOL")[0][3]
+    assert row[6] == _dow_row(weekend, "R_HOL")[0][3]
 
 
 @pytest.mark.asyncio
