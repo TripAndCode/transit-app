@@ -4,6 +4,9 @@
   margin: var(--space-3) 0 0;
   padding: 0;
   display: grid;
+  /* minmax(0, …): an auto track grows to a card's min-content, and a
+     one-line route label's min-content is its whole unbroken name. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 .report-cards__item {
