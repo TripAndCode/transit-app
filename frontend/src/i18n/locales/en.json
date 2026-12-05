@@ -1649,6 +1649,12 @@
     "export": {
       "xlsx": "Excel workbook (.xlsx)",
       "pptx": "PowerPoint, 3 slides (.pptx)"
+    },
+    "home": {
+      "partial_period": "Of the period you chose, data covers {{range}}",
+      "basis_one": "{{range}}. Mean delay and observations count every route; the on-time and over-5-minutes shares pool the {{count}} route observed {{min}} or more times.",
+      "basis_other": "{{range}}. Mean delay and observations count every route; the on-time and over-5-minutes shares pool the {{count}} routes observed {{min}} or more times.",
+      "basis_none": "{{range}}. Mean delay and observations count every route; no route was observed {{min}} or more times, so the on-time and over-5-minutes shares are not shown."
     }
   },
   "routeTable": {

@@ -108,3 +108,16 @@
 .route-rise__swatch { display: inline-block; width: 18px; height: 8px; border-radius: 4px; background: var(--accent); opacity: 0.3; vertical-align: middle; }
 /* The stop chart's no-observation tick, drawn small beside its label. */
 .route-missing__swatch { display: inline-block; width: 2px; height: 8px; margin: 0 4px; border-radius: 1px; background: var(--text-tertiary); vertical-align: middle; }
+
+.reports-kpi__tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--space-2);
+}
+.reports-kpi__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+}
+.reports-kpi__cell > .stat-tile { align-self: stretch; }

@@ -272,6 +272,7 @@ function Table({
             <tr
               key={i}
               className={schema.some((c) => c.route) ? "report-row--link" : undefined}
+              onClick={schema.some((c) => c.route) ? openRowRoute : undefined}
               style={{ borderTop: "1px solid var(--border-soft)" }}
             >
               <td style={{ ...td({ align: "right" }), color: "var(--text-tertiary)" }}>{sideOf(i) === "today" ? "" : i + 1}</td>
@@ -330,6 +331,18 @@ function Table({
       {serviceNote}
     </div>
   );
+}
+
+const INTERACTIVE = "a, button, input, label, summary";
+
+/** A click anywhere on a route row opens the row's own route link, so the
+ *  link's handlers run as for a click on its name. Controls inside the row and
+ *  a text selection keep their own behaviour. The row takes no focus stop:
+ *  keyboard users reach the route through the link. */
+function openRowRoute(e: React.MouseEvent<HTMLTableRowElement>) {
+  if ((e.target as Element).closest(INTERACTIVE)) return;
+  if (window.getSelection()?.toString()) return;
+  e.currentTarget.querySelector<HTMLElement>(".report-route-link")?.click();
 }
 
 /** A row's route, as a link to its page: rows are where a route is found,
