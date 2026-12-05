@@ -496,6 +496,8 @@ type CompareRankingRow = [
   weekend_avg_min: DecimalCell,
   abs_delta_min: DecimalCell,
   signed_delta_min: DecimalCell,
+  weekday_samples: number,
+  weekend_samples: number,
 ];
 
 /** `dow_weekday` and `dow_weekend`. `dow_label` is the backend's own

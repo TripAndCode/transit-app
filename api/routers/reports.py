@@ -1450,6 +1450,10 @@ def _csv_response(
                     r.get("run_avg_sec"),
                 ]
             )
+    elif report_type == "compare_ranking":
+        # The per-side sample counts ride on the rows for the screen only.
+        for r in rows:
+            w.writerow(list(r[:5]))
     else:
         for r in rows:
             w.writerow(list(r))
