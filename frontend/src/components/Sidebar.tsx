@@ -40,17 +40,20 @@ type SidebarNavItem = (typeof SIDEBAR_NAV_ITEMS)[number];
 
 const ITEMS: readonly SidebarNavItem[] = SIDEBAR_NAV_ITEMS;
 
-/** On a phone the bottom bar holds Pulse, Routes, Live and Ask; the other
- *  destinations are reached from the More sheet, which keeps each tab's label
- *  on one line at phone widths. The sheet also lists Bus Town, which has no
- *  rail stop: the command palette finds it only by a typed query, so the
- *  sheet is its one browse path on a phone. */
-const TAB_BAR_DESTINATIONS: ReadonlySet<string> = new Set(["pulse", "routes", "live"]);
-const TAB_BAR_ITEMS = ITEMS.filter((item) => TAB_BAR_DESTINATIONS.has(item.to));
+/** On a phone the bottom bar holds Pulse, Routes, Time and Reports, in that
+ *  order, then More; every other destination is reached from the More sheet,
+ *  which keeps each tab's label on one line at phone widths. Reports is the
+ *  deliverable, so it is never behind More. The sheet also lists Ask, which
+ *  has no tab, and Bus Town, which has no rail stop: the command palette finds
+ *  it only by a typed query, so the sheet is its one browse path on a phone. */
+const TAB_BAR_ORDER = ["pulse", "routes", "time", "reports"] as const;
+const TAB_BAR_ITEMS = TAB_BAR_ORDER.map((to) => ITEMS.find((item) => item.to === to)!);
 const MORE_SHEET_ITEMS = [
-  ...ITEMS.filter((item) => !TAB_BAR_DESTINATIONS.has(item.to)),
-  { to: "bus-town", labelKey: "nav.bus-town", Icon: Bus } as const,
-];
+  ...ITEMS.filter((item) => !(TAB_BAR_ORDER as readonly string[]).includes(item.to)),
+  { to: "ask", labelKey: "nav.ask", Icon: NotebookPen },
+  { to: "bus-town", labelKey: "nav.bus-town", Icon: Bus },
+] as const;
+const MORE_SHEET_PATH = new RegExp(`^/agencies/[^/]+/(${MORE_SHEET_ITEMS.map((item) => item.to).join("|")})(/|$)`);
 
 const COLLAPSED_PREF_KEY = "transit.sidebarCollapsed";
 
@@ -78,9 +81,8 @@ function writeCollapsedPref(collapsed: boolean): void {
  *  same amount. */
 const MORE_SHEET_PAD_PX = 16;
 
-/** The mobile "…" destination: a bottom sheet holding the agency picker and
- *  the account controls that don't fit as one of the four tab bar
- *  slots.
+/** The mobile "…" destination: a bottom sheet holding the agency picker,
+ *  the destinations without a tab, and the account controls.
  *
  *  Not the shared `Modal`: its two variants are a centred card and a
  *  full-height side drawer, and this is anchored to the bottom edge above
@@ -183,7 +185,7 @@ export function Sidebar() {
   // almost no room for tab content. isMobile renders only the active
   // variant rather than mounting both and hiding one with CSS `display`,
   // which would double the nav's DOM nodes and listeners at every width.
-  // Pulse, Routes, Live and Ask live in the persistent tab bar on mobile;
+  // Pulse, Routes, Time and Reports live in the persistent tab bar on mobile;
   // only the "more" sheet is mounted on demand, so its contents cannot break
   // a single-match query while it is closed.
   const isMobile = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
@@ -206,10 +208,10 @@ export function Sidebar() {
   // below the brand block. Shared by the desktop rail (collapsedFlag
   // reflects the persisted rail preference) and the mobile "more" sheet (always rendered expanded; onNavigate closes the
   // sheet after a link is followed, mirroring ThreadSidebar's onSelect-
-  // closes-drawer UX). The rail draws the destinations and Ask as a line
-  // map. `inSheet` lists only the destinations the bottom tab bar leaves
-  // out, and no Ask, which has a tab of its own there: repeating the bar's
-  // links here would put the same links twice on screen at once.
+  // closes-drawer UX). The rail draws the destinations as a line map and
+  // Ask as its transfer. `inSheet` lists only the destinations the
+  // bottom tab bar leaves out: repeating the bar's links here would put the
+  // same links twice on screen at once.
   function renderNavAndFooter(collapsedFlag: boolean, onNavigate?: () => void, inSheet = false) {
     const otherNav = otherNavProps(collapsedFlag, inSheet);
     // Not a NavLink, so there is no router callback to supply isActive: an
@@ -432,6 +434,10 @@ export function Sidebar() {
       transition: "color var(--transition)",
     });
 
+    // A screen reached through the sheet leaves every tab unlit, so the
+    // More tab carries the highlight.
+    const moreIsCurrent = MORE_SHEET_PATH.test(pathname);
+
     return (
       <>
         {/* Bottom tab bar: thumb-reachable and gives tab content back the
@@ -475,23 +481,13 @@ export function Sidebar() {
                 <span style={TAB_LABEL_STYLE}>{t(item.labelKey)}</span>
               </PendingNavLink>
             ))}
-          {agencyId && (
-            <PendingNavLink spinner={false}
-              to={screenHref("ask")}
-              onMouseEnter={() => prefetchRouteChunk("ask")}
-              onFocus={() => prefetchRouteChunk("ask")}
-              style={tabItemStyle}
-            >
-              <NotebookPen size={20} strokeWidth={2} aria-hidden="true" />
-              <span style={TAB_LABEL_STYLE}>{t("nav.ask")}</span>
-            </PendingNavLink>
-          )}
           <button
             type="button"
             // `font` first: the shorthand would otherwise reset the label's
             // size back to the button's inherited one.
-            style={{ font: "inherit", ...tabItemStyle({ isActive: false }), background: "transparent", border: "none", cursor: "pointer" }}
+            style={{ font: "inherit", ...tabItemStyle({ isActive: moreIsCurrent }), background: "transparent", border: "none", cursor: "pointer" }}
             aria-haspopup="dialog"
+            aria-current={moreIsCurrent ? "true" : undefined}
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen(true)}
           >
