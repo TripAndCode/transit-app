@@ -5,19 +5,21 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import i18n from "../../i18n";
+import * as hooks from "../../api/hooks";
 import * as slowZonesApi from "./slowZonesApi";
 import type { SlowZoneSegmentData, SlowZonesResponse } from "./slowZonesApi";
 import { SlowZonesView } from "./SlowZonesView";
 
 type Handler = (event?: unknown) => void;
-const maps: Array<{ handlers: Record<string, Handler[]> }> = [];
+const maps: Array<{ handlers: Record<string, Handler[]>; options: Record<string, unknown>; fitBounds: ReturnType<typeof vi.fn> }> = [];
 
 vi.mock("maplibre-gl", async () => {
   const mock = await import("../../test/maplibreMock");
   class CapturedMap extends mock.MockMap {
+    fitBounds = vi.fn();
     constructor(options: Record<string, unknown>) {
       super(options);
-      maps.push(this as unknown as { handlers: Record<string, Handler[]> });
+      maps.push(this as unknown as (typeof maps)[number]);
     }
   }
   return { ...mock, Map: CapturedMap };
@@ -77,6 +79,12 @@ function stub(data: SlowZonesResponse | undefined) {
   } as unknown as UseQueryResult<SlowZonesResponse>);
 }
 
+const STOP_BOUNDS: [number, number, number, number] = [140.6, 40.7, 140.9, 40.9];
+
+function stubStopBounds(bounds: [number, number, number, number] | null = STOP_BOUNDS) {
+  return vi.spyOn(hooks, "useStopBounds").mockReturnValue({ data: bounds } as never);
+}
+
 function open() {
   const router = createMemoryRouter([{ path: "agencies/:agencyId/why", element: <SlowZonesView /> }], {
     initialEntries: ["/agencies/9/why?by=segments"],
@@ -87,6 +95,7 @@ function open() {
 describe("SlowZonesView", () => {
   beforeEach(async () => {
     maps.length = 0;
+    stubStopBounds();
     await i18n.changeLanguage("en");
   });
   afterEach(() => vi.restoreAllMocks());
@@ -143,5 +152,41 @@ describe("SlowZonesView", () => {
     open();
     expect(screen.getByText(/can't be taken from this agency's feed/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+  });
+
+  it("opens on the agency's stops, never on a fixed city, while there are no segments yet", () => {
+    const bounds = stubStopBounds();
+    stub(undefined);
+    open();
+    expect(bounds).toHaveBeenCalledWith(9);
+    expect(maps[0].options).not.toHaveProperty("center");
+    expect(maps[0].fitBounds).toHaveBeenCalledWith(
+      [
+        [140.6, 40.7],
+        [140.9, 40.9],
+      ],
+      expect.objectContaining({ duration: 0 }),
+    );
+  });
+
+  it("frames the segments instead once they arrive", () => {
+    stub(response);
+    open();
+    expect(maps[0].fitBounds).toHaveBeenLastCalledWith(
+      [
+        [132.455, 34.395],
+        [132.46, 34.395],
+      ],
+      expect.objectContaining({ duration: 0 }),
+    );
+  });
+
+  it("shows only the empty state, with no legend and no map, when there are no segments", () => {
+    stub({ ...response, available: false, unavailable_reason: "feed_unsupported", segments: [], slow_zones: [] });
+    open();
+    expect(maps).toHaveLength(0);
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.queryByText("No segment has stayed slow in these weeks.")).not.toBeInTheDocument();
+    expect(screen.getByText(/can't be taken from this agency's feed/)).toBeInTheDocument();
   });
 });

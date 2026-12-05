@@ -4,6 +4,8 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { LayerSpecification } from "maplibre-gl";
 import { apiUrl } from "../../api/client";
+import { useStopBounds } from "../../api/hooks";
+import type { StopBounds } from "../../api/types";
 import { useAgencyId } from "../../api/useAgencyId";
 import { useCapabilityTier } from "../../api/useCapabilityTier";
 import { useIsAdmin } from "../../api/useIsAdmin";
@@ -26,6 +28,7 @@ import {
   SLOW_ZONE_DAY_TYPES,
   useSlowZones,
   type SegmentWeek,
+  type SlowZonesResponse,
   type SlowZoneDayType,
   type SlowZoneSegmentData,
 } from "./slowZonesApi";
@@ -41,7 +44,6 @@ import {
 
 const SOURCE = "slow-segments";
 const LAYER = "slow-segments-lines";
-const INITIAL_VIEW = { center: [132.46, 34.4] as [number, number], zoom: 10 };
 // Opacity per excess class, the first for a segment observed too little.
 const CLASS_OPACITY = [0.12, 0.22, 0.4, 0.6, 0.8, 0.95] as const;
 
@@ -101,7 +103,7 @@ function stopPair(s: SlowZoneSegmentData): string {
  *  for weeks. Feed-based estimates, listed by how long they have stayed
  *  slow, not ranked. */
 export function SlowZonesView() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const id = useAgencyId();
   const [band, setBand] = useState<Band>("morning");
   const [dayType, setDayType] = useState<SlowZoneDayType>("weekday");
@@ -113,8 +115,95 @@ export function SlowZonesView() {
   const segments = data?.segments ?? [];
   const zones = slowZoneSegments(data);
   const selected = segments.find((s) => segmentKey(s) === selectedKey);
+  const hasSegments = segments.length > 0;
   const gap = data ? segmentRuntimeNotShown(t, data, tier, isAdmin) : null;
 
+  const stopBounds = useStopBounds(id);
+
+  if (id == null) return null;
+  const weeks = data?.weeks ?? [];
+  const csv = new URLSearchParams({ time_band: band, day_type: dayType, format: "csv" });
+
+  return (
+    <section aria-label={t("slow_zones.map_label")} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={CONTROL_ROW}>
+        <label style={FIELD}>
+          {t("slow_zones.day_type_label")}
+          <select value={dayType} onChange={(e) => setDayType(e.target.value as SlowZoneDayType)}>
+            {SLOW_ZONE_DAY_TYPES.map((d) => (
+              <option key={d} value={d}>
+                {t(`slow_zones.day_type.${d}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={FIELD}>
+          {t("slow_zones.band_label")}
+          <select value={band} onChange={(e) => setBand(e.target.value as Band)}>
+            {buildTimeBandOptions(t)
+              .filter((option) => option.value !== "all")
+              .map(({ value, label }) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+          </select>
+        </label>
+        <CsvLink href={apiUrl(`/api/${id}/segments/slow-zones?${csv.toString()}`)} />
+      </div>
+      <p style={MUTED}>{t("slow_zones.estimate_note")}</p>
+      {query.error ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {gap && <EmptyState title={gap.status} hint={gap.text} />}
+      {hasSegments || !data ? (
+        <SlowZonesMap data={data} fallbackBounds={stopBounds.data ?? null} onSelect={setSelectedKey} />
+      ) : null}
+      {data?.available && weeks.length > 0 && (
+        <p style={{ fontSize: "var(--text-sm)" }}>
+          {t("slow_zones.summary", {
+            segments: segments.length,
+            zones: zones.length,
+            from: formatDate(weeks[0]),
+            to: formatDate(weeks[weeks.length - 1]),
+          })}
+        </p>
+      )}
+      {selected && <SegmentDetail segment={selected} />}
+      {data?.available && (
+        <>
+          <h2 style={{ fontSize: "var(--text-md)", margin: "8px 0 0" }}>{t("slow_zones.list_title")}</h2>
+          <p style={MUTED}>
+            {t("slow_zones.rule", {
+              excess: data.thresholds.excess_sec,
+              scheduled: data.thresholds.min_scheduled_sec,
+              samples: data.thresholds.min_samples,
+              weeks: data.thresholds.min_weeks,
+            })}
+          </p>
+          {zones.length === 0 ? (
+            <p style={MUTED}>{t("slow_zones.none")}</p>
+          ) : (
+            <SlowZoneTable zones={zones} weeks={weeks} onSelect={setSelectedKey} />
+          )}
+        </>
+      )}
+      <p style={MUTED}>{t("slow_zones.distance_note")}</p>
+    </section>
+  );
+}
+
+/** The segments on a map that opens on the agency's stops and reframes on
+ *  the segments once there are any. */
+function SlowZonesMap({
+  data,
+  fallbackBounds,
+  onSelect,
+}: {
+  data: SlowZonesResponse | undefined;
+  fallbackBounds: StopBounds | null;
+  onSelect: (key: string | null) => void;
+}) {
+  const { t, i18n } = useTranslation();
+  const segments = data?.segments ?? [];
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const initialLanguage = useRef(i18n.language);
@@ -122,7 +211,7 @@ export function SlowZonesView() {
   const [failed, setFailed] = useState(false);
   const [styleEpoch, setStyleEpoch] = useState(0);
   const theme = useThemeSignal();
-  const onSegmentClick = useEffectEvent((key: string | null) => setSelectedKey(key));
+  const onSegmentClick = useEffectEvent((key: string | null) => onSelect(key));
 
   useEffect(() => {
     if (!container.current) return;
@@ -130,7 +219,6 @@ export function SlowZonesView() {
       {
         container: container.current,
         style: getMapStyleOverride() ?? buildStyle(readMapStylePref(), initialLanguage.current),
-        ...INITIAL_VIEW,
       },
       () => setFailed(true),
     );
@@ -200,8 +288,7 @@ export function SlowZonesView() {
     });
   }, [theme]);
 
-  const bounds = segmentBounds(segments);
-  const boundsKey = bounds?.join(",") ?? "";
+  const boundsKey = (segmentBounds(segments) ?? fallbackBounds)?.join(",") ?? "";
   useEffect(() => {
     const instance = map.current;
     if (!instance || !boundsKey) return;
@@ -217,74 +304,12 @@ export function SlowZonesView() {
     });
   }, [boundsKey]);
 
-  if (id == null) return null;
-  const weeks = data?.weeks ?? [];
-  const csv = new URLSearchParams({ time_band: band, day_type: dayType, format: "csv" });
-
   return (
-    <section aria-label={t("slow_zones.map_label")} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={CONTROL_ROW}>
-        <label style={FIELD}>
-          {t("slow_zones.day_type_label")}
-          <select value={dayType} onChange={(e) => setDayType(e.target.value as SlowZoneDayType)}>
-            {SLOW_ZONE_DAY_TYPES.map((d) => (
-              <option key={d} value={d}>
-                {t(`slow_zones.day_type.${d}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label style={FIELD}>
-          {t("slow_zones.band_label")}
-          <select value={band} onChange={(e) => setBand(e.target.value as Band)}>
-            {buildTimeBandOptions(t)
-              .filter((option) => option.value !== "all")
-              .map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-          </select>
-        </label>
-        <CsvLink href={apiUrl(`/api/${id}/segments/slow-zones?${csv.toString()}`)} />
-      </div>
-      <p style={MUTED}>{t("slow_zones.estimate_note")}</p>
-      {query.error ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
-      {gap && <EmptyState title={gap.status} hint={gap.text} />}
+    <>
       <Legend />
       <div ref={container} style={{ height: failed ? 0 : 480, borderRadius: 6 }} />
       {failed && <p style={MUTED}>{t("slow_zones.map_unavailable")}</p>}
-      {data?.available && weeks.length > 0 && (
-        <p style={{ fontSize: "var(--text-sm)" }}>
-          {t("slow_zones.summary", {
-            segments: segments.length,
-            zones: zones.length,
-            from: formatDate(weeks[0]),
-            to: formatDate(weeks[weeks.length - 1]),
-          })}
-        </p>
-      )}
-      {selected && <SegmentDetail segment={selected} />}
-      {data?.available && (
-        <>
-          <h2 style={{ fontSize: "var(--text-md)", margin: "8px 0 0" }}>{t("slow_zones.list_title")}</h2>
-          <p style={MUTED}>
-            {t("slow_zones.rule", {
-              excess: data.thresholds.excess_sec,
-              scheduled: data.thresholds.min_scheduled_sec,
-              samples: data.thresholds.min_samples,
-              weeks: data.thresholds.min_weeks,
-            })}
-          </p>
-          {zones.length === 0 ? (
-            <p style={MUTED}>{t("slow_zones.none")}</p>
-          ) : (
-            <SlowZoneTable zones={zones} weeks={weeks} onSelect={setSelectedKey} />
-          )}
-        </>
-      )}
-      <p style={MUTED}>{t("slow_zones.distance_note")}</p>
-    </section>
+    </>
   );
 }
 

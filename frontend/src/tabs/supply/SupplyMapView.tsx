@@ -11,6 +11,8 @@ import { createSafeMap } from "../map/createSafeMap";
 import { whenStyleReady } from "../map/styleReady";
 import { repaintLayer } from "../map/repaintLayer";
 import { apiUrl } from "../../api/client";
+import { useStopBounds } from "../../api/hooks";
+import { useAgencyId } from "../../api/useAgencyId";
 import { contentLocale } from "../../i18n/contentLocale";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
@@ -50,8 +52,6 @@ import {
 
 const SOURCE = "supply-stops";
 const LAYER = "supply-stops-circles";
-// The whole prefecture-scale network at once, before the stops fit it.
-const INITIAL_VIEW = { center: [132.46, 34.4] as [number, number], zoom: 10 };
 
 // Per departures-per-hour class: none, then deepening with frequency.
 const CLASS_OPACITY = [0.12, 0.3, 0.5, 0.7, 0.95];
@@ -110,6 +110,7 @@ export function SupplyMapView() {
   // An invalid band asks nothing, so the last band's answer must not stand for it.
   const data = bandValid ? query.data : undefined;
   const stops = mapStops(data);
+  const agencyStops = useStopBounds(useAgencyId());
   const summary = supplySummary(data, stops, gapMin);
   const detail = useSupplyStop(supplyQuery, bandValid ? opened : null);
 
@@ -133,7 +134,6 @@ export function SupplyMapView() {
       {
         container: container.current,
         style: getMapStyleOverride() ?? buildStyle(readMapStylePref(), initialLanguage.current),
-        ...INITIAL_VIEW,
       },
       () => setFailed(true),
     );
@@ -193,7 +193,7 @@ export function SupplyMapView() {
     });
   }, [mode, gapMin, hours, theme, styleEpoch]);
 
-  const boundsKey = stopBounds(stops)?.join(",") ?? "";
+  const boundsKey = (stopBounds(stops) ?? agencyStops.data)?.join(",") ?? "";
   useEffect(() => {
     const instance = map.current;
     if (!instance || !boundsKey) return;
