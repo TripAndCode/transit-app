@@ -693,6 +693,8 @@ type ReportEnvelope<T extends ReportType, Row> = {
 export type RouteReference = {
   on_time_pct: number | null;
   avg_min: number | null;
+  /** The share of the route's observations more than five minutes late. */
+  late5_pct: number | null;
   samples: number;
   reason: OverviewReferenceReason | null;
 };

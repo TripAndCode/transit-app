@@ -83,6 +83,17 @@ export function onTimeReferenceJudgement(pct: number | null, referencePct: numbe
   return delta > 0 ? "better" : "worse";
 }
 
+/** A share over five minutes late against its own trailing reference, by the
+ *  on-time rate's tolerance: a change under `FLAT_MAX_DELTA_PP` points, rounded
+ *  to the 0.1 point the shares print to, is about the same, and a lower share is
+ *  better. Null without both figures. */
+export function late5ReferenceJudgement(pct: number | null, referencePct: number | null): ReferenceJudgement | null {
+  if (pct == null || referencePct == null) return null;
+  const delta = roundTo(pct - referencePct, 1);
+  if (Math.abs(delta) < FLAT_MAX_DELTA_PP) return "flat";
+  return delta < 0 ? "better" : "worse";
+}
+
 type ComparedHeadline = Pick<
   OverviewHeadline,
   "avg_min" | "baseline_avg_min" | "delta_min" | "delta_pct" | "window_from" | "window_to"

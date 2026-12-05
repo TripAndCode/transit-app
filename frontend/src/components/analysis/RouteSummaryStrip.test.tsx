@@ -37,7 +37,7 @@ function reference(route: Partial<RouteReference>): RouteReferences {
   return {
     samples: 400_000, window_from: "2026-06-26", window_to: "2026-09-23", days: 90, days_selected: 90,
     days_collected: 90, min_days: 72, min_samples: 100, reason: null,
-    routes: { R: { on_time_pct: null, avg_min: null, samples: 400_000, reason: null, ...route } },
+    routes: { R: { on_time_pct: null, avg_min: null, late5_pct: null, samples: 400_000, reason: null, ...route } },
   };
 }
 
@@ -125,6 +125,15 @@ describe("RouteSummaryStrip", () => {
     // The rules' popover is offered once, beside the on-time rate.
     expect(within(onTime).getAllByRole("button")).toHaveLength(1);
     expect(within(avg).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("names the route's past 90 days beside its over-5-minute share too, judged against it", () => {
+    reports(FIGURES, 174, [], reference({ on_time_pct: 45.0, avg_min: 2.5, late5_pct: 12.04 }));
+    overview([]);
+    const [, , late5] = within(render()).getAllByRole("definition");
+    expect(late5).toHaveTextContent(/^18%Past 90 days \(.+\): over 5 min late 12\.0%\s*Worse than the past 90 days$/);
+    expect(within(late5).getByText("Worse than the past 90 days")).toHaveClass("reference-chip");
+    expect(within(late5).queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("says once, under the on-time rate, why the route has no past 90 days to compare with", () => {

@@ -54,8 +54,8 @@ const NONE_PENDING: RouteSummaryPending = { ranking: false, onTime: false, worst
 /** One route's standing within its agency over the page's scope: its mean
  *  delay and rank, on-time rate, share over five minutes late and share of
  *  all lateness, read from the agency's own route lists and overview so
- *  this page and the Routes lists state the same figures. The mean delay and
- *  on-time rate each name the route's own reference beside them, from the
+ *  this page and the Routes lists state the same figures. The mean delay,
+ *  on-time rate and late-5 share each name the route's own reference beside them, from the
  *  on-time list the rate is read from. */
 export function RouteSummaryStrip({ agencyId, route, ctx }: { agencyId: number; route: string; ctx: Scope }) {
   const { t } = useTranslation("design");
@@ -130,7 +130,14 @@ export function RouteSummaryFigures({
             )
           }
         />
-        <Figure label={t("summaryLate5")} pending={pending.worst} value={pct(standing.late5Pct)} />
+        <Figure
+          label={t("summaryLate5")}
+          pending={pending.worst}
+          value={pct(standing.late5Pct)}
+          reference={
+            refs && <RouteReferenceNote refs={refs} route={route} figure="late5" value={standing.late5Pct} timeBand={timeBand} />
+          }
+        />
         <Figure
           label={t("summaryShare")}
           pending={pending.overview}

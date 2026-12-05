@@ -216,7 +216,7 @@ async def compute_route_references(
     early_tolerance_sec: int | None = DEFAULT_EARLY_TOLERANCE_SEC,
     late_tolerance_sec: int = DEFAULT_LATE_TOLERANCE_SEC,
 ) -> dict:
-    """Every route's on-time rate and average delay over the reference window
+    """Every route's on-time rate, average delay and share over five minutes late over the reference window
     of the period ``ctx`` (:func:`~pipeline.reports.reference.reference_ctx`),
     under ``ctx``'s scope and on-time window, and whether each may stand as the
     route's usual level.
@@ -248,20 +248,25 @@ async def compute_route_references(
     )
     samples = sum(row[5] for row in table)
     routes = {}
-    for code, avg_min, on_time_pct, _late5_pct, _late5_count, route_samples, _early_pct in table:
+    for code, avg_min, on_time_pct, late5_pct, _late5_count, route_samples, _early_pct in table:
         reason = reference_reason(route_samples, coverage)
-        routes[code] = _route_reference(reason, route_samples, on_time_pct, avg_min)
+        routes[code] = _route_reference(reason, route_samples, on_time_pct, avg_min, late5_pct)
     return {**reference_window(window, coverage, reference_reason(samples, coverage), samples), "routes": routes}
 
 
 def _route_reference(
-    reason: ReferenceReason | None, samples: int, on_time_pct: Decimal | None = None, avg_min: Decimal | None = None
+    reason: ReferenceReason | None,
+    samples: int,
+    on_time_pct: Decimal | None = None,
+    avg_min: Decimal | None = None,
+    late5_pct: Decimal | None = None,
 ) -> dict:
     """One route's reference; its figures only without a ``reason``."""
     shown = reason is None
     return {
         "on_time_pct": float(on_time_pct) if shown and on_time_pct is not None else None,
         "avg_min": float(avg_min) if shown and avg_min is not None else None,
+        "late5_pct": float(late5_pct) if shown and late5_pct is not None else None,
         "samples": samples,
         "reason": reason,
     }
