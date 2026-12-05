@@ -5,8 +5,10 @@ import type { LiveTripProgressResponse, LiveTripsResponse, RouteShapeResponse, R
 import {
   HEAVY_DELAY_MIN,
   accentColorResolved,
+  delayRampColorsResolved,
   delayRampResolved,
   delayRampStops,
+  delayStep,
   readableInkOn,
   surfaceColorResolved,
 } from "../../styles/tokens";
@@ -147,9 +149,10 @@ export function buildRouteLineGradient(
 ): LinePaint["line-gradient"] {
   if (!stops || stops.length < 2) return undefined;
   const ordered = [...stops].sort((a, b) => a.stop_sequence - b.stop_sequence);
+  const ramp = delayRampColorsResolved();
   const expression: unknown[] = ["interpolate", ["linear"], ["line-progress"]];
   ordered.forEach((stop, index) => {
-    expression.push(index / (ordered.length - 1), delayRampResolved(stop.avg_delay_sec / 60));
+    expression.push(index / (ordered.length - 1), ramp[delayStep(stop.avg_delay_sec / 60)]);
   });
   return expression as LinePaint["line-gradient"];
 }

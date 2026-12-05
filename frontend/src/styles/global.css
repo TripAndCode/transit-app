@@ -122,8 +122,9 @@
      way across the steps in each theme -- darker toward heavy on the light
      surface, lighter toward heavy on the dark one -- so the order still
      reads without hue. --d0 still clears 2:1 on the surface: most map marks
-     sit in it, and a paler step vanishes into the basemap. A cell with no observations is hatched instead
-     (charts/NoDataHatch.tsx), never a sixth flat colour. */
+     sit in it, and a paler step vanishes into the basemap. A cell with no
+     observations is hatched instead (charts/NoDataHatch.tsx), never a sixth
+     flat colour. */
   --d0: var(--p-teal-300);
   --d1: var(--p-green-200);
   --d2: var(--p-amber-525);

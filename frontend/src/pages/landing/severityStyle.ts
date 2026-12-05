@@ -15,7 +15,8 @@ const RING = "0 0 0 2px #101830";
 // value for it, never changes with the theme.
 const SEVERE_FILL = "var(--p-rust-50)";
 
-/** Each tier's fill on the welcome page's tables, which follow the theme. */
+/** Each tier's fill on the welcome page's tables. Only `severe` follows the
+ *  theme; the other three are fixed fills. */
 export const LANDING_BAND_FILL: Readonly<Record<LandingBand, string>> = {
   ok: "#2EA87A",
   mild: "#C99A2E",
