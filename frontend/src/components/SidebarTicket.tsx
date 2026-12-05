@@ -31,10 +31,10 @@ export function SidebarTicket() {
                 {"\u2014"}
               </span>
             ) : (
-              <>
+              <span className="rail-ticket-when">
                 <span className="rail-ticket-period num">{periodLabel(scope, t)}</span>
                 <span className="rail-ticket-days">{daysLabel(scope.dow, t)}</span>
-              </>
+              </span>
             )}
           </div>
         </>
