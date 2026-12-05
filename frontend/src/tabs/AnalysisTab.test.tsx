@@ -603,7 +603,7 @@ describe("Why screen route cap", () => {
     );
   }
 
-  it("lists dwell and running times one row per route, with no service column or note", () => {
+  it("lists dwell and running times one row per route, with no service column or note", async () => {
     const route = (route_code: string) => ({
       route_code,
       // The active service filter, the same on every row.
@@ -636,6 +636,8 @@ describe("Why screen route cap", () => {
         </Routes>
       </MemoryRouter>,
     );
+    expect(screen.getAllByTestId("dwell-row")).toHaveLength(2);
+    await userEvent.click(screen.getByRole("button", { name: "Table" }));
     const table = screen.getByRole("table");
     expect(within(table).getAllByText(/^Route R\d$/)).toHaveLength(2);
     expect(within(table).queryByRole("columnheader", { name: "Service" })).toBeNull();
