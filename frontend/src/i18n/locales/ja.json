@@ -114,7 +114,8 @@
       "buses_label": "今日追跡したバス",
       "buses_value": "{{count}} 台",
       "ontime_label": "全国の定時率",
-      "ontime_value": "{{pct}}% ・ 遅れ {{seconds}} 秒未満"
+      "ontime_value": "{{pct}}%",
+      "ontime_window": "早発{{early}}分・遅れ{{late}}分まで"
     },
     "sample_tag": "サンプルデータ",
     "stage": {
@@ -184,7 +185,7 @@
       "offline": "停止中",
       "ago_seconds": "{{n}} 秒前",
       "ago_minutes": "{{n}} 分前",
-      "footnote": "定時率は、予定時刻から {{seconds}} 秒未満の遅れで発車した便の割合です。月次評価はフィードそのものの品質で、運行の良し悪しとは別の指標です。",
+      "footnote": "定時率は、予定時刻より早発{{early}}分・遅れ{{late}}分までで発車した便の割合です。月次評価はフィードそのものの品質で、運行の良し悪しとは別の指標です。",
       "rows": {
         "aomori": "青森市",
         "sendai": "仙台市",
@@ -210,14 +211,13 @@
     },
     "report": {
       "aria_label": "四半期報告書の見本",
-      "badge": "見本",
       "addressee": "〇〇市地域公共交通協議会 御中",
       "title": "補助対象路線の運行実績",
       "period": "{{year}}年度 第{{quarter}}四半期（{{from}}〜{{to}}）・ 対象 {{routes}} 路線",
       "kpi_confirmed_label": "運行確認率",
       "kpi_confirmed_sub": "{{total}} 便中 {{confirmed}} 便",
       "kpi_ontime_label": "定時率",
-      "kpi_ontime_sub": "遅れ {{seconds}} 秒未満",
+      "kpi_ontime_sub": "早発{{early}}分・遅れ{{late}}分まで",
       "kpi_coverage_label": "観測カバー率",
       "kpi_coverage_sub": "未観測は別表 A",
       "route_bars_heading": "路線別 定時率",
@@ -230,7 +230,7 @@
         "mountain": "山間地域線"
       },
       "below_target": "{{routes}}は目標未達（薄い棒）",
-      "footnote": "※ 出典：各事業者が公開する GTFS-RT（毎分取得）と GTFS 時刻表（{{timetableDate}} 版）を、本サービスが独自に突合・集計。定時は予定時刻から {{seconds}} 秒未満の遅れ（定義 v{{version}}）。未観測の {{unobserved}} 便は分母から除き、別表 A に列挙。",
+      "footnote": "※ 出典：各事業者が公開する GTFS-RT（毎分取得）と GTFS 時刻表（{{timetableDate}} 版）を、本サービスが独自に突合・集計。定時は早発{{early}}分・遅れ{{late}}分まで（定義 v{{version}}）。未観測の {{unobserved}} 便は分母から除き、別表 A に列挙。",
       "generated_line": "作成 {{date}} ・ 再計算 ID {{id}}",
       "page_indicator": "{{page}} / {{total}}"
     },
@@ -252,7 +252,7 @@
       "step3_label": "03 ・ Publish",
       "step3_title": "公開",
       "step3_body": "定義・計算式・時刻表の版を公開。誰が計算しても同じ数字になります。",
-      "step3_formula_ontime": "定時 ＝ 遅れ {{seconds}} 秒未満",
+      "step3_formula_ontime": "定時 ＝ 早発{{early}}分・遅れ{{late}}分まで",
       "step3_formula_coverage": "カバー率 ＝ 観測便 ÷ 計画便",
       "step3_definition_version": "定義 v{{version}} ・ {{date}} 改定",
       "honesty_title": "隠さないこと",
@@ -275,7 +275,8 @@
     "footer": {
       "disclaimer": "各事業者が公開するデータを独自に集計したもので、事業者の公式情報ではありません。このページの数値はサンプルです。",
       "copyright": "© {{year}} {{name}}"
-    }
+    },
+    "sample_label": "サンプル（架空の値）"
   },
   "tour": {
     "step_of": "{{step}} / {{total}} ステップ",

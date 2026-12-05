@@ -433,6 +433,11 @@
 .landing-status__fig-value--ok {
   color: var(--delay-text-ok);
 }
+.landing-status__fig-sub {
+  display: block;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
 
 /* ---- Audience cards ------------------------------------------------------ */
 

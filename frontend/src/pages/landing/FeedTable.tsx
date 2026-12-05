@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { FEED_ROWS, STATUS, ON_TIME_THRESHOLD_SECONDS, onTimeRateBand } from "./welcomeSample";
+import { FEED_ROWS, STATUS, ON_TIME_WINDOW_MIN, onTimeRateBand } from "./welcomeSample";
 import { LANDING_BAND_FILL } from "./severityStyle";
 import { SampleTag } from "./SampleTag";
 import { fixedTenth } from "../../utils/format";
@@ -86,7 +86,7 @@ export function FeedTable() {
         </div>
       </div>
       <div className="landing-section__foot">
-        <span>{t("landing.observatory.footnote", { seconds: ON_TIME_THRESHOLD_SECONDS })}</span>
+        <span>{t("landing.observatory.footnote", ON_TIME_WINDOW_MIN)}</span>
         <a href="#method" className="landing-section__foot-link">
           {t("landing.observatory.see_all_link", { total: STATUS.feeds })} →
         </a>
