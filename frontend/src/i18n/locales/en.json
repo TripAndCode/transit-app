@@ -114,7 +114,7 @@
       "buses_label": "Buses tracked today",
       "buses_value": "{{count}}",
       "ontime_label": "Nationwide on-time rate",
-      "ontime_value": "{{pct}}% · under {{seconds}}s late"
+      "ontime_value": "{{pct}}% · up to {{early}} min early, {{late}} min late"
     },
     "sample_tag": "Sample data",
     "stage": {
@@ -184,7 +184,7 @@
       "offline": "Offline",
       "ago_seconds": "{{n}}s ago",
       "ago_minutes": "{{n}} min ago",
-      "footnote": "On-time rate is the share of trips that departed less than {{seconds}} seconds behind schedule. The monthly grade scores the feed itself — a separate measure from how well the buses actually ran.",
+      "footnote": "On-time rate is the share of trips that departed no more than {{early}} min early or {{late}} min late against schedule. The monthly grade scores the feed itself — a separate measure from how well the buses actually ran.",
       "rows": {
         "aomori": "Aomori",
         "sendai": "Sendai",
@@ -217,7 +217,7 @@
       "kpi_confirmed_label": "Confirmation rate",
       "kpi_confirmed_sub": "{{confirmed}} of {{total}} trips",
       "kpi_ontime_label": "On-time rate",
-      "kpi_ontime_sub": "Under {{seconds}}s late",
+      "kpi_ontime_sub": "Up to {{early}} min early, {{late}} min late",
       "kpi_coverage_label": "Observation coverage",
       "kpi_coverage_sub": "Unobserved trips in Table A",
       "route_bars_heading": "On-time rate by route",
@@ -230,7 +230,7 @@
         "mountain": "Mountain District Line"
       },
       "below_target": "{{routes}} missed the target (lighter bar)",
-      "footnote": "Source: GTFS-RT published by each operator (collected every minute), matched against the GTFS timetable (the {{timetableDate}} edition), compiled independently by this service. On-time means under {{seconds}}s behind schedule (definition v{{version}}). The {{unobserved}} unobserved trips are excluded from the denominator and listed in Table A.",
+      "footnote": "Source: GTFS-RT published by each operator (collected every minute), matched against the GTFS timetable (the {{timetableDate}} edition), compiled independently by this service. On-time means up to {{early}} min early or {{late}} min late (definition v{{version}}). The {{unobserved}} unobserved trips are excluded from the denominator and listed in Table A.",
       "generated_line": "Generated {{date}} · Recalculation ID {{id}}",
       "page_indicator": "{{page}} / {{total}}"
     },
@@ -252,7 +252,7 @@
       "step3_label": "03 · Publish",
       "step3_title": "Publish",
       "step3_body": "We publish the definitions, the formulas and the timetable version. Anyone who recalculates gets the same number.",
-      "step3_formula_ontime": "On-time = under {{seconds}}s late",
+      "step3_formula_ontime": "On-time = up to {{early}} min early, {{late}} min late",
       "step3_formula_coverage": "Coverage = observed trips ÷ scheduled trips",
       "step3_definition_version": "Definition v{{version}} · revised {{date}}",
       "honesty_title": "What we don't hide",
@@ -275,7 +275,8 @@
     "footer": {
       "disclaimer": "This service independently aggregates data each operator publishes; it is not an operator's official information. Every figure on this page is a sample.",
       "copyright": "© {{year}} {{name}}"
-    }
+    },
+    "sample_label": "Sample (fictional values)"
   },
   "tour": {
     "step_of": "Step {{step}} of {{total}}",
