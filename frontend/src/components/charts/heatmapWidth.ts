@@ -24,14 +24,15 @@ const MIN_DATE_LABEL_GAP = 44;
 
 /** Which date columns carry a label. Every `stride`-th date from the first is
  *  labelled, where the stride keeps labels at least MIN_DATE_LABEL_GAP apart
- *  and a long period's labels to roughly eight. The last date always carries
- *  one, in place of the label before it when that one would sit too close. */
+ *  and a period to at most eight labels. The last date always carries one: it
+ *  replaces the final stride label, so it still sits at least a stride after
+ *  the label before it, and when only one label fits it is the last date's. */
 export function dateLabelIndices(count: number, cellW: number): number[] {
   if (count <= 0) return [];
-  const stride = Math.max(1, Math.floor(count / 8), Math.ceil(MIN_DATE_LABEL_GAP / cellW));
+  const stride = Math.max(1, Math.ceil(count / 8), Math.ceil(MIN_DATE_LABEL_GAP / cellW));
   const shown: number[] = [];
   for (let i = 0; i < count; i += stride) shown.push(i);
   const last = count - 1;
-  if (shown[shown.length - 1] !== last && shown.length > 1) shown[shown.length - 1] = last;
+  shown[shown.length - 1] = last;
   return shown;
 }

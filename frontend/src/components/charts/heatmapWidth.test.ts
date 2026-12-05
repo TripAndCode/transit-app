@@ -33,8 +33,14 @@ describe("dateLabelIndices", () => {
     expect(dateLabelIndices(8, 32)).toEqual([0, 2, 4, 7]);
   });
 
-  it("keeps a long period to roughly eight labels", () => {
-    expect(dateLabelIndices(90, MIN_CELL_W)).toEqual([0, 11, 22, 33, 44, 55, 66, 77, 89]);
+  it("keeps a period to at most eight labels even when its columns are wide", () => {
+    expect(dateLabelIndices(15, MAX_CELL_W)).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
+    expect(dateLabelIndices(90, MIN_CELL_W)).toEqual([0, 12, 24, 36, 48, 60, 72, 89]);
+  });
+
+  it("labels the last date when only one label fits", () => {
+    expect(dateLabelIndices(3, 18)).toEqual([2]);
+    expect(dateLabelIndices(1, MIN_CELL_W)).toEqual([0]);
   });
 
   it("labels nothing when there are no dates", () => {
