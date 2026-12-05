@@ -267,6 +267,20 @@ describe("RouteAnalysisTab", () => {
     expect(periods).not.toHaveTextContent("2026-08-12");
   });
 
+  it("keys the stop chart's no-observation mark as the tick the chart draws, not a circle", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useRouteShape").mockReturnValue({
+      data: shape([{ stop_sequence: 1, stop_name: "Stop A", lon: 140.7, lat: 40.8, avg_min: 2.4, samples: 10 }]),
+      isPending: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-08-12&to=2026-09-10");
+    const key = screen.getByText("No observation");
+    expect(key.querySelector(".route-missing__swatch")).toHaveAttribute("aria-hidden", "true");
+    expect(key).not.toHaveTextContent("○");
+  });
+
   it("titles a saved analysis with its scope in words", () => {
     localStorage.clear();
     mockSupportHooks();

@@ -9,7 +9,7 @@ import { useRovingCells } from "../../hooks/useRovingCells";
 import { staggerDelay } from "./ChartEnter";
 import { DelayScaleLegend } from "./DelayScaleLegend";
 import { NoDataPattern } from "./NoDataHatch";
-import { heatmapCellWidth } from "./heatmapWidth";
+import { dateLabelIndices, heatmapCellWidth } from "./heatmapWidth";
 import { isoDow, useTrendFocus } from "./trendFocus";
 import { onActivateKey } from "../../utils/a11y";
 import { formatDate, formatMinutes, formatNumber, formatShortDate } from "../../utils/format";
@@ -90,6 +90,7 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
   const cellW = heatmapCellWidth(dates.length, measuredWidth == null ? null : measuredWidth - padL - padR);
   const innerW = cellW * dates.length;
   const dateLabels = dates.map((d) => formatDate(d));
+  const labelledDates = new Set(dateLabelIndices(dates.length, cellW));
   const focusedCol = focusedKey == null ? -1 : dates.indexOf(focusedKey.split("|")[0]);
   const focusedRow = focusedKey == null ? -1 : Number(focusedKey.split("|")[1]);
 
@@ -128,8 +129,7 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
           </text>
         ))}
         {dates.map((d, i) => {
-          const stride = Math.max(1, Math.floor(dates.length / 8));
-          if (i % stride !== 0 && i !== dates.length - 1) return null;
+          if (!labelledDates.has(i)) return null;
           return (
             <text
               key={`d-${d}`}

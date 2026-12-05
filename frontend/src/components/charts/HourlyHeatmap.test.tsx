@@ -308,7 +308,7 @@ describe("HourlyHeatmap width", () => {
   it("does not stretch a short period into giant blocks", () => {
     containerWidth(900);
     const { container } = renderHeatmap(days(3));
-    expect(cellWidth(container)).toBe(32);
+    expect(cellWidth(container)).toBe(48);
   });
 
   it("keeps the minimum cell width for a long period, which scrolls", () => {

@@ -2,8 +2,9 @@
  *  rather than squeezing its columns thinner. */
 export const MIN_CELL_W = 14;
 /** The widest a date column may be, so a few days read as a grid of cells
- *  and not as a few giant blocks. */
-export const MAX_CELL_W = 32;
+ *  and not as a few giant blocks. A week still spans about as much as the
+ *  fallback plot. */
+export const MAX_CELL_W = 48;
 /** The plot's width until the container has been measured, and wherever
  *  nothing is laid out (tests, a server render). */
 const DEFAULT_INNER_W = 360;
@@ -15,4 +16,22 @@ export function heatmapCellWidth(count: number, available: number | null): numbe
   if (count <= 0) return MIN_CELL_W;
   const fill = (available ?? DEFAULT_INNER_W) / count;
   return Math.min(MAX_CELL_W, Math.max(MIN_CELL_W, fill));
+}
+
+/** The least distance between two date labels' centres, so neighbouring
+ *  labels such as "11/14" never run into each other. */
+const MIN_DATE_LABEL_GAP = 44;
+
+/** Which date columns carry a label. Every `stride`-th date from the first is
+ *  labelled, where the stride keeps labels at least MIN_DATE_LABEL_GAP apart
+ *  and a long period's labels to roughly eight. The last date always carries
+ *  one, in place of the label before it when that one would sit too close. */
+export function dateLabelIndices(count: number, cellW: number): number[] {
+  if (count <= 0) return [];
+  const stride = Math.max(1, Math.floor(count / 8), Math.ceil(MIN_DATE_LABEL_GAP / cellW));
+  const shown: number[] = [];
+  for (let i = 0; i < count; i += stride) shown.push(i);
+  const last = count - 1;
+  if (shown[shown.length - 1] !== last && shown.length > 1) shown[shown.length - 1] = last;
+  return shown;
 }

@@ -106,3 +106,5 @@
 .route-rise p { margin: 0; }
 .route-rise__headline { font-weight: 600; color: var(--text-primary); }
 .route-rise__swatch { display: inline-block; width: 18px; height: 8px; border-radius: 4px; background: var(--accent); opacity: 0.3; vertical-align: middle; }
+/* The stop chart's no-observation tick, drawn small beside its label. */
+.route-missing__swatch { display: inline-block; width: 2px; height: 8px; margin: 0 4px; border-radius: 1px; background: var(--text-tertiary); vertical-align: middle; }
