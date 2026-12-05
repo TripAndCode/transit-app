@@ -96,6 +96,9 @@ function tileXY(lng: number, lat: number, zoom: number): { x: number; y: number 
   return { x: Math.min(Math.max(x, 0), n - 1), y: Math.min(Math.max(y, 0), n - 1) };
 }
 
+/** The whole country: where a map opens while it has nothing of its own to frame. */
+export const JAPAN_VIEW = { center: [138.0, 37.5] as [number, number], zoom: 5 };
+
 /** Wide view of Japan, used for a style's thumbnail before a live map view is
  *  available (before the map mounts, or in a render with no `mapRef`) —
  *  chosen so every catalog entry's tile request lands on real territory

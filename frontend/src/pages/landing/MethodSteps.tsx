@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { COLLECT_TICKS, COLLECT_GAP_MINUTES, COMPARE_SAMPLE, PUBLISH_SAMPLE, HONESTY_UNOBSERVED_STOPS, ON_TIME_THRESHOLD_SECONDS } from "./welcomeSample";
+import { COLLECT_TICKS, COLLECT_GAP_MINUTES, COMPARE_SAMPLE, PUBLISH_SAMPLE, HONESTY_UNOBSERVED_STOPS, ON_TIME_WINDOW_MIN } from "./welcomeSample";
 import { formatDuration } from "../../utils/format";
 import { SampleTag } from "./SampleTag";
 
@@ -71,7 +71,7 @@ export function MethodSteps() {
           <b className="landing-method__step-title">{t("landing.method.step3_title")}</b>
           <span className="landing-muted">{t("landing.method.step3_body")}</span>
           <div className="landing-method__viz landing-method__formulas">
-            <span>{t("landing.method.step3_formula_ontime", { seconds: ON_TIME_THRESHOLD_SECONDS })}</span>
+            <span>{t("landing.method.step3_formula_ontime", ON_TIME_WINDOW_MIN)}</span>
             <span>{t("landing.method.step3_formula_coverage")}</span>
             <span>{t("landing.method.step3_definition_version", { version: PUBLISH_SAMPLE.definitionVersion, date: PUBLISH_SAMPLE.revisedDate })}</span>
           </div>
