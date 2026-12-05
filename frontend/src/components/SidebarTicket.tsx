@@ -1,6 +1,6 @@
-import { useMatch, useSearchParams } from "react-router-dom";
+import { useMatch } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useAgencies } from "../api/hooks";
+import { useDefaultPeriodPending } from "../api/useDefaultPeriodPending";
 import { useScope } from "../api/scope";
 import { AgencyPicker } from "./AgencyPicker";
 import { daysLabel, periodLabel } from "./scope/scopePhrases";
@@ -14,10 +14,7 @@ export function SidebarTicket() {
   const { t } = useTranslation();
   const onAgencyPage = useMatch("/agencies/:agencyId/*") != null;
   const [scope] = useScope();
-  const [params] = useSearchParams();
-  // A period the URL leaves out defaults to end on the agency's latest data
-  // day, unknown until the agency list loads, so it is shown only once known.
-  const periodKnown = !useAgencies().isPending || (params.has("from") && params.has("to"));
+  const periodPending = useDefaultPeriodPending();
   return (
     <div className="rail-ticket">
       <div className="rail-ticket-row">
@@ -29,15 +26,15 @@ export function SidebarTicket() {
           <span className="rail-ticket-perf" aria-hidden="true" />
           <div className="rail-ticket-row">
             <span className="rail-ticket-key">{t("nav.ticket_period")}</span>
-            {periodKnown ? (
+            {periodPending ? (
+              <span className="rail-ticket-period num" aria-busy="true">
+                {"\u2014"}
+              </span>
+            ) : (
               <>
                 <span className="rail-ticket-period num">{periodLabel(scope, t)}</span>
                 <span className="rail-ticket-days">{daysLabel(scope.dow, t)}</span>
               </>
-            ) : (
-              <span className="rail-ticket-period num" aria-busy="true">
-                {"\u2014"}
-              </span>
             )}
           </div>
         </>
