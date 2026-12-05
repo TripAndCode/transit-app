@@ -291,6 +291,13 @@ export function ScopeBar({
     .filter((tok) => (tok.key !== "tolerance" && tok.key !== "early") || isChanged(tok.key))
     .map((tok) => tok.label)
     .join(translationT(t, "common.list_separator"));
+  const summaryText = summaryLine || t("scope.label");
+
+  function toggleExpanded() {
+    // A popover left open while the panel folds would reopen with it.
+    if (expanded) setOpenKey(null);
+    setExpanded(!expanded);
+  }
 
   const actions = (
     <>
@@ -366,9 +373,10 @@ export function ScopeBar({
             className="scope-summary"
             aria-expanded={expanded}
             aria-controls={panelId}
-            onClick={() => setExpanded(!expanded)}
+            title={summaryText}
+            onClick={toggleExpanded}
           >
-            <span className="scope-summary__text">{summaryLine}</span>
+            <span className="scope-summary__text">{summaryText}</span>
             <span aria-hidden="true"> {expanded ? "▴" : "▾"}</span>
           </button>
           <div id={panelId} className="scope-panel" hidden={folded}>

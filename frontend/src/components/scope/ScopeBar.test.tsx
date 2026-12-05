@@ -577,6 +577,23 @@ describe("ScopeBar on a phone", () => {
     expect(summary()).toHaveTextContent(/^9\/1 – 9\/30, weekdays/);
   });
 
+  it("carries the whole line as a tooltip, since a narrow screen cuts it short", () => {
+    phoneWidth(true);
+    mount();
+    expect(summary()).toHaveAttribute("title", "9/1 – 9/30, every day, all hours, all routes");
+  });
+
+  it("closes an open control when the panel folds, so it does not reopen with the panel", async () => {
+    phoneWidth(true);
+    mount();
+    await userEvent.click(summary());
+    await userEvent.click(screen.getByRole("button", { name: "Days All" }));
+    expect(screen.getByRole("button", { name: "Days All" })).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(screen.getByRole("button", { expanded: true, name: /9\/1/ }));
+    await userEvent.click(summary());
+    expect(screen.getByRole("button", { name: "Days All" })).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("leaves the desktop layout as it was: every control shown, no summary line", () => {
     phoneWidth(false);
     mount();
