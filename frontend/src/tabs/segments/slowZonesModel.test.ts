@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SlowZoneSegmentData, SlowZonesResponse } from "./slowZonesApi";
 import {
-  excessClass,
+  excessMinutes,
   observedExcess,
   segmentBounds,
   segmentFeatures,
@@ -56,23 +56,15 @@ function response(segments: SlowZoneSegmentData[], slow: [string, string][]): Sl
 }
 
 describe("slow zones model", () => {
-  it.each([
-    [-10, 0],
-    [0, 0],
-    [1, 1],
-    [30, 1],
-    [31, 2],
-    [60, 2],
-    [61, 3],
-    [120, 3],
-    [121, 4],
-  ])("classes an excess of %s s as %s", (excess, cls) => {
-    expect(excessClass(segment({}, excess))).toBe(cls);
+  it("reads the newest week's excess in minutes, for the delay ramp", () => {
+    expect(excessMinutes(segment({}, 90))).toBe(1.5);
+    expect(excessMinutes(segment({}, -30))).toBe(-0.5);
   });
 
-  it("gives no class to a week observed too little or not at all", () => {
-    expect(excessClass(segment({}, 300, false))).toBeNull();
-    expect(excessClass(segment({ latest: null }))).toBeNull();
+  it("gives no excess to a week observed too little or not at all", () => {
+    expect(excessMinutes(segment({}, 300, false))).toBeNull();
+    expect(excessMinutes(segment({}, null))).toBeNull();
+    expect(excessMinutes(segment({ latest: null }))).toBeNull();
   });
 
   it("draws a straight line per placed segment and marks the slow zones", () => {
@@ -84,7 +76,17 @@ describe("slow zones model", () => {
       [132.455, 34.395],
       [132.46, 34.395],
     ]);
-    expect(collection.features[0].properties).toEqual({ key: segmentKey(placed), excess_class: 3, slow: true });
+    expect(collection.features[0].properties).toEqual({
+      key: segmentKey(placed),
+      measured: true,
+      excess_min: 80 / 60,
+      slow: true,
+    });
+  });
+
+  it("marks a segment observed too little as unmeasured", () => {
+    const collection = segmentFeatures(response([segment({}, 300, false)], []));
+    expect(collection.features[0].properties).toMatchObject({ measured: false, slow: false });
   });
 
   it("frames every placed stop", () => {

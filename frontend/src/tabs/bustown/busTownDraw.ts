@@ -1,5 +1,5 @@
 import { isHexColor } from "../../utils/color";
-import { delayColor, DELAY_THRESHOLDS } from "../../styles/tokens";
+import { delayRampColorsResolved, delayStep } from "../../styles/tokens";
 import type { BusTownBus, Projection, StopPair, StopPoint } from "./busTownModel";
 
 export type BusTownPalette = {
@@ -7,10 +7,10 @@ export type BusTownPalette = {
   line: string;
   stopDot: string;
   stopRing: string;
-  /** The severe-delay band's resolved hex, read with the rest of the palette
-   *  rather than per bus per frame: `getComputedStyle` forces a style
-   *  recalculation the draw loop can't afford on every bus. */
-  severe: string;
+  /** The delay ramp's five resolved hexes, calm to heavy, read with the rest
+   *  of the palette rather than per bus per frame: `getComputedStyle` forces
+   *  a style recalculation the draw loop can't afford on every bus. */
+  ramp: readonly string[];
 };
 
 /** Canvas cannot read `var()`, so the schematic's own tokens are resolved
@@ -26,7 +26,7 @@ export function resolveBusTownPalette(el: Element): BusTownPalette {
     line: color("--border-subtle", "#D6DDE6"),
     stopDot: color("--text-tertiary", "#5E6982"),
     stopRing: color("--bg-page", "#F6F7FB"),
-    severe: color("--delay-severe", "#A8391F"),
+    ramp: delayRampColorsResolved(),
   };
 }
 
@@ -35,7 +35,7 @@ const BUS_RADIUS = 5;
 
 /** Draws one frame of the schematic: faint lines between stops a trip visits
  *  consecutively, a small dot per stop, and a larger dot per bus coloured by
- *  its current delay band. Stops and buses with no projectable coordinate
+ *  its current delay's ramp step. Stops and buses with no projectable coordinate
  *  (an unresolved `projection`, before the agency's own stop bounds load)
  *  are simply not drawn yet. */
 export function drawBusTownFrame(
@@ -81,7 +81,7 @@ export function drawBusTownFrame(
 
   for (const bus of buses) {
     const p = projection(bus.lat, bus.lon);
-    ctx.fillStyle = bus.delayMin < DELAY_THRESHOLDS.severe ? delayColor(bus.delayMin) : palette.severe;
+    ctx.fillStyle = palette.ramp[delayStep(bus.delayMin)];
     ctx.strokeStyle = palette.stopRing;
     ctx.lineWidth = 1.5;
     ctx.beginPath();

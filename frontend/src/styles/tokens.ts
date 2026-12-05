@@ -1,27 +1,19 @@
-// Severity ramp for delays (minutes -> color). Calm at the low end so the
-// usual data isn't visually loud; the severe tier (>=5 min) is the deep end of
-// the warm ramp -- loud enough that a genuinely problematic stop is
-// unambiguous, deliberately short of an alarm red.
-
-// The severe tier is theme-aware, and the split is load-bearing rather than
-// cosmetic: the invariant is that each theme's value clears WCAG AA (4.5:1) as
-// text on that theme's own --bg-surface, and no single hex satisfies both --
-// dark enough to read on white is too dark to read on a near-black page, and
-// the reverse. Both values live in the `--delay-severe` CSS custom property
-// (defined per theme in global.css) so the cascade is the single source of
-// truth; tokens.test.ts asserts both directions of the invariant, including
-// that the cross-theme pairs still fail.
+// `--delay-severe` is theme-aware, and the split is load-bearing rather than
+// cosmetic: each theme's value clears WCAG AA (4.5:1) as text on that theme's
+// own --bg-surface, and no single hex satisfies both -- dark enough to read on
+// white is too dark to read on a near-black page, and the reverse. The cascade
+// is the single source of truth; tokens.test.ts asserts both directions of
+// the invariant, including that the cross-theme pairs still fail.
 //
-// TWO surfaces, deliberately split -- pick by how the caller renders the color:
-//  - DOM/React (renders into an inline `style` prop): use `DELAY_RAMP.severe` /
-//    `delayColor()`, which return the LITERAL string "var(--delay-severe)". The
-//    browser cascade resolves it to the active theme's color automatically, so
-//    these consumers recolor on a theme toggle for free -- no re-render, no JS.
-//  - MapLibre (builds plain-JS paint expressions that CANNOT consume var()):
-//    call `severeColorResolved()`, which returns a real parseable hex. These
-//    call sites already subscribe to `useThemeSignal` and rebuild their
-//    expressions on toggle (see useOperationsMapLayers).
-const SEVERE_VAR = "var(--delay-severe)";
+// TWO surfaces, deliberately split -- pick by how the caller renders a colour:
+//  - DOM/React (an inline `style` prop or an SVG paint): use the literal
+//    `var(--x)` string (`delayRampVar()` for the delay ramp). The cascade
+//    resolves it to the active theme's colour, so these consumers recolour on
+//    a theme toggle with no re-render.
+//  - MapLibre paint expressions and canvas, which CANNOT consume var(): call a
+//    `*Resolved()` function, which returns a real parseable hex. These call
+//    sites subscribe to `useThemeSignal` and rebuild on toggle (see
+//    useOperationsMapLayers).
 
 // Light-mode values -- the fallback when the CSS custom property can't be
 // resolved (e.g. under jsdom, which doesn't apply global.css's cascade; tests
@@ -32,6 +24,7 @@ const SEVERE_VAR = "var(--delay-severe)";
 const SEVERE_FALLBACK = "#A8391F";
 const SURFACE_FALLBACK = "#ffffff";
 const ACCENT_FALLBACK = "#3355E0";
+const MUTED_FALLBACK = "#5E6982";
 
 /** Resolve a CSS custom property to a concrete color for callers that need a
  *  real, parseable string -- MapLibre paint expressions, which can't consume
@@ -43,9 +36,9 @@ function cssColor(prop: string, fallback: string): string {
   return v || fallback;
 }
 
-/** The active theme's `--delay-severe` as a concrete hex. DOM consumers should
- *  NOT call this -- use `DELAY_RAMP.severe` (the literal var) instead so the
- *  cascade recolors them on toggle without a re-render. */
+/** The active theme's `--delay-severe` as a concrete hex, for a map mark that
+ *  takes the severe tone (the selected stop). DOM consumers use the literal
+ *  `var(--delay-severe)` instead. */
 export function severeColorResolved(): string {
   return cssColor("--delay-severe", SEVERE_FALLBACK);
 }
@@ -61,6 +54,12 @@ export function surfaceColorResolved(): string {
  *  the product accent (the selected trip's reported trail). */
 export function accentColorResolved(): string {
   return cssColor("--accent", ACCENT_FALLBACK);
+}
+
+/** The active theme's `--text-tertiary` as a concrete hex, for a map mark
+ *  that stands for "not enough data" rather than any step of the delay ramp. */
+export function mutedColorResolved(): string {
+  return cssColor("--text-tertiary", MUTED_FALLBACK);
 }
 
 /** Relative luminance per WCAG 2.x, for a `#rrggbb` string. */
@@ -94,121 +93,60 @@ export function readableInkOn(bg: string): string {
   return contrastRatio(INK_DARK, bg) >= contrastRatio(INK_LIGHT, bg) ? INK_DARK : INK_LIGHT;
 }
 
-const BASE_RAMP = {
-  ok: "#2EA87A",       // < 1.5 min
-  mild: "#C99A2E",     // 1.5 – 3 min
-  moderate: "#D4622A", // 3 – 5 min
-} as const;
-
-export const DELAY_RAMP = {
-  ...BASE_RAMP,
-  // Literal CSS var string for DOM/React consumers, which the cascade resolves
-  // to the active theme's color. MapLibre call sites use severeColorResolved() instead.
-  severe: SEVERE_VAR, // >= 5 min, per-theme via --delay-severe
-} as const;
-
-export type DelayBand = "ok" | "mild" | "moderate" | "severe";
-
-// The band-boundary minute values `delayBand()` applies below. Exported so any
-// UI that displays the cutoffs as text (e.g. a heatmap legend) can read them
-// straight from here instead of re-typing the numbers — a retuned threshold
-// then can't silently desync a label from the classifier that decides the color.
-export const DELAY_THRESHOLDS = {
-  mild: 1.5,
-  moderate: 3,
-  severe: 5,
-} as const;
-
-// Early arrival (<=0) and on-time treated as `ok` (green); positive minutes ramp up.
-// GTFS-RT dep_delay is signed: negative = early, positive = late.
-// Single source of truth for the delay/severity cutoffs — delayColor() and
-// any other consumer that needs the band (not just its color) both go
-// through this, so a future retune can't silently desync one from the other.
-export function delayBand(minutes: number): DelayBand {
-  if (minutes <= 0) return "ok";
-  if (minutes < DELAY_THRESHOLDS.mild) return "ok";
-  if (minutes < DELAY_THRESHOLDS.moderate) return "mild";
-  if (minutes < DELAY_THRESHOLDS.severe) return "moderate";
-  return "severe";
-}
-
-export function delayColor(minutes: number): string {
-  return DELAY_RAMP[delayBand(minutes)];
-}
-
-const OK_TEXT_VAR = "var(--delay-text-ok)";
-const MILD_TEXT_VAR = "var(--delay-text-mild)";
-const MODERATE_TEXT_VAR = "var(--delay-text-moderate)";
-
-/** Text-safe counterpart to DELAY_RAMP. The plain ramp's ok/mild/moderate
- *  fills work as backgrounds and marks but fall short of WCAG AA (4.5:1) as
- *  text on --bg-surface (measured 2.6-3.8:1 in light mode); this ramp swaps
- *  in per-theme CSS custom properties instead, following the same literal-
- *  var()-for-DOM-consumers pattern as DELAY_RAMP.severe. Both themes' values
- *  are tuned per tier to clear AA on the page, --accent-soft and current-row
- *  surfaces; in dark mode only mild coincides with its fill. They are defined
- *  in global.css and held to AA by tokens.test.ts. Use
- *  `delayTextColor()`/`DELAY_RAMP_TEXT` (not `delayColor()`/`DELAY_RAMP`) for
- *  any `color` (text); the plain ramp stays correct for fills and marks. */
-export const DELAY_RAMP_TEXT = {
-  ok: OK_TEXT_VAR,
-  mild: MILD_TEXT_VAR,
-  moderate: MODERATE_TEXT_VAR,
-  // Already per-theme and AA-passing as text -- see DELAY_RAMP.severe.
-  severe: SEVERE_VAR,
-} as const;
-
-/** Same threshold mapping as `delayColor()`, but text-safe -- see `DELAY_RAMP_TEXT`. */
-export function delayTextColor(minutes: number): string {
-  return DELAY_RAMP_TEXT[delayBand(minutes)];
-}
-
-/** Same ramp as `delayColor()`, but MapLibre-safe: the severe tier resolves
- *  to a real hex via `severeColorResolved()` instead of the literal
- *  `var(--delay-severe)` string MapLibre paint expressions can't parse. Use
- *  this (not `delayColor()`) for any MapLibre paint property. */
-export function delayColorResolved(minutes: number): string {
-  if (minutes < DELAY_THRESHOLDS.severe) return delayColor(minutes);
-  return severeColorResolved();
-}
-
-/** The delay-ramp color/threshold pairs a MapLibre `step` expression needs after
- *  its `["step", <input>]` prefix: `[ok, 1.5, mild, 3, moderate, 5, severe]`.
- *  Single source of truth for the paint-expression stops shared by the heatmap
- *  and route-overlay layers — spread it (`["step", input, ...severityStepColors()]`)
- *  rather than hand-assembling the array, so a new call site can't accidentally
- *  reach for `DELAY_RAMP.severe` (the literal `var()`, which MapLibre can't parse)
- *  instead of the resolved hex. The severe stop is `severeColorResolved()`, a real
- *  parseable color for exactly that reason. */
-export function severityStepColors(): readonly [
-  string, number, string, number, string, number, string,
-] {
-  return [
-    DELAY_RAMP.ok,
-    DELAY_THRESHOLDS.mild,
-    DELAY_RAMP.mild,
-    DELAY_THRESHOLDS.moderate,
-    DELAY_RAMP.moderate,
-    DELAY_THRESHOLDS.severe,
-    severeColorResolved(),
-  ];
-}
-
-/** The v2 delay ramp's steps (`--d0`…`--d4` in global.css): each holds the
+/** The delay ramp's steps (`--d0`…`--d4` in global.css): each holds the
  *  mean delays from the previous step's `below` up to, not including, its
- *  own. Every heat grid and band grid of delay magnitude shades by these
- *  steps, and every legend for them labels these same cuts, so a colour
- *  means the same minutes wherever it appears. Magnitude, never alarm: rust
- *  is kept for five minutes or more, and nothing reaches the alarm red. */
+ *  own. This is the product's one list of delay cuts. Every chart, grid, map
+ *  and legend of delay magnitude colours by these steps and labels these
+ *  same cuts, so a colour means the same minutes wherever it appears; a
+ *  threshold anything else draws (an outline, a band, a larger mark) is read
+ *  off this list rather than typed again. Magnitude, never alarm: rust is
+ *  kept for the last step, and nothing reaches the alarm red. Early or
+ *  negative delays fall in the first step. */
 export const DELAY_RAMP_STEPS: readonly { color: string; below: number }[] = [
   { color: "var(--d0)", below: 1.5 },
   { color: "var(--d1)", below: 2.5 },
   { color: "var(--d2)", below: 3.5 },
-  { color: "var(--d3)", below: DELAY_THRESHOLDS.severe },
+  { color: "var(--d3)", below: 5 },
   { color: "var(--d4)", below: Infinity },
 ];
 
-/** The ramp step for a mean delay in minutes. */
+/** The light theme's `--d0`…`--d4`, by the same rule as SEVERE_FALLBACK. */
+const DELAY_RAMP_FALLBACKS = ["#90BFBC", "#71B381", "#BF7E1F", "#A8631B", "#915041"] as const;
+
+/** The index into `DELAY_RAMP_STEPS` of a delay in minutes. A value that is
+ *  not a number lands in the last step, as it never satisfies a `below`. */
+export function delayStep(minutes: number): number {
+  const i = DELAY_RAMP_STEPS.findIndex((step) => minutes < step.below);
+  return i < 0 ? DELAY_RAMP_STEPS.length - 1 : i;
+}
+
+/** Where the last, heaviest step begins (5 minutes): the line a view draws
+ *  when it marks "heavy" apart from the colour itself. */
+export const HEAVY_DELAY_MIN = DELAY_RAMP_STEPS[DELAY_RAMP_STEPS.length - 2].below;
+
+/** The ramp step for a delay in minutes, as a literal `var()` for the DOM. */
 export function delayRampVar(minutes: number): string {
-  return (DELAY_RAMP_STEPS.find((step) => minutes < step.below) ?? DELAY_RAMP_STEPS[DELAY_RAMP_STEPS.length - 1]).color;
+  return DELAY_RAMP_STEPS[delayStep(minutes)].color;
+}
+
+/** The active theme's five ramp colours as concrete hexes, calm to heavy. A
+ *  canvas reads them once per theme rather than per mark per frame:
+ *  `getComputedStyle` forces a style recalculation. */
+export function delayRampColorsResolved(): string[] {
+  return DELAY_RAMP_FALLBACKS.map((fallback, i) => cssColor(`--d${i}`, fallback));
+}
+
+/** The ramp step for a delay in minutes, as a concrete hex for MapLibre. */
+export function delayRampResolved(minutes: number): string {
+  return delayRampColorsResolved()[delayStep(minutes)];
+}
+
+/** The colour/cut pairs a MapLibre `step` expression needs after its
+ *  `["step", <minutes>]` prefix: `[d0, 1.5, d1, 2.5, d2, 3.5, d3, 5, d4]`, each
+ *  colour resolved for the active theme. Spread it rather than assembling the
+ *  array by hand, so a map cannot drift from the ramp's cuts. */
+export function delayRampStops(): [string, number, string, number, string, number, string, number, string] {
+  const [d0, d1, d2, d3, d4] = delayRampColorsResolved();
+  const [c1, c2, c3, c4] = DELAY_RAMP_STEPS.map((step) => step.below);
+  return [d0, c1, d1, c2, d2, c3, d3, c4, d4];
 }

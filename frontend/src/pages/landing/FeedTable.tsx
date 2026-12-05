@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { FEED_ROWS, STATUS, ON_TIME_THRESHOLD_SECONDS, onTimeRateBand } from "./welcomeSample";
-import { DELAY_RAMP } from "../../styles/tokens";
+import { LANDING_BAND_FILL } from "./severityStyle";
 import { SampleTag } from "./SampleTag";
 import { fixedTenth } from "../../utils/format";
 
@@ -58,7 +58,7 @@ export function FeedTable() {
                   <span className="landing-muted">{t("landing.observatory.feed_count", { count: row.feeds })}</span>
                 </span>
                 <span role="cell" className="landing-table__freshness">
-                  <span className="landing-swatch" style={{ background: DELAY_RAMP[row.freshnessBand] }} />
+                  <span className="landing-swatch" style={{ background: LANDING_BAND_FILL[row.freshnessBand] }} />
                   {formatFreshness(row.freshnessSeconds, t)}
                 </span>
                 <span role="cell" className="landing-table__ontime">
@@ -68,7 +68,7 @@ export function FeedTable() {
                     <>
                       <span className="landing-table__ontime-value">{fixedTenth(row.onTimePct)}%</span>
                       <span className="landing-bar">
-                        <span className="landing-bar__fill" style={{ width: `${row.onTimePct}%`, background: DELAY_RAMP[onTimeBand!] }} />
+                        <span className="landing-bar__fill" style={{ width: `${row.onTimePct}%`, background: LANDING_BAND_FILL[onTimeBand!] }} />
                       </span>
                     </>
                   )}

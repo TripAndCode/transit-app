@@ -2864,10 +2864,8 @@
     "detail_unobserved": "{{pair}}：最新の週には走行の観測がありません。",
     "legend": {
       "few": "便が少ない",
-      "within": "時刻表以内",
-      "range": "{{from}}〜{{to}}秒超過",
-      "over": "{{sec}}秒を超える",
-      "slow_zone": "遅い状態が続く"
+      "slow_zone": "遅い状態が続く",
+      "title": "時刻表からの超過（最新週）"
     }
   },
   "supply": {

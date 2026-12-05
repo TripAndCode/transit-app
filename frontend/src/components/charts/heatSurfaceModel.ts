@@ -1,6 +1,6 @@
 import { LOW_CONFIDENCE_SAMPLES } from "../../api/types";
 import { bandOf, serviceDayHours, type Band } from "../../api/timeBands";
-import { DELAY_THRESHOLDS } from "../../styles/tokens";
+import { DELAY_RAMP_STEPS, delayStep } from "../../styles/tokens";
 import { isoDow } from "./trendFocus";
 
 /** A day's hours: the surface is this wide, and wider when a departure ran
@@ -114,13 +114,14 @@ export function surfaceHasData(surface: Surface): boolean {
   return surface.some((row) => row.some((v) => v != null));
 }
 
-/** Inset depth by magnitude: the moderate and severe thresholds the rest of
- *  the product draws as outlines, here as an inset ring that reads as a
- *  pressed cell. Paint only -- a border would move the grid. */
+/** Inset depth by magnitude: the ramp's two heaviest steps as an inset ring
+ *  that reads as a pressed cell, deeper for the last. Paint only -- a border
+ *  would move the grid. */
 export function ringFor(minutes: number | null): "0px" | "1px" | "2px" {
   if (minutes == null) return "0px";
-  if (minutes >= DELAY_THRESHOLDS.severe) return "2px";
-  if (minutes >= DELAY_THRESHOLDS.moderate) return "1px";
+  const fromTop = DELAY_RAMP_STEPS.length - 1 - delayStep(minutes);
+  if (fromTop === 0) return "2px";
+  if (fromTop === 1) return "1px";
   return "0px";
 }
 

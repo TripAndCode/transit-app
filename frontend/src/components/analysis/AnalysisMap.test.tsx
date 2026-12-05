@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from "vitest";
 import { act } from "@testing-library/react";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { AnalysisMap } from "./AnalysisMap";
-import { accentColorResolved, severeColorResolved, severityStepColors, surfaceColorResolved } from "../../styles/tokens";
+import { accentColorResolved, delayRampStops, severeColorResolved, surfaceColorResolved } from "../../styles/tokens";
 import { applyTheme } from "../../styles/theme";
 import type { RouteShapeResponse } from "../../api/types";
 
@@ -154,7 +154,7 @@ describe("AnalysisMap", () => {
       <AnalysisMap data={shape()} selected={undefined} positions={[{ key: "a", lon: 132.4, lat: 34.4, delaySec: 120 }]} />,
     );
     expect(recorder.sources["analysis-scrub"]).toBeDefined();
-    expect(layerPaint("analysis-scrub-positions")["circle-color"]).toEqual(["step", ["/", ["get", "delay_sec"], 60], ...severityStepColors()]);
+    expect(layerPaint("analysis-scrub-positions")["circle-color"]).toEqual(["step", ["/", ["get", "delay_sec"], 60], ...delayRampStops()]);
     expect(String(layerPaint("analysis-scrub-positions")["circle-stroke-color"])).not.toContain("var(");
 
     rerender(<AnalysisMap data={shape()} selected={undefined} positions={[]} />);

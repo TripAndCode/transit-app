@@ -35,7 +35,6 @@ vi.mock("./AnalysisMap", () => ({
 // components only adds render cost without adding coverage.
 vi.mock("./StopChart", () => ({
   StopChart: () => <div>StopChart</div>,
-  DelayBandLegend: () => null,
 }));
 vi.mock("../charts/MareyDiagram", () => ({
   MareyDiagram: () => <div>MareyDiagram</div>,

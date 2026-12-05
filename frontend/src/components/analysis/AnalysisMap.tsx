@@ -8,7 +8,7 @@ import type { RouteShapeResponse, RouteShapeStop } from "../../api/types";
 import type { ScrubMapPosition } from "../charts/mareyScrub";
 import { whenStyleReady } from "../../tabs/map/styleReady";
 import { createSafeMap } from "../../tabs/map/createSafeMap";
-import { accentColorResolved, severeColorResolved, severityStepColors, surfaceColorResolved } from "../../styles/tokens";
+import { accentColorResolved, delayRampStops, severeColorResolved, surfaceColorResolved } from "../../styles/tokens";
 import { repaintLayer } from "../../tabs/map/repaintLayer";
 import { useThemeSignal } from "../../styles/theme";
 
@@ -25,7 +25,7 @@ const NO_POSITIONS: ScrubMapPosition[] = [];
 function scrubPositionPaint(): CirclePaint {
   return {
     "circle-radius": 7,
-    "circle-color": ["step", ["/", ["get", "delay_sec"], 60], ...severityStepColors()],
+    "circle-color": ["step", ["/", ["get", "delay_sec"], 60], ...delayRampStops()],
     "circle-stroke-width": 2,
     "circle-stroke-color": surfaceColorResolved(),
   };

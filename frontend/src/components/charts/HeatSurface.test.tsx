@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { HeatSurface } from "./HeatSurface";
+import { NO_DATA_FILL } from "./NoDataHatch";
 import { TrendFocusProvider } from "./TrendFocusContext";
 import { useTrendFocus } from "./trendFocus";
 import type { ForecastOverviewGridCell } from "../../api/types";
@@ -69,7 +70,7 @@ describe("HeatSurface", () => {
     mount();
     expect(cellAt(1, 8).style.getPropertyValue("--c")).toBe("var(--d3)");
     expect(cellAt(1, 8).style.getPropertyValue("--heat-ring")).toBe("1px");
-    expect(cellAt(1, 9).style.getPropertyValue("--c")).toBe("var(--none)");
+    expect(cellAt(1, 9).style.getPropertyValue("--c")).toBe(NO_DATA_FILL);
     expect(cellAt(1, 9).style.getPropertyValue("--heat-ring")).toBe("0px");
     expect(screen.getByRole("button", { name: "By hour" }).getAttribute("aria-pressed")).toBe("true");
   });
@@ -81,7 +82,7 @@ describe("HeatSurface", () => {
     expect(after).toBe(before);
     expect(after.style.getPropertyValue("--c")).toBe("var(--d1)");
     expect(after.style.getPropertyValue("--heat-ring")).toBe("0px");
-    expect(cellAt(7, 20).style.getPropertyValue("--c")).toBe("var(--none)");
+    expect(cellAt(7, 20).style.getPropertyValue("--c")).toBe(NO_DATA_FILL);
     expect(screen.getByRole("button", { name: "By band" }).getAttribute("aria-pressed")).toBe("true");
   });
   it("hover writes the focus attributes on the grid and the readout text without re-rendering", () => {
@@ -278,7 +279,7 @@ describe("HeatSurface past midnight", () => {
     const surfaceGrid = document.querySelector<HTMLElement>(".heat-surface")!;
     expect(surfaceGrid.style.getPropertyValue("--heat-hours")).toBe("25");
     expect(document.querySelectorAll(".heat-surface__hl")).toHaveLength(25);
-    expect(cellAt(1, 24).style.getPropertyValue("--c")).not.toBe("var(--none)");
+    expect(cellAt(1, 24).style.getPropertyValue("--c")).not.toBe(NO_DATA_FILL);
     cellAt(1, 0).focus();
     fireEvent.keyDown(cellAt(1, 0), { key: "End" });
     expect(document.activeElement).toBe(cellAt(1, 24));

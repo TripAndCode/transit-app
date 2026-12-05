@@ -1,67 +1,27 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { describe, it, expect, afterEach } from "vitest";
+import * as tokens from "./tokens";
 import {
-  DELAY_RAMP,
-  DELAY_RAMP_TEXT,
-  DELAY_THRESHOLDS,
   DELAY_RAMP_STEPS,
+  HEAVY_DELAY_MIN,
   accentColorResolved,
-  delayRampVar,
   contrastRatio,
-  delayColor,
-  delayColorResolved,
-  delayTextColor,
+  delayRampColorsResolved,
+  delayRampResolved,
+  delayRampStops,
+  delayRampVar,
+  delayStep,
+  mutedColorResolved,
   readableInkOn,
   severeColorResolved,
-  severityStepColors,
   surfaceColorResolved,
 } from "./tokens";
 import { ruleBody, decl } from "../test/cssRules";
 
-// Two distinct severe-color surfaces:
-//  - `DELAY_RAMP.severe` / `delayColor(>=5)` return the LITERAL string
-//    "var(--delay-severe)" — for DOM/React consumers that render it into an
-//    inline `style` prop, where the browser cascade resolves it to the active
-//    theme's color for free (recolors on toggle, no re-render needed).
-//  - `severeColorResolved()` returns a REAL parseable hex (getComputedStyle of
-//    --delay-severe, or the light-mode fallback under jsdom) — for MapLibre
-//    call sites, which build plain-JS paint expressions that cannot consume
-//    var().
-describe("DELAY_RAMP.severe (literal var() for DOM consumers)", () => {
-  afterEach(() => {
-    document.documentElement.style.removeProperty("--delay-severe");
-    delete document.documentElement.dataset.theme;
-  });
-
-  it("is the literal var(--delay-severe) string, regardless of theme", () => {
-    expect(DELAY_RAMP.severe).toBe("var(--delay-severe)");
-    // Even when the custom property is resolvable, the DOM-facing value stays
-    // literal — the cascade does the resolving, not JS.
-    document.documentElement.style.setProperty("--delay-severe", "#F04438");
-    expect(DELAY_RAMP.severe).toBe("var(--delay-severe)");
-  });
-
-  it("delayColor(>=5) returns the literal var(--delay-severe) string", () => {
-    expect(delayColor(15)).toBe("var(--delay-severe)");
-    document.documentElement.style.setProperty("--delay-severe", "#F0837A");
-    expect(delayColor(15)).toBe("var(--delay-severe)");
-  });
-
-  it("delayColor(<5) returns plain ramp hex, unchanged", () => {
-    expect(delayColor(0)).toBe("#2EA87A");
-    expect(delayColor(-3)).toBe("#2EA87A");
-    expect(delayColor(2)).toBe("#C99A2E");
-    expect(delayColor(4)).toBe("#D4622A");
-  });
-
-  it("ok/mild/moderate are plain constants", () => {
-    expect(DELAY_RAMP.ok).toBe("#2EA87A");
-    expect(DELAY_RAMP.mild).toBe("#C99A2E");
-    expect(DELAY_RAMP.moderate).toBe("#D4622A");
-  });
-});
-
+// `severeColorResolved()` returns a REAL parseable hex (getComputedStyle of
+// --delay-severe, or the light-mode fallback under jsdom) for MapLibre call
+// sites, which build plain-JS paint expressions that cannot consume var().
 describe("severeColorResolved() (real hex for MapLibre)", () => {
   afterEach(() => {
     document.documentElement.style.removeProperty("--delay-severe");
@@ -75,57 +35,6 @@ describe("severeColorResolved() (real hex for MapLibre)", () => {
   it("reads --delay-severe when it is set (the dark-mode value in a real cascade)", () => {
     document.documentElement.style.setProperty("--delay-severe", "#F0837A");
     expect(severeColorResolved()).toBe("#F0837A");
-  });
-});
-
-describe("delayColorResolved() (MapLibre-safe delayColor)", () => {
-  afterEach(() => {
-    document.documentElement.style.removeProperty("--delay-severe");
-    delete document.documentElement.dataset.theme;
-  });
-
-  it("matches delayColor() below the severe threshold", () => {
-    expect(delayColorResolved(0)).toBe(delayColor(0));
-    expect(delayColorResolved(2)).toBe(delayColor(2));
-    expect(delayColorResolved(4)).toBe(delayColor(4));
-  });
-
-  it("returns a real parseable hex (never the literal var() string) at/above the severe threshold", () => {
-    expect(delayColorResolved(15)).toBe("#A8391F");
-    document.documentElement.style.setProperty("--delay-severe", "#F0837A");
-    expect(delayColorResolved(15)).toBe("#F0837A");
-  });
-});
-
-describe("DELAY_RAMP_TEXT / delayTextColor() (text-safe delay ramp)", () => {
-  it("ok/mild/moderate are the literal per-theme CSS vars, and severe reuses DELAY_RAMP.severe", () => {
-    expect(DELAY_RAMP_TEXT.ok).toBe("var(--delay-text-ok)");
-    expect(DELAY_RAMP_TEXT.mild).toBe("var(--delay-text-mild)");
-    expect(DELAY_RAMP_TEXT.moderate).toBe("var(--delay-text-moderate)");
-    expect(DELAY_RAMP_TEXT.severe).toBe(DELAY_RAMP.severe);
-  });
-
-  it("maps thresholds the same way delayColor() does, but through the text-safe ramp", () => {
-    expect(delayTextColor(0)).toBe(DELAY_RAMP_TEXT.ok);
-    expect(delayTextColor(-3)).toBe(DELAY_RAMP_TEXT.ok);
-    expect(delayTextColor(2)).toBe(DELAY_RAMP_TEXT.mild);
-    expect(delayTextColor(4)).toBe(DELAY_RAMP_TEXT.moderate);
-    expect(delayTextColor(15)).toBe(DELAY_RAMP_TEXT.severe);
-  });
-});
-
-describe("severityStepColors() (MapLibre step-expression stops)", () => {
-  afterEach(() => {
-    document.documentElement.style.removeProperty("--delay-severe");
-  });
-
-  it("returns the ok/mild/moderate colors at the new 1.5/3/5 thresholds", () => {
-    expect(severityStepColors()).toEqual([
-      "#2EA87A", 1.5,
-      "#C99A2E", 3,
-      "#D4622A", 5,
-      "#A8391F", // severeColorResolved() jsdom fallback
-    ]);
   });
 });
 
@@ -664,8 +573,8 @@ describe("the delay ramp", () => {
     }
   });
 
-  it("has a dark counterpart for every step, and a no-data fill in both themes", () => {
-    for (const prop of ["--d0", "--d1", "--d2", "--d3", "--d4", "--none"]) {
+  it("has a dark counterpart for every step, in both themes", () => {
+    for (const prop of ["--d0", "--d1", "--d2", "--d3", "--d4"]) {
       expect(resolveDecl(rootBlock, prop), prop).toMatch(/^#[0-9A-Fa-f]{6}$/);
       // decl() first: this test's whole point is that the dark theme
       // declares its OWN value for each step, not that one resolves through
@@ -674,6 +583,147 @@ describe("the delay ramp", () => {
       expect(decl(darkBlock, prop), prop).not.toBeNull();
       expect(resolveDecl(darkBlock, prop), prop).toMatch(/^#[0-9A-Fa-f]{6}$/);
     }
+  });
+});
+
+describe("the delay ramp's lightness", () => {
+  // contrastRatio against black rises with relative luminance, so it orders
+  // the steps the way a reader's eye does.
+  const lum = (hex: string) => contrastRatio(hex, "#000000");
+  const steps = ["--d0", "--d1", "--d2", "--d3", "--d4"];
+
+  it("darkens step by step on the light surface", () => {
+    const ls = steps.map((prop) => lum(resolveDecl(rootBlock, prop)!));
+    for (let i = 1; i < ls.length; i++) expect(ls[i], steps[i]).toBeLessThan(ls[i - 1]);
+  });
+
+  it("lightens step by step on the dark surface", () => {
+    const ls = steps.map((prop) => lum(resolveDecl(darkBlock, prop)!));
+    for (let i = 1; i < ls.length; i++) expect(ls[i], steps[i]).toBeGreaterThan(ls[i - 1]);
+  });
+
+  it("ends on a deep warm tone, not a saturated alarm red, in both themes", () => {
+    for (const block of [rootBlock, darkBlock]) {
+      const [r, g, b] = rgb(resolveDecl(block, "--d4")!);
+      expect(g).toBeGreaterThan(0x20);
+      expect(b).toBeGreaterThan(0x18);
+      expect(r - g).toBeLessThan(0x90);
+    }
+  });
+
+  it("declares no flat no-data colour: a cell without observations takes the hatch", () => {
+    expect(decl(rootBlock, "--none")).toBeNull();
+    expect(decl(darkBlock, "--none")).toBeNull();
+  });
+});
+
+describe("the resolved delay ramp (MapLibre and canvas)", () => {
+  const steps = ["--d0", "--d1", "--d2", "--d3", "--d4"];
+  afterEach(() => {
+    for (const prop of steps) document.documentElement.style.removeProperty(prop);
+  });
+
+  it("falls back to the light theme's five steps when the tokens are unresolved (jsdom)", () => {
+    // No build-time link joins tokens.ts and global.css; this keeps the
+    // hand-mirrored fallbacks from drifting.
+    expect(delayRampColorsResolved()).toEqual(steps.map((prop) => resolveDecl(rootBlock, prop)!.toUpperCase()));
+  });
+
+  it("reads the theme's steps when the cascade provides them", () => {
+    const dark = steps.map((prop) => resolveDecl(darkBlock, prop)!);
+    steps.forEach((prop, i) => document.documentElement.style.setProperty(prop, dark[i]));
+    expect(delayRampColorsResolved()).toEqual(dark);
+    expect(delayRampResolved(7)).toBe(dark[4]);
+    expect(delayRampResolved(-1)).toBe(dark[0]);
+  });
+
+  it("builds a step expression's stops from the same cuts as every legend", () => {
+    const [d0, d1, d2, d3, d4] = delayRampColorsResolved();
+    expect(delayRampStops()).toEqual([d0, 1.5, d1, 2.5, d2, 3.5, d3, 5, d4]);
+    expect(delayRampStops().filter((v) => typeof v === "number")).toEqual(DELAY_RAMP_STEPS.slice(0, -1).map((s) => s.below));
+  });
+
+  it("picks the same step for a minute value as the DOM ramp does", () => {
+    for (const minutes of [-2, 0, 1.49, 1.5, 2.5, 3.49, 3.5, 4.99, 5, 30]) {
+      expect(DELAY_RAMP_STEPS[delayStep(minutes)].color).toBe(delayRampVar(minutes));
+      expect(delayRampResolved(minutes)).toBe(delayRampColorsResolved()[delayStep(minutes)]);
+    }
+  });
+});
+
+describe("mutedColorResolved()", () => {
+  it("falls back to the light theme's --text-tertiary when it is unresolved (jsdom)", () => {
+    expect(mutedColorResolved().toLowerCase()).toBe(resolveDecl(rootBlock, "--text-tertiary")!.toLowerCase());
+  });
+});
+
+describe("one list of delay cuts", () => {
+  const numbersIn = (value: unknown): number[] =>
+    typeof value === "number"
+      ? [value]
+      : Array.isArray(value)
+        ? value.flatMap(numbersIn)
+        : value !== null && typeof value === "object"
+          ? Object.values(value).flatMap(numbersIn)
+          : [];
+  const cuts = DELAY_RAMP_STEPS.map((step) => step.below);
+
+  it("is DELAY_RAMP_STEPS: tokens.ts exports no other list of numbers, and any lone threshold is one of its cuts", () => {
+    expect(cuts).toEqual([1.5, 2.5, 3.5, 5, Infinity]);
+    for (const [name, value] of Object.entries(tokens)) {
+      if (name === "DELAY_RAMP_STEPS" || typeof value === "function") continue;
+      if (typeof value === "number") {
+        expect(cuts, name).toContain(value);
+        continue;
+      }
+      expect(numbersIn(value), name).toEqual([]);
+    }
+    expect(HEAVY_DELAY_MIN).toBe(5);
+  });
+
+  // A literal holding 1.5 and then 3, 3.5 or 5 is a second cut list,
+  // whatever it is called.
+  const CUT_LITERAL = /[[{][^\]}[{]*?(?<![\w.])1\.5(?![\w.])[^\]}[{]*?(?<![\w.])(?:3|3\.5|5)(?![\w.])[^\]}[{]*[\]}]/;
+
+  it("recognises a cut list however it is spelled", () => {
+    expect(CUT_LITERAL.test("[1.5, 3, 5]")).toBe(true);
+    expect(CUT_LITERAL.test("{\n  mild: 1.5,\n  moderate: 3,\n  severe: 5,\n}")).toBe(true);
+    expect(CUT_LITERAL.test('"text-offset": [0, 1.5]')).toBe(false);
+  });
+
+  it("no other source module declares one", () => {
+    const offenders = walk(srcDir).filter((file) => {
+      if (!/\.tsx?$/.test(file) || /\.test\.tsx?$/.test(file) || file === resolve(srcDir, "styles/tokens.ts")) return false;
+      const code = readFileSync(file, "utf8")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/(^|[^:])\/\/.*$/gm, "$1");
+      return CUT_LITERAL.test(code);
+    });
+    expect(offenders.map((file) => relative(srcDir, file))).toEqual([]);
+  });
+
+  it("leaves no reference to a retired cut list, palette or no-data fill", () => {
+    const retired = [
+      /\bDELAY_THRESHOLDS\b/,
+      /\bDELAY_RAMP\b/,
+      /\bDELAY_RAMP_TEXT\b/,
+      /\bDelayBand\b/,
+      /\bdelayBand\(/,
+      /\bdelayColor(Resolved)?\(/,
+      /\bdelayTextColor\(/,
+      /\bseverityStepColors\b/,
+      /\bDelayBandLegend\b/,
+      /\bEXCESS_CLASS_EDGES_SEC\b/,
+      /\bexcessClass\b/,
+      /\bEMPTY_CELL_FILL\b/,
+      /var\(--none\)/,
+    ];
+    const offenders = walk(srcDir).flatMap((file) => {
+      if (file === resolve(srcDir, "styles/tokens.test.ts")) return [];
+      const text = readFileSync(file, "utf8");
+      return retired.filter((re) => re.test(text)).map((re) => `${relative(srcDir, file)}: ${re.source}`);
+    });
+    expect(offenders).toEqual([]);
   });
 });
 
@@ -740,11 +790,11 @@ describe("--delay-text-ok/mild/moderate clear AA on every surface they render on
     },
   );
 
-  it("is a distinct set from the plain ramp, which is for fills and fails as text", () => {
-    // The dark ramp reads as AA-passing against a card and is not against the
-    // page tints, so text needs its own values in both themes, not just light.
-    expect(resolveDecl(darkBlock, "--delay-text-moderate")).not.toBe(DELAY_RAMP.moderate);
-    expect(resolveDecl(rootBlock, "--delay-text-moderate")).not.toBe(DELAY_RAMP.moderate);
+  it("is a distinct set from the ramp's fills, which fail as text", () => {
+    for (const block of [rootBlock, darkBlock]) {
+      const fills = ["--d0", "--d1", "--d2", "--d3", "--d4"].map((prop) => resolveDecl(block, prop));
+      for (const prop of DELAY_TEXT_TOKENS) expect(fills, prop).not.toContain(resolveDecl(block, prop));
+    }
   });
 });
 
@@ -797,13 +847,9 @@ describe("--color-danger is retired outside destructive-action buttons", () => {
   });
 });
 
-describe("--delay-ok mirrors tokens.ts's DELAY_RAMP.ok", () => {
+describe("--delay-ok", () => {
   it("is defined on the bare :root", () => {
     expect(resolveDecl(rootBlock, "--delay-ok")).toBeTruthy();
-  });
-
-  it("matches DELAY_RAMP.ok — the same relationship --delay-severe has with SEVERE_FALLBACK, without the per-theme split (nothing renders text on this token)", () => {
-    expect(resolveDecl(rootBlock, "--delay-ok")!.toUpperCase()).toBe(DELAY_RAMP.ok);
   });
 });
 
@@ -819,8 +865,8 @@ describe("contrastRatio()", () => {
 });
 
 describe("readableInkOn()", () => {
-  it("picks whichever ink clears AA on every colour in the delay ramp", () => {
-    const ramp = [DELAY_RAMP.ok, DELAY_RAMP.mild, DELAY_RAMP.moderate, "#A8391F", "#F0837A"];
+  it("picks whichever ink clears AA on every step of the delay ramp, in both themes", () => {
+    const ramp = [rootBlock, darkBlock].flatMap((block) => ["--d0", "--d1", "--d2", "--d3", "--d4"].map((prop) => resolveDecl(block, prop)!));
     for (const bg of ramp) {
       expect(contrastRatio(readableInkOn(bg), bg)).toBeGreaterThanOrEqual(4.5);
     }
@@ -1010,7 +1056,7 @@ describe("delayRampVar()", () => {
       const from = i === 0 ? 0 : DELAY_RAMP_STEPS[i - 1].below;
       expect(delayRampVar(from)).toBe(step.color);
     }
-    expect(DELAY_RAMP_STEPS[DELAY_RAMP_STEPS.length - 2].below).toBe(DELAY_THRESHOLDS.severe);
+    expect(DELAY_RAMP_STEPS[DELAY_RAMP_STEPS.length - 2].below).toBe(HEAVY_DELAY_MIN);
   });
 
   it("gives a delay the same colour whatever else the view holds, so a seven-minute delay is never the calm end", () => {
@@ -1019,8 +1065,8 @@ describe("delayRampVar()", () => {
   });
 
   it("keeps a small delay at the calm end, even when it is the largest in its view", () => {
-    expect(delayRampVar(1.8)).not.toBe(delayRampVar(DELAY_THRESHOLDS.moderate));
-    expect(delayRampVar(1.8)).not.toBe(delayRampVar(DELAY_THRESHOLDS.severe));
+    expect(delayRampVar(1.8)).not.toBe(delayRampVar(3.5));
+    expect(delayRampVar(1.8)).not.toBe(delayRampVar(HEAVY_DELAY_MIN));
   });
 
   it("paints early running like no delay", () => {
@@ -1029,7 +1075,7 @@ describe("delayRampVar()", () => {
 
   it("never reaches the alarm colours, however large the delay", () => {
     for (const minutes of [5, 18, 60]) {
-      expect(delayRampVar(minutes)).not.toBe(DELAY_RAMP.severe);
+      expect(delayRampVar(minutes)).not.toContain("--delay-severe");
       expect(delayRampVar(minutes)).not.toContain("--color-danger");
     }
   });

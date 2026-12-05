@@ -96,10 +96,11 @@ describe("bandSurface", () => {
 });
 
 describe("ringFor", () => {
-  it("rings by the shared thresholds, nothing for a quiet or empty cell", () => {
+  it("rings the ramp's two heaviest steps, nothing for a quiet or empty cell", () => {
     expect(ringFor(null)).toBe("0px");
-    expect(ringFor(2.9)).toBe("0px");
-    expect(ringFor(3)).toBe("1px");
+    expect(ringFor(3.4)).toBe("0px");
+    expect(ringFor(3.5)).toBe("1px");
+    expect(ringFor(4.9)).toBe("1px");
     expect(ringFor(5)).toBe("2px");
   });
 });

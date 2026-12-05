@@ -19,7 +19,7 @@ import { useRoutes } from "../../api/hooks";
 import { routesAlike } from "../../api/routeDisplayName";
 import { routeWhereText, useRouteNames } from "../../api/useRouteNames";
 import { RoutePartsLabel } from "../RouteLabel";
-import { delayColor } from "../../styles/tokens";
+import { delayRampVar } from "../../styles/tokens";
 import { usePopoverDismiss } from "../../hooks/usePopoverDismiss";
 import "./RoutePickerPill.css";
 import { fixedTenth } from "../../utils/format";
@@ -169,7 +169,7 @@ export function RoutePickerPill({
                   {where ? <span className="rp-opt-where clamp-2">{where}</span> : <span />}
                   {delay != null ? (
                     <span className="rp-opt-delay">
-                      <span className="rp-delay-dot" style={{ background: delayColor(delay) }} />
+                      <span className="rp-delay-dot" style={{ background: delayRampVar(delay) }} />
                       <span className="rp-delay-val">{fixedTenth(delay)}</span>
                     </span>
                   ) : (

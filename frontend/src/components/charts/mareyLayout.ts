@@ -1,7 +1,7 @@
 import type { TimeBand } from "../../api/scope";
 import { bandHours } from "../../api/timeBands";
 import type { RouteTrip } from "../../api/types";
-import { delayColor } from "../../styles/tokens";
+import { delayRampVar } from "../../styles/tokens";
 
 /** One rung of the y axis: the route's stop sequence, top to bottom. */
 export type MareyStop = { stop_sequence: number; stop_name: string };
@@ -66,7 +66,7 @@ export function seqToY(sequence: number, axis: MareyStop[], plot: Plot): number 
 
 /** The shared delay ramp, fed seconds instead of minutes. */
 export function segmentColor(delaySec: number): string {
-  return delayColor(delaySec / 60);
+  return delayRampVar(delaySec / 60);
 }
 
 /** Scheduled departure of a trip: the first stop that has a placeable time. */

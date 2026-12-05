@@ -4,7 +4,7 @@ import { MemoryRouter, useSearchParams } from "react-router-dom";
 import i18n from "../../i18n";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { DailyChart } from "./DailyChart";
-import { DELAY_THRESHOLDS } from "../../styles/tokens";
+import { HEAVY_DELAY_MIN } from "../../styles/tokens";
 import { formatMinutes, formatShortDate } from "../../utils/format";
 import ja from "../../i18n/locales/ja.json";
 import en from "../../i18n/locales/en.json";
@@ -218,11 +218,11 @@ describe("DailyChart annotations", () => {
   it("bands the severe region when the plotted maximum reaches it", () => {
     const { container } = renderChart(
       <DailyChart
-        days={[day({ date: "2026-05-18", avg_min: 1 }), day({ date: "2026-05-19", avg_min: DELAY_THRESHOLDS.severe + 3 })]}
+        days={[day({ date: "2026-05-18", avg_min: 1 }), day({ date: "2026-05-19", avg_min: HEAVY_DELAY_MIN + 3 })]}
       />,
     );
     expect(container.querySelector("[data-testid='threshold-band']")).not.toBeNull();
-    expect(screen.getByText(i18n.t("reports.daily.severe_band_label", { min: DELAY_THRESHOLDS.severe }))).toBeInTheDocument();
+    expect(screen.getByText(i18n.t("reports.daily.severe_band_label", { min: HEAVY_DELAY_MIN }))).toBeInTheDocument();
   });
 
   it("omits the severe band entirely when no day comes close to it", () => {

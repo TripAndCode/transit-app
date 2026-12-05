@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { HourlyHeatmap, type HourlyCell } from "./HourlyHeatmap";
-import { DELAY_THRESHOLDS, delayRampVar } from "../../styles/tokens";
+import { HEAVY_DELAY_MIN, delayRampVar } from "../../styles/tokens";
 import i18n from "../../i18n";
 
 function renderHeatmap(cells: HourlyCell[]) {
@@ -72,15 +72,31 @@ describe("HourlyHeatmap shading", () => {
     const { container } = renderHeatmap([
       { date: "2026-06-01", hour: 8, avg_min: 1.0, samples: 50 },
       { date: "2026-06-01", hour: 9, avg_min: 4.0, samples: 50 },
-      { date: "2026-06-01", hour: 10, avg_min: DELAY_THRESHOLDS.severe + 1, samples: 50 },
+      { date: "2026-06-01", hour: 10, avg_min: HEAVY_DELAY_MIN + 1, samples: 50 },
     ]);
     expect((cellAt(container, "2026-06-01", 8) as SVGElement).style.fill).toBe(delayRampVar(1.0));
     expect((cellAt(container, "2026-06-01", 9) as SVGElement).style.fill).toBe(delayRampVar(4.0));
-    expect((cellAt(container, "2026-06-01", 10) as SVGElement).style.fill).toBe(delayRampVar(DELAY_THRESHOLDS.severe + 1));
+    expect((cellAt(container, "2026-06-01", 10) as SVGElement).style.fill).toBe(delayRampVar(HEAVY_DELAY_MIN + 1));
+  });
+
+  it("hatches an hour with no average, with the one no-data pattern drawn in the chart", () => {
+    const { container } = renderHeatmap([
+      { date: "2026-06-01", hour: 8, avg_min: 1.0, samples: 50 },
+      { date: "2026-06-01", hour: 9, avg_min: null, samples: 4 },
+    ]);
+    const patterns = container.querySelectorAll("svg defs [data-testid='no-data-pattern']");
+    expect(patterns).toHaveLength(1);
+    const id = patterns[0].getAttribute("id");
+    expect(id).toMatch(/^[a-zA-Z0-9-]+$/);
+    // jsdom quotes the url's target when it serialises the style.
+    const fillOf = (hour: number) => (cellAt(container, "2026-06-01", hour) as SVGElement).style.fill.replaceAll('"', "");
+    expect(fillOf(9)).toBe(`url(#${id})`);
+    expect(fillOf(10)).toBe(`url(#${id})`);
+    expect((cellAt(container, "2026-06-01", 8) as SVGElement).style.fill).toBe(delayRampVar(1.0));
   });
 
   it("draws no outline over a heavy cell, so heavy hours never stand out as a red grid", () => {
-    const { container } = renderHeatmap([{ date: "2026-06-01", hour: 8, avg_min: DELAY_THRESHOLDS.severe + 3, samples: 50 }]);
+    const { container } = renderHeatmap([{ date: "2026-06-01", hour: 8, avg_min: HEAVY_DELAY_MIN + 3, samples: 50 }]);
     expect(container.querySelectorAll("[data-testid='heat-severe-outline']")).toHaveLength(0);
     expect(container.innerHTML).not.toContain("--delay-severe");
   });

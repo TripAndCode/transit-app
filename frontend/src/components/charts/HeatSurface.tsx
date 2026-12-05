@@ -9,6 +9,7 @@ import { avgDelayText } from "../../utils/delayPhrase";
 import { DOWS, SURFACE_DIM, THIN_OPACITY, bandSurface, bandThin, heatSurfaceDimRules, observedProfile, ringFor, surfaceHasData, surfaceHours, worstHour, type Profile } from "./heatSurfaceModel";
 import { useTrendFocus } from "./trendFocus";
 import { DelayScaleLegend } from "./DelayScaleLegend";
+import { NO_DATA_FILL } from "./NoDataHatch";
 import "./HeatSurface.css";
 
 const PROFILES: readonly Profile[] = ["hourly", "banded"];
@@ -248,7 +249,7 @@ export function HeatSurface({
                 aria-label={cellLabel(di + 1, h, v)}
                 style={
                   {
-                    "--c": v == null ? "var(--none)" : delayRampVar(v),
+                    "--c": v == null ? NO_DATA_FILL : delayRampVar(v),
                     "--heat-ring": ringFor(v),
                     ...(thin[di][h] ? { "--mark-opacity": THIN_OPACITY } : {}),
                   } as CSSProperties
