@@ -1210,7 +1210,7 @@ async def _tool_compare_segments(args: dict, ctx: RangeCtx, conn, agency_id: int
         return ToolResult(
             kind="table",
             summary=_summary("compare_summary_dow", lang=locale),
-            rows=[list(r) for r in rows],
+            rows=[list(r[:5]) for r in rows],
             columns=["route_code", "heijitsu_min", "kyujitsu_min", "abs_delta", "signed_delta"],
             definition=definition,
         )
