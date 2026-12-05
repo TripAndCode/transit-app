@@ -360,7 +360,7 @@ describe("WhyAnalyses", () => {
       expect(within(rows[0]).getByTestId("dwell-share")).toHaveTextContent("Dwell share45%");
       expect(within(rows[1]).getByTestId("dwell-share")).toHaveTextContent(/^45%$/);
       expect(rows[1].querySelector(".dwell-bars__sr")).toHaveTextContent(/^Dwell share 45% · Dwell 90s/);
-      expect(rows[5].querySelector(".dwell-bars__sr")).toHaveTextContent(/^Dwell —/);
+      expect(rows[5].querySelector(".dwell-bars__sr")).toHaveTextContent(/^Dwell share — · Dwell —/);
     });
 
     it("carries the seconds and observation counts in the hover tooltip and for a screen reader", async () => {
@@ -369,6 +369,13 @@ describe("WhyAnalyses", () => {
       await userEvent.hover(screen.getByTestId("dwell-row"));
       expect(await screen.findByRole("tooltip")).toHaveTextContent(text);
       expect(screen.getByTestId("dwell-row").querySelector(".dwell-bars__sr")).toHaveTextContent(text.replace("Route 7: ", ""));
+    });
+
+    it("counts a single observation in the singular", () => {
+      show({ ...DWELL, routes: [bar("7", 30, 120, { dwell_samples: 1, run_samples: 2 })] }, WEATHER, HEADWAY);
+      expect(screen.getByTestId("dwell-row").querySelector(".dwell-bars__sr")).toHaveTextContent(
+        "Dwell share 20% · Dwell 30s (1 observation) · Running 120s (2 observations)",
+      );
     });
 
     it("gives a route with no share the tooltip's dashes", async () => {

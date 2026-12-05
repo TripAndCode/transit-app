@@ -156,8 +156,8 @@ function DwellBars({ routes, names, fmtSec }: {
           const share = dwellShare(r);
           const pct = share == null ? null : Math.round(share * 100);
           const summary = [
-            t("reports.dwell_run.bars.tip_dwell", { sec: fmtSec(r.dwell_avg_sec), samples: formatNumber(r.dwell_samples) }),
-            t("reports.dwell_run.bars.tip_run", { sec: fmtSec(r.run_avg_sec), samples: formatNumber(r.run_samples) }),
+            t("reports.dwell_run.bars.tip_dwell", { sec: fmtSec(r.dwell_avg_sec), samples: formatNumber(r.dwell_samples), count: r.dwell_samples }),
+            t("reports.dwell_run.bars.tip_run", { sec: fmtSec(r.run_avg_sec), samples: formatNumber(r.run_samples), count: r.run_samples }),
           ].join(" · ");
           const shareLabel = t("reports.dwell_run.bars.share_label");
           return (
@@ -191,7 +191,7 @@ function DwellBars({ routes, names, fmtSec }: {
                   {i === 0 && <span className="dwell-row__share-label">{shareLabel}</span>}
                   <span className="num">{pct == null ? "—" : `${pct}%`}</span>
                 </span>
-                <span className="dwell-bars__sr">{pct == null ? summary : `${shareLabel} ${pct}% · ${summary}`}</span>
+                <span className="dwell-bars__sr">{`${shareLabel} ${pct == null ? "—" : `${pct}%`} · ${summary}`}</span>
               </div>
             </Tooltip>
           );

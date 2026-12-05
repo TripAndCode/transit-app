@@ -1413,12 +1413,14 @@
         "aria": "Dwell and running time as 100% bars, largest dwell share first",
         "legend_dwell": "Dwell",
         "legend_run": "Running",
-        "tip_dwell": "Dwell {{sec}} ({{samples}} observations)",
-        "tip_run": "Running {{sec}} ({{samples}} observations)",
         "view_label": "View",
         "view_chart": "Chart",
         "view_table": "Table",
-        "share_label": "Dwell share"
+        "share_label": "Dwell share",
+        "tip_dwell_one": "Dwell {{sec}} ({{samples}} observation)",
+        "tip_dwell_other": "Dwell {{sec}} ({{samples}} observations)",
+        "tip_run_one": "Running {{sec}} ({{samples}} observation)",
+        "tip_run_other": "Running {{sec}} ({{samples}} observations)"
       }
     },
     "headway_quality": {
