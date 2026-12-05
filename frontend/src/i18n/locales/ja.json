@@ -1417,7 +1417,8 @@
         "tip_run": "走行 {{sec}}(観測 {{samples}} 件)",
         "view_label": "表示",
         "view_chart": "グラフ",
-        "view_table": "表"
+        "view_table": "表",
+        "share_label": "滞留の割合"
       }
     },
     "headway_quality": {

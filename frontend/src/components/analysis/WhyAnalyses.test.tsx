@@ -354,6 +354,15 @@ describe("WhyAnalyses", () => {
       expect(screen.getAllByTestId("dwell-row")[0]).toContainElement(names[0]);
     });
 
+    it("heads the share column on the first row only and gives each row's share to a screen reader", () => {
+      show({ ...DWELL, routes: ROUTES }, WEATHER, HEADWAY);
+      const rows = screen.getAllByTestId("dwell-row");
+      expect(within(rows[0]).getByTestId("dwell-share")).toHaveTextContent("Dwell share45%");
+      expect(within(rows[1]).getByTestId("dwell-share")).toHaveTextContent(/^45%$/);
+      expect(rows[1].querySelector(".dwell-bars__sr")).toHaveTextContent(/^Dwell share 45% · Dwell 90s/);
+      expect(rows[5].querySelector(".dwell-bars__sr")).toHaveTextContent(/^Dwell —/);
+    });
+
     it("carries the seconds and observation counts in the hover tooltip and for a screen reader", async () => {
       show({ ...DWELL, routes: [bar("7", 30, 120, { dwell_samples: 12, run_samples: 1500 })] }, WEATHER, HEADWAY);
       const text = "Route 7: Dwell 30s (12 observations) · Running 120s (1,500 observations)";

@@ -159,6 +159,7 @@ function DwellBars({ routes, names, fmtSec }: {
             t("reports.dwell_run.bars.tip_dwell", { sec: fmtSec(r.dwell_avg_sec), samples: formatNumber(r.dwell_samples) }),
             t("reports.dwell_run.bars.tip_run", { sec: fmtSec(r.run_avg_sec), samples: formatNumber(r.run_samples) }),
           ].join(" · ");
+          const shareLabel = t("reports.dwell_run.bars.share_label");
           return (
             <Tooltip key={r.route_code} label={`${names.format(r.route_code)}: ${summary}`}>
               <div role="listitem" className="dwell-row" data-testid="dwell-row" data-route={r.route_code}>
@@ -186,10 +187,11 @@ function DwellBars({ routes, names, fmtSec }: {
                     </span>
                   )}
                 </span>
-                <span className="dwell-row__share num" data-testid="dwell-share">
-                  {pct == null ? "—" : `${pct}%`}
+                <span className="dwell-row__share" data-testid="dwell-share" aria-hidden="true">
+                  {i === 0 && <span className="dwell-row__share-label">{shareLabel}</span>}
+                  <span className="num">{pct == null ? "—" : `${pct}%`}</span>
                 </span>
-                <span className="dwell-bars__sr">{summary}</span>
+                <span className="dwell-bars__sr">{pct == null ? summary : `${shareLabel} ${pct}% · ${summary}`}</span>
               </div>
             </Tooltip>
           );

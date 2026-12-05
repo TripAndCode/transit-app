@@ -8,10 +8,11 @@
 .dwell-bars__list { display: grid; gap: 4px; }
 .dwell-bars__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.dwell-row { display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(0, 3fr) 4em; gap: 12px; align-items: center; min-height: 32px; font-size: var(--text-sm); border-radius: var(--radius); transition: background var(--dur-1) var(--ease-out); }
+.dwell-row { display: grid; grid-template-columns: minmax(120px, 1.2fr) minmax(0, 3fr) 6em; gap: 12px; align-items: center; min-height: 32px; font-size: var(--text-sm); border-radius: var(--radius); transition: background var(--dur-1) var(--ease-out); }
 .dwell-row:hover { background: var(--bg-soft); }
 .dwell-row__route { min-width: 0; font-weight: 500; }
-.dwell-row__share { text-align: right; color: var(--text-secondary); }
+.dwell-row__share { display: grid; justify-items: end; gap: 2px; color: var(--text-secondary); }
+.dwell-row__share-label { font-size: var(--text-xs); white-space: nowrap; }
 .dwell-row__plot { display: grid; gap: 2px; margin: 0 8px; }
 .dwell-row__names { display: flex; justify-content: space-between; gap: 12px; font-size: var(--text-xs); color: var(--text-secondary); }
 .dwell-row__names > span { display: inline-flex; align-items: center; gap: 6px; }
