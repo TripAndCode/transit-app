@@ -565,7 +565,7 @@ describe("the delay ramp", () => {
         for (const prop of steps) expect(decl(darkBlock, prop), `${prop} has no dark-theme declaration`).not.toBeNull();
       }
       const hues = steps.map((prop) => hueOf(rgb(resolveDecl(block, prop)!)));
-      // d0 and d1 are both calm teal and may differ by lightness alone.
+      // d0 and d1 are both the calm end (teal to green) and may share a hue.
       expect(hues[1], `hue(${steps[1]})`).toBeLessThanOrEqual(hues[0]);
       for (let i = 2; i < hues.length; i++) {
         expect(hues[i], `hue(${steps[i]})`).toBeLessThan(hues[i - 1]);

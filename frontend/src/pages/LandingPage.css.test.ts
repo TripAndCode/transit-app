@@ -68,6 +68,10 @@ describe("LandingPage.css motion", () => {
 });
 
 describe("LandingPage.css tokens", () => {
+  it("paints no tier on the delay ramp: the welcome page's tiers grade a rate, not minutes", () => {
+    expect(css).not.toMatch(/var\(--d[0-4]\)/);
+  });
+
   it("never hardcodes the delay-severity ramp's hex values directly; it reuses the --delay-ok..--delay-severe tokens", () => {
     for (const hex of ["#2EA87A", "#C99A2E", "#D4622A", "#A8391F"]) {
       expect(css).not.toContain(hex);

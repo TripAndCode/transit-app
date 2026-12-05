@@ -14,7 +14,6 @@
      with: a color-mix() computation would change how getComputedStyle
      serialises the value. */
   --p-slate-25: #F6F7FB;
-  --p-slate-100: #EEF1F5;
   --p-slate-125: #EDF0F7;
   --p-slate-150: #E6ECF4;
   --p-slate-250: #E5E9EF;
@@ -30,7 +29,6 @@
   --p-slate-700: #1F2A37;
   --p-slate-750: #1A2431;
   --p-slate-775: #14213D;
-  --p-slate-800: #18212D;
   --p-slate-900: #131B26;
   --p-slate-950: #0C1219;
   --p-blue-25: #E6EBFF;
@@ -45,10 +43,10 @@
   --p-indigo-625: #202642;
   --p-indigo-800: #0F1119;
   --p-teal-300: #90BFBC;
-  --p-teal-375: #71B381;
   --p-teal-500: #236E59;
   --p-teal-625: #07564F;
   --p-green-50: #4ADE80;
+  --p-green-200: #71B381;
   --p-green-250: #31B483;
   --p-green-425: #2EA87A;
   --p-green-625: #207454;
@@ -121,7 +119,7 @@
      sit in it, and a paler step vanishes into the basemap. A cell with no observations is hatched instead
      (charts/NoDataHatch.tsx), never a sixth flat colour. */
   --d0: var(--p-teal-300);
-  --d1: var(--p-teal-375);
+  --d1: var(--p-green-200);
   --d2: var(--p-amber-525);
   --d3: var(--p-clay-700);
   --d4: var(--p-rust-900);
