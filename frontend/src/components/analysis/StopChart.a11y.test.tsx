@@ -138,7 +138,15 @@ describe("StopChart stops without data", () => {
     const ticks = container.querySelectorAll("[data-testid='stop-chart-no-data']");
     expect(ticks).toHaveLength(1);
     expect(ticks[0]).toHaveAttribute("aria-label", "Stop 2: missing");
-    expect(ticks[0].querySelector("title")).toHaveTextContent("Stop 2: noData");
+    expect(ticks[0].querySelector("title")).toHaveTextContent("Stop 2: missing");
+  });
+
+  it("names the last stop as the terminus, from which nothing departs", () => {
+    const stops = [2, 3, null].map((avg_min, i) => ({ ...stop, stop_id: `S${i}`, stop_sequence: i + 1, stop_name: `Stop ${i}`, avg_min }));
+    const { container } = render(<StopChart stops={stops} previous={[]} selected={1} onSelect={() => {}} />);
+    const tick = container.querySelector("[data-testid='stop-chart-no-data']")!;
+    expect(tick).toHaveAttribute("aria-label", "Stop 2: terminus");
+    expect(tick.querySelector("title")).toHaveTextContent("Stop 2: terminus");
   });
 
   it("selects the stop from its tick", () => {

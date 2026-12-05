@@ -97,8 +97,8 @@ describe("RouteSummaryStrip", () => {
     overview([{ route_code: "A", share_pct: 9 }]);
     const strip = render();
     expect(strip).toHaveTextContent("Mean delay0.5 minNot ranked: too few observations");
-    expect(strip).toHaveTextContent("Share of all latenessNot in top routesNot among the top 1 routes");
-    expect(within(strip).getByText("Not in top routes")).toHaveClass("focus-muted");
+    expect(strip).toHaveTextContent("Share of all latenessNot among the top 1 routes");
+    expect(within(strip).getByText("Not among the top 1 routes")).toHaveClass("focus-muted");
     // No figure is shown for the tile: a dash would pass for a value.
     expect(within(strip).getByText("Share of all lateness").closest("div")!.querySelector("strong")).toBeNull();
   });

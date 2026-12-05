@@ -148,13 +148,9 @@ export function RouteSummaryFigures({
         <Figure
           label={t("summaryShare")}
           pending={pending.overview}
-          unlisted={standing.sharePct == null && topCount > 0 ? t("summaryShareUnlisted") : undefined}
+          unlisted={standing.sharePct == null && topCount > 0 ? t("summaryShareOutside", { count: topCount }) : undefined}
           value={standing.sharePct == null ? null : t("summaryPct", { value: fixedTenth(standing.sharePct) })}
-          note={
-            standing.shareRank != null
-              ? t("summaryShareRank", { rank: formatNumber(standing.shareRank) })
-              : topCount > 0 ? t("summaryShareOutside", { count: topCount }) : null
-          }
+          note={standing.shareRank != null ? t("summaryShareRank", { rank: formatNumber(standing.shareRank) }) : null}
         />
       </dl>
       {onTime && <OnTimeDefinition definition={onTime.definition} />}

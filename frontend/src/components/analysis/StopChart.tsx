@@ -19,10 +19,13 @@ const VIEW_HEIGHT = 335;
 const PLOT_LEFT = 52;
 const PLOT_RIGHT = 28;
 const LABEL_SIZE = 14;
-/** The tick that marks a stop with no data: it sits on the baseline, under
- *  the plot, where a point would read as zero minutes. */
-const NO_DATA_TICK_TOP = 276;
+/** The plot's bottom edge, where the axis's lowest value sits, and its height. */
+const BASELINE_Y = 280;
+const PLOT_HEIGHT = 240;
+/** The tick that marks a stop with no data: it straddles the baseline, where
+ *  a point would read as the axis's lowest value. */
 const NO_DATA_TICK_HEIGHT = 8;
+const NO_DATA_TICK_TOP = BASELINE_Y - NO_DATA_TICK_HEIGHT / 2;
 /** Clear space kept between two neighbouring stop names, and between a name
  *  and the chart's edge. */
 const LABEL_GAP = 8;
@@ -81,7 +84,7 @@ export function StopChart({ stops, previous, selected, onSelect, highlight = nul
     viewWidth,
     measure,
   );
-  const y = (n: number) => 280 - (n - axis.low) / (axis.high - axis.low) * 240;
+  const y = (n: number) => BASELINE_Y - (n - axis.low) / (axis.high - axis.low) * PLOT_HEIGHT;
   function path(values: (number | null)[]) {
     return values.map((v, i) => v == null ? "" : `${i === 0 || values[i - 1] == null ? "M" : "L"}${x(i)},${y(v)}`).join(" ");
   }
@@ -99,16 +102,16 @@ export function StopChart({ stops, previous, selected, onSelect, highlight = nul
     {stops.map((s, i) => {
       const select = () => onSelect(s.stop_sequence);
       const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); } };
-      const missing = t(missingStopKey(s, stops));
       if (s.avg_min == null) {
-        // A tick on the axis, not a point: a point at the baseline would read as 0 minutes.
+        // A tick on the axis, not a point: a point at the baseline would read as a value.
         const chosen = s.stop_sequence === selected;
+        const missing = `${s.stop_name}: ${t(missingStopKey(s, stops))}`;
         return <g key={`${s.stop_sequence}-${s.stop_id}`} data-testid="stop-chart-no-data" className="svg-focus-ring"
-          role="button" tabIndex={0} aria-label={`${s.stop_name}: ${missing}`} onClick={select} onKeyDown={onKeyDown}>
+          role="button" tabIndex={0} aria-label={missing} onClick={select} onKeyDown={onKeyDown}>
           <rect x={x(i) - 8} y={NO_DATA_TICK_TOP - 4} width={16} height={NO_DATA_TICK_HEIGHT + 8} fill="transparent" />
           <line x1={x(i)} x2={x(i)} y1={NO_DATA_TICK_TOP} y2={NO_DATA_TICK_TOP + NO_DATA_TICK_HEIGHT}
             stroke={chosen ? "var(--accent)" : "var(--text-tertiary)"} strokeWidth={chosen ? 3 : 2} strokeLinecap="round" />
-          <title>{`${s.stop_name}: ${t("noData")}`}</title>
+          <title>{missing}</title>
         </g>;
       }
       return <g key={`${s.stop_sequence}-${s.stop_id}`}>
