@@ -1,4 +1,4 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
@@ -281,5 +281,39 @@ describe("HourlyHeatmap cells from the keyboard", () => {
     expect(container.querySelector("[data-testid='heat-focus-ring']")).not.toBeNull();
     fireEvent.blur(cell);
     expect(container.querySelector("[data-testid='heat-focus-ring']")).toBeNull();
+  });
+});
+
+describe("HourlyHeatmap width", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  const days = (n: number): HourlyCell[] =>
+    Array.from({ length: n }, (_, i) => ({ date: `2026-06-${String(i + 1).padStart(2, "0")}`, hour: 8, avg_min: 1, samples: 5 }));
+  const cellWidth = (container: HTMLElement) => Number(container.querySelector("[data-testid='heat-cell']")!.getAttribute("width")) + 1;
+
+  function containerWidth(width: number) {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width } as DOMRect);
+  }
+
+  it("fills the container with a mid-length period's cells", () => {
+    containerWidth(546);
+    const { container } = renderHeatmap(days(20));
+    expect(cellWidth(container)).toBe(25);
+  });
+
+  it("does not stretch a short period into giant blocks", () => {
+    containerWidth(900);
+    const { container } = renderHeatmap(days(3));
+    expect(cellWidth(container)).toBe(48);
+  });
+
+  it("keeps the minimum cell width for a long period, which scrolls", () => {
+    containerWidth(500);
+    const { container } = renderHeatmap(days(60));
+    expect(cellWidth(container)).toBe(14);
   });
 });

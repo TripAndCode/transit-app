@@ -3,11 +3,13 @@ import { useTranslation } from "react-i18next";
 import { useScope } from "../../api/scope";
 import { bandOf, serviceDayHours } from "../../api/timeBands";
 import { delayRampVar } from "../../styles/tokens";
+import { useElementWidth } from "../../hooks/useElementWidth";
 import { useFirstData } from "../../hooks/useFirstData";
 import { useRovingCells } from "../../hooks/useRovingCells";
 import { staggerDelay } from "./ChartEnter";
 import { DelayScaleLegend } from "./DelayScaleLegend";
 import { NoDataPattern } from "./NoDataHatch";
+import { dateLabelIndices, heatmapCellWidth } from "./heatmapWidth";
 import { isoDow, useTrendFocus } from "./trendFocus";
 import { onActivateKey } from "../../utils/a11y";
 import { formatDate, formatMinutes, formatNumber, formatShortDate } from "../../utils/format";
@@ -44,6 +46,7 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
   const [, setCtx] = useScope();
   const { setFocus } = useTrendFocus();
   const entered = useFirstData(cells.length > 0);
+  const [measureRef, measuredWidth] = useElementWidth<HTMLDivElement>();
   const noDataId = `heat-no-data-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   const dates = Array.from(new Set(cells.map((c) => c.date))).sort();
@@ -78,14 +81,16 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
   }
 
   const padL = 38;
+  const padR = 8;
   const padT = 12;
   const padB = 28;
   // Each hour's row is at least as tall as its label, so the labels never overlap.
   const cellH = Math.max(HOUR_LABEL_PX, (height - padT - padB) / hours);
   const chartHeight = padT + padB + hours * cellH;
-  const innerW = Math.max(360, dates.length * 14);
-  const cellW = innerW / dates.length;
+  const cellW = heatmapCellWidth(dates.length, measuredWidth == null ? null : measuredWidth - padL - padR);
+  const innerW = cellW * dates.length;
   const dateLabels = dates.map((d) => formatDate(d));
+  const labelledDates = new Set(dateLabelIndices(dates.length, cellW));
   const focusedCol = focusedKey == null ? -1 : dates.indexOf(focusedKey.split("|")[0]);
   const focusedRow = focusedKey == null ? -1 : Number(focusedKey.split("|")[1]);
 
@@ -100,8 +105,8 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
       <div style={{ marginBottom: 8 }}>
         <DelayScaleLegend noData />
       </div>
-      <div style={{ overflowX: "auto" }}>
-      <svg width={padL + innerW + 8} height={chartHeight} role="group" aria-label={t("reports.heatmap.svg_aria")}>
+      <div ref={measureRef} style={{ overflowX: "auto" }}>
+      <svg width={padL + innerW + padR} height={chartHeight} role="group" aria-label={t("reports.heatmap.svg_aria")}>
         <defs>
           <NoDataPattern id={noDataId} />
         </defs>
@@ -124,8 +129,7 @@ export function HourlyHeatmap({ cells, height = 280 }: Props) {
           </text>
         ))}
         {dates.map((d, i) => {
-          const stride = Math.max(1, Math.floor(dates.length / 8));
-          if (i % stride !== 0 && i !== dates.length - 1) return null;
+          if (!labelledDates.has(i)) return null;
           return (
             <text
               key={`d-${d}`}
