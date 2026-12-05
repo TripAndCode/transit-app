@@ -97,9 +97,9 @@ type Props = {
   showStatistics: boolean;
 };
 
-/** A mark after a figure: a muted caveat, or with `tone: "reference"` a
- *  neutral chip comparing the figure with a reference. */
-type Caveat = { mark: string; tip?: string; tone?: "reference"; judgement?: ReferenceJudgement };
+/** A mark after a figure: a muted caveat, or with a `judgement` a
+ *  `ReferenceChip` comparing the figure with a reference. */
+type Caveat = { mark: string; tip?: string; judgement?: ReferenceJudgement };
 
 export function ReportTable(props: Props) {
   return props.names ? <Table {...props} names={props.names} /> : <TableWithAgencyNames {...props} />;
@@ -415,10 +415,10 @@ function CellValue({
   return (
     <>
       {text}
-      {caveats.map(({ mark, tip, tone, judgement }) => {
+      {caveats.map(({ mark, tip, judgement }) => {
         const tabIndex = tip ? 0 : undefined;
         const badge =
-          tone === "reference" && judgement != null ? (
+          judgement != null ? (
             <ReferenceChip judgement={judgement} tabIndex={tabIndex}>
               {mark}
             </ReferenceChip>
@@ -430,13 +430,7 @@ function CellValue({
         return (
           <span key={mark}>
             {" "}
-            {tip ? (
-              <Tooltip label={tip}>
-                {badge}
-              </Tooltip>
-            ) : (
-              badge
-            )}
+            {tip ? <Tooltip label={tip}>{badge}</Tooltip> : badge}
           </span>
         );
       })}

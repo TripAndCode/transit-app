@@ -628,4 +628,11 @@ describe("ReportTable sorted by one figure", () => {
     expect(fills).toHaveLength(2);
     expect(new Set(fills)).toEqual(new Set(["var(--trend-neutral)"]));
   });
+
+  it("draws a share bar in the same neutral ink as a delay bar", () => {
+    renderTable([tableRow("A", 1.46, { share: 5 }), tableRow("B", 9.0, { share: 40 })], "route_table", { sortBy: "late5_share" });
+    const fills = screen.getAllByTestId("bar-track").map((track) => (track.firstElementChild as HTMLElement).style.background);
+    expect(fills).toHaveLength(2);
+    expect(new Set(fills)).toEqual(new Set(["var(--trend-neutral)"]));
+  });
 });
