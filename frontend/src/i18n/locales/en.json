@@ -399,9 +399,6 @@
     "viewing_badge": "Viewing",
     "col_planned_trips": "Planned trips",
     "help_planned_trips": "The trips the timetable planned to run over the period, from each day's saved count or the loaded timetable.",
-    "planned_trips": "Planned trips {{count}}",
-    "planned_trips_partly": "Planned trips {{count}} ({{covered}}/{{window}} days a timetable plans)",
-    "planned_trips_unknown": "Planned trips —",
     "delivered_value_missing": "— ({{reason}})",
     "delivered_missing": {
       "no_plan": "no timetable plans this period",
@@ -434,7 +431,13 @@
       "no_plan_observed": "no timetable plans the days observed",
       "unreadable": "the plan could not be read"
     },
-    "coverage_through_footnote": "* Observation coverage counts the planned trips through {{date}}, the newest day any agency has observations for. A later day no agency's figures have reached yet counts against none of them."
+    "coverage_through_footnote": "* Observation coverage counts the planned trips through {{date}}, the newest day any agency has observations for. A later day no agency's figures have reached yet counts against none of them.",
+    "observed_coverage_value": "{{pct}}% ({{observed}} of {{planned}} planned trips)",
+    "coverage_over_100": "Over 100% because trips not in the timetable were also reported",
+    "planned_trips_value": "{{count}}",
+    "planned_trips_partly_value": "{{count}} ({{covered}}/{{window}} days a timetable plans)",
+    "data_from_only": "Data from {{date}}",
+    "col_clamp": "Implausible readings"
   },
   "definitionMeta": {
     "summary": "How this is calculated",
