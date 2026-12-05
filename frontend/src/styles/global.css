@@ -1276,6 +1276,11 @@ summary::-webkit-details-marker { display: none; }
   /* An admin's raw ids are working text, not part of the paper. */
   .scope-id { display: none !important; }
   .focus-page { color: black; }
+  /* A link or switch does nothing on paper: its own text stays, the
+     affordance does not. A route label keeps its name without the underline
+     and chevron that mark it as a link. */
+  .print-hide, .statistics-toggle, .report-route-link__chevron { display: none !important; }
+  .focus-page a { color: inherit; text-decoration: none; }
   .focus-page svg { break-inside: avoid; }
   /* A printed page cannot scroll, so a chart shrinks to it instead of
      keeping its on-screen floor (focusedAnalysis.css) and being clipped.
