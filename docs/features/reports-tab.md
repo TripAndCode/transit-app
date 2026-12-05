@@ -197,7 +197,7 @@ combined CSV always carries it.
   agency's share and its own figures per place
   ([corridors.md](corridors.md#council-report)).
 - The document is called 協議会向け報告 / "Council report" wherever it is
-  named: its tab, its subtitle, the report list and the printed header.
+  named: its tab, its subtitle, the report row and the printed header.
 - An admin's print of the council report takes a frozen snapshot of it and
   prints the snapshot's link in the foot ([snapshots.md](snapshots.md#on-paper)).
 - The council report's Export menu, for every reader, also downloads it as an

@@ -23,7 +23,6 @@
     "other": "Other",
     "ticket_agency": "Agency",
     "ticket_period": "Period",
-    "stops_label": "{{screen}} views",
     "pinned_routes": "My routes",
     "pinned_routes_empty": "Pin a route on its page to open it from here.",
     "pinned_route_label": "{{route}}, today's mean {{delay}}",
@@ -1285,8 +1284,8 @@
       "worst_5min": "Delays over 5 min",
       "trend": "Trend",
       "compare_ranking": "Weekday and weekend/holiday gap",
-      "dow_weekday": "Routes on weekdays",
-      "dow_weekend": "Routes on weekends and holidays",
+      "dow_weekday": "Weekday routes",
+      "dow_weekend": "Weekend & holiday routes",
       "dwell_run": "Dwell/running time",
       "route_forecast": "Route forecast",
       "council_summary": "Council report",
@@ -1517,14 +1516,6 @@
     },
     "why": {
       "not_shown_title": "Analyses not shown"
-    },
-    "group": {
-      "ranking": "Rankings",
-      "punctuality": "Punctuality",
-      "pattern": "Patterns over time",
-      "breakdown": "Breakdowns",
-      "forecast": "Forecasts and records",
-      "other": "Other"
     },
     "desc": {
       "ranking": "Which routes run latest, worst first.",
