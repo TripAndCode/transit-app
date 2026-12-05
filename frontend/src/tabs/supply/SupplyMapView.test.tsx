@@ -233,16 +233,17 @@ describe("SupplyMapView", () => {
       data: { place_id: "86319b5721cea2b6" },
     } as unknown as UseQueryResult<{ place_id: string } | null>);
     renderWithProviders(
-      <MemoryRouter initialEntries={["/agencies/9/why"]}>
+      <MemoryRouter initialEntries={["/agencies/9/why?from=2026-02-02&to=2026-02-27"]}>
         <SupplyMapView />
       </MemoryRouter>,
     );
     act(() => maps[0].handlers.click[0]({ features: [{ properties: { key: "1:S1" } }] }));
     expect(placeOf).toHaveBeenLastCalledWith(1, "S1");
-    // The weekday read on the server's today: the day type goes along, no date.
+    // The weekday read on the server's today: the day type goes along, no date,
+    // and the period the supply map is read in.
     expect(screen.getByRole("link", { name: "All operators at this place →" })).toHaveAttribute(
       "href",
-      "/places/86319b5721cea2b6?day_type=weekday",
+      "/places/86319b5721cea2b6?day_type=weekday&from=2026-02-02&to=2026-02-27",
     );
   });
 

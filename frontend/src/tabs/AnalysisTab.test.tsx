@@ -1055,7 +1055,7 @@ describe("AnalysisTab council report", () => {
     // board's: the report's own fresh ones here say the plan was unreadable.
     showCouncil([], { comparability: unmatched, rows: [[22.6, 2.5, 540357, 0, null, null]], delivered_missing: "unreadable" });
     expect(value(COMPARISON)).toBe("Not comparable");
-    expect(figure(COMPARISON)).toHaveTextContent("Observation coverage can't be measured: this feed's trips can't be matched to the timetable");
+    expect(figure(COMPARISON)).toHaveTextContent("Observation coverage can't be measured (this feed's trips can't be matched to the timetable)");
   });
 
   it("states a basic-tier agency's tier for the delivered rate and the comparison, not a pipeline reason", () => {

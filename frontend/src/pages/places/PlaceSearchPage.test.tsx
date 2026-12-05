@@ -45,6 +45,15 @@ describe("PlaceSearchPage", () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it("passes on only the period the URL states, never a default one", async () => {
+    stubSearch(hits);
+    renderSearch("/places?q=紙屋&from=2026-02-02&to=2026-02-27");
+    expect(await screen.findByRole("link", { name: "紙屋町" })).toHaveAttribute(
+      "href",
+      "/places/86319b5721cea2b6?from=2026-02-02&to=2026-02-27",
+    );
+  });
+
   it("lists the places a name finds, each linking to its page with its operators", async () => {
     const hook = stubSearch(hits);
     renderSearch();
