@@ -84,7 +84,7 @@ function reference(routes: Record<string, Partial<RouteReference>>, overrides: P
     min_samples: 100,
     reason: null,
     routes: Object.fromEntries(
-      Object.entries(routes).map(([code, r]) => [code, { on_time_pct: null, avg_min: null, samples: 5000, reason: null, ...r }]),
+      Object.entries(routes).map(([code, r]) => [code, { on_time_pct: null, avg_min: null, late5_pct: null, samples: 5000, reason: null, ...r }]),
     ),
     ...overrides,
   };
