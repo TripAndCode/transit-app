@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import type { OverviewHeadline, OverviewHeadlineReference } from "../../api/types";
 import { InsightHint } from "../InsightHint";
 import { fixedTenth, formatDateRange, formatNumber } from "../../utils/format";
+import { ReferenceChip } from "../analysis/ReferenceChip";
 import { FLAT_MAX_DELTA_MIN, FLAT_MAX_DELTA_PCT, referenceJudgement, windowDays } from "./storySentence";
 
 type Props = {
@@ -68,7 +69,9 @@ export function HeadlineReference({ headline, hasBaseline }: Props) {
     <div className="ov-hero-reference">
       <span className="ov-hero-reference-text">{describe(ref, range, t)}</span>
       {judgement && (
-        <span className="ov-hero-reference-chip">{t(`overview.reference.judgement_${judgement}`, { days: ref.days })}</span>
+        <ReferenceChip judgement={judgement} className="ov-hero-reference-chip">
+          {t(`overview.reference.judgement_${judgement}`, { days: ref.days })}
+        </ReferenceChip>
       )}
       <InsightHint
         title={t("overview.reference.hint_title", { days: ref.days })}

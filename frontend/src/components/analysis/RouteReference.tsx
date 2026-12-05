@@ -4,6 +4,7 @@ import { InsightHint } from "../InsightHint";
 import { formatNumber } from "../../utils/format";
 import { FLAT_MAX_DELTA_MIN, FLAT_MAX_DELTA_PCT, FLAT_MAX_DELTA_PP } from "../overview/storySentence";
 import { judge, rangeOf, reasonText, valueText, type ReferenceFigure } from "./routeReferenceText";
+import { ReferenceChip } from "./ReferenceChip";
 import "./RouteReference.css";
 
 /** The rules behind a route's reference. A scope with no aggregate read no
@@ -76,7 +77,7 @@ export function RouteReferenceNote({
     <span className="route-reference">
       <span>{reasonText(refs, ref, timeBand, t) ?? (own == null ? null : valueText(refs, own, figure, t))}</span>
       {judgement && (
-        <span className="reference-chip">{t(`overview.reference.judgement_${judgement}`, { days: refs.days })}</span>
+        <ReferenceChip judgement={judgement}>{t(`overview.reference.judgement_${judgement}`, { days: refs.days })}</ReferenceChip>
       )}
       {primary && <ReferenceHint refs={refs} />}
     </span>

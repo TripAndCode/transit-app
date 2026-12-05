@@ -122,8 +122,8 @@ describe("RouteSummaryStrip", () => {
     overview([]);
     const strip = render();
     const [avg, onTime] = within(strip).getAllByRole("definition");
-    expect(avg).toHaveTextContent(/Past 90 days \(.+\): average delay 2\.5 min\s*Worse than the past 90 days$/);
-    expect(onTime).toHaveTextContent(/^49%Past 90 days \(.+\): on time 45\.0%\s*Better than the past 90 days/);
+    expect(avg).toHaveTextContent(/Past 90 days \(.+\): average delay 2\.5 min\s*↑Worse than the past 90 days$/);
+    expect(onTime).toHaveTextContent(/^49%Past 90 days \(.+\): on time 45\.0%\s*↓Better than the past 90 days/);
     expect(within(onTime).getByText("Better than the past 90 days")).toHaveClass("reference-chip");
     // The rules' popover is offered once, beside the on-time rate.
     expect(within(onTime).getAllByRole("button")).toHaveLength(1);
@@ -134,7 +134,7 @@ describe("RouteSummaryStrip", () => {
     reports(FIGURES, 174, [], reference({ on_time_pct: 45.0, avg_min: 2.5, late5_pct: 12.04 }));
     overview([]);
     const [, , late5] = within(render()).getAllByRole("definition");
-    expect(late5).toHaveTextContent(/^18%Past 90 days \(.+\): over 5 min late 12\.0%\s*Worse than the past 90 days$/);
+    expect(late5).toHaveTextContent(/^18%Past 90 days \(.+\): over 5 min late 12\.0%\s*↑Worse than the past 90 days$/);
     expect(within(late5).getByText("Worse than the past 90 days")).toHaveClass("reference-chip");
     expect(within(late5).queryByRole("button")).not.toBeInTheDocument();
   });

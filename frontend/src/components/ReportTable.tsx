@@ -2,7 +2,9 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import type { TFunction } from "i18next";
-import { HEAVY_DELAY_MIN, delayRampVar } from "../styles/tokens";
+import { HEAVY_DELAY_MIN } from "../styles/tokens";
+import { ReferenceChip } from "./analysis/ReferenceChip";
+import type { ReferenceJudgement } from "./overview/storySentence";
 import { useRouteNames, type RouteNames } from "../api/useRouteNames";
 import { RouteLabel } from "./RouteLabel";
 import { PendingNavLink } from "./navPending";
@@ -95,9 +97,9 @@ type Props = {
   showStatistics: boolean;
 };
 
-/** A mark after a figure: a muted caveat, or with `tone: "reference"` a
- *  neutral chip comparing the figure with a reference. */
-type Caveat = { mark: string; tip?: string; tone?: "reference" };
+/** A mark after a figure: a muted caveat, or with a `judgement` a
+ *  `ReferenceChip` comparing the figure with a reference. */
+type Caveat = { mark: string; tip?: string; judgement?: ReferenceJudgement };
 
 export function ReportTable(props: Props) {
   return props.names ? <Table {...props} names={props.names} /> : <TableWithAgencyNames {...props} />;
@@ -299,8 +301,7 @@ function Table({
                 const value = <CellValue column={c} raw={raw} text={cellText(c, raw, t)} caveats={caveatsOf(c, row)} today={todayOf(i, c, cellText)} />;
                 const className = c === basis ? "report-cell--basis" : undefined;
                 if (barred(c)) {
-                  // A delay bar is drawn from the minutes the cell prints, so
-                  // two rows printing the same figure share a colour.
+                  // A delay bar is drawn from the minutes the cell prints.
                   const v = c.bar === "delay" ? shownMinutes(raw) : Number(raw);
                   const max = maxes.get(c.index) ?? 1;
                   const ratio = isFinite(v) ? Math.min(1, Math.abs(v) / max) : 0;
@@ -308,7 +309,6 @@ function Table({
                     <td key={c.labelKey} className={className} style={td({ align: c.align ?? "right" })}>
                       <BarCell
                         ratio={ratio}
-                        color={c.bar === "delay" ? delayRampVar(v) : "var(--accent)"}
                         marked={!!c.severeMarker && isSevere(raw)}
                       >
                         {value}
@@ -415,21 +415,25 @@ function CellValue({
   return (
     <>
       {text}
-      {caveats.map(({ mark, tip, tone }) => (
-        <span key={mark}>
-          {" "}
-          {tip ? (
-            <Tooltip label={tip}>
-              {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- plain badge, not a control; keyboard-focusable only so what it stands for is reachable */}
-              <span className={tone === "reference" ? "reference-chip" : "caveat-badge"} tabIndex={0}>
-                {mark}
-              </span>
-            </Tooltip>
+      {caveats.map(({ mark, tip, judgement }) => {
+        const tabIndex = tip ? 0 : undefined;
+        const badge =
+          judgement != null ? (
+            <ReferenceChip judgement={judgement} tabIndex={tabIndex}>
+              {mark}
+            </ReferenceChip>
           ) : (
-            <span className={tone === "reference" ? "reference-chip" : "caveat-badge"}>{mark}</span>
-          )}
-        </span>
-      ))}
+            <span className="caveat-badge" tabIndex={tabIndex}>
+              {mark}
+            </span>
+          );
+        return (
+          <span key={mark}>
+            {" "}
+            {tip ? <Tooltip label={tip}>{badge}</Tooltip> : badge}
+          </span>
+        );
+      })}
       {today != null && (
         <>
           {" "}
@@ -470,25 +474,24 @@ function DelayMarker() {
 
 function BarCell({
   ratio,
-  color,
   marked,
   children,
 }: {
   ratio: number;
-  color: string;
   marked: boolean;
   children: ReactNode;
 }) {
   return (
     // The bar has its own track beside the figure: drawn under the text, it
-    // read as a strike-through.
+    // read as a strike-through. Its length is the value, so it is one neutral
+    // ink rather than a delay colour.
     <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
       <div
         data-testid="bar-track"
         aria-hidden="true"
         style={{ width: 40, height: 6, flex: "none", borderRadius: 3, background: "var(--surface-2)", overflow: "hidden" }}
       >
-        <div style={{ width: `${ratio * 100}%`, height: "100%", borderRadius: 3, background: color, opacity: 0.6 }} />
+        <div style={{ width: `${ratio * 100}%`, height: "100%", borderRadius: 3, background: "var(--trend-neutral)", opacity: 0.6 }} />
       </div>
       {marked && <DelayMarker />}
       <span>{children}</span>

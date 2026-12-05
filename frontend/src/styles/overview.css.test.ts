@@ -97,9 +97,10 @@ describe("overview.css hero facts", () => {
     expect(decl(ruleBody(css, ".ov-hero-reference-chip {"), "white-space")).toBe("nowrap");
   });
 
-  it("the reference chip stays neutral, whichever way it judges", () => {
+  it("the reference chip takes its tone from the shared judgement classes, not a delay colour", () => {
     const chip = ruleBody(css, ".ov-hero-reference-chip {");
-    expect(decl(chip, "color")).toBe("var(--text-secondary)");
+    expect(decl(chip, "color")).toBeNull();
+    expect(decl(chip, "background")).toBeNull();
     expect(chip).not.toMatch(/--delay-|--trend-bad|--danger|red/);
   });
 

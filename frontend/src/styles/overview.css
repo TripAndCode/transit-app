@@ -446,9 +446,8 @@
 }
 .ov-hero-reference-chip {
   padding: 2px 8px;
-  border: 1px solid var(--border-soft);
+  border: 1px solid transparent;
   border-radius: 999px;
-  color: var(--text-secondary);
   font-weight: 700;
   white-space: nowrap;
 }
