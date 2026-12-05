@@ -146,7 +146,7 @@ describe("MapTab", () => {
     } as never);
     renderMap();
     expect(screen.queryByText("No vehicles are reporting right now")).not.toBeInTheDocument();
-    expect(screen.getByText("1", { exact: true })).toBeInTheDocument();
+    expect(screen.getByText("Observed").closest(".stat-tile")?.querySelector(".stat-tile__value")).toHaveTextContent("1");
     expect(screen.getByRole("button", { name: /Download CSV/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Fit all trips in view/ })).toBeInTheDocument();
     expect(screen.queryByTestId("live-truncated")).not.toBeInTheDocument();
@@ -429,10 +429,6 @@ describe("MapTab when no trip is reporting", () => {
     return document.querySelector<HTMLElement>(".ops-map__empty");
   }
 
-  function tileValue(label: string | RegExp): string | null {
-    return screen.getByText(label).closest(".stat-tile")?.querySelector(".stat-tile__value")?.textContent ?? null;
-  }
-
   // 18:16 JST, eleven minutes after the feed last reported.
   const DAYTIME = "2026-10-25T09:16:49Z";
   const LAST_REPORT = "2026-10-25T09:05:49Z";
@@ -450,13 +446,13 @@ describe("MapTab when no trip is reporting", () => {
     expect(empty).not.toHaveTextContent("No vehicles are reporting right now");
   });
 
-  it("reads the counts as unknown, not zero, while the feed is stale", () => {
+  it("shows no counts while the feed is stale, leaving the empty map to say so", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(DAYTIME));
     mockLive(LAST_REPORT, [reported("t1", LAST_REPORT)]);
     renderMap();
-    expect(tileValue("Observed")).toBe("—");
-    expect(tileValue(/^More than 5\smin late$/)).toBe("—");
+    expect(screen.queryByText("Observed")).toBeNull();
+    expect(screen.queryByText(/^More than 5\smin late$/)).toBeNull();
     expect(screen.queryByText("On-time rate")).toBeNull();
   });
 
@@ -470,7 +466,7 @@ describe("MapTab when no trip is reporting", () => {
     expect(empty).toHaveTextContent("No vehicles are reporting right now");
     expect(empty).toHaveTextContent("late at night");
     expect(empty).not.toHaveTextContent("our collection is behind");
-    expect(tileValue("Observed")).toBe("0");
+    expect(screen.queryByText("Observed")).toBeNull();
   });
 
   it("names neither the night nor the feed when a fresh feed has nothing on the filtered routes, and counts zero", () => {
@@ -483,7 +479,7 @@ describe("MapTab when no trip is reporting", () => {
     expect(empty).toHaveTextContent("No vehicles are reporting right now");
     expect(empty).not.toHaveTextContent("late at night");
     expect(empty).not.toHaveTextContent("our collection is behind");
-    expect(tileValue("Observed")).toBe("0");
+    expect(screen.queryByText("Observed")).toBeNull();
   });
 
   function mockHours(data: ServiceHoursResponse | undefined, state: { isLoading?: boolean; error?: Error } = {}) {
@@ -513,7 +509,7 @@ describe("MapTab when no trip is reporting", () => {
     expect(empty).toHaveTextContent("The timetable has no trips until the next first departure.");
     expect(empty).not.toHaveTextContent("our collection is behind");
     expect(within(empty).queryByRole("button", { name: "Show last reported positions" })).toBeNull();
-    expect(tileValue("Observed")).toBe("0");
+    expect(screen.queryByText("Observed")).toBeNull();
   });
 
   it("names the first trip's time before it leaves, after the fixed night is over", () => {
@@ -526,7 +522,7 @@ describe("MapTab when no trip is reporting", () => {
     expect(empty).toHaveTextContent(`The first trip leaves at ${jstTime(HOURS_25.hours!.first_departure_at)}`);
     expect(empty).toHaveTextContent("The timetable has no trips before the first departure.");
     expect(empty).not.toHaveTextContent("our collection is behind");
-    expect(tileValue("Observed")).toBe("0");
+    expect(screen.queryByText("Observed")).toBeNull();
   });
 
   it("still says there is no recent report when it goes quiet during service hours", () => {
@@ -536,7 +532,7 @@ describe("MapTab when no trip is reporting", () => {
     mockHours(HOURS_25);
     renderMap();
     expect(emptyOverlay()).toHaveTextContent("Either the operator's feed has stopped or our collection is behind.");
-    expect(tileValue("Observed")).toBe("—");
+    expect(screen.queryByText("Observed")).toBeNull();
   });
 
   it("asks for the hours of the service day the clock is in, which turns over at 04:00 JST", () => {
@@ -590,7 +586,7 @@ describe("MapTab when no trip is reporting", () => {
     renderMap();
     expect(emptyOverlay()).toHaveTextContent("No live reports received yet");
     expect(emptyOverlay()).not.toHaveTextContent("late at night");
-    expect(tileValue("Observed")).toBe("—");
+    expect(screen.queryByText("Observed")).toBeNull();
   });
 
   it("dates a feed whose live rows have aged out by the summary's newest report, in the header and on the map", () => {
@@ -602,7 +598,7 @@ describe("MapTab when no trip is reporting", () => {
     const time = formatReportTime("2026-10-22T12:59:00Z");
     expect(screen.getByText(`No reports for 2 days · last report ${time}`)).toBeInTheDocument();
     expect(emptyOverlay()).toHaveTextContent(`No new reports since ${time} (2 days)`);
-    expect(tileValue("Observed")).toBe("—");
+    expect(screen.queryByText("Observed")).toBeNull();
   });
 
   it("decides nothing about an empty map while the summary that dates it is still loading", () => {
@@ -629,8 +625,8 @@ describe("MapTab when no trip is reporting", () => {
     expect(emptyOverlay()).toBeNull();
     expect(screen.getByText(`Last reported positions as of ${time} JST, not where vehicles are now`)).toBeInTheDocument();
     expect(liveSourceFeatures()).toBe(2);
-    // The snapshot is drawn, not counted: the tiles still describe now.
-    expect(tileValue("Observed")).toBe("—");
+    // The snapshot is drawn, not counted.
+    expect(screen.queryByText("Observed")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Hide last reported positions" }));
     expect(emptyOverlay()).toHaveTextContent(`No new reports since ${time} JST`);

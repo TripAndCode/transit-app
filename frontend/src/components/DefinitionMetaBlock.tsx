@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import type {
@@ -18,6 +19,9 @@ type Props = {
 };
 
 type BlockProps = Props & {
+  /** A screen's own explanation of its figures, shown inside the disclosure
+   *  after the definition's sentences. */
+  children?: ReactNode;
   /** Each agency's name, for figures that span several agencies, whose
    *  timetables, sources and feed quality are then listed under their
    *  agency's name. */
@@ -41,7 +45,7 @@ type BlockProps = Props & {
  *  `definition` field (pipeline/reports/definition.py is the source of
  *  truth); an identifier this build has no words for is shown as the API
  *  sent it, so text and definition can never silently drift apart. */
-export function DefinitionMetaBlock({ definition, agencyNames, tiers }: BlockProps) {
+export function DefinitionMetaBlock({ definition, agencyNames, tiers, children }: BlockProps) {
   const { t } = useTranslation();
   const exclusion = definition.exclusion_threshold_sec;
   const sentences = [
@@ -82,6 +86,7 @@ export function DefinitionMetaBlock({ definition, agencyNames, tiers }: BlockPro
         )
       )}
       <PreFloorLines definition={definition} agencyNames={agencyNames} />
+      {children}
     </details>
   );
 }

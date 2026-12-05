@@ -33,7 +33,7 @@ import {
   type RouteTableOrder,
   type RouteTableView,
 } from "../routes/destinations";
-import { formatDateRange, formatDuration } from "../utils/format";
+import { formatDateRange, formatDuration, formatNumber } from "../utils/format";
 import "./analysisTab.css";
 import "./routeTable.css";
 
@@ -131,12 +131,16 @@ export function RouteTableScreen() {
               count: windowDays(data.ctx.from, data.ctx.to),
               range: formatDateRange(data.ctx.from, data.ctx.to, { year: false }),
             })}
+            {data.reliable_min_samples != null && t("definitionMeta.sentence_separator") + t("routeTable.floor", { floor: formatNumber(data.reliable_min_samples) })}
           </p>
         )}
-        {reference && data && data.rows.length > 0 && (
-          <RouteReferenceLegend refs={reference} timeBand={data.ctx?.time_band ?? ctx.time_band} />
+        {data?.definition && (
+          <DefinitionMetaBlock definition={data.definition}>
+            {reference && data.rows.length > 0 && (
+              <RouteReferenceLegend refs={reference} timeBand={data.ctx?.time_band ?? ctx.time_band} />
+            )}
+          </DefinitionMetaBlock>
         )}
-        {data?.definition && <DefinitionMetaBlock definition={data.definition} />}
         <div className="route-table__controls">
           <div className="route-table__seg" role="group" aria-label={t("routeTable.sort.label")}>
             {ROUTE_TABLE_SORTS.map((sort) => (
