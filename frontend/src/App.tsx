@@ -1,6 +1,7 @@
 import { Suspense, useRef, ViewTransition } from "react";
 import { Outlet, useMatch, useLocation, useMatches } from "react-router-dom";
 import { AgencyDataEndProvider } from "./api/AgencyDataEndProvider";
+import { useDefaultPeriodPending } from "./api/useDefaultPeriodPending";
 import { useFilterPersistence } from "./api/filterPersistence";
 import { useAgencyId } from "./api/useAgencyId";
 import { NoticeStack } from "./components/NoticeStack";
@@ -31,6 +32,7 @@ export default function App() {
   useFilterPersistence(agencyIdNum);
   const titleKey = pageTitleKey(pathname);
   const agencyName = useAgencies().data?.find((a) => a.agency_id === agencyIdNum)?.agency_name;
+  const periodPending = useDefaultPeriodPending();
   useDocumentLocale([titleKey ? t(titleKey) : null, agencyName]);
   const mainRef = useRef<HTMLElement>(null);
   useRoutedPaneScroll(mainRef, routedPage(useMatches()));
@@ -62,7 +64,7 @@ export default function App() {
               <ViewTransition default={{ nav: "page-nav", default: "none" }}>
                 <div style={{ display: "flex", flexDirection: "column", padding: "clamp(16px, 4vw, 24px)", flex: 1, minHeight: 0, boxSizing: "border-box" }}>
                   <Suspense fallback={<ChunkLoading />}>
-                    <Outlet key={agencyId ?? "root"} />
+                    {periodPending ? <ChunkLoading /> : <Outlet key={agencyId ?? "root"} />}
                   </Suspense>
                 </div>
               </ViewTransition>
