@@ -720,8 +720,8 @@ describe("NetworkTab", () => {
     expect(card("Beta")).toHaveTextContent("Observation coverage 41.0% (below 70%)");
     expect(card("Zeta")).toHaveTextContent("On-time % interval ±6.6 points (wider than ±3)");
     expect(card("Gamma")).toHaveTextContent("Implausible readings 7.1% (above 5%)");
-    expect(card("Alpha")).toHaveTextContent("Observation coverage can't be measured: this feed's trips can't be matched to the timetable");
-    expect(card("Planless")).toHaveTextContent("Observation coverage can't be measured: no timetable plans this period");
+    expect(card("Alpha")).toHaveTextContent("Observation coverage can't be measured (this feed's trips can't be matched to the timetable)");
+    expect(card("Planless")).toHaveTextContent("Observation coverage can't be measured (no timetable plans this period)");
     expect(card("Delta")).toHaveTextContent("No observations in the period");
     expect(card("Predicted")).toHaveTextContent(
       "Figures are the feed's predicted delays, which differ from observed passing times by a different amount for each feed",

@@ -3296,13 +3296,13 @@ async def test_council_summary_cannot_measure_coverage_for_a_feed_whose_trips_ar
     for locale, line in (
         (
             "ja",
-            "※他事業者との比較: 条件を満たしません。観測カバー率を測れません："
-            "この配信の便は時刻表の便と照合できません。この事業者の数字を他事業者と順位付けて比べないでください。",
+            "※他事業者との比較: 条件を満たしません。観測カバー率を測れません（"
+            "この配信の便は時刻表の便と照合できません）。この事業者の数字を他事業者と順位付けて比べないでください。",
         ),
         (
             "en",
             "* Comparison with other operators: does not meet the conditions. Observation coverage can't be "
-            "measured: this feed's trips can't be matched to the timetable. Do not rank this operator's figures "
+            "measured (this feed's trips can't be matched to the timetable). Do not rank this operator's figures "
             "against other operators'.",
         ),
     ):
