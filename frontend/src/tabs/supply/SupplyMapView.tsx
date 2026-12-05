@@ -194,7 +194,9 @@ export function SupplyMapView() {
     });
   }, [mode, gapMin, hours, theme, styleEpoch]);
 
-  const boundsKey = (stopBounds(stops) ?? agencyStops.data)?.join(",") ?? "";
+  // The supply stops span every operator read, which can sit in other regions, so the
+  // selected agency's own extent frames the map whenever it is known.
+  const boundsKey = (agencyStops.data ?? stopBounds(stops))?.join(",") ?? "";
   useEffect(() => {
     const instance = map.current;
     if (!instance || !boundsKey) return;

@@ -314,7 +314,7 @@ describe("SupplyMapView", () => {
     expect(screen.getByText("No operator's stops can be read for this date and day type.")).toBeInTheDocument();
   });
 
-  it("opens on the agency's stops, never on a fixed city, until the supply stops arrive", () => {
+  it("opens on the agency's stops, never on a fixed city", () => {
     stubSupply(undefined);
     renderView();
     expect(stopBoundsHook.mock.calls[0]).toEqual([9]);
@@ -328,7 +328,20 @@ describe("SupplyMapView", () => {
     );
   });
 
-  it("frames the supply stops instead once they arrive", () => {
+  it("keeps the agency's stops framed once every operator's stops arrive", () => {
+    stubSupply(response);
+    renderView();
+    expect(maps[0].fitBounds).toHaveBeenLastCalledWith(
+      [
+        [140.6, 40.7],
+        [140.9, 40.9],
+      ],
+      expect.objectContaining({ duration: 0 }),
+    );
+  });
+
+  it("frames the supply stops when the agency's own extent is unknown", () => {
+    stopBoundsHook = vi.spyOn(hooks, "useStopBounds").mockReturnValue({ data: undefined } as never);
     stubSupply(response);
     renderView();
     expect(maps[0].fitBounds).toHaveBeenLastCalledWith(
