@@ -111,7 +111,7 @@ export const DELAY_RAMP_STEPS: readonly { color: string; below: number }[] = [
 ];
 
 /** The light theme's `--d0`…`--d4`, by the same rule as SEVERE_FALLBACK. */
-const DELAY_RAMP_FALLBACKS = ["#90BFBC", "#71B381", "#BF7E1F", "#A8631B", "#915041"] as const;
+const DELAY_RAMP_FALLBACKS = ["#90BFBC", "#71B381", "#B1870A", "#AD5F0F", "#9C4438"] as const;
 
 /** The index into `DELAY_RAMP_STEPS` of a delay in minutes. A value that is
  *  not a number lands in the last step, as it never satisfies a `below`. */

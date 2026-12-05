@@ -126,7 +126,7 @@ describe("useOperationsMapLayers", () => {
     const routeLayer = map.getLayer("active-route-line") as MockLayer;
     // 7 min is the ramp's heaviest step; jsdom has no stylesheet, so the
     // light --d4 fallback is what resolves.
-    expect(routeLayer.paint?.["line-color"]).toBe("#915041");
+    expect(routeLayer.paint?.["line-color"]).toBe("#9C4438");
     expect(routeLayer.paint?.["line-color"]).not.toContain("var(");
   });
 
@@ -575,7 +575,7 @@ describe("active route line: gradient, casing and the calm flow overlay", () => 
 });
 
 describe("a theme toggle repaints layers whose source already exists", () => {
-  const LIGHT = { "--accent": "#3355E0", "--bg-surface": "#ffffff", "--d4": "#915041" };
+  const LIGHT = { "--accent": "#3355E0", "--bg-surface": "#ffffff", "--d4": "#9C4438" };
   const DARK = { "--accent": "#86A2FF", "--bg-surface": "#131B26", "--d4": "#DC8479" };
 
   function paintTokens(tokens: typeof LIGHT) {

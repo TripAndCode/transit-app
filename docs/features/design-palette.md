@@ -31,7 +31,7 @@ well as the primary > secondary > tertiary order.
 ## Delay ramp
 
 `--d0`…`--d4` fill delay magnitude in five steps, calm to heavy — #90BFBC,
-#71B381, #BF7E1F, #A8631B and #915041 in the light theme — for < 1.5,
+#71B381, #B1870A, #AD5F0F and #9C4438 in the light theme — for < 1.5,
 < 2.5, < 3.5, < 5 and ≥ 5 minutes. Each step has a dark counterpart.
 Lightness moves one way per theme (darker toward heavy on light, lighter
 toward heavy on dark), and `tokens.test.ts` asserts that, the hue running

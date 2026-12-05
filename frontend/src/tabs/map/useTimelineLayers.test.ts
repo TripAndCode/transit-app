@@ -151,7 +151,7 @@ describe("useTimelineLayers", () => {
 });
 
 describe("useTimelineLayers repaints an existing playback layer", () => {
-  const LIGHT = { "--bg-surface": "#ffffff", "--d4": "#915041" };
+  const LIGHT = { "--bg-surface": "#ffffff", "--d4": "#9C4438" };
   const DARK = { "--bg-surface": "#141726", "--d4": "#DC8479" };
 
   function paintTokens(tokens: typeof LIGHT) {
