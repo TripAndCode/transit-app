@@ -423,7 +423,7 @@
     "unranked_criteria": "Ranked only where the figures are made from observed passing times, observation coverage is at least {{coverage}}%, the on-time % interval is within ±{{ci}} points and implausible readings are at most {{clamp}}%. These are listed by name.",
     "unranked_reason": {
       "no_data": "No observations in the period",
-      "coverage_unknown": "Observation coverage can't be measured: {{why}}",
+      "coverage_unknown": "Observation coverage can't be measured ({{why}})",
       "coverage_low": "Observation coverage {{pct}}% (below {{min}}%)",
       "ci_wide": "On-time % interval ±{{half}} points (wider than ±{{max}})",
       "clamp_high": "Implausible readings {{pct}}% (above {{max}}%)",
@@ -3099,7 +3099,7 @@
     "open_place": "All operators at this place →",
     "title": "Place",
     "unnamed": "Unnamed stop",
-    "eyebrow": "All operators · {{range}}",
+    "eyebrow": "All operators",
     "subtitle": "{{stops}} stops of {{operators}} operators",
     "search_link": "Find another place",
     "planned": {
@@ -3109,18 +3109,19 @@
       "col_interval": "Average interval (min)",
       "empty": "The timetables read plan no departure here on this day type.",
       "note": "Planned departures come from the timetables and may be added across operators. The average interval is sixty minutes over the hour's departures; departures leaving close together make the real wait longer.",
-      "none_readable": "No operator's timetable here could be read for this date and day type."
+      "none_readable": "No operator's timetable here could be read for this date and day type.",
+      "caption_single": "Planned departures on a typical day and the average interval between them"
     },
     "observed": {
       "title": "Observed, by operator",
-      "caption": "Each operator's departures at this place, {{range}}",
+      "caption": "Each operator's departures at this place",
       "col_operator": "Operator",
       "col_samples": "Departures observed",
       "col_on_time": "On time (95% interval)",
       "col_delay": "Mean delay",
       "col_coverage": "Coverage",
       "interval": "({{low}}–{{high}})",
-      "withheld": "Not shown: {{why}}",
+      "withheld": "Not shown. {{why}}.",
       "not_pooled": "Operators are listed by name and not combined into one figure: each figure is the delay that operator's feed predicted, and how far a feed's predictions differ from its buses' actual running differs by operator.",
       "definition": "How {{name}}'s figures were made"
     },
@@ -3128,7 +3129,9 @@
       "title": "Stops at this place",
       "item": "{{operator}}: {{name}}",
       "removed": "no longer in the timetable",
-      "note": "Stops of every operator that share a name close by are one place. The methodology gives the rule."
+      "note": "Stops of every operator that share a name close by are one place. The methodology gives the rule.",
+      "item_grouped_one": "{{operator}}: {{name}} ({{count}} platform)",
+      "item_grouped_other": "{{operator}}: {{name}} ({{count}} platforms)"
     },
     "map_label": "Map of the stops at this place",
     "search_eyebrow": "All operators",
@@ -3140,6 +3143,22 @@
     "list_separator": ", ",
     "corridors": {
       "title": "Corridors through this place"
+    },
+    "chart": {
+      "summary": "First departure in the {{first}}, last in the {{last}}. Busiest is the {{busiest}} with {{count}} departures; the average interval is {{interval}} min.",
+      "hour_band": "{{hour}}:00 hour",
+      "summary_basis": "The average interval counts only the hours with a departure: sixty minutes over the mean departures per hour. The hours are those of the timetable, which runs past 24:00 after midnight.",
+      "y_title": "Departures per hour",
+      "x_title": "Hour of the day",
+      "aria": "Planned departures per hour, {{from}} to {{to}}",
+      "legend": "Operators",
+      "other_one": "Other ({{count}} operator)",
+      "other_other": "Other ({{count}} operators)",
+      "tip_one": "{{range}} · {{count}} departure",
+      "tip_other": "{{range}} · {{count}} departures",
+      "tip_split": "{{tip}} ({{split}})",
+      "part": "{{name}} {{count}}",
+      "table_view": "View as a table"
     }
   },
   "corridors": {

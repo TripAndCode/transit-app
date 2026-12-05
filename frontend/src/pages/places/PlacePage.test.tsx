@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import i18n from "../../i18n";
 import * as hooks from "../../api/hooks";
+import type { Agency } from "../../api/types";
 import type { DefinitionMeta } from "../../api/types";
 import * as corridorsApi from "../corridors/corridorsApi";
 import * as placesApi from "./placesApi";
@@ -87,8 +88,25 @@ function renderPage(entry = "/places/86319b5721cea2b6?from=2026-02-02&to=2026-02
   );
 }
 
-function stubPlace(data: PlaceResponse | undefined = place) {
-  return vi.spyOn(placesApi, "usePlace").mockReturnValue({ data, error: null, refetch: vi.fn() } as unknown as UseQueryResult<PlaceResponse>);
+function stubPlace(data: PlaceResponse | undefined = place, extra: Record<string, unknown> = {}) {
+  return vi
+    .spyOn(placesApi, "usePlace")
+    .mockReturnValue({ data, error: null, refetch: vi.fn(), ...extra } as unknown as UseQueryResult<PlaceResponse>);
+}
+
+function agency(id: number, latest: string | null): Agency {
+  return { agency_id: id, agency_name: `agency ${id}`, latest_data_date: latest } as Agency;
+}
+
+/** One operator's planned hours, for a place read from a single timetable. */
+function soloPlace(): PlaceResponse {
+  const [a] = place.operators;
+  return {
+    ...place,
+    members: place.members.slice(0, 1),
+    operators: [a],
+    combined: { hours: [{ hour: 6, departures: 4, interval_min: 15 }, { hour: 7, departures: 4, interval_min: 15 }], excluded: [] },
+  };
 }
 
 describe("PlacePage", () => {
@@ -132,9 +150,9 @@ describe("PlacePage", () => {
     const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
     const [, a, b, c] = within(table).getAllByRole("row");
     expect(a).toHaveTextContent("A交通1,08080.0% (77.5–82.4)1.0 min100.0%");
-    expect(b).toHaveTextContent("Not shown: Observation coverage can't be measured: this feed's trips can't be matched to the timetable");
+    expect(b).toHaveTextContent("Not shown. Observation coverage can't be measured (this feed's trips can't be matched to the timetable).");
     expect(b).not.toHaveTextContent("%");
-    expect(c).toHaveTextContent("Not shown: No observations in the period");
+    expect(c).toHaveTextContent("Not shown. No observations in the period.");
     // Three operators, three rows: nothing pools them.
     expect(within(table).getAllByRole("row")).toHaveLength(4);
     expect(screen.getByText(/not combined into one figure/)).toBeInTheDocument();
@@ -148,7 +166,7 @@ describe("PlacePage", () => {
     renderPage();
     const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
     expect(within(table).getAllByRole("row")[2]).toHaveTextContent(
-      "Not shown: On-time % interval ±4.2 points (wider than ±3)",
+      "Not shown. On-time % interval ±4.2 points (wider than ±3).",
     );
   });
 
@@ -201,9 +219,9 @@ describe("PlacePage", () => {
     renderPage();
     const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
     const rows = within(table).getAllByRole("row");
-    expect(rows[1]).toHaveTextContent("Not shown: Observation coverage can't be measured: the plan could not be read");
+    expect(rows[1]).toHaveTextContent("Not shown. Observation coverage can't be measured (the plan could not be read).");
     expect(rows[3]).toHaveTextContent(
-      "Not shown: Observation coverage can't be measured: no timetable plans the days observed",
+      "Not shown. Observation coverage can't be measured (no timetable plans the days observed).",
     );
   });
 
@@ -218,5 +236,131 @@ describe("PlacePage", () => {
       "href",
       "/corridors/3?from=2026-02-02&to=2026-02-27&date=2026-02-14&day_type=weekday",
     );
+  });
+  it("reads a bare place URL in the period ending at the newest data end among its operators", () => {
+    vi.spyOn(hooks, "useAgencies").mockReturnValue({
+      data: [agency(1, "2026-02-20"), agency(2, "2026-02-27"), agency(9, "2026-01-10")],
+    } as unknown as ReturnType<typeof hooks.useAgencies>);
+    localStorage.setItem("transit.lastAgency", "9");
+    const hook = stubPlace();
+    renderPage("/places/86319b5721cea2b6");
+    // The last-chosen agency's end stands in until the operators are known.
+    expect(hook).toHaveBeenCalledWith("86319b5721cea2b6", { date: "", dayType: "weekday", from: "2025-12-12", to: "2026-01-10" }, { enabled: true });
+    expect(hook).toHaveBeenLastCalledWith("86319b5721cea2b6", { date: "", dayType: "weekday", from: "2026-01-29", to: "2026-02-27" });
+    localStorage.removeItem("transit.lastAgency");
+  });
+
+  it("keeps a period the URL states and asks for no provisional place", () => {
+    vi.spyOn(hooks, "useAgencies").mockReturnValue({ data: [agency(2, "2026-02-27")] } as unknown as ReturnType<typeof hooks.useAgencies>);
+    const hook = stubPlace();
+    renderPage();
+    expect(hook).toHaveBeenCalledWith(expect.anything(), expect.anything(), { enabled: false });
+    expect(hook).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ from: "2026-02-02", to: "2026-02-27" }));
+  });
+
+  it("states the period once, in the scope bar, not in the heading or the table caption", () => {
+    stubPlace();
+    renderPage();
+    expect(screen.getByText("All operators", { selector: ".ui-page-header__eyebrow" })).toBeInTheDocument();
+    const caption = screen.getByRole("table", { name: /Each operator's departures at this place/ }).querySelector("caption")!;
+    expect(caption).toHaveTextContent(/^Each operator's departures at this place$/);
+  });
+
+  it("dims the figures while another period or day type loads", () => {
+    stubPlace(place, { isPlaceholderData: true });
+    renderPage();
+    expect(screen.getByRole("heading", { name: "Planned departures by hour" }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
+  });
+
+  it("draws one bar per hour with a summary line of the day's service", () => {
+    stubPlace();
+    renderPage();
+    expect(screen.getByTestId("place-summary")).toHaveTextContent(
+      "First departure in the 6:00 hour, last in the 7:00 hour. Busiest is the 7:00 hour with 6 departures; the average interval is 12.0 min.",
+    );
+    const bars = screen.getAllByTestId("place-bar");
+    expect(bars.map((b) => b.getAttribute("data-hour"))).toEqual(["6", "7"]);
+    expect(bars[1]).toHaveAccessibleName("07:00–08:00 · 6 departures (A交通 4, B電鉄 2)");
+    // Two operators read: a legend names them, in the fixed order.
+    const legend = screen.getByRole("list", { name: "Operators" });
+    expect(within(legend).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["A交通", "B電鉄"]);
+  });
+
+  it("fills the hours between the first and last departure so a gap in service shows", () => {
+    const [a, b, c] = place.operators;
+    const gap = {
+      ...place,
+      operators: [{ ...a, planned: { ...a.planned, hours: [{ hour: 6, departures: 4 }, { hour: 9, departures: 2 }] } }, b, c],
+      combined: { hours: [{ hour: 6, departures: 4, interval_min: 15 }, { hour: 9, departures: 2, interval_min: 30 }], excluded: [3] },
+    };
+    stubPlace(gap);
+    renderPage();
+    const bars = screen.getAllByTestId("place-bar");
+    expect(bars.map((x) => x.getAttribute("data-hour"))).toEqual(["6", "7", "8", "9"]);
+    expect(bars[2]).toHaveAccessibleName("08:00–09:00 · 0 departures");
+  });
+
+  it("keeps the table as a collapsed view of the chart's figures", () => {
+    stubPlace();
+    renderPage();
+    const summary = screen.getByText("View as a table");
+    expect(summary.closest("details")).not.toHaveAttribute("open");
+    expect(within(summary.closest("details")!).getByRole("table")).toBeInTheDocument();
+  });
+
+  it("with one operator, draws a single neutral fill, no legend and no all-operators column", () => {
+    stubPlace(soloPlace());
+    renderPage();
+    expect(screen.queryByRole("list", { name: "Operators" })).not.toBeInTheDocument();
+    expect(screen.getAllByTestId("place-bar")[0].querySelector(".place-seg--single")).not.toBeNull();
+    const table = screen.getByRole("table", { name: /Planned departures on a typical day/ });
+    expect(within(table).getAllByRole("row")[0]).toHaveTextContent("HourA交通Average interval (min)");
+    expect(within(table).queryByText("All operators")).not.toBeInTheDocument();
+  });
+
+  it("drops the all-operators column whenever one timetable alone was read", () => {
+    const [a, b, c] = place.operators;
+    stubPlace({ ...place, operators: [a, { ...b, planned: { ...b.planned, status: "no_timetable" as const, hours: null } }, c], combined: { hours: place.combined.hours, excluded: [2, 3] } });
+    renderPage();
+    expect(screen.queryByText("All operators", { selector: "th" })).not.toBeInTheDocument();
+  });
+
+  it("folds operators beyond the validated slots into one neutral series", () => {
+    const base = place.operators[0];
+    const many = [1, 2, 3, 4, 5].map((id) => ({ ...base, agency_id: id, agency_name: `O${id}`, planned: { ...base.planned, hours: [{ hour: 7, departures: id }] } }));
+    stubPlace({ ...place, operators: many, combined: { hours: [{ hour: 7, departures: 15, interval_min: 4 }], excluded: [] } });
+    renderPage();
+    const items = within(screen.getByRole("list", { name: "Operators" })).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["O1", "O2", "O3", "Other (2 operators)"]);
+    expect(screen.getByTestId("place-bar")).toHaveAccessibleName("07:00–08:00 · 15 departures (O1 1, O2 2, O3 3, Other (2 operators) 9)");
+  });
+
+  it("says why figures are withheld in one sentence with no nested colon", () => {
+    stubPlace();
+    renderPage();
+    const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
+    const rows = within(table).getAllByRole("row");
+    expect(rows[2].textContent).toContain("Not shown. Observation coverage can't be measured (this feed's trips can't be matched to the timetable).");
+    expect(rows[2].textContent).not.toMatch(/:/);
+  });
+
+  it("puts the map after the chart and before the tables", async () => {
+    stubPlace();
+    renderPage();
+    const map = await screen.findByRole("img", { name: "Map of the stops at this place" });
+    const chart = screen.getByTestId("place-summary");
+    const observed = screen.getByRole("heading", { name: "Observed, by operator" });
+    expect(chart.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(map.compareDocumentPosition(observed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("collapses same-name stops of one operator into one row with a count", () => {
+    const [a, b, c] = place.members;
+    stubPlace({ ...place, members: [a, { ...a, stop_id: "K2" }, { ...a, stop_id: "K3" }, b, c] });
+    renderPage();
+    expect(screen.getByText("A交通: 紙屋町 (3 platforms)")).toBeInTheDocument();
+    expect(screen.getAllByText(/紙屋町/).filter((el) => el.tagName === "LI")).toHaveLength(2);
+    // The same name under another operator stays its own row.
+    expect(screen.getByText("B電鉄: 紙屋町")).toBeInTheDocument();
   });
 });

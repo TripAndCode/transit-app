@@ -1,7 +1,9 @@
-import { Suspense, lazy, type CSSProperties } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Suspense, lazy, useState, type CSSProperties } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { useScope } from "../../api/scope";
+import { useAgencies } from "../../api/hooks";
+import { readLastAgency } from "../../api/lastAgency";
+import { DataEndContext, defaultPeriod, explicitScopeQuery, useScope } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
@@ -11,9 +13,12 @@ import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { SUPPLY_DAY_TYPES, type SupplyDayType } from "../../tabs/supply/supplyApi";
 import { hourLabel } from "../../tabs/supply/supplyModel";
-import { fixedTenth, formatDateRange } from "../../utils/format";
+import { fixedTenth } from "../../utils/format";
 import { ObservedRow } from "./ObservedRow";
+import { PlannedChart } from "./PlannedChart";
+import { hourBars, serviceSummary } from "./placeChartModel";
 import { corridorHref, useCorridors, type CorridorContext } from "../corridors/corridorsApi";
+import { PLACE_MAP_HEIGHT } from "./placeMapModel";
 import { usePlace, type PlaceResponse } from "./placesApi";
 
 const PlaceMap = lazy(() => import("./PlaceMap").then((m) => ({ default: m.PlaceMap })));
@@ -36,12 +41,40 @@ const PLACE_SCOPE_APPLIED: ScopeApplied = {
 const MUTED: CSSProperties = { color: "var(--text-secondary)", fontSize: "var(--text-sm)" };
 const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: 8, marginTop: 20 };
 
+/** The newest day any operator of the place has data for, which ends the
+ *  default period when the URL states none: the place is read in the same
+ *  days as the operators' own screens. Until the place is known, or when none
+ *  of its operators has a data day, the last-chosen agency's stands in. The
+ *  place is fetched once for its operators; the period it then settles on
+ *  changes the request only when it differs from the provisional one. */
+function usePlaceDataEnd(placeId: string): string | null {
+  const [params] = useSearchParams();
+  const [dayType] = useUrlState<SupplyDayType>("day_type", "weekday", SUPPLY_DAY_TYPES);
+  const [date] = useUrlState<string>("date", "");
+  const agencies = useAgencies().data;
+  const [remembered] = useState(readLastAgency);
+  const stated = new URLSearchParams(explicitScopeQuery(params.toString()));
+  const endOf = (id: number | null) => agencies?.find((a) => a.agency_id === id)?.latest_data_date ?? null;
+  const rememberedEnd = endOf(remembered);
+  const probe = usePlace(placeId, { date, dayType, ...defaultPeriod(rememberedEnd) }, { enabled: agencies != null && !(stated.has("from") && stated.has("to")) });
+  const ends = (probe.data?.operators ?? []).map((o) => endOf(o.agency_id)).filter((e): e is string => e != null);
+  return ends.length > 0 ? ends.reduce((a, b) => (a > b ? a : b)) : rememberedEnd;
+}
+
 /** One place as every operator serving it plans and runs it: the planned
- *  departures of each and of all together by hour, then each operator's own
- *  observed figures side by side, never pooled, then its stops. */
+ *  departures by hour as a chart and, collapsed, a table, the stops on a map,
+ *  then each operator's own observed figures side by side, never pooled. */
 export function PlacePage() {
-  const { t } = useTranslation();
   const { placeId = "" } = useParams();
+  return (
+    <DataEndContext value={usePlaceDataEnd(placeId)}>
+      <PlaceView placeId={placeId} />
+    </DataEndContext>
+  );
+}
+
+function PlaceView({ placeId }: { placeId: string }) {
+  const { t } = useTranslation();
   const [scope] = useScope();
   const [dayType, setDayType] = useUrlState<SupplyDayType>("day_type", "weekday", SUPPLY_DAY_TYPES);
   // The date whose timetables are read, carried from the supply map; the
@@ -53,7 +86,7 @@ export function PlacePage() {
   return (
     <div>
       <PageHeader
-        eyebrow={t("places.eyebrow", { range: formatDateRange(scope.from, scope.to) })}
+        eyebrow={t("places.eyebrow")}
         title={place ? (place.name ?? t("places.unnamed")) : t("places.title")}
         subtitle={place ? t("places.subtitle", { stops: place.members.length, operators }) : undefined}
       />
@@ -63,12 +96,17 @@ export function PlacePage() {
       </p>
       {query.error ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
       {place && (
-        <>
+        <div aria-busy={query.isPlaceholderData} style={{ opacity: query.isPlaceholderData ? 0.6 : 1 }}>
           <Planned place={place} dayType={dayType} onDayType={setDayType} />
+          <section aria-label={t("places.map_label")} style={SECTION}>
+            <Suspense fallback={<div style={{ height: PLACE_MAP_HEIGHT }} />}>
+              <PlaceMap members={place.members} />
+            </Suspense>
+          </section>
           <Observed place={place} />
           <Members place={place} />
           <Corridors placeId={place.place_id} context={{ from: scope.from, to: scope.to, date, day_type: dayType }} />
-        </>
+        </div>
       )}
     </div>
   );
@@ -87,6 +125,10 @@ function Planned({
   const readable = place.operators.filter((o) => o.planned.hours != null);
   const byOperator = new Map(readable.map((o) => [o.agency_id, new Map(o.planned.hours?.map((h) => [h.hour, h.departures]))]));
   const excluded = place.operators.filter((o) => place.combined.excluded.includes(o.agency_id));
+  const bars = hourBars(place);
+  const summary = serviceSummary(bars);
+  // With one operator read, "all operators" repeats its column.
+  const showAll = readable.length > 1;
   return (
     <section aria-labelledby="place-planned" style={SECTION}>
       <h2 id="place-planned">{t("places.planned.title")}</h2>
@@ -100,40 +142,57 @@ function Planned({
           ))}
         </select>
       </label>
-      {place.combined.hours.length === 0 ? (
+      {summary == null ? (
         // An operator whose timetable cannot be read plans nothing known, so
         // "no departure" is said only of the ones that were read.
         <p style={MUTED}>{t(readable.length === 0 ? "places.planned.none_readable" : "places.planned.empty")}</p>
       ) : (
-        <table style={SHARED_TABLE}>
-          <caption style={{ ...MUTED, textAlign: "left", paddingBottom: 4 }}>{t("places.planned.caption")}</caption>
-          <thead>
-            <tr>
-              <th style={th()}>{t("supply.hours.col_hour")}</th>
-              {readable.map((o) => (
-                <th key={o.agency_id} style={th({ align: "right" })}>
-                  {o.agency_name}
-                </th>
-              ))}
-              <th style={th({ align: "right" })}>{t("places.planned.col_all")}</th>
-              <th style={th({ align: "right" })}>{t("places.planned.col_interval")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {place.combined.hours.map(({ hour, departures, interval_min }) => (
-              <tr key={hour}>
-                <td style={td()}>{hourLabel(hour)}</td>
-                {readable.map((o) => (
-                  <td key={o.agency_id} style={td({ align: "right" })}>
-                    {byOperator.get(o.agency_id)?.get(hour) ?? 0}
-                  </td>
+        <>
+          <p data-testid="place-summary" style={{ margin: 0 }}>
+            {t("places.chart.summary", {
+              first: t("places.chart.hour_band", { hour: summary.firstHour }),
+              last: t("places.chart.hour_band", { hour: summary.lastHour }),
+              busiest: t("places.chart.hour_band", { hour: summary.busiestHour }),
+              count: summary.busiestDepartures,
+              interval: fixedTenth(summary.averageIntervalMin),
+            })}
+          </p>
+          <PlannedChart place={place} bars={bars} />
+          <details style={MUTED}>
+            <summary>{t("places.chart.table_view")}</summary>
+            <table style={SHARED_TABLE}>
+              <caption style={{ ...MUTED, textAlign: "left", paddingBottom: 4 }}>
+                {t(showAll ? "places.planned.caption" : "places.planned.caption_single")}
+              </caption>
+              <thead>
+                <tr>
+                  <th style={th()}>{t("supply.hours.col_hour")}</th>
+                  {readable.map((o) => (
+                    <th key={o.agency_id} style={th({ align: "right" })}>
+                      {o.agency_name}
+                    </th>
+                  ))}
+                  {showAll && <th style={th({ align: "right" })}>{t("places.planned.col_all")}</th>}
+                  <th style={th({ align: "right" })}>{t("places.planned.col_interval")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {place.combined.hours.map(({ hour, departures, interval_min }) => (
+                  <tr key={hour}>
+                    <td style={td()}>{hourLabel(hour)}</td>
+                    {readable.map((o) => (
+                      <td key={o.agency_id} style={td({ align: "right" })}>
+                        {byOperator.get(o.agency_id)?.get(hour) ?? 0}
+                      </td>
+                    ))}
+                    {showAll && <td style={td({ align: "right" })}>{departures}</td>}
+                    <td style={td({ align: "right" })}>{fixedTenth(interval_min)}</td>
+                  </tr>
                 ))}
-                <td style={td({ align: "right" })}>{departures}</td>
-                <td style={td({ align: "right" })}>{fixedTenth(interval_min)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+              </tbody>
+            </table>
+          </details>
+        </>
       )}
       {excluded.length > 0 && (
         <ul style={{ ...MUTED, margin: 0, paddingInlineStart: 18 }}>
@@ -154,6 +213,7 @@ function Planned({
           </ul>
         </details>
       )}
+      {summary != null && <p style={MUTED}>{t("places.chart.summary_basis")}</p>}
       <p style={MUTED}>{t("places.planned.note")}</p>
     </section>
   );
@@ -166,7 +226,7 @@ function Observed({ place }: { place: PlaceResponse }) {
       <h2 id="place-observed">{t("places.observed.title")}</h2>
       <table style={SHARED_TABLE}>
         <caption style={{ ...MUTED, textAlign: "left", paddingBottom: 4 }}>
-          {t("places.observed.caption", { range: formatDateRange(place.from, place.to) })}
+          {t("places.observed.caption")}
         </caption>
         <thead>
           <tr>
@@ -198,22 +258,24 @@ function Observed({ place }: { place: PlaceResponse }) {
 
 function Members({ place }: { place: PlaceResponse }) {
   const { t } = useTranslation();
+  // The API names no platform, so stops of one operator that read alike are
+  // one row with a count rather than lines the reader cannot tell apart.
+  const rows = new Map<string, { operator: string; name: string; count: number }>();
+  for (const m of place.members) {
+    const name = m.in_timetable ? (m.stop_name ?? t("places.unnamed")) : t("places.members.removed");
+    const key = `${m.agency_id}\u0000${name}`;
+    const row = rows.get(key);
+    if (row) row.count += 1;
+    else rows.set(key, { operator: m.agency_name, name, count: 1 });
+  }
   return (
     <section aria-labelledby="place-members" style={SECTION}>
       <h2 id="place-members">{t("places.members.title")}</h2>
       <ul style={{ margin: 0, paddingInlineStart: 18, fontSize: "var(--text-sm)" }}>
-        {place.members.map((m) => (
-          <li key={`${m.agency_id}:${m.stop_id}`}>
-            {t("places.members.item", {
-              operator: m.agency_name,
-              name: m.in_timetable ? (m.stop_name ?? t("places.unnamed")) : t("places.members.removed"),
-            })}
-          </li>
+        {[...rows.entries()].map(([key, r]) => (
+          <li key={key}>{r.count > 1 ? t("places.members.item_grouped", r) : t("places.members.item", r)}</li>
         ))}
       </ul>
-      <Suspense fallback={null}>
-        <PlaceMap members={place.members} />
-      </Suspense>
       <p style={MUTED}>{t("places.members.note")}</p>
     </section>
   );

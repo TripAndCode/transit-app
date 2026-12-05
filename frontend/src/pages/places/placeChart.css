@@ -1,0 +1,34 @@
+.place-chart { margin: 0; display: grid; gap: 10px; }
+.place-chart__legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--text-base); color: var(--text-primary); }
+.place-chart__legend-item { display: inline-flex; align-items: center; gap: 8px; }
+.place-chart__swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
+
+/* The frame is a grid so the y axis, the plot and the hour labels share the
+   plot's column; the axes are recessive text and hairlines, never the marks. */
+.place-chart__frame { display: grid; grid-template-columns: 2.5em minmax(0, 1fr); grid-template-rows: auto 160px auto auto; column-gap: 8px; row-gap: 4px; }
+.place-chart__y-title { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--text-tertiary); }
+.place-chart__y { position: relative; grid-column: 1; grid-row: 2; }
+.place-chart__tick { position: absolute; right: 0; transform: translateY(50%); font-size: var(--text-xs); color: var(--text-tertiary); }
+.place-chart__plot { position: relative; grid-column: 2; grid-row: 2; }
+.place-chart__grid { position: absolute; left: 0; right: 0; height: 1px; background: var(--border-soft); }
+.place-chart__bars { position: absolute; inset: 0; display: flex; gap: 2px; }
+.place-chart__col { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: transparent; cursor: default; font: inherit; display: flex; align-items: flex-end; justify-content: center; border-radius: var(--radius); }
+.place-chart__col:hover, .place-chart__col:focus-visible { background: var(--bg-soft); }
+
+/* A bar is at most 24px thick; a stack is separated by 2px of the surface,
+   and only its top segment is rounded. */
+.place-chart__bar { width: 100%; max-width: 24px; display: flex; flex-direction: column-reverse; gap: 2px; }
+.place-chart__seg { display: block; min-height: 2px; flex-basis: 0; }
+.place-chart__seg:last-child { border-radius: 4px 4px 0 0; }
+.place-chart__col:hover .place-chart__seg, .place-chart__col:focus-visible .place-chart__seg { filter: brightness(1.08); }
+.place-chart__x { grid-column: 2; grid-row: 3; display: flex; gap: 2px; }
+.place-chart__x-label { flex: 1 1 0; min-width: 0; text-align: center; font-size: var(--text-xs); color: var(--text-tertiary); }
+.place-chart__x-title { grid-column: 2; grid-row: 4; font-size: var(--text-xs); color: var(--text-tertiary); }
+
+/* Colours follow the operator through the fixed-order series slots; a lone
+   operator is drawn in a neutral fill, which claims no identity. */
+.place-seg--1 { background: var(--series-1); }
+.place-seg--2 { background: var(--series-2); }
+.place-seg--3 { background: var(--series-3); }
+.place-seg--0 { background: var(--text-tertiary); }
+.place-seg--single { background: var(--text-tertiary); }
