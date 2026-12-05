@@ -400,9 +400,6 @@
     "viewing_badge": "表示中",
     "col_planned_trips": "計画便数",
     "help_planned_trips": "期間中に時刻表が走らせる予定だった便の数。その日の時刻表を記録した値か、読み込み中の時刻表から数えます。",
-    "planned_trips": "計画便数 {{count}}便",
-    "planned_trips_partly": "計画便数 {{count}}便（時刻表に計画がある{{covered}}/{{window}}日分）",
-    "planned_trips_unknown": "計画便数 —",
     "delivered_value_missing": "—（{{reason}}）",
     "delivered_missing": {
       "no_plan": "期間に時刻表の計画なし",
@@ -435,7 +432,13 @@
       "no_plan_observed": "観測した日に時刻表の計画なし",
       "unreadable": "計画を読み込めませんでした"
     },
-    "coverage_through_footnote": "※観測カバー率は、いずれかの事業者に観測がある最新日（{{date}}）までの計画便を数えています。どの事業者の集計もまだ届いていないそれ以降の日は、どの事業者にも数えません。"
+    "coverage_through_footnote": "※観測カバー率は、いずれかの事業者に観測がある最新日（{{date}}）までの計画便を数えています。どの事業者の集計もまだ届いていないそれ以降の日は、どの事業者にも数えません。",
+    "observed_coverage_value": "{{pct}}%（計画{{planned}}便中{{observed}}便）",
+    "coverage_over_100": "100%を超えるのは、時刻表にない便も配信されたため",
+    "planned_trips_value": "{{count}}便",
+    "planned_trips_partly_value": "{{count}}便（時刻表に計画がある{{covered}}/{{window}}日分）",
+    "data_from_only": "データは{{date}}から",
+    "col_clamp": "異常値の割合"
   },
   "definitionMeta": {
     "summary": "集計のしかた",
