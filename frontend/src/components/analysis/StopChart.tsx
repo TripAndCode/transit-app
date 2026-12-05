@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useRef, type KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { RouteShapeStop } from "../../api/types";
 import { matchedPrevious } from "./stopSeries";
@@ -19,6 +19,10 @@ const VIEW_HEIGHT = 335;
 const PLOT_LEFT = 52;
 const PLOT_RIGHT = 28;
 const LABEL_SIZE = 14;
+/** The tick that marks a stop with no data: it sits on the baseline, under
+ *  the plot, where a point would read as zero minutes. */
+const NO_DATA_TICK_TOP = 276;
+const NO_DATA_TICK_HEIGHT = 8;
 /** Clear space kept between two neighbouring stop names, and between a name
  *  and the chart's edge. */
 const LABEL_GAP = 8;
@@ -92,15 +96,31 @@ export function StopChart({ stops, previous, selected, onSelect, highlight = nul
       stroke="var(--accent)" strokeOpacity={0.22} strokeWidth={14} strokeLinecap="round" />}
     <path d={path(stops.map((s) => matchedPrevious(s, previous)))} fill="none" stroke="var(--text-secondary)" strokeWidth={2} strokeDasharray="5 5" />
     <path ref={lineRef} d={path(stops.map((s) => s.avg_min))} fill="none" stroke="var(--accent)" strokeWidth={2.5} />
-    {stops.map((s, i) => <g key={`${s.stop_sequence}-${s.stop_id}`}>
-      <circle cx={x(i)} cy={s.avg_min == null ? 280 : y(s.avg_min)} r={s.stop_sequence === selected ? 7 : 4}
-        fill={s.avg_min == null ? "var(--bg-surface)" : delayRampVar(s.avg_min)} stroke="var(--text-secondary)"
-        className="svg-focus-ring"
-        role="button" tabIndex={0} aria-label={`${s.stop_name}: ${s.avg_min == null ? t(missingStopKey(s, stops)) : `${s.avg_min} ${t("minutes")}`}`}
-        onClick={() => onSelect(s.stop_sequence)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(s.stop_sequence); } }}>
-        <title>{s.stop_name}</title>
-      </circle>
-    </g>)}
+    {stops.map((s, i) => {
+      const select = () => onSelect(s.stop_sequence);
+      const onKeyDown = (e: KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(); } };
+      const missing = t(missingStopKey(s, stops));
+      if (s.avg_min == null) {
+        // A tick on the axis, not a point: a point at the baseline would read as 0 minutes.
+        const chosen = s.stop_sequence === selected;
+        return <g key={`${s.stop_sequence}-${s.stop_id}`} data-testid="stop-chart-no-data" className="svg-focus-ring"
+          role="button" tabIndex={0} aria-label={`${s.stop_name}: ${missing}`} onClick={select} onKeyDown={onKeyDown}>
+          <rect x={x(i) - 8} y={NO_DATA_TICK_TOP - 4} width={16} height={NO_DATA_TICK_HEIGHT + 8} fill="transparent" />
+          <line x1={x(i)} x2={x(i)} y1={NO_DATA_TICK_TOP} y2={NO_DATA_TICK_TOP + NO_DATA_TICK_HEIGHT}
+            stroke={chosen ? "var(--accent)" : "var(--text-tertiary)"} strokeWidth={chosen ? 3 : 2} strokeLinecap="round" />
+          <title>{`${s.stop_name}: ${t("noData")}`}</title>
+        </g>;
+      }
+      return <g key={`${s.stop_sequence}-${s.stop_id}`}>
+        <circle cx={x(i)} cy={y(s.avg_min)} r={s.stop_sequence === selected ? 7 : 4}
+          fill={delayRampVar(s.avg_min)} stroke="var(--text-secondary)"
+          className="svg-focus-ring"
+          role="button" tabIndex={0} aria-label={`${s.stop_name}: ${s.avg_min} ${t("minutes")}`}
+          onClick={select} onKeyDown={onKeyDown}>
+          <title>{s.stop_name}</title>
+        </circle>
+      </g>;
+    })}
     {labels.map((label) =>
       <text key={label.index} x={label.x} y={307} textAnchor="middle" fill="var(--text-secondary)" fontSize={LABEL_SIZE}>{label.text}</text>)}
   </svg>;

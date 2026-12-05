@@ -92,6 +92,7 @@
 .route-summary__figure { padding: 12px 14px; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--bg-surface); }
 .route-summary__figure dt { font-size: var(--text-sm); color: var(--text-secondary); }
 .route-summary__figure dd { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.route-summary__unlisted { font-size: var(--text-sm); }
 .route-summary__figure strong { font-size: var(--text-lg); color: var(--text-primary); }
 .route-summary .on-time-definition { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
 .route-summary__links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; font-size: var(--text-sm); }

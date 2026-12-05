@@ -80,6 +80,13 @@ describe("RouteAnalysisTab", () => {
     expect(new URLSearchParams(create.mock.calls[0][0].query).get("routes")).toBe("R1");
   });
 
+  it("puts the scope bar above the route's figures", () => {
+    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-09-24&to=2026-10-23");
+    const bar = screen.getByRole("region", { name: "What you're viewing" });
+    const figures = screen.getByRole("region", { name: "This route at a glance" });
+    expect(bar.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows the route's report card to an admin alone", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useRouteShape").mockReturnValue({ data: shape([]), isPending: false, error: null, refetch: vi.fn() } as never);
