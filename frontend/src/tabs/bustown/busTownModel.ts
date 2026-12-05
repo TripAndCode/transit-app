@@ -1,4 +1,4 @@
-import { delayBand } from "../../styles/tokens";
+import { delayStep } from "../../styles/tokens";
 import type { ReplayResponse, ReplayTrip, StopBounds } from "../../api/types";
 
 /** Mirrors `api.routers.replay.MAX_REPLAY_WINDOW_HOURS`: the width of one
@@ -198,10 +198,10 @@ export function positionsAt(model: BusTownModel, sec: number): BusTownBus[] {
   return buses;
 }
 
-/** "On time" is exactly `delayBand`'s "ok" tier (< 1.5 min = 90s) — the same
- *  classifier the colour ramp and its legend use. */
+/** "On time" is exactly the delay ramp's first step (< 1.5 min = 90s) — the
+ *  same cut the bus colours and their legend use. */
 export function onTimeCount(buses: readonly BusTownBus[]): { onTime: number; total: number } {
-  return { onTime: buses.filter((b) => delayBand(b.delayMin) === "ok").length, total: buses.length };
+  return { onTime: buses.filter((b) => delayStep(b.delayMin) === 0).length, total: buses.length };
 }
 
 export type SlowestRoute = { routeCode: string; name: string; meanDelayMin: number };

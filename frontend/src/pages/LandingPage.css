@@ -576,20 +576,23 @@
   font-size: var(--text-base);
   font-family: var(--font-num);
 }
+/* A tier badge is its own text tone on a 12% tint of that tone over the
+   surface, which keeps the tone above AA. These tiers grade a rate, not
+   minutes of delay, so they never borrow the delay ramp. */
 .landing-grade--ok {
-  background: var(--d1);
+  background: color-mix(in srgb, var(--delay-text-ok) 12%, var(--bg-surface));
   color: var(--delay-text-ok);
 }
 .landing-grade--mild {
-  background: var(--d2);
+  background: color-mix(in srgb, var(--delay-text-mild) 12%, var(--bg-surface));
   color: var(--delay-text-mild);
 }
 .landing-grade--moderate {
-  background: var(--d3);
+  background: color-mix(in srgb, var(--delay-text-moderate) 12%, var(--bg-surface));
   color: var(--delay-text-moderate);
 }
 .landing-grade--severe {
-  background: var(--d4);
+  background: color-mix(in srgb, var(--delay-severe) 12%, var(--bg-surface));
   color: var(--delay-severe);
 }
 
@@ -912,7 +915,7 @@
   display: inline-block;
   padding: 1px 8px;
   border-radius: var(--radius);
-  background: var(--d2);
+  background: color-mix(in srgb, var(--delay-text-mild) 12%, var(--bg-surface));
   color: var(--delay-text-mild);
   font-weight: 700;
 }

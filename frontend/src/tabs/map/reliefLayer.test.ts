@@ -4,7 +4,7 @@ import {
   reliefFeatures, reliefHeight, reliefPaint, reliefPointsFromFrame, reliefPointsFromLive, tweenFeatures,
   reliefScale,
 } from "./reliefLayer";
-import { severityStepColors } from "../../styles/tokens";
+import { delayRampStops } from "../../styles/tokens";
 import type { LiveTrip, TimelineFrame } from "../../api/types";
 
 const P = (delay_min: number) => ({ stop_id: "S1", lon: 132.4585, lat: 34.397, delay_min });
@@ -78,7 +78,7 @@ describe("reliefScale", () => {
 describe("reliefPaint", () => {
   it("colours by the shared severity ramp and extrudes `h` from the ground, with no paint transition to ease data-driven values", () => {
     const paint = reliefPaint();
-    expect(paint["fill-extrusion-color"]).toEqual(["step", ["get", "delay_min"], ...severityStepColors()]);
+    expect(paint["fill-extrusion-color"]).toEqual(["step", ["get", "delay_min"], ...delayRampStops()]);
     expect(paint["fill-extrusion-height"]).toEqual(["get", "h"]);
     expect(paint["fill-extrusion-base"]).toBe(0);
     expect(Object.keys(paint).some((k) => k.endsWith("-transition"))).toBe(false);

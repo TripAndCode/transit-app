@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import "../../styles/scrubber.css";
-import { delayColor } from "../../styles/tokens";
+import { delayRampVar } from "../../styles/tokens";
 import type { PlaybackController } from "./useDayPlayback";
 
 /**
@@ -113,7 +113,7 @@ export function PlaybackRail({
                 key={f.t}
                 data-testid="playback-load-segment"
                 style={{
-                  background: f.mean_delay_min == null ? "var(--track-bg)" : delayColor(f.mean_delay_min),
+                  background: f.mean_delay_min == null ? "var(--track-bg)" : delayRampVar(f.mean_delay_min),
                 }}
               />
             ))}

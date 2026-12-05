@@ -30,33 +30,53 @@ well as the primary > secondary > tertiary order.
 
 ## Delay ramp
 
-`--d0`…`--d4` fill delay magnitude in five steps, calm to heavy — #D7EDE7,
-#A6D5C7, #F0CD7A, #E39556 and #BC523A in the light theme — for < 1.5,
-< 2.5, < 3.5, < 5 and ≥ 5 minutes. Each step has a dark counterpart, and
-`--none` fills a cell with no observations. `tokens.test.ts` asserts that
-hue runs from teal toward rust in both themes, and that every step and
-`--none` exists in both themes.
-`DELAY_RAMP_STEPS` in `tokens.ts` holds the five cuts, `delayRampVar()` maps
-a delay onto them, and `delayScaleSteps()` (`delayScale.ts`, which
-`DelayScaleLegend` renders) labels them for every legend, so a label cannot
-drift from the colour it explains. They shade the Time page's heat surface
-and hourly heatmap, the forecast's band grids, day × hour grid and bars, the
-period brush, the day-pulse gradient, the scope and rail swatches, the bars
-of both Compare views (the weekday/weekend bars and the agencies board), and
-the bars of Pulse's routes-to-check list, which carries the legend too. The
-hourly heatmap and the band grids draw no outline over a heavy cell; the heat
-surface keeps its neutral inset ring (`ringFor`) at the moderate and severe
-cuts. Other charts, tables and the map color delay through the
-`--delay-*` ramp (`DELAY_RAMP` / `delayColor()` in `tokens.ts`), until each
-is redesigned onto them.
+`--d0`…`--d4` fill delay magnitude in five steps, calm to heavy — #90BFBC,
+#71B381, #B1870A, #AD5F0F and #9C4438 in the light theme — for < 1.5,
+< 2.5, < 3.5, < 5 and ≥ 5 minutes. Each step has a dark counterpart.
+Lightness moves one way per theme (darker toward heavy on light, lighter
+toward heavy on dark), and `tokens.test.ts` asserts that, the hue running
+from teal toward rust, and every step existing in both themes. The calm end
+still clears 2:1 against its theme's surface, because most marks on a map
+sit in `--d0` and a paler step would vanish into the basemap; adjacent steps
+stay apart under protan and deutan simulation. Check a changed step with the
+dataviz skill's `validate_palette.js --ordinal` and its categorical CVD row.
+
+`DELAY_RAMP_STEPS` in `tokens.ts` is the product's one list of delay cuts.
+`delayRampVar()` maps a delay onto it for the DOM; `delayRampResolved()` and
+`delayRampStops()` give MapLibre and canvas the theme's resolved hexes, and
+`HEAVY_DELAY_MIN` is its heaviest cut for a threshold band or a larger
+marker. `delayScaleSteps()` (`delayScale.ts`, which `DelayScaleLegend`
+renders) labels the steps for every legend, so a label cannot drift from the
+colour it explains. `tokens.test.ts` fails if `tokens.ts` exports any other
+list of numbers or if another source module declares a cut-list literal.
+
+Every chart, table, map layer and canvas that colours delay reads this ramp:
+the Time page's grids, the forecast, Compare, Pulse, the Map tab's vehicles,
+trip stops, route line, playback and relief, the route analysis map and stop
+chart, the trip diagrams, Bus Town, and the Why tab's slow-zone map, which
+puts a segment's excess over the timetable on the same steps under its own
+legend title. The hourly heatmap and the band grids draw no outline over a
+heavy cell; the heat surface keeps its neutral inset ring (`ringFor`) on the
+two heaviest steps.
+
+A cell with no observations is never a sixth flat colour: it takes one 45°
+hatch, thin `--border-subtle` lines on the surface colour, defined once in
+`charts/NoDataHatch.tsx` as a CSS gradient for HTML cells and an SVG pattern
+for SVG cells, and shown as the legend's no-data swatch.
+
+The welcome page's on-time-rate and freshness tiers grade a rate, not
+minutes of delay, so they keep their own fills (`LANDING_BAND_FILL`), and
+its grade badges set each tier's text tone on a 12% tint of that tone; none
+of them reads the delay ramp.
 
 ## Per-theme severe
 
-`--delay-severe` (the deep end of the `--delay-*` ramp, `DELAY_RAMP.severe`
-/ `delayColor(>=5)`) is deliberately not the alarm-red `--color-danger`: it
-is the loudest color in the product and still has to sit in a calm
-interface. It is split per theme because no single hex clears WCAG AA
-(4.5:1) as text on both a light and a near-black surface;
+`--delay-severe` (the severe tone for text and status, and the route
+analysis map's selected stop; delay magnitude itself uses `--d0`…`--d4`) is
+deliberately not the alarm-red `--color-danger`: it is the loudest color in
+the product and still has to sit in a calm interface. It is split per theme
+because no single hex clears WCAG AA (4.5:1) as text on both a light and a
+near-black surface;
 `tokens.test.ts` asserts each theme's value against its own `--bg-surface`
 and asserts the cross-theme pairs fail, so the split can be retired the day
 that stops being true. `tokens.ts` reads it via `getComputedStyle` so CSS

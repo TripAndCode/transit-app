@@ -4,18 +4,20 @@ import type { BusTownBus, Projection } from "./busTownModel";
 
 const IDENTITY_PROJECTION: Projection = (lat, lon) => ({ x: lon, y: lat });
 
-/** Distinct from `resolveBusTownPalette`'s own fallback (`#A8391F`), so a
- *  regression that falls back to that constant instead of using this value
- *  still fails the fill-colour assertion below. */
+/** Distinct from every fallback `resolveBusTownPalette` could reach, so a
+ *  regression that falls back to a constant instead of using these values
+ *  still fails the fill-colour assertions below. */
 const PALETTE: BusTownPalette = {
   background: "#ffffff",
   line: "#D6DDE6",
   stopDot: "#5E6982",
   stopRing: "#F6F7FB",
-  severe: "#123456",
+  ramp: ["#000001", "#000002", "#000003", "#000004", "#000005"],
 };
 
-const SEVERE_BUS: BusTownBus = { tripId: "t1", routeCode: null, lat: 35.0, lon: 139.0, delayMin: 10 };
+function bus(tripId: string, delayMin: number): BusTownBus {
+  return { tripId, routeCode: null, lat: 35.0, lon: 139.0, delayMin };
+}
 
 function makeFakeCtx() {
   const fillStylesAtArc: string[] = [];
@@ -36,16 +38,17 @@ function makeFakeCtx() {
   return { ctx, fillStylesAtArc };
 }
 
-describe("drawBusTownFrame severe-delay colour", () => {
+describe("drawBusTownFrame bus colour", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("uses the palette's resolved severe colour without calling getComputedStyle", () => {
+  it("paints each bus in its delay's ramp step from the resolved palette, without calling getComputedStyle", () => {
     const getComputedStyleSpy = vi.spyOn(window, "getComputedStyle");
     const { ctx, fillStylesAtArc } = makeFakeCtx();
+    const buses = [bus("early", -2), bus("a", 1.4), bus("b", 1.5), bus("c", 3), bus("d", 4.9), bus("e", 5), bus("f", 12)];
 
-    drawBusTownFrame(ctx, 100, 100, IDENTITY_PROJECTION, [], [], [SEVERE_BUS], PALETTE);
+    drawBusTownFrame(ctx, 100, 100, IDENTITY_PROJECTION, [], [], buses, PALETTE);
 
     expect(getComputedStyleSpy).not.toHaveBeenCalled();
-    expect(fillStylesAtArc).toEqual([PALETTE.severe]);
+    expect(fillStylesAtArc).toEqual(["#000001", "#000001", "#000002", "#000003", "#000004", "#000005", "#000005"]);
   });
 });

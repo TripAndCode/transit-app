@@ -3,11 +3,13 @@ import * as maplibregl from "maplibre-gl";
 import type { LayerSpecification, Map as MLMap } from "maplibre-gl";
 import type { LiveTripProgressResponse, LiveTripsResponse, RouteShapeResponse, RouteStopProfileRow, StopBounds } from "../../api/types";
 import {
-  DELAY_THRESHOLDS,
+  HEAVY_DELAY_MIN,
   accentColorResolved,
-  delayColorResolved,
+  delayRampColorsResolved,
+  delayRampResolved,
+  delayRampStops,
+  delayStep,
   readableInkOn,
-  severityStepColors,
   surfaceColorResolved,
 } from "../../styles/tokens";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
@@ -80,10 +82,10 @@ export function vehicleCirclePaint(): CirclePaint {
     "circle-radius": [
       "case",
       ["boolean", ["get", "selected"], false], VEHICLE_RADIUS.selected,
-      [">=", ["/", ["get", "delay_sec"], 60], DELAY_THRESHOLDS.severe], VEHICLE_RADIUS.severe,
+      [">=", ["/", ["get", "delay_sec"], 60], HEAVY_DELAY_MIN], VEHICLE_RADIUS.severe,
       VEHICLE_RADIUS.base,
     ],
-    "circle-color": ["step", ["/", ["get", "delay_sec"], 60], ...severityStepColors()],
+    "circle-color": ["step", ["/", ["get", "delay_sec"], 60], ...delayRampStops()],
     "circle-blur": MARK_BLUR,
     // The unselected stroke is a hairline in the page's own surface colour,
     // rather than a heavy dark casing ring: enough to separate a mark from
@@ -118,7 +120,7 @@ function tripProgressDirectionPaint(): SymbolPaint {
 function tripProgressStopsPaint(): CirclePaint {
   return {
     "circle-radius": ["case", ["boolean", ["get", "latest"], false], 10, 6],
-    "circle-color": ["step", ["/", ["get", "delay_sec"], 60], ...severityStepColors()],
+    "circle-color": ["step", ["/", ["get", "delay_sec"], 60], ...delayRampStops()],
     "circle-stroke-color": surfaceColorResolved(),
     "circle-stroke-width": ["case", ["boolean", ["get", "latest"], false], 3, 2],
   };
@@ -147,9 +149,10 @@ export function buildRouteLineGradient(
 ): LinePaint["line-gradient"] {
   if (!stops || stops.length < 2) return undefined;
   const ordered = [...stops].sort((a, b) => a.stop_sequence - b.stop_sequence);
+  const ramp = delayRampColorsResolved();
   const expression: unknown[] = ["interpolate", ["linear"], ["line-progress"]];
   ordered.forEach((stop, index) => {
-    expression.push(index / (ordered.length - 1), delayColorResolved(stop.avg_delay_sec / 60));
+    expression.push(index / (ordered.length - 1), ramp[delayStep(stop.avg_delay_sec / 60)]);
   });
   return expression as LinePaint["line-gradient"];
 }
@@ -163,7 +166,7 @@ export function activeRouteLinePaint(
   stopProfile: RouteStopProfileRow[] | undefined,
 ): Pick<LinePaint, "line-color" | "line-gradient"> {
   const gradient = buildRouteLineGradient(stopProfile);
-  return gradient ? { "line-gradient": gradient } : { "line-color": delayColorResolved(selectedDelaySec / 60) };
+  return gradient ? { "line-gradient": gradient } : { "line-color": delayRampResolved(selectedDelaySec / 60) };
 }
 
 /** The calm "flow" overlay's base [dash, gap] lengths (line-width multiples)

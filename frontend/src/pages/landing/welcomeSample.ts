@@ -6,10 +6,9 @@
 // reader sees still goes through t().
 import { DEFAULT_WINDOW } from "../../api/onTimeDefault";
 import { roundTenth } from "../../utils/format";
-import type { DelayBand } from "../../styles/tokens";
-import type { FixtureBand } from "./severityStyle";
+import type { FixtureBand, LandingBand } from "./severityStyle";
 
-export type Band = DelayBand;
+export type Band = LandingBand;
 
 const { early_sec, late_sec } = DEFAULT_WINDOW;
 if (early_sec == null) throw new Error("the default on-time window must bound the early side");
@@ -94,9 +93,9 @@ export const FEED_ROWS: readonly FeedRow[] = [
   { cityKey: "naha", feeds: 3, freshnessSeconds: null, freshnessBand: "severe", onTimePct: null, grade: "F", gradeBand: "severe", coveragePct: 41, lastUpdateSeconds: 2820 },
 ];
 
-/** Percentage-based on-time band, independent of the minutes-based
- *  `delayBand()`: these thresholds classify a feed's on-time *rate*, not a
- *  single trip's lateness. */
+/** Percentage-based on-time band: these thresholds classify a feed's
+ *  on-time *rate*, not a single trip's lateness, so they are independent of
+ *  the delay ramp's minute cuts. */
 export function onTimeRateBand(pct: number): Band {
   if (pct >= 85) return "ok";
   if (pct >= 75) return "mild";

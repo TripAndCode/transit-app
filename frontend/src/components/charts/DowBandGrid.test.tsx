@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { BandGrid } from "./DowBandGrid";
 import { BAND_ORDER } from "../../api/timeBands";
 import { type ForecastOverviewGridCell } from "../../api/types";
-import { DELAY_THRESHOLDS, delayRampVar } from "../../styles/tokens";
+import { HEAVY_DELAY_MIN, delayRampVar } from "../../styles/tokens";
+import { NO_DATA_FILL } from "./NoDataHatch";
 
 function fullGrid(populate: { dow: number; band: string; v: number; n?: number }[] = []): ForecastOverviewGridCell[] {
   const set = new Map(populate.map((p) => [`${p.dow}-${p.band}`, p]));
@@ -225,7 +226,7 @@ describe("BandGrid shading", () => {
       <BandGrid
         ariaLabel="Grid"
         grid={fullGrid([
-          { dow: 1, band: "forenoon", v: DELAY_THRESHOLDS.severe + 1 },
+          { dow: 1, band: "forenoon", v: HEAVY_DELAY_MIN + 1 },
           { dow: 2, band: "forenoon", v: 1.0 },
         ])}
         dayLabel={(d) => String(d)}
@@ -235,8 +236,9 @@ describe("BandGrid shading", () => {
     );
     const cells = screen.getAllByTestId("ov-band-cell") as HTMLElement[];
     const backgrounds = cells.map((c) => c.style.background);
-    expect(backgrounds).toContain(delayRampVar(DELAY_THRESHOLDS.severe + 1));
+    expect(backgrounds).toContain(delayRampVar(HEAVY_DELAY_MIN + 1));
     expect(backgrounds).toContain(delayRampVar(1.0));
     expect(cells.some((c) => c.style.boxShadow.includes("--delay-severe"))).toBe(false);
+    expect(backgrounds).toContain(NO_DATA_FILL);
   });
 });

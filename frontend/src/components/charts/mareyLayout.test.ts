@@ -106,14 +106,15 @@ describe("seqToY", () => {
 
 describe("segmentColor", () => {
   it("reads the shared delay ramp in minutes, not seconds", () => {
-    expect(segmentColor(0)).toBe("#2EA87A");
-    expect(segmentColor(120)).toBe("#C99A2E");
-    expect(segmentColor(240)).toBe("#D4622A");
-    expect(segmentColor(600)).toBe("var(--delay-severe)");
+    expect(segmentColor(0)).toBe("var(--d0)");
+    expect(segmentColor(120)).toBe("var(--d1)");
+    expect(segmentColor(150)).toBe("var(--d2)");
+    expect(segmentColor(240)).toBe("var(--d3)");
+    expect(segmentColor(600)).toBe("var(--d4)");
   });
 
   it("treats an early arrival as on time", () => {
-    expect(segmentColor(-180)).toBe("#2EA87A");
+    expect(segmentColor(-180)).toBe("var(--d0)");
   });
 });
 

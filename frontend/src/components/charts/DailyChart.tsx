@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { DELAY_THRESHOLDS, delayColor } from "../../styles/tokens";
+import { HEAVY_DELAY_MIN, delayRampVar } from "../../styles/tokens";
 import { formatDate, formatNumber, formatMinutes, formatShortDate } from "../../utils/format";
 import { niceAxis } from "./niceAxis";
 import { useScope } from "../../api/scope";
@@ -355,12 +355,12 @@ export function DailyChart({
           {/* Annotations sit under the data so they read as background
               context, not a second series. */}
           <ThresholdBand
-            min={DELAY_THRESHOLDS.severe}
+            min={HEAVY_DELAY_MIN}
             max={stats.maxAvg}
             toY={toY}
             x={padL}
             width={innerW}
-            label={t("reports.daily.severe_band_label", { min: DELAY_THRESHOLDS.severe })}
+            label={t("reports.daily.severe_band_label", { min: HEAVY_DELAY_MIN })}
           />
           <ShadedDays days={pickedIdx >= 0 ? [...selected, pickedIdx] : selected} toX={bandX} bandWidth={stepX} y={padT} height={innerH} />
           {/* Sample-count bars (lower 30% of chart) */}
@@ -444,12 +444,9 @@ export function DailyChart({
           {/* Points + hover/drag targets */}
           {days.map((d, i) => {
             const [x, y] = linePts[i];
-            const c = delayColor(d.avg_min ?? 0);
+            const c = delayRampVar(d.avg_min ?? 0);
             return (
               <g key={`pt-${i}`}>
-                {/* `fill` goes in `style`, not the SVG presentation attribute:
-                    delayColor()'s severe tier is now the literal "var(--delay-severe)",
-                    and var() only resolves in a CSS property, not a presentation attr. */}
                 <circle
                   data-testid="daily-dot"
                   data-index={i}

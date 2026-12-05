@@ -2,7 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { makeMockMap, type MockLayer } from "../../test/mockMap";
-import { severityStepColors, surfaceColorResolved } from "../../styles/tokens";
+import { delayRampStops, surfaceColorResolved } from "../../styles/tokens";
 import { applyTheme } from "../../styles/theme";
 import { CROSS_FADE_MS, GHOST_OPACITY } from "./playbackFrames";
 import { LIVE_TRIPS_LABEL_LAYER, LIVE_TRIPS_LAYER } from "./useOperationsMapLayers";
@@ -60,7 +60,7 @@ describe("timelineCirclePaint", () => {
 
   it("colours by the delay ramp and rings only the frame being played", () => {
     const paint = timelineCirclePaint(CROSS_FADE_MS);
-    expect(paint["circle-color"]).toEqual(["step", ["get", "delay_min"], ...severityStepColors()]);
+    expect(paint["circle-color"]).toEqual(["step", ["get", "delay_min"], ...delayRampStops()]);
     expect(paint["circle-stroke-color"]).toBe(surfaceColorResolved());
     expect(paint["circle-stroke-width"]).toEqual(["match", ["get", "age"], 0, 1.2, 0]);
   });
@@ -151,8 +151,8 @@ describe("useTimelineLayers", () => {
 });
 
 describe("useTimelineLayers repaints an existing playback layer", () => {
-  const LIGHT = { "--bg-surface": "#ffffff", "--delay-severe": "#A8391F" };
-  const DARK = { "--bg-surface": "#141726", "--delay-severe": "#F0837A" };
+  const LIGHT = { "--bg-surface": "#ffffff", "--d4": "#9C4438" };
+  const DARK = { "--bg-surface": "#141726", "--d4": "#DC8479" };
 
   function paintTokens(tokens: typeof LIGHT) {
     for (const [prop, value] of Object.entries(tokens)) document.documentElement.style.setProperty(prop, value);
@@ -176,7 +176,7 @@ describe("useTimelineLayers repaints an existing playback layer", () => {
       expect(map.getPaintProperty(TIMELINE_LAYER, property), property).toEqual(value);
     }
     expect(map.getPaintProperty(TIMELINE_LAYER, "circle-stroke-color")).toBe(DARK["--bg-surface"]);
-    expect(map.getPaintProperty(TIMELINE_LAYER, "circle-color")).toContain(DARK["--delay-severe"]);
+    expect(map.getPaintProperty(TIMELINE_LAYER, "circle-color")).toContain(DARK["--d4"]);
   });
 
   it("drops the cross-fade once playback falls back to stepping", () => {

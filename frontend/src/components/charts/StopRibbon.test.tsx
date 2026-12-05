@@ -41,9 +41,9 @@ describe("StopRibbon", () => {
   it("fills each band from the shared delay ramp", () => {
     const { container } = render(<StopRibbon segments={SEGMENTS} label="Delay by stop" />);
     const bands = [...container.querySelectorAll("[data-stop-sequence]")];
-    expect(bands[0].getAttribute("fill")).toBe("#2EA87A");
-    expect(bands[1].getAttribute("fill")).toBe("#C99A2E");
-    expect(bands[2].getAttribute("fill")).toBe("var(--delay-severe)");
+    expect(bands[0].getAttribute("fill")).toBe("var(--d0)");
+    expect(bands[1].getAttribute("fill")).toBe("var(--d1)");
+    expect(bands[2].getAttribute("fill")).toBe("var(--d4)");
   });
 
   it("shows an unobserved stop as track, not as on time", () => {

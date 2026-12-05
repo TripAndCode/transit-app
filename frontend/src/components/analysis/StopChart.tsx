@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { RouteShapeStop } from "../../api/types";
 import { matchedPrevious } from "./stopSeries";
 import { missingStopKey } from "./routeDossier";
-import { DELAY_RAMP, DELAY_THRESHOLDS, delayColor } from "../../styles/tokens";
+import { delayRampVar } from "../../styles/tokens";
 import { ChartAxis } from "./ChartAxis";
 import { showsLabel } from "./axisLabels";
 import { useDrawOn } from "../charts/ChartEnter";
@@ -42,20 +42,6 @@ function stopLabels(names: string[], xs: number[], shown: number[], viewWidth: n
     const half = measure(text) / 2;
     return { index: i, text, x: Math.min(Math.max(xs[i], left + half), right - half) };
   });
-}
-
-/** What the stop dots' colours mean, read from the bands `delayColor`
- *  paints, so the key cannot drift from the dots. */
-export function DelayBandLegend() {
-  const { t } = useTranslation("design");
-  const { mild, moderate, severe } = DELAY_THRESHOLDS;
-  const bands = [
-    { color: DELAY_RAMP.ok, label: t("legendBelow", { max: mild }) },
-    { color: DELAY_RAMP.mild, label: t("legendBetween", { min: mild, max: moderate }) },
-    { color: DELAY_RAMP.moderate, label: t("legendBetween", { min: moderate, max: severe }) },
-    { color: DELAY_RAMP.severe, label: t("legendAbove", { min: severe }) },
-  ];
-  return <>{bands.map((b) => <span key={b.label}><span aria-hidden="true" style={{ color: b.color }}>●</span> {b.label}</span>)}</>;
 }
 
 /** `highlight` names a segment by its two stops' sequences, drawn as a
@@ -108,7 +94,7 @@ export function StopChart({ stops, previous, selected, onSelect, highlight = nul
     <path ref={lineRef} d={path(stops.map((s) => s.avg_min))} fill="none" stroke="var(--accent)" strokeWidth={2.5} />
     {stops.map((s, i) => <g key={`${s.stop_sequence}-${s.stop_id}`}>
       <circle cx={x(i)} cy={s.avg_min == null ? 280 : y(s.avg_min)} r={s.stop_sequence === selected ? 7 : 4}
-        fill={s.avg_min == null ? "var(--bg-surface)" : delayColor(s.avg_min)} stroke="var(--text-secondary)"
+        fill={s.avg_min == null ? "var(--bg-surface)" : delayRampVar(s.avg_min)} stroke="var(--text-secondary)"
         className="svg-focus-ring"
         role="button" tabIndex={0} aria-label={`${s.stop_name}: ${s.avg_min == null ? t(missingStopKey(s, stops)) : `${s.avg_min} ${t("minutes")}`}`}
         onClick={() => onSelect(s.stop_sequence)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(s.stop_sequence); } }}>

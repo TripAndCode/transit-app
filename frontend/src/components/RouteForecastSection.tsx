@@ -26,7 +26,8 @@ import { distinctRouteTexts } from "../api/routeDisplayName";
 import { OverviewModal } from "./OverviewModal";
 import { Skeleton } from "./Skeleton";
 import { ErrorBanner } from "./ErrorBanner";
-import { BandGrid, EMPTY_CELL_FILL, type TipAnchor } from "./charts/DowBandGrid";
+import { BandGrid, type TipAnchor } from "./charts/DowBandGrid";
+import { NO_DATA_FILL } from "./charts/NoDataHatch";
 import { DelayScaleLegend } from "./charts/DelayScaleLegend";
 import { Card } from "./ui/Card";
 import { Tooltip } from "./Tooltip";
@@ -251,7 +252,7 @@ function HeatmapGrid({
                           ? {
                               height: cellH,
                               borderRadius: 2,
-                              background: EMPTY_CELL_FILL,
+                              background: NO_DATA_FILL,
                               outline: highlighted ? "2px solid var(--accent)" : "none",
                               outlineOffset: 1,
                             }
@@ -428,18 +429,14 @@ function populatedCells<T extends { expected_avg_min: number | null }>(cells: T[
   return cells.filter((c) => c.expected_avg_min != null);
 }
 
-/** The shared delay legend, with the hatched fill the forecast gives a
- *  day and time without measurements and, in a view the model forecasts,
- *  the mark on a cell that shows a past average instead. */
+/** The shared delay legend, with the hatch the forecast gives a day and
+ *  time without measurements and, in a view the model forecasts, the mark
+ *  on a cell that shows a past average instead. */
 function ForecastLegend({ fallback = false }: { fallback?: boolean }) {
   const { t } = useTranslation();
   return (
     <div style={{ marginTop: 12 }}>
-      <DelayScaleLegend>
-        <span className="delay-scale-legend__item">
-          <i aria-hidden="true" style={{ background: EMPTY_CELL_FILL }} />
-          {t("delay_scale.no_data")}
-        </span>
+      <DelayScaleLegend noData>
         {fallback && (
           <span className="delay-scale-legend__item">
             <i aria-hidden="true" className="fallback-mark fallback-mark--legend" />

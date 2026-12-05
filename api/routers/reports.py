@@ -457,6 +457,9 @@ class RouteReference(BaseModel):
 
     on_time_pct: float | None
     avg_min: float | None
+    #: The share of the route's observations more than five minutes late: the
+    #: Routes table's own `late5_pct` column.
+    late5_pct: float | None
     samples: int
     reason: ReferenceReason | None
 

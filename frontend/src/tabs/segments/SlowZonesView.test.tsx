@@ -10,14 +10,21 @@ import * as slowZonesApi from "./slowZonesApi";
 import type { SlowZoneSegmentData, SlowZonesResponse } from "./slowZonesApi";
 import { SlowZonesView } from "./SlowZonesView";
 import { JAPAN_VIEW } from "../../styles/mapStyle";
+import { delayRampStops, mutedColorResolved } from "../../styles/tokens";
 
 type Handler = (event?: unknown) => void;
-const maps: Array<{ handlers: Record<string, Handler[]>; options: Record<string, unknown>; fitBounds: ReturnType<typeof vi.fn> }> = [];
+const maps: Array<{
+  handlers: Record<string, Handler[]>;
+  options: Record<string, unknown>;
+  fitBounds: ReturnType<typeof vi.fn>;
+  addLayer: ReturnType<typeof vi.fn>;
+}> = [];
 
 vi.mock("maplibre-gl", async () => {
   const mock = await import("../../test/maplibreMock");
   class CapturedMap extends mock.MockMap {
     fitBounds = vi.fn();
+    addLayer = vi.fn();
     constructor(options: Record<string, unknown>) {
       super(options);
       maps.push(this as unknown as (typeof maps)[number]);
@@ -124,6 +131,25 @@ describe("SlowZonesView", () => {
     expect(csv.getAttribute("href")).toContain("/api/9/segments/slow-zones?time_band=morning&day_type=weekday&format=csv");
   });
 
+  it("colours each segment's excess on the delay ramp, with the shared legend", () => {
+    stub(response);
+    open();
+    const paint = maps[0].addLayer.mock.calls[0][0].paint;
+    expect(paint["line-color"]).toEqual([
+      "case",
+      ["get", "measured"],
+      ["step", ["get", "excess_min"], ...delayRampStops()],
+      mutedColorResolved(),
+    ]);
+    expect(JSON.stringify(paint)).not.toContain("accent");
+    const legend = screen.getByTestId("delay-scale-legend");
+    expect(legend).toHaveTextContent("Over the timetable, newest week");
+    expect(legend).toHaveTextContent("under 1.5 min");
+    expect(legend).toHaveTextContent("5 min or more");
+    expect(legend).toHaveTextContent("Too few runs");
+    expect(legend).toHaveTextContent("Slow for weeks");
+  });
+
   it("describes a segment clicked on the map", () => {
     stub(response);
     open();
@@ -186,7 +212,7 @@ describe("SlowZonesView", () => {
     stub({ ...response, available: false, unavailable_reason: "feed_unsupported", segments: [], slow_zones: [] });
     open();
     expect(maps).toHaveLength(0);
-    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("delay-scale-legend")).not.toBeInTheDocument();
     expect(screen.queryByText("No segment has stayed slow in these weeks.")).not.toBeInTheDocument();
     expect(screen.getByText(/can't be taken from this agency's feed/)).toBeInTheDocument();
   });
