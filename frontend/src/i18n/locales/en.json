@@ -1640,8 +1640,8 @@
   },
   "routeTable": {
     "title": "Delays by route",
-    "window_one": "{{count}} day ({{range}})",
-    "window_other": "{{count}} days ({{range}})",
+    "window_one": "{{count}} day ({{range}}).",
+    "window_other": "{{count}} days ({{range}}).",
     "sort": {
       "label": "Sort by",
       "avg": "Average delay",

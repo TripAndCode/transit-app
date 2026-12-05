@@ -9,11 +9,13 @@ import * as adminHook from "../api/useIsAdmin";
 import type { DefinitionMeta, ReportResponse, RouteReference, RouteReferences } from "../api/types";
 import { RouteTableScreen } from "./RouteTableScreen";
 import { resetShowStatisticsForTests } from "../api/statisticsPref";
+import i18n from "../i18n";
 
 // The statistics setting is per browser; each test starts from its default.
-afterEach(() => {
+afterEach(async () => {
   localStorage.removeItem("transit.showStatistics");
   resetShowStatisticsForTests();
+  await i18n.changeLanguage("en");
 });
 
 vi.mock("../components/HeadwayQualityPanel", () => ({ HeadwayQualityPanel: () => <div>headway-panel</div> }));
@@ -173,7 +175,13 @@ describe("RouteTableScreen", () => {
 
   it("opens with one line naming the period and the observation floor", () => {
     setup("/agencies/1/routes", tableResponse({ reliable_min_samples: 100 }));
-    expect(screen.getByText(/^30 days \(.+\) Routes observed fewer than 100 times are not ranked\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^30 days \(.+\)\. Routes observed fewer than 100 times are not ranked\.$/)).toBeInTheDocument();
+  });
+
+  it("ends the period phrase as a sentence in Japanese too, so the floor sentence does not run into it", async () => {
+    await i18n.changeLanguage("ja");
+    setup("/agencies/1/routes", tableResponse({ reliable_min_samples: 100 }));
+    expect(screen.getByText(/^30日間（.+）の集計です。観測100回未満の系統は順位づけしません。$/)).toBeInTheDocument();
   });
 
   it("keeps the reference legend inside the how-it-was-counted disclosure", () => {
