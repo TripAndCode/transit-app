@@ -294,7 +294,7 @@
     },
     "scope": {
       "title": "What this screen covers",
-      "body": "These controls say which routes, days and hours are counted, and over which period. Pulse compares that period with the same number of days just before it. Click any one to change it."
+      "body": "These controls say which routes, days and hours are counted, and over which period. Pulse compares that period with the past 90 days. Click any one to change it."
     }
   },
   "forecast": {
@@ -561,9 +561,6 @@
       "latest_day_2": "The latest day, {{date}}, averaged {{avg}} min: the second slowest of the {{days}} days observed.",
       "latest_day_3": "The latest day, {{date}}, averaged {{avg}} min: the third slowest of the {{days}} days observed.",
       "latest_day_annotated": "On that day: {{names}}.",
-      "state_behind": "+{{delta}} min on the past {{count}} days",
-      "state_ahead": "−{{delta}} min on the past {{count}} days",
-      "state_flat": "About the same as the past {{count}} days",
       "behind": "The average was {{current}} min, {{change}} longer than the past {{count}} days ({{previous}} min).",
       "ahead": "The average was {{current}} min, {{change}} shorter than the past {{count}} days ({{previous}} min).",
       "flat": "The average was {{current}} min, about the same as the past {{count}} days ({{previous}} min)."

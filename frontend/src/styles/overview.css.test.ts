@@ -59,12 +59,6 @@ describe("overview.css hero", () => {
 
 describe("overview.css hero facts", () => {
 
-  it("the verdict chip stays neutral, whatever the direction", () => {
-    const chip = ruleBody(css, ".ov-hero-state {");
-    expect(decl(chip, "color")).toBe("var(--text-secondary)");
-    expect(decl(chip, "background")).toBe("var(--bg-soft)");
-  });
-
   it("wraps the reference line around its unbroken chip", () => {
     expect(decl(ruleBody(css, ".ov-hero-reference {"), "flex-wrap")).toBe("wrap");
     expect(decl(ruleBody(css, ".ov-hero-reference-chip {"), "white-space")).toBe("nowrap");

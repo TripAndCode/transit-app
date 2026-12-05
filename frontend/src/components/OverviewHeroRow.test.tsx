@@ -165,7 +165,6 @@ describe("OverviewHeroRow", () => {
     const figure = document.querySelector(".ov-hero-figure") as HTMLElement;
     expect(within(figure).getByText(`Past 90 days (${range}): average delay 2.8 min`)).toBeInTheDocument();
     expect(within(figure).getByText("Worse than the past 90 days")).toBeInTheDocument();
-    expect(screen.getByText("+0.5 min on the past 90 days")).toBeInTheDocument();
     expect(screen.getByText("The average was 3.3 min, 0.5 min (18%) longer than the past 90 days (2.8 min).")).toBeInTheDocument();
   });
 
@@ -185,11 +184,10 @@ describe("OverviewHeroRow", () => {
     );
   });
 
-  it("states a longer period as a chip with its change, then both averages and the change in a sentence", () => {
+  it("states a longer period in one sentence with both averages and the change", () => {
     renderHero({
       headline: headline({ avg_min: 3.23, reference: reference({ avg_min: 2.91, delta_min: 0.32, delta_pct: 11 }) }),
     });
-    expect(screen.getByText("+0.3 min on the past 90 days")).toBeInTheDocument();
     expect(
       screen.getByText("The average was 3.2 min, 0.3 min (11%) longer than the past 90 days (2.9 min)."),
     ).toBeInTheDocument();
@@ -199,7 +197,6 @@ describe("OverviewHeroRow", () => {
     renderHero({
       headline: headline({ avg_min: 2.6, reference: reference({ avg_min: 3.8, delta_min: -1.2, delta_pct: -31.6 }) }),
     });
-    expect(screen.getByText("\u22121.2 min on the past 90 days")).toBeInTheDocument();
     expect(
       screen.getByText("The average was 2.6 min, 1.2 min (32%) shorter than the past 90 days (3.8 min)."),
     ).toBeInTheDocument();
@@ -209,7 +206,7 @@ describe("OverviewHeroRow", () => {
     renderHero({
       headline: headline({ avg_min: 2.52, reference: reference({ avg_min: 2.46, delta_min: 0.06, delta_pct: 2.4 }) }),
     });
-    expect(screen.getAllByText("About the same as the past 90 days").length).toBeGreaterThan(0);
+    expect(screen.getByText("About the same as the past 90 days")).toBeInTheDocument();
     expect(
       screen.getByText("The average was 2.5 min, about the same as the past 90 days (2.5 min)."),
     ).toBeInTheDocument();
@@ -320,7 +317,7 @@ describe("OverviewHeroRow", () => {
     for (const ref of [undefined, reference({ avg_min: null, delta_min: null, delta_pct: null, reason: "insufficient_days" })]) {
       const { container, unmount } = renderHero({ headline: headline({ reference: ref }) });
       expect(screen.getByText("No comparison data")).toBeInTheDocument();
-      expect(container.querySelector(".ov-hero-state")).toBeNull();
+      expect(container.querySelector(".ov-hero-reference-chip")).toBeNull();
       unmount();
     }
   });

@@ -108,7 +108,6 @@ export function OverviewHeroRow({
   return (
     <>
       <div className="ov-hero-verdict">
-        {verdict && <span className="ov-hero-state">{verdict.state}</span>}
         <p className="ov-hero-story">{verdict ? verdict.sentence : t("overview.hero_row.avg_delay_no_baseline")}</p>
         {latestDay && (
           <p className="ov-hero-note">

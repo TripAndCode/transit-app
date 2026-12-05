@@ -5,6 +5,7 @@ import { MemoryRouter, Routes, Route, useSearchParams } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { OverviewTab } from "./OverviewTab";
 import * as hooks from "../api/hooks";
+import { formatDateRange } from "../utils/format";
 import type { OverviewSummary, ReportResponse } from "../api/types";
 
 function lateRoutes(severe: number, route_count: number) {
@@ -160,6 +161,48 @@ describe("OverviewTab", () => {
     // Progressively revealed, not gated behind a disclosure widget.
     expect(document.querySelector("details")).not.toBeInTheDocument();
     expect(document.querySelector("summary")).not.toBeInTheDocument();
+  });
+
+  describe("the period is stated once", () => {
+    const PERIOD = { period_from: "2026-05-11", period_to: "2026-06-09" } as const;
+    const full = (window_to: string) =>
+      summary({
+        ...PERIOD,
+        headline: { avg_min: 3.2, baseline_avg_min: 2.8, delta_min: 0.4, delta_pct: 14.3, samples: 50, window_from: "2026-05-11", window_to },
+        concentration: { top_routes: [{ route_code: "R1", route_short_name: "Line 1", share_pct: 60 }], rest_share_pct: 40 },
+        peak_hour: { by_hour: Array(24).fill(1), peak_hour: 17, peak_avg_min: 4.8 },
+        service_split: [
+          { day_type: "weekday", avg_min: 3.1, days: 5, samples: 4000, insufficient: false },
+          { day_type: "saturday", avg_min: 2.4, days: 2, samples: 900, insufficient: false },
+          { day_type: "sunday_holiday", avg_min: 2.0, days: 2, samples: 800, insufficient: false },
+        ],
+        sparkline_points: [2.1, 2.8, 3.3],
+        period_avg_min: 2.7,
+      });
+    const range = formatDateRange("2026-05-11", "2026-06-09", { year: false });
+
+    it("names the period and its length in the heading line", () => {
+      renderOverview(full("2026-06-09"));
+      expect(screen.getByText(`${range} (30 days)`)).toBeInTheDocument();
+    });
+
+    it("leaves the period out of every card, the hero and the routes to check when the headline covers it", () => {
+      renderOverview(full("2026-06-09"));
+      const container = document.body;
+      const regions = [...container.querySelectorAll(".ov-card, .ov-hero, .ov-hero-verdict, .ov-hero-trend, .ov-check-section-hd")];
+      expect(regions.length).toBeGreaterThan(3);
+      for (const region of regions) {
+        expect(region.textContent).not.toContain(range);
+        expect(region.textContent).not.toContain("through the latest day with data");
+      }
+    });
+
+    it("names a window only where the headline's last day with data falls short of the period's end", () => {
+      renderOverview(full("2026-06-07"));
+      const windowRange = formatDateRange("2026-05-11", "2026-06-07", { year: false });
+      expect(screen.getByText(/^Routes to check/).closest("p")).toHaveTextContent(`${windowRange}, through the latest day with data`);
+      expect(document.querySelector(".ov-hero-window")).toHaveTextContent(`${windowRange}, through the latest day with data`);
+    });
   });
 
   describe("the questions another screen answers in full", () => {

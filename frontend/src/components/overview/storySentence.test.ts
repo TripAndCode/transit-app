@@ -42,7 +42,6 @@ function branch(delta_min: number, delta_pct: number | null, baseline?: number):
 describe("storyVerdict", () => {
   it("states a longer period with both averages, the change and its share", () => {
     expect(storyVerdict(h(0.32, 11), fakeT as never)).toEqual({
-      state: 'overview.story.state_behind:{"count":90,"delta":"0.3"}',
       sentence:
         'overview.story.behind:{"count":90,"current":"3.2","previous":"2.9",' +
         '"change":"overview.story.change_pct:{\\"delta\\":\\"0.3\\",\\"pct\\":11}"}',
@@ -51,7 +50,6 @@ describe("storyVerdict", () => {
 
   it("states a shorter period the same way", () => {
     expect(storyVerdict(h(-0.58, -19.6, 2.96), fakeT as never)).toEqual({
-      state: 'overview.story.state_ahead:{"count":90,"delta":"0.6"}',
       sentence:
         'overview.story.ahead:{"count":90,"current":"2.4","previous":"3.0",' +
         '"change":"overview.story.change_pct:{\\"delta\\":\\"0.6\\",\\"pct\\":20}"}',
@@ -60,7 +58,6 @@ describe("storyVerdict", () => {
 
   it("calls a period about the same only with both averages beside it", () => {
     expect(storyVerdict(h(0.06, 2.4, 2.46), fakeT as never)).toEqual({
-      state: 'overview.story.state_flat:{"count":90}',
       sentence: 'overview.story.flat:{"count":90,"current":"2.5","previous":"2.5"}',
     });
   });

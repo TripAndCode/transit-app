@@ -222,6 +222,12 @@ describe("RouteTableScreen", () => {
     expect(screen.getByText(/^Early = departures more than 1 min early/)).toBeInTheDocument();
   });
 
+  it("hides the early-departure column and its note until statistics are shown", () => {
+    setup("/agencies/1/routes");
+    expect(screen.queryByRole("columnheader", { name: /^Early/ })).toBeNull();
+    expect(screen.queryByText(/^Early = departures/)).toBeNull();
+  });
+
   it("follows the threshold the response names", () => {
     localStorage.setItem("transit.showStatistics", "1");
     setup("/agencies/1/routes?early=120", tableResponse({ definition: { ...DEFINITION, preset: "custom", early_tolerance_sec: 120, early_departure_sec: 120 } }));

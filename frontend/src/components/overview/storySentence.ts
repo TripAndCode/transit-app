@@ -103,7 +103,7 @@ type ComparedHeadline = Pick<OverviewHeadline, "avg_min" | "reference">;
  * reference line says why), or either average is below 0 min, where a
  * lower figure is no longer a better one.
  */
-export function storyVerdict(headline: ComparedHeadline, t: TFunction): { state: string; sentence: string } | null {
+export function storyVerdict(headline: ComparedHeadline, t: TFunction): { sentence: string } | null {
   const ref = headline.reference;
   if (!ref || ref.reason != null) return null;
   const judgement = referenceJudgement(headline.avg_min, ref);
@@ -114,17 +114,13 @@ export function storyVerdict(headline: ComparedHeadline, t: TFunction): { state:
   const current = fixedTenth(headline.avg_min);
   const previous = fixedTenth(ref.avg_min);
   if (branch === "flat") {
-    return {
-      state: t("overview.story.state_flat", { count }),
-      sentence: t("overview.story.flat", { count, current, previous }),
-    };
+    return { sentence: t("overview.story.flat", { count, current, previous }) };
   }
   const change =
     ref.delta_pct != null
       ? t("overview.story.change_pct", { delta, pct: Math.round(Math.abs(ref.delta_pct)) })
       : t("overview.story.change", { delta });
   return {
-    state: t(`overview.story.state_${branch}`, { count, delta }),
     sentence: t(`overview.story.${branch}`, { count, current, previous, change }),
   };
 }

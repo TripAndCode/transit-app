@@ -294,7 +294,7 @@
     },
     "scope": {
       "title": "この画面が数えている範囲",
-      "body": "これらの項目が、どの路線・曜日・時間帯を、どの期間で数えているかを示します。概況は、その期間を直前の同じ日数と比べます。クリックすると変えられます。"
+      "body": "これらの項目が、どの路線・曜日・時間帯を、どの期間で数えているかを示します。概況は、その期間を過去90日と比べます。クリックすると変えられます。"
     }
   },
   "forecast": {
@@ -561,9 +561,6 @@
       "latest_day_2": "最新日の{{date}}は{{avg}}分で、観測した{{days}}日のうち2番目に遅い日でした。",
       "latest_day_3": "最新日の{{date}}は{{avg}}分で、観測した{{days}}日のうち3番目に遅い日でした。",
       "latest_day_annotated": "この日: {{names}}。",
-      "state_behind": "過去{{count}}日より +{{delta}}分",
-      "state_ahead": "過去{{count}}日より −{{delta}}分",
-      "state_flat": "過去{{count}}日とほぼ同じ",
       "behind": "平均は{{current}}分で、過去{{count}}日（{{previous}}分）より{{change}}長くなりました。",
       "ahead": "平均は{{current}}分で、過去{{count}}日（{{previous}}分）より{{change}}短くなりました。",
       "flat": "平均は{{current}}分で、過去{{count}}日（{{previous}}分）とほぼ同じでした。"
