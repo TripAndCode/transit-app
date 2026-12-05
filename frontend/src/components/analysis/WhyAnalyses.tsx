@@ -133,6 +133,22 @@ function RouteMark({ r }: { r: Route }) {
   return <FewDataMark figure={thinnest.avg} samples={thinnest.n} />;
 }
 
+function SegmentNames({ itemClassName }: { itemClassName?: string }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <span className={itemClassName}>
+        <i aria-hidden="true" className="dwell-bars__swatch dwell-bars__swatch--dwell" />
+        {t("reports.dwell_run.bars.legend_dwell")}
+      </span>
+      <span className={itemClassName}>
+        <i aria-hidden="true" className="dwell-bars__swatch dwell-bars__swatch--run" />
+        {t("reports.dwell_run.bars.legend_run")}
+      </span>
+    </>
+  );
+}
+
 function DwellBars({ routes, names, fmtSec }: {
   routes: Route[];
   names: ReturnType<typeof useRouteNames>;
@@ -142,14 +158,7 @@ function DwellBars({ routes, names, fmtSec }: {
   return (
     <>
       <div className="dwell-bars__legend" data-testid="dwell-bars-legend">
-        <span className="dwell-bars__legend-item">
-          <i aria-hidden="true" className="dwell-bars__swatch dwell-bars__swatch--dwell" />
-          {t("reports.dwell_run.bars.legend_dwell")}
-        </span>
-        <span className="dwell-bars__legend-item">
-          <i aria-hidden="true" className="dwell-bars__swatch dwell-bars__swatch--run" />
-          {t("reports.dwell_run.bars.legend_run")}
-        </span>
+        <SegmentNames itemClassName="dwell-bars__legend-item" />
       </div>
       <div className="dwell-bars__list" role="list" aria-label={t("reports.dwell_run.bars.aria")}>
         {routes.map((r, i) => {
@@ -170,14 +179,7 @@ function DwellBars({ routes, names, fmtSec }: {
                 <span className="dwell-row__plot" aria-hidden="true">
                   {i === 0 && (
                     <span className="dwell-row__names" data-testid="dwell-segment-names">
-                      <span>
-                        <i className="dwell-bars__swatch dwell-bars__swatch--dwell" />
-                        {t("reports.dwell_run.bars.legend_dwell")}
-                      </span>
-                      <span>
-                        <i className="dwell-bars__swatch dwell-bars__swatch--run" />
-                        {t("reports.dwell_run.bars.legend_run")}
-                      </span>
+                      <SegmentNames />
                     </span>
                   )}
                   {share != null && (
