@@ -80,6 +80,13 @@ describe("RouteAnalysisTab", () => {
     expect(new URLSearchParams(create.mock.calls[0][0].query).get("routes")).toBe("R1");
   });
 
+  it("puts the scope bar above the route's figures", () => {
+    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-09-24&to=2026-10-23");
+    const bar = screen.getByRole("region", { name: "What you're viewing" });
+    const figures = screen.getByRole("region", { name: "This route at a glance" });
+    expect(bar.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows the route's report card to an admin alone", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useRouteShape").mockReturnValue({ data: shape([]), isPending: false, error: null, refetch: vi.fn() } as never);
@@ -258,6 +265,20 @@ describe("RouteAnalysisTab", () => {
     // The 30 days just before, sharing no day with the selected ones.
     expect(periods).toHaveTextContent("Previous 30 days Jul 13 – Aug 11, 2026");
     expect(periods).not.toHaveTextContent("2026-08-12");
+  });
+
+  it("keys the stop chart's no-observation mark as the tick the chart draws, not a circle", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useRouteShape").mockReturnValue({
+      data: shape([{ stop_sequence: 1, stop_name: "Stop A", lon: 140.7, lat: 40.8, avg_min: 2.4, samples: 10 }]),
+      isPending: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-08-12&to=2026-09-10");
+    const key = screen.getByText("No observation");
+    expect(key.querySelector(".route-missing__swatch")).toHaveAttribute("aria-hidden", "true");
+    expect(key).not.toHaveTextContent("○");
   });
 
   it("titles a saved analysis with its scope in words", () => {

@@ -48,7 +48,7 @@ export function StopDelayTrend({
   const previousLabel = t("previous", { days: windowDays(from, to) });
   const prior = previousWindow(from, to);
   return <>
-    <div className="focus-actions focus-muted"><span style={{ color: "var(--accent)" }}>― {t("selected")}</span>{compare && <span>┄ {previousLabel}</span>}{rise && <span><span aria-hidden="true" className="route-rise__swatch" /> {t("riseHighlight")}</span>}<span>○ {t("missing")}</span><DelayScaleLegend /></div>
+    <div className="focus-actions focus-muted"><span style={{ color: "var(--accent)" }}>― {t("selected")}</span>{compare && <span>┄ {previousLabel}</span>}{rise && <span><span aria-hidden="true" className="route-rise__swatch" /> {t("riseHighlight")}</span>}<span><span aria-hidden="true" className="route-missing__swatch" /> {t("missing")}</span><DelayScaleLegend /></div>
     <p className="focus-muted focus-chart-hint">{t("chartScrollHint", { count: stops.length })}</p>
     <div className="focus-chart-scroll"><StopChart stops={stops} previous={previous} selected={selected} onSelect={onSelect} highlight={rise ? { from: rise.from.stop_sequence, to: rise.to.stop_sequence } : null} /></div>
     <p className="focus-muted">{t("selected")} {formatDateRange(from, to)}{compare && ` · ${previousLabel} ${formatDateRange(prior.from, prior.to)}`}</p>
