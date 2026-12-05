@@ -191,7 +191,7 @@ function Table({
                 <span className="report-cards__rank">{sideOf(i) === "today" ? "" : i + 1}</span>
                 {titleCol && (
                   <span className="report-cards__route">
-                    <RouteCell agencyId={id} code={String(row[titleCol.index] ?? "")} names={names} compact={titleCol.route === "compact"} search={search} travels={travelling === i} onTravel={() => setTravelling(i)} />
+                    <RouteCell agencyId={id} code={String(row[titleCol.index] ?? "")} names={names} compact={titleCol.route === "compact"} oneLine search={search} travels={travelling === i} onTravel={() => setTravelling(i)} />
                     <RowSide side={sideOf(i)} />
                   </span>
                 )}
@@ -347,6 +347,7 @@ function RouteCell({
   code,
   names,
   compact,
+  oneLine = false,
   search,
   travels,
   onTravel,
@@ -355,12 +356,13 @@ function RouteCell({
   code: string;
   names: ReturnType<typeof useRouteNames>;
   compact: boolean;
+  oneLine?: boolean;
   search: string;
   travels: boolean;
   onTravel: () => void;
 }) {
   const pendingTo = usePendingNavTarget();
-  if (agencyId == null || !code) return <RouteLabel code={code} names={names} compact={compact} />;
+  if (agencyId == null || !code) return <RouteLabel code={code} names={names} compact={compact} oneLine={oneLine} />;
   const href = routeHref(agencyId, code, search);
   const travelling = travels && pendingTo === href;
   const link = (
@@ -372,7 +374,7 @@ function RouteCell({
         if (isPlainLeftClick(e) && !prefersReducedMotion()) onTravel();
       }}
     >
-      <RouteLabel code={code} names={names} compact={compact} />
+      <RouteLabel code={code} names={names} compact={compact} oneLine={oneLine} />
       <span className="report-route-link__chevron" aria-hidden="true">
         {" ›"}
       </span>

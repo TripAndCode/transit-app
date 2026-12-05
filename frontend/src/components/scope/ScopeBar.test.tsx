@@ -509,3 +509,80 @@ describe("ScopeBar routes condition", () => {
     expect(vi.mocked(hooks.useRoutes).mock.calls.every((call) => call[0] == null)).toBe(true);
   });
 });
+
+function phoneWidth(matches: boolean) {
+  vi.spyOn(window, "matchMedia").mockImplementation(
+    (query: string) =>
+      ({
+        matches,
+        media: query,
+        onchange: null,
+        addListener: () => {},
+        removeListener: () => {},
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        dispatchEvent: () => false,
+      }) as unknown as MediaQueryList,
+  );
+}
+
+describe("ScopeBar on a phone", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  const summary = () => screen.getByRole("button", { expanded: false, name: /9\/1/ });
+
+  it("folds into one line that states the period first and keeps the controls hidden", () => {
+    phoneWidth(true);
+    mount();
+    expect(summary()).toHaveTextContent("9/1 – 9/30, every day, all hours, all routes");
+    expect(summary()).toHaveAttribute("aria-controls");
+    const panel = document.getElementById(summary().getAttribute("aria-controls")!)!;
+    expect(panel).toHaveAttribute("hidden");
+    expect(screen.queryByRole("button", { name: "Days All" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Show all filters" })).not.toBeInTheDocument();
+  });
+
+  it("opens the controls, with the saved views and the pin inside, and folds again", async () => {
+    phoneWidth(true);
+    mount();
+    await userEvent.click(summary());
+    const open = screen.getByRole("button", { expanded: true, name: /9\/1/ });
+    const panel = document.getElementById(open.getAttribute("aria-controls")!)!;
+    expect(panel).not.toHaveAttribute("hidden");
+    expect(within(panel).getByRole("button", { name: "Days All" })).toBeVisible();
+    expect(within(panel).getByRole("button", { name: "Show all filters" })).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: /Saved views/ })).toBeInTheDocument();
+    await userEvent.click(open);
+    expect(panel).toHaveAttribute("hidden");
+  });
+
+  it("keeps the actions beside the controls on a phone even when the page heading has a slot", async () => {
+    phoneWidth(true);
+    mount(
+      undefined,
+      undefined,
+      <ScopeHeaderProvider>
+        <ScopePageHeader title="Pulse" />
+        <ScopeBar />
+      </ScopeHeaderProvider>,
+    );
+    await userEvent.click(summary());
+    expect(document.querySelector(".scope-page-head")).not.toContainElement(screen.getByRole("button", { name: "Show all filters" }));
+  });
+
+  it("names a changed condition in the line", () => {
+    phoneWidth(true);
+    mount("?from=2026-09-01&to=2026-09-30&dow=weekday");
+    expect(summary()).toHaveTextContent(/^9\/1 – 9\/30, weekdays/);
+  });
+
+  it("leaves the desktop layout as it was: every control shown, no summary line", () => {
+    phoneWidth(false);
+    mount();
+    expect(document.querySelector(".scope-summary")).toBeNull();
+    expect(document.querySelector(".scope-panel")).toBeNull();
+    expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "On time"]);
+    expect(screen.getByRole("button", { name: "Show all filters" })).toBeInTheDocument();
+  });
+});

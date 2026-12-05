@@ -30,6 +30,11 @@
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+/* A card's route holds one line: the link is a flex row so the label can
+   shrink and end in an ellipsis, with the chevron kept after it. */
+.report-cards__route { display: flex; align-items: baseline; gap: var(--space-1); }
+.report-cards__route .report-route-link { display: flex; align-items: baseline; min-width: 0; }
+.report-cards__route .route-label { flex: 1 1 auto; min-width: 0; }
 .report-cards__headline {
   flex: none;
   font-weight: 700;
