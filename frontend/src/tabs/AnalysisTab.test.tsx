@@ -268,7 +268,7 @@ describe("AnalysisTab", () => {
     renderAnalysis("/agencies/1/analysis/when", WHEN_TYPES);
     expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
       "Trend",
-      "Routes on weekdays",
+      "Weekday routes",
       "Route forecast",
     ]);
   });
@@ -283,14 +283,14 @@ describe("AnalysisTab", () => {
     } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
     renderAnalysis("/agencies/1/analysis/when?report=dwell_run", ["dow_weekday", "dow_weekend"]);
-    expect(screen.getByRole("radio", { name: "Routes on weekdays" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "Weekday routes" })).toBeChecked();
     expect(useReport.mock.calls.at(-1)?.[1]).toBe("dow_weekday");
   });
 
   it.each([
     ["trend", "Trend"],
-    ["dow_weekday", "Routes on weekdays"],
-    ["dow_weekend", "Routes on weekends and holidays"],
+    ["dow_weekday", "Weekday routes"],
+    ["dow_weekend", "Weekend & holiday routes"],
     ["route_forecast", "Route forecast"],
   ])(
     "an existing ?report=%s link opens that report in the segmented row",
@@ -320,7 +320,7 @@ describe("AnalysisTab", () => {
     } as never);
     vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
     const { router } = renderAnalysis("/agencies/1/analysis/when?routes=50", WHEN_TYPES);
-    await userEvent.click(screen.getByRole("radio", { name: "Routes on weekdays" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Weekday routes" }));
     const params = new URLSearchParams(router.state.location.search);
     expect(params.get("report")).toBe("dow_weekday");
     expect(params.get("routes")).toBe("50");

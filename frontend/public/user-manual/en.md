@@ -270,7 +270,7 @@ The thresholds and their sources are in the methodology. The figures are compute
 
 ## 6. Time — when delay happens
 
-Time holds **Trend**, **Routes on weekdays**, **Routes on weekends and holidays** and **Route forecast**.
+Time holds **Trend**, **Weekday routes**, **Weekend & holiday routes** and **Route forecast**.
 
 ### 6-1. Trend
 
@@ -293,7 +293,7 @@ The shading has five steps, “under 1.5 min”, “1.5–2.5 min”, “2.5–3
 
 A trend needs more than one day. For a one-day period, only the heatmap is shown, with a suggestion to pick a longer period.
 
-### 6-2. Routes on weekdays, and on weekends and holidays
+### 6-2. Weekday routes, and weekend & holiday routes
 
 Each route’s average delay (“Avg (min)”, and “Observations” with **Show statistics** ticked; a route observed fewer than 100 times carries “few data” either way) on the days the agency ran its weekday timetable, or its weekend or holiday timetable. Each day goes by the timetable the agency ran that day, so a public holiday on a weekday, or a weekday the timetable runs as a holiday (such as Obon), counts as a weekend or holiday. Compare the two to see which routes run later on weekends and holidays. These reports choose their own days, so their scope bar has no days or timetable condition.
 

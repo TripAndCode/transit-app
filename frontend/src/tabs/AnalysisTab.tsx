@@ -34,6 +34,7 @@ import { RouteForecastSection } from "../components/RouteForecastSection";
 import { useRouteNames } from "../api/useRouteNames";
 import { useAgencyId } from "../api/useAgencyId";
 import { useCapabilityTier } from "../api/useCapabilityTier";
+import { MOBILE_BREAKPOINT_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 import { Segmented } from "../components/ui/Segmented";
 import { reportDescriptionKey, reportLabel } from "../components/analysis/reportGroups";
 import { WhyAnalyses } from "../components/analysis/WhyAnalyses";
@@ -110,6 +111,9 @@ export function AnalysisTab({
     reportTypes.includes(type),
   );
   const description = reportType ? t(reportDescriptionKey(reportType), { defaultValue: "" }) : "";
+  // A phone gives each of four cells too little width for a report name even
+  // on two lines, so the row folds into two columns there.
+  const isPhone = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
   return (
     <ReportScreen
       reportType={reportType}
@@ -123,6 +127,7 @@ export function AnalysisTab({
                   options={listedTypes.map((type) => ({ value: type, label: reportLabel(t, type) }))}
                   value={reportType ?? null}
                   onChange={selectReport}
+                  columns={isPhone ? Math.min(2, listedTypes.length) : undefined}
                 />
               )}
             </div>
