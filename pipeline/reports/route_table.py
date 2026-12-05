@@ -216,10 +216,10 @@ async def compute_route_references(
     early_tolerance_sec: int | None = DEFAULT_EARLY_TOLERANCE_SEC,
     late_tolerance_sec: int = DEFAULT_LATE_TOLERANCE_SEC,
 ) -> dict:
-    """Every route's on-time rate, average delay and share over five minutes late over the reference window
-    of the period ``ctx`` (:func:`~pipeline.reports.reference.reference_ctx`),
-    under ``ctx``'s scope and on-time window, and whether each may stand as the
-    route's usual level.
+    """Every route's on-time rate, average delay and share more than five
+    minutes late over the reference window of the period ``ctx``
+    (:func:`~pipeline.reports.reference.reference_ctx`), under ``ctx``'s scope
+    and on-time window, and whether each may stand as the route's usual level.
 
     The figures are :func:`compute_route_table`'s own over the window, at an
     observation floor of one, so each reads exactly as the table would print

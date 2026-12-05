@@ -55,8 +55,8 @@ const NONE_PENDING: RouteSummaryPending = { ranking: false, onTime: false, worst
  *  delay and rank, on-time rate, share over five minutes late and share of
  *  all lateness, read from the agency's own route lists and overview so
  *  this page and the Routes lists state the same figures. The mean delay,
- *  on-time rate and late-5 share each name the route's own reference beside them, from the
- *  on-time list the rate is read from. */
+ *  on-time rate and late-5 share each name the route's own reference beside
+ *  them, from the on-time list the rate is read from. */
 export function RouteSummaryStrip({ agencyId, route, ctx }: { agencyId: number; route: string; ctx: Scope }) {
   const { t } = useTranslation("design");
   const agencyWide = { ...ctx, routes: [] };

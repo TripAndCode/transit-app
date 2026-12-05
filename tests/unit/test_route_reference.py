@@ -41,5 +41,6 @@ async def test_a_scope_no_aggregate_holds_by_date_reads_nothing(scope, window):
 
     listed = route_references_for(refs, ["R1", "R2"])
     assert listed["routes"] == {
-        code: {"on_time_pct": None, "avg_min": None, "samples": 0, "reason": "not_aggregated"} for code in ("R1", "R2")
+        code: {"on_time_pct": None, "avg_min": None, "late5_pct": None, "samples": 0, "reason": "not_aggregated"}
+        for code in ("R1", "R2")
     }

@@ -1,7 +1,7 @@
-"""Each route's trailing-90-day reference on the Routes table and the route
-page: the route's own on-time rate, average delay and share over five minutes late over the 90 days before
-the period, under the table's scope and on-time window, or a stated reason it
-has none."""
+"""Each route's trailing reference on the Routes table and the route page:
+the route's own on-time rate, average delay and share more than five minutes
+late over the reference window before the period, under the table's scope and
+on-time window, or a stated reason it has none."""
 
 import csv
 import io
