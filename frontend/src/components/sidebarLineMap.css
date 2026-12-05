@@ -344,6 +344,17 @@
   right: -7.5px;
   clip-path: inset(0 50% 0 0);
 }
+/* The period and its day chip share the space after the key and wrap
+   together, so a long day label drops under the period instead of leaving
+   the ticket. */
+.rail-ticket-when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  flex: 1;
+  min-width: 0;
+}
 .rail-ticket-period {
   font-size: var(--text-sm);
   font-weight: 600;
