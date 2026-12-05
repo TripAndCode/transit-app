@@ -31,9 +31,8 @@ export function StatusBar() {
       </div>
       <div className="landing-status__fig">
         <b>{t("landing.status.ontime_label")}</b>
-        <span className="landing-status__fig-value landing-status__fig-value--ok">
-          {t("landing.status.ontime_value", { pct: STATUS.onTimePct, ...ON_TIME_WINDOW_MIN })}
-        </span>
+        <span className="landing-status__fig-value landing-status__fig-value--ok">{t("landing.status.ontime_value", { pct: STATUS.onTimePct })}</span>
+        <span className="landing-status__fig-sub">{t("landing.status.ontime_window", ON_TIME_WINDOW_MIN)}</span>
       </div>
     </section>
   );

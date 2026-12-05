@@ -14,7 +14,7 @@ export type Band = DelayBand;
 const { early_sec, late_sec } = DEFAULT_WINDOW;
 if (early_sec == null) throw new Error("the default on-time window must bound the early side");
 
-/** The app's default on-time window in whole-or-tenth minutes, the one
+/** The app's default on-time window in minutes, rounded to a tenth: the one
  *  `onTimeDefault.json` names, so the welcome page defines 定時率 as the screens do. */
 export const ON_TIME_WINDOW_MIN = { early: roundTenth(early_sec / 60), late: roundTenth(late_sec / 60) } as const;
 

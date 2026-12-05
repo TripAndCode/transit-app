@@ -109,10 +109,10 @@ describe("LandingPage", () => {
       expect(section, id).toBeTruthy();
       expect(within(section as HTMLElement).getByText("Sample data"), id).toBeTruthy();
     }
-    // The council report figure carries its own "Sample" badge instead.
+    // The council report figure carries its own badge instead, in the fictional wording.
     const councils = container.querySelector("#councils");
     expect(councils, "councils").toBeTruthy();
-    expect(within(councils as HTMLElement).getByText("Sample", { selector: ".landing-report__badge" })).toBeTruthy();
+    expect(within(councils as HTMLElement).getByText("Sample (fictional values)", { selector: ".landing-report__badge" })).toBeTruthy();
   });
 
   it("every in-page nav/door anchor points at a section id that actually exists on the page", () => {
@@ -149,10 +149,14 @@ describe("LandingPage", () => {
   });
 
   describe("the on-time definition and the sample label", () => {
+    it("relies on a default window that bounds the early side, which the welcome copy states", () => {
+      expect(DEFAULT_WINDOW.early_sec).not.toBeNull();
+    });
+
     it("defines on-time by the app's default window, never a 90 second threshold", () => {
       const { container } = renderLanding();
       const { early_sec, late_sec } = DEFAULT_WINDOW;
-      const early = `${early_sec! / 60} min early`;
+      const early = `${(early_sec ?? 0) / 60} min early`;
       const late = `${late_sec / 60} min late`;
       const text = container.textContent ?? "";
       expect(text).not.toMatch(/90\s*(s|sec)/i);

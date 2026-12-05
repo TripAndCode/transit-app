@@ -1,6 +1,5 @@
 import { useTranslation } from "react-i18next";
 import { REPORT, REPORT_ROUTES, ON_TIME_WINDOW_MIN } from "./welcomeSample";
-import { SampleTag } from "./SampleTag";
 import { contentLocale } from "../../i18n/contentLocale";
 import { fixedTenth, formatNumber } from "../../utils/format";
 
@@ -49,13 +48,11 @@ export function CouncilSample() {
             <article className="landing-report" aria-label={t("landing.report.aria_label")}>
               <div className="landing-report__head">
                 <span>{t("header.app_tagline")}</span>
-                <span className="landing-report__badge">{t("landing.report.badge")}</span>
+                <span className="landing-report__badge">{t("landing.sample_label")}</span>
               </div>
               <div className="landing-muted">{t("landing.report.addressee")}</div>
               <div className="landing-report__title">{t("landing.report.title")}</div>
-              <div className="landing-muted">
-                {period} <SampleTag fictional />
-              </div>
+              <div className="landing-muted">{period}</div>
               <div className="landing-report__kpis">
                 <div className="landing-report__kpi">
                   <div className="landing-muted">{t("landing.report.kpi_confirmed_label")}</div>

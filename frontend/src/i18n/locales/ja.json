@@ -114,7 +114,8 @@
       "buses_label": "今日追跡したバス",
       "buses_value": "{{count}} 台",
       "ontime_label": "全国の定時率",
-      "ontime_value": "{{pct}}% ・ 早発{{early}}分・遅れ{{late}}分まで"
+      "ontime_value": "{{pct}}%",
+      "ontime_window": "早発{{early}}分・遅れ{{late}}分まで"
     },
     "sample_tag": "サンプルデータ",
     "stage": {
@@ -210,7 +211,6 @@
     },
     "report": {
       "aria_label": "四半期報告書の見本",
-      "badge": "見本",
       "addressee": "〇〇市地域公共交通協議会 御中",
       "title": "補助対象路線の運行実績",
       "period": "{{year}}年度 第{{quarter}}四半期（{{from}}〜{{to}}）・ 対象 {{routes}} 路線",

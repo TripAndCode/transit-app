@@ -114,7 +114,8 @@
       "buses_label": "Buses tracked today",
       "buses_value": "{{count}}",
       "ontime_label": "Nationwide on-time rate",
-      "ontime_value": "{{pct}}% · up to {{early}} min early, {{late}} min late"
+      "ontime_value": "{{pct}}%",
+      "ontime_window": "Up to {{early}} min early, {{late}} min late"
     },
     "sample_tag": "Sample data",
     "stage": {
@@ -210,7 +211,6 @@
     },
     "report": {
       "aria_label": "Sample quarterly report",
-      "badge": "Sample",
       "addressee": "To: [City] Regional Transit Council",
       "title": "Operating performance of subsidized routes",
       "period": "FY{{year}} Q{{quarter}} ({{from}}–{{to}}) · {{routes}} routes covered",
