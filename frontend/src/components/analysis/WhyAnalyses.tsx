@@ -19,7 +19,6 @@ import { useRouteNames } from "../../api/useRouteNames";
 import { useCappedList } from "../../hooks/useCappedList";
 import { destHref, reportHref } from "../../routes/destinations";
 import { formatNumber } from "../../utils/format";
-import { FEW_DATA_MIN_SAMPLES, isFewData } from "../fewData";
 import { EmptyState } from "../EmptyState";
 import { buildFilterCtxRecoveries, buildFilterCtxReasons } from "../emptyStateRecoveries";
 import { HeadwayQualityPanel } from "../HeadwayQualityPanel";
@@ -125,12 +124,13 @@ type View = "chart" | "table";
 /** The mark's one place: after the route name. A route is thin when either
  *  average it rests on has few observations. */
 function RouteMark({ r }: { r: Route }) {
-  const sides = [
+  const shown = [
     { avg: r.dwell_avg_sec, n: r.dwell_samples },
     { avg: r.run_avg_sec, n: r.run_samples },
   ].filter((s) => s.avg != null);
-  const thin = sides.some((s) => isFewData(s.n, FEW_DATA_MIN_SAMPLES));
-  return <FewDataMark figure={thin ? 1 : null} samples={thin ? 0 : null} />;
+  if (shown.length === 0) return null;
+  const thinnest = shown.reduce((a, b) => (b.n < a.n ? b : a));
+  return <FewDataMark figure={thinnest.avg} samples={thinnest.n} />;
 }
 
 function DwellBars({ routes, names, fmtSec }: {
