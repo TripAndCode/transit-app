@@ -1,8 +1,8 @@
 .dwell-bars { display: grid; gap: 14px; }
 .dwell-bars__head { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.dwell-bars__seg { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; overflow: hidden; background: var(--bg-surface); }
-.dwell-bars__seg button { border: 0; background: transparent; padding: 5px 10px; font-size: var(--text-xs); color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
-.dwell-bars__seg button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
+.dwell-bars__view { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: 999px; overflow: hidden; background: var(--bg-surface); }
+.dwell-bars__view button { border: 0; background: transparent; padding: 5px 10px; font-size: var(--text-xs); color: var(--text-secondary); cursor: pointer; transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out); }
+.dwell-bars__view button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); }
 .dwell-bars__legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--text-base); color: var(--text-primary); }
 .dwell-bars__legend-item { display: inline-flex; align-items: center; gap: 8px; }
 .dwell-bars__list { display: grid; gap: 4px; }

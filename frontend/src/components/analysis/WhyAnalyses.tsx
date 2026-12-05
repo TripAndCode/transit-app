@@ -239,7 +239,7 @@ function DwellRunBlock({ payload, showStatistics }: { payload: DwellRunPayload |
   return (
     <div className="dwell-bars">
       <div className="dwell-bars__head">
-        <div className="dwell-bars__seg" role="group" aria-label={t("reports.dwell_run.bars.view_label")}>
+        <div className="dwell-bars__view" role="group" aria-label={t("reports.dwell_run.bars.view_label")}>
           {(["chart", "table"] as const).map((v) => (
             <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
               {t(`reports.dwell_run.bars.view_${v}`)}
