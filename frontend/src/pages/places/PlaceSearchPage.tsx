@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { explicitScopeQuery } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { PageHeader } from "../../components/ui/PageHeader";
@@ -33,6 +34,10 @@ export function PlaceSearchPage() {
     const id = setTimeout(() => commit(pending), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(id);
   }, [pending, composing]);
+  // Only a period the URL states outright is passed on: a default period
+  // would pin the place to days the app's other screens are not showing.
+  const stated = new URLSearchParams(explicitScopeQuery(useLocation().search));
+  const period = { from: stated.get("from") ?? undefined, to: stated.get("to") ?? undefined };
   const query = usePlaceSearch(text);
   const asked = text.trim().length > 0;
   const places = asked ? (query.data?.places ?? []) : [];
@@ -57,7 +62,7 @@ export function PlaceSearchPage() {
         <ul style={{ listStyle: "none", padding: 0, margin: "16px 0 0", display: "flex", flexDirection: "column", gap: 10 }}>
           {places.map((p) => (
             <li key={p.place_id}>
-              <Link to={placeHref(p.place_id)}>{p.name ?? t("places.unnamed")}</Link>
+              <Link to={placeHref(p.place_id, period)}>{p.name ?? t("places.unnamed")}</Link>
               <div style={MUTED}>{t("places.search_hit", { operators: p.agencies.join(t("places.list_separator")), stops: p.stops })}</div>
             </li>
           ))}

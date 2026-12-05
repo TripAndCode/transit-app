@@ -101,8 +101,9 @@ export function placePath(placeId: string, { date, dayType, from, to }: PlaceQue
   return `/api/places/${encodeURIComponent(placeId)}?${params.toString()}`;
 }
 
-export function usePlace(placeId: string, query: PlaceQuery): UseQueryResult<PlaceResponse> {
+export function usePlace(placeId: string, query: PlaceQuery, { enabled = true }: { enabled?: boolean } = {}): UseQueryResult<PlaceResponse> {
   return useQuery({
+    enabled,
     queryKey: ["place", placeId, query.date, query.dayType, query.from, query.to],
     queryFn: ({ signal }) => apiGet<PlaceResponse>(placePath(placeId, query), { signal }),
     staleTime: 5 * 60 * 1000,
