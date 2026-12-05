@@ -1408,7 +1408,17 @@
         "run_samples": "Running-time observations"
       },
       "see_when": "See when delay happens",
-      "compare_day_types": "Compare weekdays with weekends and holidays"
+      "compare_day_types": "Compare weekdays with weekends and holidays",
+      "bars": {
+        "aria": "Dwell and running time as 100% bars, largest dwell share first",
+        "legend_dwell": "Dwell",
+        "legend_run": "Running",
+        "tip_dwell": "Dwell {{sec}} ({{samples}} observations)",
+        "tip_run": "Running {{sec}} ({{samples}} observations)",
+        "view_label": "View",
+        "view_chart": "Chart",
+        "view_table": "Table"
+      }
     },
     "headway_quality": {
       "title": "Headway quality",

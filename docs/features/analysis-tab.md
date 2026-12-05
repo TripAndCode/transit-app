@@ -89,8 +89,11 @@ What the user sees/does:
   (`frontend/src/components/charts/DailyChart.tsx`) carrying the agency's
   annotations ([annotations.md](annotations.md)), and an hourly heatmap
   (`frontend/src/components/charts/HourlyHeatmap.tsx`). `dwell_run`
-  instead renders `WhyAnalyses`, whose `DwellRunBlock` is a per-route
-  dwell-time/running-time table decomposing `arr_delay` (populated only for
+  instead renders `WhyAnalyses`, whose `DwellRunBlock` draws each route as
+  one 100% bar, dwell's share of dwell plus running average first, sorted by
+  that share (ties on route code, routes without a share last, in the
+  frontend), with the seconds and counts in a hover tooltip and the table
+  behind a Chart/Table switch, decomposing `arr_delay` (populated only for
   `ingest_strategy == 'static_join'` feeds) and `dep_delay` separately from
   the existing delay histogram. The feed reports a stop's arrival and its
   departure in separate polls, and a trip's last stop only as an arrival, so

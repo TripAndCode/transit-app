@@ -96,6 +96,19 @@ function show(
   return { router };
 }
 
+const openTable = () => userEvent.click(screen.getByRole("button", { name: "Table" }));
+const bar = (code: string, dwell: number | null, run: number | null, extra: Partial<DwellRunPayload["routes"][number]> = {}) => ({
+  ...DWELL.routes[0],
+  route_code: code,
+  dwell_avg_sec: dwell,
+  run_avg_sec: run,
+  dwell_samples: 400,
+  run_samples: 400,
+  ...extra,
+});
+const dwellTable = () => screen.getByRole("columnheader", { name: "Dwell avg" }).closest("table")!;
+const chartRoutes = () => screen.getAllByTestId("dwell-row").map((r) => r.getAttribute("data-route"));
+
 function notShown() {
   return screen.getByRole("region", { name: "Analyses not shown" });
 }
@@ -109,22 +122,26 @@ afterEach(() => {
 });
 
 describe("WhyAnalyses", () => {
-  it("marks a thinly observed average with few data while the counts are hidden, and a solid one not", () => {
+  it("marks a route with a thinly observed average with few data after its name, and a solid one not", async () => {
     const thick = { ...DWELL.routes[0], route_code: "8", dwell_samples: 400, run_samples: 12 };
     show({ ...DWELL, routes: [DWELL.routes[0], thick] }, WEATHER, HEADWAY);
+    await openTable();
     const table = screen.getByRole("columnheader", { name: i18n.t("reports.dwell_run.col.dwell_avg") }).closest("table")!;
     const [thin, solid] = within(table).getAllByRole("row").slice(1);
     const cells = (row: HTMLElement) => within(row).getAllByRole("cell");
-    // Columns: #, route, dwell avg, running avg.
-    expect(within(cells(thin)[2]).getByText("few data")).toHaveClass("caveat-badge");
-    expect(within(cells(thin)[3]).getByText("few data")).toBeInTheDocument();
-    expect(within(cells(solid)[2]).queryByText("few data")).toBeNull();
-    expect(within(cells(solid)[3]).getByText("few data")).toBeInTheDocument();
+    // Columns: #, route, dwell avg, running avg. Both routes share a 20%
+    // dwell share and tie on it, so "7" comes before "8"; each is thin on one
+    // side, so each carries the one mark, in the route cell only.
+    expect(within(cells(thin)[1]).getByText("few data")).toHaveClass("caveat-badge");
+    expect(within(cells(solid)[1]).getByText("few data")).toBeInTheDocument();
+    expect(within(thin).getAllByText("few data")).toHaveLength(1);
+    expect(within(solid).getAllByText("few data")).toHaveLength(1);
   });
 
-  it("marks no average the feed gave no observations for", () => {
+  it("marks no average the feed gave no observations for", async () => {
     const runOnly = { ...DWELL.routes[0], dwell_samples: 0, dwell_avg_sec: null, dwell_p50_sec: null, dwell_p90_sec: null, run_samples: 400 };
     show({ ...DWELL, routes: [runOnly] }, WEATHER, HEADWAY);
+    await openTable();
     const table = screen.getByRole("columnheader", { name: i18n.t("reports.dwell_run.col.dwell_avg") }).closest("table")!;
     const row = within(table).getAllByRole("row")[1];
     expect(within(row).getAllByRole("cell")[2]).toHaveTextContent("—");
@@ -139,14 +156,16 @@ describe("WhyAnalyses", () => {
     expect(screen.queryByRole("checkbox", { name: "Show statistics" })).toBeNull();
   });
 
-  it("shows the dwell and running averages, and their statistics only on request", () => {
+  it("shows the dwell and running averages, and their statistics only on request", async () => {
     show(DWELL, WEATHER, HEADWAY);
+    await openTable();
     const headers = () => screen.getAllByRole("columnheader").map((h) => h.textContent);
     expect(headers()).toContain(i18n.t("reports.dwell_run.col.dwell_avg"));
     expect(headers()).not.toContain(i18n.t("reports.dwell_run.col.dwell_p90"));
     expect(headers()).not.toContain(i18n.t("reports.dwell_run.col.run_samples"));
     cleanup();
     show(DWELL, WEATHER, HEADWAY, { showStatistics: true });
+    await openTable();
     expect(headers()).toContain(i18n.t("reports.dwell_run.col.dwell_p90"));
     expect(headers()).toContain(i18n.t("reports.dwell_run.col.run_samples"));
   });
@@ -177,9 +196,9 @@ describe("WhyAnalyses", () => {
   it("shows what it can first and lists only the rest", () => {
     show(DWELL, NO_STATION, { rows: [], ctx: CTX, unavailable_reason: "no_high_frequency_routes", last_checked: null });
 
-    const table = screen.getByRole("table");
-    expect(within(table).getByText("Route 7")).toBeInTheDocument();
-    expect(table.compareDocumentPosition(notShown()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const list = screen.getByRole("list", { name: "Dwell and running time as 100% bars, largest dwell share first" });
+    expect(within(list).getByText("Route 7")).toBeInTheDocument();
+    expect(list.compareDocumentPosition(notShown()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(notShown()).queryByRole("listitem", { name: "Dwell/running time" })).not.toBeInTheDocument();
     expect(within(row("Rain vs. dry average delay")).getByText("Not set up")).toBeInTheDocument();
     expect(within(row("Headway quality")).getByText("Not applicable")).toBeInTheDocument();
@@ -300,6 +319,85 @@ describe("WhyAnalyses", () => {
     it("mounts the panel when the flag is on", () => {
       show(DWELL, WEATHER, HEADWAY, { weatherOn: true });
       expect(screen.getByText("Station: Example Station")).toBeInTheDocument();
+    });
+  });
+
+  describe("dwell against running bars", () => {
+    const ROUTES = [bar("9", 60, 140), bar("B", 90, 110), bar("A", 90, 110), bar("5", 10, 190), bar("Z", null, 100), bar("C", 0, 0)];
+
+    it("orders by dwell share, largest first, ties on route code, routes with no share last", () => {
+      show({ ...DWELL, routes: ROUTES }, WEATHER, HEADWAY);
+      expect(chartRoutes()).toEqual(["A", "B", "9", "5", "C", "Z"]);
+    });
+
+    it("draws one two-segment bar per route with a share, and a dash with no bar for one without", () => {
+      show({ ...DWELL, routes: ROUTES }, WEATHER, HEADWAY);
+      const rows = screen.getAllByTestId("dwell-row");
+      expect(screen.getAllByTestId("dwell-bar")).toHaveLength(4);
+      const segs = within(rows[0]).getByTestId("dwell-bar").querySelectorAll<HTMLElement>(".dwell-bar__seg");
+      expect(segs).toHaveLength(2);
+      expect(segs[0].style.flex).toBe("0.45 1 0px");
+      expect(segs[1].style.flex).toBe("0.55 1 0px");
+      expect(within(rows[0]).getByTestId("dwell-share")).toHaveTextContent("45%");
+      for (const noShare of rows.slice(4)) {
+        expect(within(noShare).queryByTestId("dwell-bar")).toBeNull();
+        expect(within(noShare).getByTestId("dwell-share")).toHaveTextContent("—");
+      }
+    });
+
+    it("names both segments in the legend and on the first row only", () => {
+      show({ ...DWELL, routes: ROUTES }, WEATHER, HEADWAY);
+      expect(screen.getByTestId("dwell-bars-legend")).toHaveTextContent("DwellRunning");
+      const names = screen.getAllByTestId("dwell-segment-names");
+      expect(names).toHaveLength(1);
+      expect(names[0]).toHaveTextContent("DwellRunning");
+      expect(screen.getAllByTestId("dwell-row")[0]).toContainElement(names[0]);
+    });
+
+    it("carries the seconds and observation counts in the hover tooltip and for a screen reader", async () => {
+      show({ ...DWELL, routes: [bar("7", 30, 120, { dwell_samples: 12, run_samples: 1500 })] }, WEATHER, HEADWAY);
+      const text = "Route 7: Dwell 30s (12 observations) · Running 120s (1,500 observations)";
+      await userEvent.hover(screen.getByTestId("dwell-row"));
+      expect(await screen.findByRole("tooltip")).toHaveTextContent(text);
+      expect(screen.getByTestId("dwell-row").querySelector(".dwell-bars__sr")).toHaveTextContent(text.replace("Route 7: ", ""));
+    });
+
+    it("gives a route with no share the tooltip's dashes", async () => {
+      show({ ...DWELL, routes: [bar("Z", null, 100, { dwell_samples: 0 })] }, WEATHER, HEADWAY);
+      await userEvent.hover(screen.getByTestId("dwell-row"));
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Route Z: Dwell — (0 observations) · Running 100s (400 observations)");
+    });
+
+    it.each([false, true])("puts the few-data mark right after the route name with statistics %s, in chart and table", async (showStatistics) => {
+      const thin = bar("7", 30, 120, { dwell_samples: 12 });
+      const solid = bar("8", 20, 120);
+      show({ ...DWELL, routes: [thin, solid] }, WEATHER, HEADWAY, { showStatistics });
+      const [first, second] = screen.getAllByTestId("dwell-row");
+      const mark = within(first).getByText("few data");
+      expect(mark.previousSibling?.textContent).toBe(" ");
+      expect(mark.parentElement).toBe(first.querySelector(".dwell-row__route"));
+      expect(within(first).getAllByText("few data")).toHaveLength(1);
+      expect(within(second).queryByText("few data")).toBeNull();
+      await openTable();
+      const rows = within(dwellTable()).getAllByRole("row").slice(1);
+      // 30/150 beats 20/140, so "7" is first in both views.
+      expect(within(rows[0]).getAllByRole("cell")[1]).toContainElement(within(rows[0]).getByText("few data"));
+      expect(within(rows[0]).getAllByText("few data")).toHaveLength(1);
+      expect(within(rows[1]).queryByText("few data")).toBeNull();
+    });
+
+    it("switches to a table of every figure, in the same order, and back", async () => {
+      show({ ...DWELL, routes: ROUTES }, WEATHER, HEADWAY, { showStatistics: true });
+      await openTable();
+      const rows = within(dwellTable()).getAllByRole("row").slice(1);
+      expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual(["Route A", "Route B", "Route 9", "Route 5", "Route C", "Route Z"]);
+      expect(within(rows[0]).getAllByRole("cell")[2]).toHaveTextContent("90s");
+      expect(within(rows[0]).getAllByRole("cell")[3]).toHaveTextContent("25s");
+      expect(within(rows[0]).getAllByRole("cell")[5]).toHaveTextContent("400");
+      expect(screen.queryByTestId("dwell-row")).toBeNull();
+      await userEvent.click(screen.getByRole("button", { name: "Chart" }));
+      expect(screen.queryByRole("columnheader", { name: "Dwell avg" })).toBeNull();
+      expect(screen.getAllByTestId("dwell-row")).toHaveLength(6);
     });
   });
 });

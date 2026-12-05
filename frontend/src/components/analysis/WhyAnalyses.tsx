@@ -4,7 +4,7 @@
  * Each one that can't be shown is listed once below them, with a status and
  * the sentence that gives its true cause, instead of an empty card.
  */
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useHeadwayQuality, useWeatherDelay } from "../../api/hooks";
@@ -19,16 +19,20 @@ import { useRouteNames } from "../../api/useRouteNames";
 import { useCappedList } from "../../hooks/useCappedList";
 import { destHref, reportHref } from "../../routes/destinations";
 import { formatNumber } from "../../utils/format";
+import { FEW_DATA_MIN_SAMPLES, isFewData } from "../fewData";
 import { EmptyState } from "../EmptyState";
 import { buildFilterCtxRecoveries, buildFilterCtxReasons } from "../emptyStateRecoveries";
 import { HeadwayQualityPanel } from "../HeadwayQualityPanel";
 import { RouteLabel } from "../RouteLabel";
 import { SHARED_TABLE, th, td } from "../tableStyles";
+import { Tooltip } from "../Tooltip";
 import { WeatherDelayPanel } from "../WeatherDelayPanel";
 import { dwellNotShown, headwayNotShown, weatherNotShown, type NotShown } from "./notShown";
+import { dwellShare, orderByDwellShare } from "./dwellShare";
 import { reportLabel } from "./reportGroups";
 import { StatisticsToggle } from "./StatisticsToggle";
 import { FewDataMark } from "../FewDataMark";
+import "./dwellBars.css";
 
 type NotShownItem = NotShown & { key: string; name: string };
 
@@ -115,14 +119,96 @@ function NotShownList({ items, aid, offerElsewhere }: { items: NotShownItem[]; a
   );
 }
 
+type Route = DwellRunPayload["routes"][number];
+type View = "chart" | "table";
+
+/** The mark's one place: after the route name. A route is thin when either
+ *  average it rests on has few observations. */
+function RouteMark({ r }: { r: Route }) {
+  const sides = [
+    { avg: r.dwell_avg_sec, n: r.dwell_samples },
+    { avg: r.run_avg_sec, n: r.run_samples },
+  ].filter((s) => s.avg != null);
+  const thin = sides.some((s) => isFewData(s.n, FEW_DATA_MIN_SAMPLES));
+  return <FewDataMark figure={thin ? 1 : null} samples={thin ? 0 : null} />;
+}
+
+function DwellBars({ routes, names, fmtSec }: {
+  routes: Route[];
+  names: ReturnType<typeof useRouteNames>;
+  fmtSec: (v: number | null) => string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <div className="dwell-bars__legend" data-testid="dwell-bars-legend">
+        <span className="dwell-bars__legend-item">
+          <i aria-hidden="true" className="dwell-bars__swatch dwell-bars__swatch--dwell" />
+          {t("reports.dwell_run.bars.legend_dwell")}
+        </span>
+        <span className="dwell-bars__legend-item">
+          <i aria-hidden="true" className="dwell-bars__swatch dwell-bars__swatch--run" />
+          {t("reports.dwell_run.bars.legend_run")}
+        </span>
+      </div>
+      <div className="dwell-bars__list" role="list" aria-label={t("reports.dwell_run.bars.aria")}>
+        {routes.map((r, i) => {
+          const share = dwellShare(r);
+          const pct = share == null ? null : Math.round(share * 100);
+          const summary = [
+            t("reports.dwell_run.bars.tip_dwell", { sec: fmtSec(r.dwell_avg_sec), samples: formatNumber(r.dwell_samples) }),
+            t("reports.dwell_run.bars.tip_run", { sec: fmtSec(r.run_avg_sec), samples: formatNumber(r.run_samples) }),
+          ].join(" · ");
+          return (
+            <Tooltip key={r.route_code} label={`${names.format(r.route_code)}: ${summary}`}>
+              <div role="listitem" className="dwell-row" data-testid="dwell-row" data-route={r.route_code}>
+                <span className="dwell-row__route">
+                  <RouteLabel code={r.route_code} names={names} />
+                  <RouteMark r={r} />
+                </span>
+                <span className="dwell-row__plot" aria-hidden="true">
+                  {i === 0 && (
+                    <span className="dwell-row__names" data-testid="dwell-segment-names">
+                      <span>
+                        <i className="dwell-bars__swatch dwell-bars__swatch--dwell" />
+                        {t("reports.dwell_run.bars.legend_dwell")}
+                      </span>
+                      <span>
+                        <i className="dwell-bars__swatch dwell-bars__swatch--run" />
+                        {t("reports.dwell_run.bars.legend_run")}
+                      </span>
+                    </span>
+                  )}
+                  {share != null && (
+                    <span className="dwell-bar" data-testid="dwell-bar">
+                      <i className="dwell-bar__seg dwell-bar__seg--dwell" style={{ flex: `${share} 1 0` }} />
+                      <i className="dwell-bar__seg dwell-bar__seg--run" style={{ flex: `${1 - share} 1 0` }} />
+                    </span>
+                  )}
+                </span>
+                <span className="dwell-row__share num" data-testid="dwell-share">
+                  {pct == null ? "—" : `${pct}%`}
+                </span>
+                <span className="dwell-bars__sr">{summary}</span>
+              </div>
+            </Tooltip>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
 function DwellRunBlock({ payload, showStatistics }: { payload: DwellRunPayload | undefined; showStatistics: boolean }) {
   const { t } = useTranslation();
   const id = useAgencyId();
   const routeNames = useRouteNames(id);
   const [ctx, update] = useScope();
+  const [view, setView] = useState<View>("chart");
+  const ordered = orderByDwellShare(payload?.routes ?? []);
   // The agency and filters the report was fetched for identify the list: a
   // refetch under the same ones is the same list, however new its objects are.
-  const cappedRoutes = useCappedList(payload?.routes ?? [], 200, `${id ?? "none"}:${scopeToQueryString(ctx)}`);
+  const cappedRoutes = useCappedList(ordered, 200, `${id ?? "none"}:${scopeToQueryString(ctx)}`);
   const jumpToLatestData = useJumpToLatestDataRange(id);
 
   if (payload && !payload.time_band_supported) {
@@ -147,71 +233,77 @@ function DwellRunBlock({ payload, showStatistics }: { payload: DwellRunPayload |
 
   const fmtSec = (v: number | null): string => (v == null ? "—" : `${v.toFixed(0)}${t("common.unit_sec")}`);
   const fmtSamples = (v: number): string => formatNumber(v);
+  const cell = (v: number | null) => <td style={td({ align: "right" })}>{fmtSec(v)}</td>;
+  const head = (key: string) => <th style={{ ...th(), textAlign: "right" }}>{t(`reports.dwell_run.col.${key}`)}</th>;
 
   return (
-    <div style={{ width: "100%", overflowX: "auto" }}>
-      <table style={SHARED_TABLE}>
-        <thead>
-          <tr style={{ background: "var(--bg-soft)" }}>
-            <th style={th({ width: 40 })}>#</th>
-            <th style={th()}>{t("common.route")}</th>
-            <th style={{ ...th(), textAlign: "right" }}>{t("reports.dwell_run.col.dwell_avg")}</th>
-            {showStatistics && (
-              <>
-                <th style={{ ...th(), textAlign: "right" }}>{t("reports.dwell_run.col.dwell_p50")}</th>
-                <th style={{ ...th(), textAlign: "right" }}>{t("reports.dwell_run.col.dwell_p90")}</th>
-                <th style={{ ...th(), textAlign: "right" }}>{t("reports.dwell_run.col.dwell_samples")}</th>
-              </>
-            )}
-            <th style={{ ...th(), textAlign: "right" }}>{t("reports.dwell_run.col.run_avg")}</th>
-            {showStatistics && (
-              <>
-                <th style={{ ...th(), textAlign: "right" }}>{t("reports.dwell_run.col.run_p50")}</th>
-                <th style={{ ...th(), textAlign: "right" }}>{t("reports.dwell_run.col.run_p90")}</th>
-                <th style={{ ...th(), textAlign: "right" }}>{t("reports.dwell_run.col.run_samples")}</th>
-              </>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {cappedRoutes.visible.map((r, i) => (
-            <tr key={r.route_code} style={{ borderTop: "1px solid var(--border-soft)" }}>
-              <td style={{ ...td({ align: "right" }), color: "var(--text-tertiary)" }}>{i + 1}</td>
-              <td style={{ ...td(), fontWeight: 500 }}><RouteLabel code={r.route_code} names={routeNames} compact /></td>
-              {/* The backend applies no floor here, so a thin average carries
-                  the few-data mark: on its count while shown, else on itself. */}
-              <td style={td({ align: "right" })}>
-                {fmtSec(r.dwell_avg_sec)}
-                {!showStatistics && <FewDataMark figure={r.dwell_avg_sec} samples={r.dwell_samples} />}
-              </td>
-              {showStatistics && (
-                <>
-                  <td style={td({ align: "right" })}>{fmtSec(r.dwell_p50_sec)}</td>
-                  <td style={td({ align: "right" })}>{fmtSec(r.dwell_p90_sec)}</td>
-                  <td style={td({ align: "right" })}>
-                    {fmtSamples(r.dwell_samples)}
-                    <FewDataMark figure={r.dwell_samples} samples={r.dwell_samples} />
-                  </td>
-                </>
-              )}
-              <td style={td({ align: "right" })}>
-                {fmtSec(r.run_avg_sec)}
-                {!showStatistics && <FewDataMark figure={r.run_avg_sec} samples={r.run_samples} />}
-              </td>
-              {showStatistics && (
-                <>
-                  <td style={td({ align: "right" })}>{fmtSec(r.run_p50_sec)}</td>
-                  <td style={td({ align: "right" })}>{fmtSec(r.run_p90_sec)}</td>
-                  <td style={td({ align: "right" })}>
-                    {fmtSamples(r.run_samples)}
-                    <FewDataMark figure={r.run_samples} samples={r.run_samples} />
-                  </td>
-                </>
-              )}
-            </tr>
+    <div className="dwell-bars">
+      <div className="dwell-bars__head">
+        <div className="dwell-bars__seg" role="group" aria-label={t("reports.dwell_run.bars.view_label")}>
+          {(["chart", "table"] as const).map((v) => (
+            <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>
+              {t(`reports.dwell_run.bars.view_${v}`)}
+            </button>
           ))}
-        </tbody>
-      </table>
+        </div>
+      </div>
+      {view === "chart" ? (
+        <DwellBars routes={cappedRoutes.visible} names={routeNames} fmtSec={fmtSec} />
+      ) : (
+        <div style={{ width: "100%", overflowX: "auto" }}>
+          <table style={SHARED_TABLE}>
+            <thead>
+              <tr style={{ background: "var(--bg-soft)" }}>
+                <th style={th({ width: 40 })}>#</th>
+                <th style={th()}>{t("common.route")}</th>
+                {head("dwell_avg")}
+                {showStatistics && (
+                  <>
+                    {head("dwell_p50")}
+                    {head("dwell_p90")}
+                    {head("dwell_samples")}
+                  </>
+                )}
+                {head("run_avg")}
+                {showStatistics && (
+                  <>
+                    {head("run_p50")}
+                    {head("run_p90")}
+                    {head("run_samples")}
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {cappedRoutes.visible.map((r, i) => (
+                <tr key={r.route_code} style={{ borderTop: "1px solid var(--border-soft)" }}>
+                  <td style={{ ...td({ align: "right" }), color: "var(--text-tertiary)" }}>{i + 1}</td>
+                  <td style={{ ...td(), fontWeight: 500 }}>
+                    <RouteLabel code={r.route_code} names={routeNames} compact />
+                    <RouteMark r={r} />
+                  </td>
+                  {cell(r.dwell_avg_sec)}
+                  {showStatistics && (
+                    <>
+                      {cell(r.dwell_p50_sec)}
+                      {cell(r.dwell_p90_sec)}
+                      <td style={td({ align: "right" })}>{fmtSamples(r.dwell_samples)}</td>
+                    </>
+                  )}
+                  {cell(r.run_avg_sec)}
+                  {showStatistics && (
+                    <>
+                      {cell(r.run_p50_sec)}
+                      {cell(r.run_p90_sec)}
+                      <td style={td({ align: "right" })}>{fmtSamples(r.run_samples)}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
       {cappedRoutes.remaining > 0 && (
         <button type="button" className="btn btn--secondary btn--sm" onClick={cappedRoutes.showMore}>
           {t("common.show_more", { count: cappedRoutes.remaining })}
