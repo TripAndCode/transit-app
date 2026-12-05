@@ -5,6 +5,7 @@ import { I18nextProvider } from "react-i18next";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import i18n from "../i18n";
 import { writeLastAgency, clearLastAgency } from "../api/lastAgency";
+import { DEFAULT_WINDOW } from "../api/onTimeDefault";
 import { LandingPage } from "./LandingPage";
 
 void i18n.changeLanguage("en");
@@ -102,16 +103,16 @@ describe("LandingPage", () => {
   it("labels every section built from a fixture as sample data, never a live read", () => {
     const { container } = renderLanding();
     const status = screen.getByLabelText("Current observation status");
-    expect(within(status).getByText("Sample data")).toBeTruthy();
+    expect(within(status).getByText("Sample (fictional values)")).toBeTruthy();
     for (const id of ["observatory", "method", "bus-town"]) {
       const section = container.querySelector(`#${id}`);
       expect(section, id).toBeTruthy();
       expect(within(section as HTMLElement).getByText("Sample data"), id).toBeTruthy();
     }
-    // The council report figure carries its own "Sample" badge instead.
+    // The council report figure carries its own badge instead, in the fictional wording.
     const councils = container.querySelector("#councils");
     expect(councils, "councils").toBeTruthy();
-    expect(within(councils as HTMLElement).getByText("Sample", { selector: ".landing-report__badge" })).toBeTruthy();
+    expect(within(councils as HTMLElement).getByText("Sample (fictional values)", { selector: ".landing-report__badge" })).toBeTruthy();
   });
 
   it("every in-page nav/door anchor points at a section id that actually exists on the page", () => {
@@ -145,5 +146,34 @@ describe("LandingPage", () => {
 
   afterEach(() => {
     clearLastAgency();
+  });
+
+  describe("the on-time definition and the sample label", () => {
+    it("relies on a default window that bounds the early side, which the welcome copy states", () => {
+      expect(DEFAULT_WINDOW.early_sec).not.toBeNull();
+    });
+
+    it("defines on-time by the app's default window, never a 90 second threshold", () => {
+      const { container } = renderLanding();
+      const { early_sec, late_sec } = DEFAULT_WINDOW;
+      const early = `${(early_sec ?? 0) / 60} min early`;
+      const late = `${late_sec / 60} min late`;
+      const text = container.textContent ?? "";
+      expect(text).not.toMatch(/90\s*(s|sec)/i);
+      for (const selector of [".landing-status", "#observatory", "#method", ".landing-report__footnote"]) {
+        const node = container.querySelector(selector);
+        expect(node, selector).toBeTruthy();
+        expect(node!.textContent, selector).toContain(early);
+        expect(node!.textContent, selector).toContain(late);
+      }
+      expect(container.querySelector(".landing-report")!.textContent).toContain(`Up to ${early}, ${late}`);
+    });
+
+    it("labels the large sample figures as fictional values", () => {
+      const { container } = renderLanding();
+      for (const selector of [".landing-status", ".landing-report"]) {
+        expect(within(container.querySelector(selector) as HTMLElement).getByText("Sample (fictional values)"), selector).toBeTruthy();
+      }
+    });
   });
 });

@@ -25,8 +25,9 @@ number — using only static fixture data from
 `frontend/src/pages/landing/welcomeSample.ts`. Nothing on `/welcome` calls the
 API for its figures, so a signed-out visitor is never shown a real agency's
 numbers. Every figure, table, chart and the map carries a visible "Sample"
-label (`SampleTag`, or the council report's own `landing.report.badge`), so
-it reads as illustrative rather than live.
+label (`SampleTag`, or the council report's own badge), so it reads as
+illustrative rather than live. The two large figures, the status bar and the
+council report, use the stronger `landing.sample_label` wording, サンプル（架空の値）.
 
 The one link that leaves the page for a real destination is the Bus Town
 section's own CTA (`BusTownTeaser.tsx`): it goes straight to Bus Town for
