@@ -2,6 +2,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
+import { decl, ruleBody } from "../test/cssRules";
 
 const globalCss = readFileSync(resolve(__dirname, "./global.css"), "utf-8");
 const focusedAnalysisCss = readFileSync(resolve(__dirname, "./focusedAnalysis.css"), "utf-8");
@@ -16,6 +17,19 @@ describe("shared print stylesheet", () => {
     const start = globalCss.indexOf("@media print");
     const block = globalCss.slice(start, globalCss.indexOf("\n}\n", start));
     expect(block).toMatch(/\.scope-id\s*\{\s*display:\s*none/);
+  });
+
+  it("hides the affordances of links and toggles when printing, keeping a route's name", () => {
+    const print = ruleBody(globalCss, "@media print {");
+    const hidden = ruleBody(print, ".print-hide,");
+    for (const selector of [".print-hide", ".statistics-toggle", ".report-route-link__chevron"]) {
+      expect(print).toContain(selector);
+    }
+    expect(decl(hidden, "display")).toBe("none !important");
+    // A link's text stays on the paper; only its colour and underline go.
+    const links = ruleBody(print, ".focus-page a {");
+    expect(decl(links, "text-decoration")).toBe("none");
+    expect(decl(links, "display")).toBeNull();
   });
 
   it("hides the export menu itself when printing", () => {

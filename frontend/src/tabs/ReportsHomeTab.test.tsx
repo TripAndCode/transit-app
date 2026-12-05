@@ -6,7 +6,7 @@ import { renderWithProviders } from "../test/renderWithProviders";
 import * as hooks from "../api/hooks";
 import * as csv from "../components/analysis/csv";
 import { ReportsHomeTab } from "./ReportsHomeTab";
-import type { Agency, DefinitionMeta, RankingRow, ReportResponse, TrendDay } from "../api/types";
+import type { Agency, DefinitionMeta, OverviewSummary, RankingRow, ReportResponse, TrendDay } from "../api/types";
 import { resetShowStatisticsForTests } from "../api/statisticsPref";
 
 // The statistics setting is per browser; each test starts from its default.
@@ -42,12 +42,30 @@ function rankingResponse(rows: RankingRow[] = []): ReportResponse {
   return { report_type: "ranking", rendered_at: "2026-06-01T00:00:00Z", text: "", rows, definition: DEFINITION };
 }
 
-function mockReports(trend: ReportResponse, ranking: ReportResponse) {
+type TableRow = [string, number, number, number, number, number, number, boolean, number];
+
+/** One route_table row: code, mean delay, on-time %, over-5-min %, its count, observations. */
+function tableRow(code: string, avg: number, onTime: number, late5Pct: number, late5: number, samples: number): TableRow {
+  return [code, avg, onTime, late5Pct, late5, samples, 0, false, 1];
+}
+
+function tableResponse(rows: TableRow[] = [], extra: object = {}): ReportResponse {
+  return { report_type: "route_table", rendered_at: "2026-06-01T00:00:00Z", text: "", rows, definition: DEFINITION, rows_total: rows.length, reliable_min_samples: 20, ...extra } as ReportResponse;
+}
+
+function overviewData(headline: Partial<OverviewSummary["headline"]> = {}): OverviewSummary {
+  return {
+    headline: { avg_min: 2.4, baseline_avg_min: null, delta_min: null, delta_pct: null, samples: 12345, window_from: "2026-06-01", window_to: "2026-06-07", ...headline },
+  } as OverviewSummary;
+}
+
+function mockReports(trend: ReportResponse, ranking: ReportResponse, table: ReportResponse = tableResponse(), overview: OverviewSummary | undefined = overviewData()) {
   vi.spyOn(hooks, "useAgencies").mockReturnValue({ data: agencies(), isLoading: false } as never);
   vi.spyOn(hooks, "useRoutes").mockReturnValue({ data: [], isLoading: false } as never);
+  vi.spyOn(hooks, "useOverviewSummary").mockReturnValue({ data: overview, isPending: false, error: null } as never);
   vi.spyOn(hooks, "useReport").mockImplementation((_id, reportType) => {
-    if (reportType === "trend") return { data: trend, isPending: false, error: null, isFetching: false, refetch: vi.fn() } as never;
-    return { data: ranking, isPending: false, error: null, isFetching: false, refetch: vi.fn() } as never;
+    const data = reportType === "trend" ? trend : reportType === "route_table" ? table : ranking;
+    return { data, isPending: false, error: null, isFetching: false, refetch: vi.fn() } as never;
   });
 }
 
@@ -84,16 +102,37 @@ describe("ReportsHomeTab", () => {
     const title = screen.getByRole("heading", { level: 2, name: /Hiroden/ });
     expect(title).toHaveTextContent("Aug 12 – Sep 10, 2026");
     expect(title).not.toHaveTextContent("2026-08-12");
-    const definitions = screen.getByText("View filters and definitions").closest("details") as HTMLElement;
-    expect(definitions).toHaveTextContent("Aug 12 – Sep 10, 2026");
-    expect(definitions).not.toHaveTextContent("2026-08-12");
   });
 
-  it("names the filtered routes in its definitions, not by their bare route codes", () => {
+  it("has one disclosure for how the figures are made, not a second one for the filters", () => {
     mockReports(trendResponse(), rankingResponse());
-    renderTab("/agencies/1/reports?routes=A05,K12");
-    const definitions = screen.getByText("View filters and definitions").closest("details") as HTMLElement;
-    expect(definitions).toHaveTextContent("Route A05, Route K12");
+    renderTab();
+    expect(screen.queryByText("View filters and definitions")).toBeNull();
+    expect(screen.getAllByTestId("definition-meta")).toHaveLength(1);
+  });
+
+  it("says when the data covers less than the selected period, from the days that have data", () => {
+    mockReports(
+      trendResponse([
+        { date: "2026-10-24", avg_min: 2, samples: 10, top_offenders: [] },
+        { date: "2026-11-14", avg_min: 3, samples: 10, top_offenders: [] },
+      ]),
+      rankingResponse(),
+    );
+    renderTab("/agencies/1/reports?from=2026-10-16&to=2026-11-14");
+    expect(screen.getByText("Of the period you chose, data covers Oct 24 – Nov 14")).toBeInTheDocument();
+  });
+
+  it("says nothing of coverage when the data fills the selected period", () => {
+    mockReports(
+      trendResponse([
+        { date: "2026-10-16", avg_min: 2, samples: 10, top_offenders: [] },
+        { date: "2026-11-14", avg_min: 3, samples: 10, top_offenders: [] },
+      ]),
+      rankingResponse(),
+    );
+    renderTab("/agencies/1/reports?from=2026-10-16&to=2026-11-14");
+    expect(screen.queryByText(/Of the period you chose/)).toBeNull();
   });
 
   it("leaves the page heading to the Reports shell", () => {
@@ -102,19 +141,51 @@ describe("ReportsHomeTab", () => {
     expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
   });
 
-  it("lists one row per route with readable counts, leaving the service filter to the scope", () => {
+  it("lists one row per route, the whole row opening its page with no per-row button", () => {
     mockReports(
       trendResponse(),
-      rankingResponse([["101", "平日", 2, 1, 3, 12345] as RankingRow, ["102", "平日", 1, 1, 2, 400] as RankingRow]),
+      rankingResponse(),
+      tableResponse([tableRow("101", 2, 90, 5, 6, 12345), tableRow("102", 1, 95, 2, 8, 400)]),
     );
     renderTab("/agencies/1/reports?service=平日");
-    expect(screen.getAllByRole("link", { name: "Open analysis →" })).toHaveLength(2);
+    expect(screen.queryByRole("link", { name: "Open analysis →" })).toBeNull();
+    const rows = document.querySelectorAll("tr.report-row--link");
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0] as HTMLElement).getByRole("link", { name: /Route 101/ })).toHaveAttribute("href", expect.stringMatching(/^\/agencies\/1\/routes\/101/));
     expect(screen.queryByRole("columnheader", { name: "Service" })).toBeNull();
-    expect(screen.queryByRole("cell", { name: "Weekday" })).toBeNull();
     // The observation count is a statistic, shown on request.
     expect(screen.queryByRole("cell", { name: "12,345" })).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Show statistics" }));
     expect(screen.getByRole("cell", { name: "12,345" })).toBeInTheDocument();
+  });
+
+  it("opens with four figures: the mean and observations over the period, the shares pooled over the listed routes", () => {
+    mockReports(
+      trendResponse(),
+      rankingResponse(),
+      tableResponse([tableRow("101", 3, 80, 10, 10, 100), tableRow("102", 1, 90, 5, 15, 300)]),
+    );
+    renderTab();
+    const tile = (label: string) => screen.getAllByText(label).find((el) => el.classList.contains("stat-tile__label"))!.closest(".stat-tile") as HTMLElement;
+    expect(tile("Mean delay")).toHaveTextContent("2.4 min");
+    expect(tile("On time")).toHaveTextContent("87.5%");
+    expect(tile("Over 5 min late")).toHaveTextContent("6.3%");
+    expect(tile("Observations")).toHaveTextContent("12,345");
+    expect(screen.getByText(/the 2 routes observed 20 or more times/)).toBeInTheDocument();
+  });
+
+  it("compares the mean delay with the past 90 days where the overview carries a reference", () => {
+    const reference = { avg_min: 1.5, delta_min: 0.9, delta_pct: 60, samples: 9000, window_from: "2026-03-03", window_to: "2026-06-01", days: 90, days_selected: 90, days_collected: 90, min_days: 14, min_samples: 1000, reason: null };
+    mockReports(trendResponse(), rankingResponse(), tableResponse([tableRow("101", 3, 80, 10, 10, 100)]), overviewData({ reference }));
+    renderTab();
+    expect(screen.getByText("Worse than the past 90 days")).toHaveClass("reference-chip--worse");
+  });
+
+  it("states no comparison when the reference is withheld", () => {
+    const reference = { avg_min: null, delta_min: null, delta_pct: null, samples: 0, window_from: "2026-03-03", window_to: "2026-06-01", days: 90, days_selected: 90, days_collected: 0, min_days: 14, min_samples: 1000, reason: "no_data" };
+    mockReports(trendResponse(), rankingResponse(), tableResponse([tableRow("101", 3, 80, 10, 10, 100)]), overviewData({ reference } as never));
+    renderTab();
+    expect(screen.queryByText(/the past 90 days/)).toBeNull();
   });
 
   it("shows how the figures are made as its own disclosure, not nested in another", () => {
@@ -126,9 +197,10 @@ describe("ReportsHomeTab", () => {
   });
 
   it("shows the empty state for both trend and ranking sections when there are no rows", () => {
-    mockReports(trendResponse([]), rankingResponse([]));
+    mockReports(trendResponse([]), rankingResponse([]), tableResponse([]));
     renderTab();
     expect(screen.getAllByText("No observations match these filters")).toHaveLength(2);
+    expect(screen.queryByText("Mean delay")).toBeNull();
     // No table, so nothing for the statistics toggle to change.
     expect(screen.queryByRole("checkbox", { name: "Show statistics" })).toBeNull();
   });
@@ -162,7 +234,7 @@ describe("ReportsHomeTab", () => {
   it("says how many routes it shows, and keeps the API's coverage in the CSV, when the ranking is longer still", async () => {
     const download = vi.spyOn(csv, "downloadCsv").mockImplementation(() => {});
     const ranking = { ...rankingResponse([["101", "平日", 2, 1, 3, 400] as unknown as RankingRow]), rows_total: 600 };
-    mockReports(trendResponse(), ranking);
+    mockReports(trendResponse(), ranking, tableResponse([tableRow("101", 2, 90, 5, 6, 400)], { rows_total: 600 }));
     renderTab();
     expect(screen.getByText("Showing the 1 slowest of 600 routes.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
@@ -173,16 +245,16 @@ describe("ReportsHomeTab", () => {
 
   it("says nothing about coverage when every route is listed", () => {
     const ranking = { ...rankingResponse([["101", "平日", 2, 1, 3, 400] as unknown as RankingRow]), rows_total: 1 };
-    mockReports(trendResponse(), ranking);
+    mockReports(trendResponse(), ranking, tableResponse([tableRow("101", 2, 90, 5, 6, 400)]));
     renderTab();
     expect(screen.queryByText(/^Showing /)).toBeNull();
   });
 
   it("prints a short list: the ten slowest routes, with every route a link away on the Routes table", () => {
-    const rows = Array.from({ length: 15 }, (_, i) => [String(100 + i), null, 15 - i, 1, 3, 400] as unknown as RankingRow);
-    mockReports(trendResponse(), { ...rankingResponse(rows), rows_total: 15 });
+    const rows = Array.from({ length: 15 }, (_, i) => tableRow(String(100 + i), 15 - i, 90, 5, 6, 400));
+    mockReports(trendResponse(), rankingResponse(), tableResponse(rows));
     renderTab();
-    expect(screen.getAllByRole("link", { name: "Open analysis →" })).toHaveLength(10);
+    expect(document.querySelectorAll("tr.report-row--link")).toHaveLength(10);
     expect(screen.getByText("Showing the 10 slowest of 15 routes.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Every route on the Routes table →" })).toHaveAttribute(
       "href",
@@ -191,7 +263,7 @@ describe("ReportsHomeTab", () => {
   });
 
   it("links its list to the Routes table over the same period and filters, sorted as the list is", () => {
-    mockReports(trendResponse(), { ...rankingResponse([["101", null, 2, 1, 3, 400] as unknown as RankingRow]), rows_total: 1 });
+    mockReports(trendResponse(), rankingResponse(), tableResponse([tableRow("101", 2, 90, 5, 6, 400)]));
     renderTab("/agencies/1/reports?from=2026-06-01&to=2026-06-07&dow=weekday&routes=101");
     // One route in scope still opens the table, not that route's page.
     expect(screen.getByRole("link", { name: "Every route on the Routes table →" })).toHaveAttribute(
@@ -254,19 +326,19 @@ describe("ReportsHomeTab", () => {
   });
 
   it("says the routes list leaves out routes observed too few times to trust", () => {
-    const ranking = { ...rankingResponse([["101", "平日", 2, 1, 3, 400] as unknown as RankingRow]), reliable_min_samples: 100 };
-    mockReports(trendResponse(), ranking);
+    mockReports(trendResponse(), rankingResponse(), tableResponse([tableRow("101", 2, 90, 5, 6, 400)], { reliable_min_samples: 100 }));
     renderTab();
     expect(screen.getByText("Routes observed fewer than 100 times in the period are left out.")).toBeInTheDocument();
   });
 
-  it("opens a ranking row in its route's dossier and the trend on Time", () => {
+  it("opens a route row in its route's dossier, keeping the scope but not the routes filter", () => {
     mockReports(
       trendResponse([{ date: "2026-06-03", avg_min: 2, samples: 10, top_offenders: [] }]),
-      rankingResponse([["101", "平日", 2, 1, 3, 4] as RankingRow]),
+      rankingResponse(),
+      tableResponse([tableRow("101", 2, 90, 5, 6, 4)]),
     );
     renderTab("/agencies/1/reports?from=2026-06-01&to=2026-06-07&service=平日");
-    const open = new URL(screen.getByRole("link", { name: "Open analysis →" }).getAttribute("href")!, "http://x");
+    const open = new URL(screen.getByRole("link", { name: /Route 101/ }).getAttribute("href")!, "http://x");
     expect(open.pathname).toBe("/agencies/1/routes/101");
     expect(open.searchParams.has("routes")).toBe(false);
     expect(open.searchParams.get("service")).toBe("平日");
@@ -314,6 +386,7 @@ describe("ReportsHomeTab", () => {
 
 function renderRecoveryTab(path: string) {
   vi.spyOn(hooks, "useReport").mockReturnValue({ data: trendResponse(), isPending: false, error: null, refetch: vi.fn() } as never);
+  vi.spyOn(hooks, "useOverviewSummary").mockReturnValue({ data: undefined, isPending: false, error: null } as never);
   vi.spyOn(hooks, "useAgencies").mockReturnValue({
     data: [{ agency_id: 8, agency_name: "A", feed_url: "", static_url: null, latest_data_date: "2026-05-01", capability_tier: "full" }],
     isPending: false,

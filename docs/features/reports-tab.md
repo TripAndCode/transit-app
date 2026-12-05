@@ -1,7 +1,7 @@
 # Reports tab
 
 Printable period summary: a daily mean-delay trend chart with its spike
-explained, the ten slowest routes over the shared filter range, one Export
+explained, four headline figures, the ten slowest routes over the shared filter range, one Export
 menu (chart PNG, combined CSV, share link, browser print/PDF), and
 browser-local saved-analysis bookmarks — plus a link out to Time for deeper
 reports.
@@ -244,23 +244,39 @@ What the user sees/does:
     reader of the chart asks about. No day is named when none rose above it.
     A link under it opens Time's `trend` report (`time?report=trend`), the
     home of the trend and day × hour questions, over the same scope.
-  - **Routes-to-check section** — the ten slowest patterns (pattern, mean
-    delay, samples), each row's "Open analysis →" link opening that route's
-    dossier (`/agencies/:agencyId/routes/<route_code>`) with the active
-    scope's query string, `service` included when one is set. When there are
-    more, a line says how many of how many are shown. A link under it opens
-    the Routes table, the home of "which routes are worst", over the
-    same scope and sorted by mean delay (`routes?sort=avg`), so its first
-    rows are this list.
-  - The chart and the list are part of the printable period document, so
-    they stay on the page as it is printed and filed rather than becoming
-    links; each points to its home instead.
+  - **Period** — the heading states the selected period once. When the days
+    with data cover less of it, a line under it names the first and last of
+    those days.
+  - **Headline figures** — four tiles over the period: mean delay, on-time
+    rate, share over 5 minutes late and observations, then one sentence on
+    their basis. Mean delay and observations are the overview summary's
+    `headline` (every route); the two shares pool every route of the Routes
+    table (`route_table`, observed at least `reliable_min_samples` times)
+    weighted by observations, since no response carries them for the whole
+    agency. Only the mean delay is compared with the past 90 days, by the
+    overview's `headline.reference` and a `ReferenceChip`, and only when the
+    reference stands; the shares carry no comparison because no response
+    holds an agency-wide reference for them.
+  - **Routes-to-check section** — the ten slowest routes as the Routes
+    table's own rows (`ReportTable` over `route_table`, sorted by mean
+    delay), so the bars, labels and few-data marks match it. The route cell
+    links to the route's dossier
+    (`/agencies/:agencyId/routes/<route_code>`) with the active scope's query
+    string, and the row highlights as one; there is no per-row button. When
+    there are more, a line says how many of how many are shown. A link under
+    it opens the Routes table over the same scope and sorted by mean delay
+    (`routes?sort=avg`), so its first rows are this list.
+  - Links and switches do not print: the print stylesheet (`global.css`'s
+    `@media print`) hides the statistics switch, the `.print-hide` links and
+    the route cell's chevron, and drops the links' colour and underline while
+    keeping their text. The chart and the list are part of the printable
+    period document; each points to its home instead.
   - The Export menu is the page's only export; its CSV still holds every
     ranked route the API returned.
-  - A `DefinitionMetaBlock`, its own collapsed disclosure (on-time/late
+  - A `DefinitionMetaBlock`, the page's one collapsed disclosure (on-time/late
     tolerance, measurement point, dedup rule, exclusion threshold) from the
-    trend report's `definition` field, then a **definitions** `<details>`
-    showing the active filter window.
+    trend report's `definition` field. The period and routes are in the
+    print header and the scope bar.
 - **Saved view** (`?doc=saved`) — lists this browser's saved analyses for
   the current agency (`frontend/src/components/analysis/savedAnalyses.ts`),
   each opening with its saved filter query through `routesHref`: one saved
@@ -357,7 +373,7 @@ than issuing their own requests.
 | File | Role |
 |---|---|
 | `frontend/src/tabs/SavedExportTab.tsx` | Reports shell: the `doc` strip, the `view` → `doc` replacement, and which screen each document renders |
-| `frontend/src/tabs/ReportsHomeTab.tsx` | Period summary and saved views: trend with its spike, the ten slowest routes, saved-analysis list |
+| `frontend/src/tabs/ReportsHomeTab.tsx` | Period summary and saved views: headline figures, trend with its spike, the ten slowest routes, saved-analysis list |
 | `frontend/src/components/ExportMenu.tsx` | The header Export menu: chart PNG, combined CSV, the server's Excel and PowerPoint files where a screen names an endpoint for them, share link, print, and an admin's frozen snapshot where a screen offers one ([snapshots.md](snapshots.md)) |
 | `frontend/src/components/PrintFrame.tsx` | What a printout adds: `PrintFrame`'s header (agency and scope) and footer (print time, and the slot for a screen's own line: an admin's council report print puts its snapshot link there, [snapshots.md](snapshots.md#on-paper)), and `PrintCredit`'s data-source credit at the end |
 | `frontend/src/components/dataSources.ts`, `dataSources.json` | The open-data source list, `dataSourceOf` (feed URL → source) and `creditText` (a credit as plain text with its URLs) |
@@ -404,7 +420,7 @@ than issuing their own requests.
    empty state with no data).
 3. Change the scope bar's period / days / time / routes —
    expect both sections to refetch.
-4. Click a row's "Open analysis →" link in the routes-to-check table —
+4. Click a route in the routes-to-check table —
    expect navigation to that route's dossier,
    `/agencies/:agencyId/routes/<route_code>`, carrying the same filter.
 5. Click "The trend by day and hour on Time →" under the chart — expect
