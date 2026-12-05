@@ -150,11 +150,10 @@ function AgencyRow({
   const stopped = a.data_to != null && hasStopped(a.data_to, newest);
   // The period is the board's own heading; a row repeats it only where its
   // data covers less of it.
-  const startsLate = a.data_from != null && a.data_from > windowFrom;
   const coverage =
     a.data_to == null
       ? t("network.no_data_in_range")
-      : startsLate && a.data_from != null && a.data_to === windowTo
+      : a.data_from != null && a.data_from > windowFrom && a.data_to === windowTo
         ? t("network.data_from_only", {
             date: formatDate(a.data_from, { year: a.data_from.slice(0, 4) !== windowTo.slice(0, 4) }),
           })

@@ -1066,7 +1066,7 @@ describe("NetworkTab", () => {
         shown.push(figure());
       }
       for (const s of shown) expect(s).toMatch(/^-?\d+\.\d$/);
-      // The tween crossed zero, so both signs were on screen at some frame.
+      // The tween crossed zero: negative frames keep the minus, positive frames carry no sign.
       expect(shown.some((s) => s.startsWith("-"))).toBe(true);
       expect(shown.some((s) => /^\d/.test(s) && s !== "0.0")).toBe(true);
       expect(shown.some((s) => s.startsWith("+"))).toBe(false);
