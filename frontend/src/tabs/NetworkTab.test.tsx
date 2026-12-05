@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useSearchParams } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -43,6 +43,12 @@ const definition: DefinitionMeta = {
 };
 
 const comparability: ComparabilityThresholds = { min_coverage_pct: 70, max_ci_half_width_pp: 3, max_clamp_pct: 5 };
+
+/** The value beside a label in a row's facts grid, or null when the row has no such fact. */
+function fact(row: Element | null, label: string): string | null {
+  const dt = [...(row?.querySelectorAll(".network-row__fact dt") ?? [])].find((el) => el.textContent === label);
+  return dt?.nextElementSibling?.textContent ?? null;
+}
 
 function renderTab(agencyId = "1") {
   renderWithProviders(
@@ -132,7 +138,8 @@ describe("NetworkTab", () => {
     const names = screen.getAllByText(/Hiroden|HiroBus|Aomori/).map((n) => n.textContent);
     expect(names).toEqual(["Hiroden", "HiroBus", "Aomori"]);
     expect(screen.getAllByTestId("network-row")).toHaveLength(3);
-    expect(screen.getByText(/\+10\.0/)).toBeInTheDocument();
+    expect(screen.getAllByText(/^10\.0/).length).toBeGreaterThan(0);
+    expect(document.querySelector(".network-row__value")!.textContent).not.toContain("+");
     expect(screen.getByText("50.0%")).toBeInTheDocument(); // Hiroden's on-time %
     expect(screen.getByText("10.0%")).toBeInTheDocument(); // HiroBus's clamp % (secondary line, shown since 10% > 1% threshold)
     const staleBadge = screen.getByText("Behind");
@@ -192,10 +199,10 @@ describe("NetworkTab", () => {
     } as never);
     renderTab();
     const card = (name: string) => screen.getByText(name).closest(".network-row");
-    expect(card("Hiroden")).toHaveTextContent("Planned trips 57,887 (16/30 days a timetable plans)");
-    expect(card("Hiroden")).toHaveTextContent("Service delivered % 96.7%");
+    expect(fact(card("Hiroden"), "Planned trips")).toBe("57,887 (16/30 days a timetable plans)");
+    expect(fact(card("Hiroden"), "Service delivered %")).toBe("96.7%");
     expect(card("HiroBus")).not.toHaveTextContent("a timetable plans");
-    expect(card("Geiyo")).toHaveTextContent("Planned trips 7,353 (13/30 days a timetable plans)");
+    expect(fact(card("Geiyo"), "Planned trips")).toBe("7,353 (13/30 days a timetable plans)");
     expect(card("Onomichi")).not.toHaveTextContent("a timetable plans");
     expect(screen.getByTestId("network-plan-coverage-footnote")).toHaveTextContent(
       /count only the days a timetable plans/,
@@ -212,7 +219,7 @@ describe("NetworkTab", () => {
     } as never);
     await i18n.changeLanguage("ja");
     renderTab();
-    expect(screen.getByText("Hiroden").closest(".network-row")).toHaveTextContent("計画便数 120便（時刻表に計画がある16/30日分）");
+    expect(fact(screen.getByText("Hiroden").closest(".network-row"), "計画便数")).toBe("120便（時刻表に計画がある16/30日分）");
     expect(screen.getByTestId("network-plan-coverage-footnote")).toHaveTextContent(
       "時刻表に計画がある日だけを数えています",
     );
@@ -250,7 +257,7 @@ describe("NetworkTab", () => {
     } as never);
     renderTab();
     const card = screen.getByText("Hiroden").closest(".network-row");
-    expect(card).toHaveTextContent("Planned trips 57,887");
+    expect(fact(card, "Planned trips")).toBe("57,887");
     expect(card).not.toHaveTextContent("9,632");
   });
 
@@ -270,16 +277,16 @@ describe("NetworkTab", () => {
     } as never);
     renderTab();
     const card = (name: string) => screen.getByText(name).closest(".network-row");
-    expect(card("Unverified")).toHaveTextContent("Service delivered % — (the feed is not yet checked for cancellations)");
-    expect(card("Aomori")).toHaveTextContent("Service delivered % — (this feed format cannot report cancellations)");
-    expect(card("Planless")).toHaveTextContent("Service delivered % — (no timetable plans this period)");
-    expect(card("Planless")).toHaveTextContent("Planned trips 0");
-    expect(card("Unread")).toHaveTextContent("Service delivered % — (the plan could not be read)");
-    expect(card("Unread")).toHaveTextContent("Planned trips —");
-    expect(card("Unread")).not.toHaveTextContent("Planned trips 0");
-    expect(card("Quiet")).toHaveTextContent("Service delivered % — (this feed doesn't report cancellations)");
-    expect(card("Quiet")).toHaveTextContent("Planned trips 1,000");
-    expect(card("Quiet")).not.toHaveTextContent("Vehicle-km delivered %");
+    expect(fact(card("Unverified"), "Service delivered %")).toBe("— (the feed is not yet checked for cancellations)");
+    expect(fact(card("Aomori"), "Service delivered %")).toBe("— (this feed format cannot report cancellations)");
+    expect(fact(card("Planless"), "Service delivered %")).toBe("— (no timetable plans this period)");
+    expect(fact(card("Planless"), "Planned trips")).toBe("0");
+    expect(fact(card("Unread"), "Service delivered %")).toBe("— (the plan could not be read)");
+    expect(fact(card("Unread"), "Planned trips")).toBe("—");
+    expect(fact(card("Unread"), "Planned trips")).not.toBe("0");
+    expect(fact(card("Quiet"), "Service delivered %")).toBe("— (this feed doesn't report cancellations)");
+    expect(fact(card("Quiet"), "Planned trips")).toBe("1,000");
+    expect(fact(card("Quiet"), "Vehicle-km delivered %")).toBeNull();
   });
 
   it("labels a basic-tier agency by its tier and states the tier, not a pipeline reason, for figures its feed can't support", () => {
@@ -306,11 +313,11 @@ describe("NetworkTab", () => {
     const card = (name: string) => screen.getByText(name).closest(".network-row");
     for (const name of ["Aomori", "Refuted"]) {
       expect(card(name)).toHaveTextContent("Basic data: on-time only");
-      expect(card(name)).toHaveTextContent("Service delivered % not part of basic data");
+      expect(fact(card(name), "Service delivered %")).toBe("not part of basic data");
       expect(card(name)).not.toHaveTextContent("cancellations");
     }
-    expect(card("Aomori")).toHaveTextContent("Observation coverage not part of basic data");
-    expect(card("Aomori")).not.toHaveTextContent("Observation coverage —");
+    expect(fact(card("Aomori"), "Observation coverage")).toBe("not part of basic data");
+    expect(fact(card("Aomori"), "Observation coverage")).not.toBe("—");
     expect(card("Aomori")).toHaveTextContent("Basic data: on-time only, so observation coverage can't be measured");
     expect(card("Aomori")).not.toHaveTextContent("can't be matched to the timetable");
     expect(card("Hiroden")).not.toHaveTextContent("Basic data");
@@ -332,8 +339,8 @@ describe("NetworkTab", () => {
     } as never);
     renderTab();
     const card = (name: string) => screen.getByText(name).closest(".network-row");
-    expect(card("Hiroden")).toHaveTextContent("Vehicle-km delivered % 91.2%");
-    expect(card("HiroBus")).toHaveTextContent("Vehicle-km delivered % — (no route shapes loaded)");
+    expect(fact(card("Hiroden"), "Vehicle-km delivered %")).toBe("91.2%");
+    expect(fact(card("HiroBus"), "Vehicle-km delivered %")).toBe("— (no route shapes loaded)");
     expect(card("Aomori")).not.toHaveTextContent("Vehicle-km delivered %");
     expect(document.body).not.toHaveTextContent("vehicle-km not available");
   });
@@ -380,6 +387,73 @@ describe("NetworkTab", () => {
     expect(screen.getByText("Across all agencies · Apr 1 – Apr 7, 2026")).toBeInTheDocument();
     expect(screen.getByText("Whole").closest(".network-row")).not.toHaveTextContent("Apr");
     expect(screen.getByText("Part").closest(".network-row")).toHaveTextContent("Apr 1 – Apr 6, 2026");
+  });
+
+  it("puts the period selector first, then the table, then the how-to disclosure", () => {
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: { from: "2026-04-01", to: "2026-04-07", definition, comparability, agencies: [row({ agency_id: 1, agency_name: "Hiroden" })] },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab();
+    const scope = screen.getByRole("button", { name: /^Period/ });
+    const table = screen.getByTestId("network-card-list");
+    const howto = screen.getByText("How to read this");
+    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(scope, table)).toBe(true);
+    expect(before(table, howto)).toBe(true);
+  });
+
+  it("states why coverage is over 100% beside the row's own figure, in both languages, and only above 100%", async () => {
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [
+          row({ agency_id: 1, agency_name: "Over", observed_trips: 1009, coverage_planned_trips: 1000, coverage_pct: 100.9 }),
+          row({ agency_id: 2, agency_name: "Exact", avg_delay_min: 2, observed_trips: 1000, coverage_planned_trips: 1000, coverage_pct: 100 }),
+        ],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    await i18n.changeLanguage("ja");
+    renderTab();
+    const card = (name: string) => screen.getByText(name).closest(".network-row")!;
+    expect(fact(card("Over"), "観測カバー率")).toContain("100.9%");
+    expect(card("Over")).toHaveTextContent("100%を超えるのは、時刻表にない便も配信されたため");
+    expect(card("Exact")).not.toHaveTextContent("100%を超える");
+  });
+
+  it("labels every figure in the row's facts, as a label and its value", () => {
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: { from: "2026-04-01", to: "2026-04-07", definition, comparability, agencies: [row({ agency_id: 1, agency_name: "Hiroden", vehicle_km_delivered_pct: 91.2, samples: 4321 })] },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab();
+    const facts = document.querySelector("dl.network-row__meta")!;
+    const labels = [...facts.querySelectorAll("dt")].map((el) => el.textContent);
+    expect(labels).toEqual(["Observation coverage", "Planned trips", "Service delivered %", "Vehicle-km delivered %", "Observations"]);
+    const row0 = screen.getByText("Hiroden").closest(".network-row");
+    expect(fact(row0, "Observations")).toBe("4,321");
+  });
+
+  it("reads an agency whose data starts after the window as 'Data from', not an open range", async () => {
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [
+          row({ agency_id: 1, agency_name: "Late", data_from: "2026-04-03", data_to: "2026-04-07" }),
+          row({ agency_id: 2, agency_name: "Early", data_from: "2026-04-01", data_to: "2026-04-06" }),
+        ],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab();
+    expect(screen.getByText("Late").closest(".network-row")).toHaveTextContent("Data from Apr 3");
+    expect(screen.getByText("Late").closest(".network-row")).not.toHaveTextContent("Apr 3 –");
+    expect(screen.getByText("Early").closest(".network-row")).not.toHaveTextContent("Data from");
+    await i18n.changeLanguage("ja");
+    cleanup();
+    renderTab();
+    expect(screen.getAllByText("データは4月3日から").length).toBe(1);
   });
 
   it("leaves the route and stop filter off the agency links, since their codes belong to one agency", () => {
@@ -703,12 +777,14 @@ describe("NetworkTab", () => {
     renderTab();
     const card = (name: string) => screen.getByText(name).closest(".network-row");
     expect(card("Hiroden")).toHaveTextContent("86.2% (84.9–87.5)");
-    expect(card("Hiroden")).toHaveTextContent("Observation coverage 90.0% (900 of 1,000 planned trips)");
-    expect(card("Onomichi")).toHaveTextContent("Observation coverage 138.8% (1,388 of 1,000 planned trips)");
+    expect(fact(card("Hiroden"), "Observation coverage")).toBe("90.0% (900 of 1,000 planned trips)");
+    expect(fact(card("Onomichi"), "Observation coverage")).toBe("138.8% (1,388 of 1,000 planned trips)Over 100% because trips not in the timetable were also reported");
+    expect(within(card("Onomichi") as HTMLElement).getByTestId("coverage-over-100-note")).toHaveTextContent("Over 100% because trips not in the timetable were also reported");
+    expect(within(card("Hiroden") as HTMLElement).queryByTestId("coverage-over-100-note")).toBeNull();
     // No trip count, no interval: the bare figure, never an invented range.
     expect(card("Aomori")).toHaveTextContent("24.2%");
     expect(card("Aomori")!.querySelector(".network-row__ci")).toBeNull();
-    expect(card("Aomori")).toHaveTextContent("Observation coverage —");
+    expect(fact(card("Aomori"), "Observation coverage")).toBe("—");
   });
 
   it("says when observation coverage stops short of the period's end, and only then", () => {
@@ -773,7 +849,7 @@ describe("NetworkTab", () => {
     expect(card("朝日交通")).toHaveTextContent("観測カバー率 41.0%（70%未満）");
     expect(card("ささき観光")).toHaveTextContent("定時率の95%信頼区間 ±3.3ポイント（±3ポイント超）");
     expect(card("広島バス")).toHaveTextContent("値はフィードの予測遅延（観測した通過時刻とのずれが事業者ごとに異なる）");
-    expect(card("広島電鉄")).toHaveTextContent("観測カバー率 91.7%（計画120便中110便）");
+    expect(fact(card("広島電鉄"), "観測カバー率")).toBe("91.7%（計画120便中110便）");
   });
 
   it("drops the interval from a ridership-weighted figure, which it does not describe", async () => {
@@ -954,9 +1030,9 @@ describe("NetworkTab", () => {
   }, 45_000);
 
   it.each([
-    [-1.2, 0.8, "+0.8"],
+    [-1.2, 0.8, "0.8"],
     [0.8, -1.2, "-1.2"],
-  ])("signs every frame of the delay figure's tween from %s to %s by the value it shows", (from, to, settled) => {
+  ])("never signs a positive frame of the delay figure's tween from %s to %s, and keeps the minus of a negative one", (from, to, settled) => {
     vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
       matches: false, media: query, onchange: null,
       addListener: () => {}, removeListener: () => {},
@@ -989,10 +1065,11 @@ describe("NetworkTab", () => {
         act(() => frames.splice(0).forEach((cb) => cb(now)));
         shown.push(figure());
       }
-      for (const s of shown) expect(s).toMatch(/^[+-]\d+\.\d$/);
-      // The tween crossed zero, so both signs were on screen at some frame.
+      for (const s of shown) expect(s).toMatch(/^-?\d+\.\d$/);
+      // The tween crossed zero: negative frames keep the minus, positive frames carry no sign.
       expect(shown.some((s) => s.startsWith("-"))).toBe(true);
-      expect(shown.some((s) => s.startsWith("+") && s !== "+0.0")).toBe(true);
+      expect(shown.some((s) => /^\d/.test(s) && s !== "0.0")).toBe(true);
+      expect(shown.some((s) => s.startsWith("+"))).toBe(false);
       expect(shown.at(-1)).toBe(settled);
     } finally {
       raf.mockRestore();

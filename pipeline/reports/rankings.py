@@ -823,6 +823,10 @@ async def compute_compare_ranking(
 ) -> list[tuple]:
     """Per-route 平日-vs-土日祝 delay difference, sorted by absolute delta.
 
+    Each row is ``(route_code, weekday_avg_min, weekend_avg_min, abs_delta,
+    signed_delta, weekday_samples, weekend_samples)``: the counts are what each
+    side's mean rests on. Consumers that name columns slice to the first five.
+
     The two sides are :func:`compute_dow_ranking`'s two day types, which
     replace the user's ``dow`` and ``service`` filters the same way, so each
     side's mean is the one that report gives the route. ``routes`` is kept so
@@ -877,7 +881,9 @@ async def compute_compare_ranking(
         "       ROUND(wd_avg::numeric, 2) AS heijitsu,\n"
         "       ROUND(we_avg::numeric, 2) AS kyujitsu,\n"
         "       ROUND(ABS(wd_avg - we_avg)::numeric, 2) AS abs_delta,\n"
-        "       ROUND((we_avg - wd_avg)::numeric, 2) AS signed_delta\n"
+        "       ROUND((we_avg - wd_avg)::numeric, 2) AS signed_delta,\n"
+        "       wd_n::int AS wd_samples,\n"
+        "       we_n::int AS we_samples\n"
         "FROM per_route\n"
         "WHERE wd_n > 10 AND we_n > 10\n"
         "ORDER BY ABS(wd_avg - we_avg) DESC, route_code\n"
@@ -986,7 +992,7 @@ async def _compare_ranking_live(
     stats = await _route_wd_we_avg_ch(agency_id, ctx, conn, ch, weekday_dates, weekend_dates)
 
     out: list[tuple] = []
-    for route_code, (wd_mean, _wd_n, we_mean, _we_n) in stats.items():
+    for route_code, (wd_mean, wd_n, we_mean, we_n) in stats.items():
         out.append(
             (
                 route_code,
@@ -994,6 +1000,8 @@ async def _compare_ranking_live(
                 _round2(we_mean),
                 _round2(abs(wd_mean - we_mean)),
                 _round2(we_mean - wd_mean),
+                wd_n,
+                we_n,
             )
         )
     # Sort by the UNROUNDED delta (matches the original SQL's ORDER BY
