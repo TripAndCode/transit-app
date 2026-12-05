@@ -70,7 +70,7 @@ export function RouteReferenceNote({
   const { t } = useTranslation();
   const ref = refs.routes[route];
   if (ref == null || value == null || (ref.reason != null && !primary)) return null;
-  const own = figure === "avg" ? ref.avg_min : ref.on_time_pct;
+  const own = figure === "avg" ? ref.avg_min : figure === "late5" ? ref.late5_pct : ref.on_time_pct;
   const judgement = ref.reason == null ? judge(figure, value, ref) : null;
   return (
     <span className="route-reference">

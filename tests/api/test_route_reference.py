@@ -1,7 +1,7 @@
-"""Each route's trailing-90-day reference on the Routes table and the route
-page: the route's own on-time rate and average delay over the 90 days before
-the period, under the table's scope and on-time window, or a stated reason it
-has none."""
+"""Each route's trailing reference on the Routes table and the route page:
+the route's own on-time rate, average delay and share more than five minutes
+late over the reference window before the period, under the table's scope and
+on-time window, or a stated reason it has none."""
 
 import csv
 import io
@@ -87,10 +87,13 @@ async def test_each_routes_reference_is_its_own_table_row_over_the_90_days_befor
         assert entry == {
             "on_time_pct": float(row[2]),
             "avg_min": float(row[1]),
+            "late5_pct": float(row[3]),
             "samples": row[5],
             "reason": None,
         }
-    assert ref["routes"]["A"]["on_time_pct"] == 60.0
+    # Hand-computed: 40 of STEADY's 100 departures run over 300 s late, 10 of MIXED's.
+    assert (ref["routes"]["A"]["on_time_pct"], ref["routes"]["A"]["late5_pct"]) == (60.0, 40.0)
+    assert ref["routes"]["B"]["late5_pct"] == 10.0
 
     on_time = await _report(client, agency_id, "on_time", PERIOD_FROM, PERIOD_TO)
     assert on_time["reference"] == ref
@@ -150,7 +153,7 @@ async def test_a_route_seen_too_rarely_or_not_at_all_has_its_own_reason(reports_
     ref = (await _report(client, agency_id, "route_table", PERIOD_FROM, PERIOD_TO))["reference"]
     assert ref["reason"] is None
     assert ref["routes"]["A"]["reason"] is None
-    withheld = {"on_time_pct": None, "avg_min": None}
+    withheld = {"on_time_pct": None, "avg_min": None, "late5_pct": None}
     assert ref["routes"]["THIN"] == {**withheld, "samples": 90, "reason": "insufficient_samples"}
     assert ref["routes"]["NEW"] == {**withheld, "samples": 0, "reason": "no_data"}
 
@@ -229,7 +232,9 @@ async def test_a_scope_no_aggregate_holds_by_date_is_not_compared(
     assert [r[0] for r in body["rows"]] == ["A"]
     ref = body["reference"]
     assert (ref["reason"], ref["samples"], ref["days_selected"]) == ("not_aggregated", 0, 0)
-    assert ref["routes"] == {"A": {"on_time_pct": None, "avg_min": None, "samples": 0, "reason": "not_aggregated"}}
+    assert ref["routes"] == {
+        "A": {"on_time_pct": None, "avg_min": None, "late5_pct": None, "samples": 0, "reason": "not_aggregated"}
+    }
 
 
 @pytest.mark.asyncio
