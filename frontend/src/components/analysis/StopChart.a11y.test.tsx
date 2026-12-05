@@ -123,3 +123,37 @@ describe("StopChart focus treatment", () => {
     expect(target).toHaveClass("svg-focus-ring");
   });
 });
+
+describe("StopChart stops without data", () => {
+  const gap = () => {
+    const stops = [2, 3, null, 4, 5].map((avg_min, i) => ({ ...stop, stop_id: `S${i}`, stop_sequence: i + 1, stop_name: `Stop ${i}`, avg_min }));
+    return { stops, ...render(<StopChart stops={stops} previous={[]} selected={1} onSelect={() => {}} />) };
+  };
+
+  it("draws no point for it, breaks the line there and marks the stop with a tick", () => {
+    const { container } = gap();
+    expect(container.querySelectorAll("circle")).toHaveLength(4);
+    const line = [...container.querySelectorAll("path")].find((p) => p.getAttribute("stroke") === "var(--accent)")!;
+    expect(line.getAttribute("d")!.match(/M/g)).toHaveLength(2);
+    const ticks = container.querySelectorAll("[data-testid='stop-chart-no-data']");
+    expect(ticks).toHaveLength(1);
+    expect(ticks[0]).toHaveAttribute("aria-label", "Stop 2: missing");
+    expect(ticks[0].querySelector("title")).toHaveTextContent("Stop 2: missing");
+  });
+
+  it("names the last stop as the terminus, from which nothing departs", () => {
+    const stops = [2, 3, null].map((avg_min, i) => ({ ...stop, stop_id: `S${i}`, stop_sequence: i + 1, stop_name: `Stop ${i}`, avg_min }));
+    const { container } = render(<StopChart stops={stops} previous={[]} selected={1} onSelect={() => {}} />);
+    const tick = container.querySelector("[data-testid='stop-chart-no-data']")!;
+    expect(tick).toHaveAttribute("aria-label", "Stop 2: terminus");
+    expect(tick.querySelector("title")).toHaveTextContent("Stop 2: terminus");
+  });
+
+  it("selects the stop from its tick", () => {
+    const onSelect = vi.fn();
+    const stops = [2, null, 4].map((avg_min, i) => ({ ...stop, stop_id: `S${i}`, stop_sequence: i + 1, avg_min }));
+    render(<StopChart stops={stops} previous={[]} selected={1} onSelect={onSelect} />);
+    screen.getByRole("button", { name: /missing/ }).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(onSelect).toHaveBeenCalledWith(2);
+  });
+});

@@ -3,3 +3,6 @@
    figures, never weighted like them. */
 .route-reference { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; color: var(--text-tertiary); font-size: var(--text-xs); }
 .route-reference--legend { display: flex; margin: 0 0 var(--space-1); font-size: var(--text-sm); }
+/* A route page's figure tile is a quarter of the content width, narrower than
+   the longer judgements, so the chip wraps inside its tile. */
+.route-reference .reference-chip { max-width: 100%; white-space: normal; }

@@ -13,6 +13,14 @@
      deliberately not derived from the solid tone they share an RGB base
      with: a color-mix() computation would change how getComputedStyle
      serialises the value. */
+  --p-sand-50: #EDBBA6;
+  --p-sand-100: #F7E9E1;
+  --p-sand-700: #7A3B22;
+  --p-sand-900: #3B2A24;
+  --p-sea-50: #B5DCE3;
+  --p-sea-100: #E1EFF1;
+  --p-sea-700: #1E5A68;
+  --p-sea-900: #1A3339;
   --p-slate-25: #F6F7FB;
   --p-slate-125: #EDF0F7;
   --p-slate-150: #E6ECF4;
@@ -266,6 +274,14 @@
   --trend-good: var(--p-green-800);
   --trend-bad: var(--p-clay-850);
   --trend-neutral: var(--p-slate-575);
+  /* Reference chips: a tinted ground and its ink per judgement, each pair
+     clearing 4.5:1 (asserted in tokens.test.ts). */
+  --chip-worse-bg: var(--p-sand-100);
+  --chip-worse-ink: var(--p-sand-700);
+  --chip-better-bg: var(--p-sea-100);
+  --chip-better-ink: var(--p-sea-700);
+  --chip-flat-bg: var(--p-slate-125);
+  --chip-flat-ink: var(--p-slate-550);
   --track-bg: var(--p-black-a03);
   --hover-tint: var(--p-black-a04);
   --skeleton-a: var(--p-graphite-525);
@@ -416,6 +432,12 @@
   --trend-good: var(--p-green-50);
   --trend-bad: var(--p-amber-375);
   --trend-neutral: var(--p-slate-425);
+  --chip-worse-bg: var(--p-sand-900);
+  --chip-worse-ink: var(--p-sand-50);
+  --chip-better-bg: var(--p-sea-900);
+  --chip-better-ink: var(--p-sea-50);
+  --chip-flat-bg: var(--p-slate-750);
+  --chip-flat-ink: var(--p-slate-375);
   --track-bg: var(--p-white-a08);
   --hover-tint: var(--p-white-a08);
   --skeleton-a: var(--p-indigo-625);
@@ -488,12 +510,18 @@ input[type="date"] { color-scheme: light; }
 
 /* A muted caveat pill beside a figure or a heading ("few data",
    "simulation"): it qualifies what it sits beside without competing with it. */
-.caveat-badge { display: inline-block; padding: 2px 8px; border: 1px solid var(--border-soft); border-radius: 999px; background: var(--bg-soft); color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; }
+.caveat-badge { display: inline-block; padding: 2px 8px; border: 1px solid var(--border-soft); border-radius: 999px; background: var(--bg-soft); color: var(--text-secondary); font-size: var(--text-xs); line-height: 1.4; vertical-align: middle; font-weight: 500; white-space: nowrap; }
 
-/* How a figure compares with its own trailing reference ("better", "about the
-   same", "worse"): one neutral tone in every direction, since the words carry
-   the judgement and a reference is context, not an alarm. */
-.reference-chip { display: inline-block; padding: 2px 8px; border: 1px solid var(--border-soft); border-radius: 999px; color: var(--text-secondary); font-size: var(--text-xs); font-weight: 500; white-space: nowrap; }
+/* How a figure compares with its own trailing reference. Direction shows
+   three ways: a muted tone (warm worse, cool better, grey about the same), an
+   arrow and the word. The arrow describes the delay: up is more delay, down
+   less, in every chip, so a lower on-time rate points up. The word carries
+   the meaning and the tone only supports it; no tone is a saturated alarm. */
+.reference-chip { display: inline-block; padding: 2px 8px; border: 1px solid transparent; border-radius: 999px; font-size: var(--text-xs); line-height: 1.4; vertical-align: middle; font-weight: 500; white-space: nowrap; }
+.reference-chip__arrow { margin-right: 4px; }
+.reference-chip--worse { background: var(--chip-worse-bg); color: var(--chip-worse-ink); }
+.reference-chip--better { background: var(--chip-better-bg); color: var(--chip-better-ink); }
+.reference-chip--flat { background: var(--chip-flat-bg); color: var(--chip-flat-ink); }
 
 /* Today's value beside a snapshot's figure that has moved since: a soft
    accent tint that marks the difference without reading as an alarm. */
@@ -1248,6 +1276,11 @@ summary::-webkit-details-marker { display: none; }
   /* An admin's raw ids are working text, not part of the paper. */
   .scope-id { display: none !important; }
   .focus-page { color: black; }
+  /* A link or switch does nothing on paper: its own text stays, the
+     affordance does not. A route label keeps its name without the underline
+     and chevron that mark it as a link. */
+  .print-hide, .statistics-toggle, .report-route-link__chevron { display: none !important; }
+  .focus-page a { color: inherit; text-decoration: none; }
   .focus-page svg { break-inside: avoid; }
   /* A printed page cannot scroll, so a chart shrinks to it instead of
      keeping its on-screen floor (focusedAnalysis.css) and being clipped.

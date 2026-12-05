@@ -8,57 +8,72 @@ import {
   storyVerdict,
   topRoutesShare,
 } from "./storySentence";
-import type { OverviewConcentration, OverviewServiceSplitDay } from "../../api/types";
+import type { OverviewConcentration, OverviewHeadlineReference, OverviewServiceSplitDay } from "../../api/types";
 
 function fakeT(key: string, opts?: Record<string, unknown>) {
   return opts ? `${key}:${JSON.stringify(opts)}` : key;
 }
 
-/** A seven-day comparison window over a 2.9-minute window before it. */
-function h(delta_min: number | null, delta_pct: number | null, baseline = 2.9) {
+/** A headline averaging `baseline + delta_min` over a 90-day reference averaging `baseline`. */
+function h(delta_min: number | null, delta_pct: number | null, baseline = 2.9, reason: OverviewHeadlineReference["reason"] = null) {
   return {
     avg_min: delta_min == null ? baseline : baseline + delta_min,
-    baseline_avg_min: baseline,
-    delta_min,
-    delta_pct,
-    window_from: "2026-10-17",
-    window_to: "2026-10-23",
+    reference: {
+      avg_min: reason ? null : baseline,
+      delta_min,
+      delta_pct,
+      samples: 5000,
+      window_from: "2026-07-19",
+      window_to: "2026-10-16",
+      days: 90,
+      days_selected: 90,
+      days_collected: 90,
+      min_days: 72,
+      min_samples: 100,
+      reason,
+    } as OverviewHeadlineReference,
   };
 }
 
 function branch(delta_min: number, delta_pct: number | null, baseline?: number): string {
-  return storyVerdict(h(delta_min, delta_pct, baseline), fakeT as never).sentence.split(":")[0];
+  return storyVerdict(h(delta_min, delta_pct, baseline), fakeT as never)!.sentence.split(":")[0];
 }
 
 describe("storyVerdict", () => {
-  it("states a longer window with both averages, the change and its share", () => {
+  it("states a longer period with both averages, the change and its share", () => {
     expect(storyVerdict(h(0.32, 11), fakeT as never)).toEqual({
-      state: 'overview.story.state_behind:{"count":7,"delta":"0.3"}',
       sentence:
-        'overview.story.behind:{"count":7,"current":"3.2","previous":"2.9",' +
+        'overview.story.behind:{"count":90,"current":"3.2","previous":"2.9",' +
         '"change":"overview.story.change_pct:{\\"delta\\":\\"0.3\\",\\"pct\\":11}"}',
     });
   });
 
-  it("states a shorter window the same way", () => {
+  it("states a shorter period the same way", () => {
     expect(storyVerdict(h(-0.58, -19.6, 2.96), fakeT as never)).toEqual({
-      state: 'overview.story.state_ahead:{"count":7,"delta":"0.6"}',
       sentence:
-        'overview.story.ahead:{"count":7,"current":"2.4","previous":"3.0",' +
+        'overview.story.ahead:{"count":90,"current":"2.4","previous":"3.0",' +
         '"change":"overview.story.change_pct:{\\"delta\\":\\"0.6\\",\\"pct\\":20}"}',
     });
   });
 
-  it("calls a window about the same only with both averages beside it", () => {
+  it("calls a period about the same only with both averages beside it", () => {
     expect(storyVerdict(h(0.06, 2.4, 2.46), fakeT as never)).toEqual({
-      state: 'overview.story.state_flat:{"count":7}',
-      sentence: 'overview.story.flat:{"count":7,"current":"2.5","previous":"2.5"}',
+      sentence: 'overview.story.flat:{"count":90,"current":"2.5","previous":"2.5"}',
     });
+  });
+
+  it("says nothing without a reference, or with one withheld", () => {
+    expect(storyVerdict({ avg_min: 3, reference: undefined }, fakeT as never)).toBeNull();
+    expect(storyVerdict(h(null, null, 2.9, "insufficient_days"), fakeT as never)).toBeNull();
+  });
+
+  it("says nothing when either average is below 0 min, where a lower figure is not a better one", () => {
+    expect(storyVerdict(h(0.5, 20, -0.2), fakeT as never)).toBeNull();
   });
 
   // "About the same" is a claim: it holds only for a change a reader could not
   // tell from no change, either under the figures' 0.1-minute precision or
-  // under 5% of the window before.
+  // under 5% of the reference.
   it("reads a change under 0.1 min as about the same, whatever its share", () => {
     expect(FLAT_MAX_DELTA_MIN).toBe(0.1);
     expect(branch(0.09, 30, 0.3)).toBe("overview.story.flat");
@@ -82,15 +97,20 @@ describe("storyVerdict", () => {
     expect(branch(0, 0, 4.63)).toBe("overview.story.flat");
   });
 
-  it("judges by minutes alone when there is no share to compare (a window before at 0 min)", () => {
+  it("judges by minutes alone when there is no share to compare (a reference at 0 min)", () => {
     expect(branch(0.4, null, 0)).toBe("overview.story.behind");
     expect(branch(0.05, null, 0)).toBe("overview.story.flat");
-    expect(storyVerdict(h(0.4, null, 0), fakeT as never).sentence).toContain("overview.story.change:");
+    expect(storyVerdict(h(0.4, null, 0), fakeT as never)!.sentence).toContain("overview.story.change:");
   });
 
-  it("counts the comparison window's days from its own dates", () => {
-    const verdict = storyVerdict({ ...h(0.9, 30), window_from: "2026-10-21", window_to: "2026-10-23" }, fakeT as never);
-    expect(verdict.sentence).toMatch(/^overview\.story\.behind:\{"count":3,/);
+  it("agrees with the reference's own judgement on every branch", () => {
+    for (const [d, pct, base] of [[0.32, 11, 2.9], [-0.58, -19.6, 2.96], [0.06, 2.4, 2.46]] as const) {
+      const v = h(d, pct, base);
+      const verdict = storyVerdict(v, fakeT as never)!;
+      const judged = referenceJudgement(v.avg_min, v.reference);
+      const word = judged === "worse" ? "behind" : judged === "better" ? "ahead" : "flat";
+      expect(verdict.sentence.startsWith(`overview.story.${word}:`)).toBe(true);
+    }
   });
 });
 

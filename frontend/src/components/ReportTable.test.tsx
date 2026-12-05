@@ -379,6 +379,49 @@ describe("ReportTable route links", () => {
     const chevron = screen.getByRole("link", { name: /C12/ }).querySelector(".report-route-link__chevron");
     expect(chevron?.textContent).toBe("\u00a0›");
   });
+
+  describe("whole-row click", () => {
+    function renderRow() {
+      mockRoutes([]);
+      const go = vi.fn();
+      renderWithNav([tableRow("39061", 5.2)], go);
+      return { go, row: document.querySelector("tr.report-row--link") as HTMLElement };
+    }
+
+    it("opens the route from a click on any other cell, through the route link", async () => {
+      const { go, row } = renderRow();
+      await userEvent.click(row.querySelectorAll("td")[2]);
+      expect(go).toHaveBeenCalledOnce();
+      expect(go.mock.calls[0][0]).toMatch(/^\/agencies\/1\/routes\/39061/);
+    });
+
+    it("leaves a click that ends a text selection alone", async () => {
+      const { go, row } = renderRow();
+      vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "5.2" } as Selection);
+      await userEvent.click(row.querySelectorAll("td")[2]);
+      expect(go).not.toHaveBeenCalled();
+    });
+
+    it("does not double a click on the route link itself", async () => {
+      const { go } = renderRow();
+      await userEvent.click(screen.getByRole("link", { name: /39061/ }));
+      expect(go).toHaveBeenCalledOnce();
+    });
+
+    it("does not take over a button inside the row", async () => {
+      const { go, row } = renderRow();
+      const button = document.createElement("button");
+      row.querySelectorAll("td")[2].appendChild(button);
+      await userEvent.click(button);
+      expect(go).not.toHaveBeenCalled();
+    });
+
+    it("adds no focus stop or role to the row", () => {
+      const { row } = renderRow();
+      expect(row).not.toHaveAttribute("tabindex");
+      expect(row).not.toHaveAttribute("role");
+    });
+  });
 });
 
 describe("ReportTable service column", () => {
@@ -630,12 +673,17 @@ describe("ReportTable sorted by one figure", () => {
     expect(screen.queryByTestId("delay-marker")).toBeNull();
   });
 
-  it("colours a delay bar by the figure it prints, so equal figures share a colour", () => {
-    renderTable([tableRow("A", 1.46), tableRow("B", 1.54), tableRow("C", 1.44)], "route_table", { sortBy: "avg" });
-    const fill = (text: string) =>
-      (within(screen.getAllByText(text)[0].closest("td")!).getByTestId("bar-track").firstElementChild as HTMLElement).style.background;
-    const [a, b] = screen.getAllByText("1.5").map((el) => (within(el.closest("td")!).getByTestId("bar-track").firstElementChild as HTMLElement).style.background);
-    expect(a).toBe(b);
-    expect(fill("1.4")).not.toBe(a);
+  it("draws every bar in one neutral ink, whatever delay it shows", () => {
+    renderTable([tableRow("A", 1.46), tableRow("B", 9.0)], "route_table", { sortBy: "avg" });
+    const fills = screen.getAllByTestId("bar-track").map((track) => (track.firstElementChild as HTMLElement).style.background);
+    expect(fills).toHaveLength(2);
+    expect(new Set(fills)).toEqual(new Set(["var(--trend-neutral)"]));
+  });
+
+  it("draws a share bar in the same neutral ink as a delay bar", () => {
+    renderTable([tableRow("A", 1.46, { share: 5 }), tableRow("B", 9.0, { share: 40 })], "route_table", { sortBy: "late5_share" });
+    const fills = screen.getAllByTestId("bar-track").map((track) => (track.firstElementChild as HTMLElement).style.background);
+    expect(fills).toHaveLength(2);
+    expect(new Set(fills)).toEqual(new Set(["var(--trend-neutral)"]));
   });
 });

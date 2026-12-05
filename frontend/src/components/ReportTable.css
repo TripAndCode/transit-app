@@ -64,6 +64,7 @@
 /* A row whose route opens its page. On the cells, not the row: the sticky
    route cell paints its own opaque background inline, which a row
    background would leave showing. */
+.report-row--link { cursor: pointer; }
 .report-row--link:hover > td { background-color: var(--bg-soft) !important; }
 .report-route-link { color: inherit; text-decoration: none; }
 .report-route-link:hover .route-label__ends,

@@ -11,7 +11,7 @@ import { fixedTenth, roundTo } from "../../utils/format";
 /** A change under this many minutes is about the same: the figures print to
  *  0.1 min, so a smaller change is one a reader cannot see in them. */
 export const FLAT_MAX_DELTA_MIN = 0.1;
-/** A change under this share (percent) of the window before is about the
+/** A change under this share (percent) of the reference is about the
  *  same, whatever its minutes: an agency averaging nine minutes moves by more
  *  than 0.1 min from one period to the next without anything having changed. */
 export const FLAT_MAX_DELTA_PCT = 5;
@@ -22,13 +22,8 @@ export const FLAT_MAX_DELTA_PP = 1.0;
 
 type StoryBranch = "behind" | "ahead" | "flat";
 
-/** Inclusive length, in days, of a window from `from` to `to` (ISO dates). */
-export function windowDays(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
-}
-
 /** "About the same" is claimed only for a change under either bound. With no
- *  share to judge by (a window before at 0 min), minutes alone decide. */
+ *  share to judge by (a reference at 0 min), minutes alone decide. */
 function branchFor(deltaMin: number, deltaPct: number | null): StoryBranch {
   const flat = Math.abs(deltaMin) < FLAT_MAX_DELTA_MIN || (deltaPct != null && Math.abs(deltaPct) < FLAT_MAX_DELTA_PCT);
   if (flat) return "flat";
@@ -94,40 +89,37 @@ export function late5ReferenceJudgement(pct: number | null, referencePct: number
   return delta < 0 ? "better" : "worse";
 }
 
-type ComparedHeadline = Pick<
-  OverviewHeadline,
-  "avg_min" | "baseline_avg_min" | "delta_min" | "delta_pct" | "window_from" | "window_to"
->;
+type ComparedHeadline = Pick<OverviewHeadline, "avg_min" | "reference">;
 
 /**
- * The period-overview hero's verdict: a short status chip and one sentence
- * stating the headline window's average, the same-length window's before it,
- * and the change between them. Pure template selection plus i18n
- * interpolation -- no LLM, no randomness, same inputs always produce the same
- * keys and values.
+ * The period-overview hero's verdict: one sentence stating the headline's
+ * average, the trailing reference's, and the change between them. The branch is `referenceJudgement`'s, so the chip beside the
+ * hero figure and this sentence share one rule and one baseline. Pure
+ * template selection plus i18n interpolation -- no LLM, no randomness, same
+ * inputs always produce the same keys and values.
  *
- * The caller gives a verdict only to a headline with a window to compare
- * against; a missing figure prints as 0.0 rather than failing.
+ * Null when the reference states no judgement: it is withheld (the hero's
+ * reference line says why), or either average is below 0 min, where a
+ * lower figure is no longer a better one.
  */
-export function storyVerdict(headline: ComparedHeadline, t: TFunction): { state: string; sentence: string } {
-  const deltaMin = headline.delta_min ?? 0;
-  const branch = branchFor(deltaMin, headline.delta_pct);
-  const count = windowDays(headline.window_from, headline.window_to);
-  const delta = fixedTenth(Math.abs(deltaMin));
-  const current = fixedTenth(headline.avg_min ?? 0);
-  const previous = fixedTenth(headline.baseline_avg_min ?? 0);
+export function storyVerdict(headline: ComparedHeadline, t: TFunction): { sentence: string } | null {
+  const ref = headline.reference;
+  if (!ref || ref.reason != null) return null;
+  const judgement = referenceJudgement(headline.avg_min, ref);
+  if (judgement == null || headline.avg_min == null || ref.avg_min == null || ref.delta_min == null) return null;
+  const branch: StoryBranch = judgement === "flat" ? "flat" : judgement === "worse" ? "behind" : "ahead";
+  const count = ref.days;
+  const delta = fixedTenth(Math.abs(ref.delta_min));
+  const current = fixedTenth(headline.avg_min);
+  const previous = fixedTenth(ref.avg_min);
   if (branch === "flat") {
-    return {
-      state: t("overview.story.state_flat", { count }),
-      sentence: t("overview.story.flat", { count, current, previous }),
-    };
+    return { sentence: t("overview.story.flat", { count, current, previous }) };
   }
   const change =
-    headline.delta_pct != null
-      ? t("overview.story.change_pct", { delta, pct: Math.round(Math.abs(headline.delta_pct)) })
+    ref.delta_pct != null
+      ? t("overview.story.change_pct", { delta, pct: Math.round(Math.abs(ref.delta_pct)) })
       : t("overview.story.change", { delta });
   return {
-    state: t(`overview.story.state_${branch}`, { count, delta }),
     sentence: t(`overview.story.${branch}`, { count, current, previous, change }),
   };
 }

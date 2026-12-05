@@ -93,10 +93,13 @@ What the user sees/does:
   (`frontend/src/components/charts/DailyChart.tsx`) carrying the agency's
   annotations ([annotations.md](annotations.md)), and an hourly heatmap
   (`frontend/src/components/charts/HourlyHeatmap.tsx`). `dwell_run`
-  instead renders `WhyAnalyses`, whose `DwellRunBlock` is a per-route
-  dwell-time/running-time table decomposing `arr_delay` (populated only for
-  `ingest_strategy == 'static_join'` feeds) and `dep_delay` separately from
-  the existing delay histogram. The feed reports a stop's arrival and its
+  instead renders `WhyAnalyses`, whose `DwellRunBlock` decomposes
+  `arr_delay` (populated only for `ingest_strategy == 'static_join'` feeds)
+  and `dep_delay` separately from the existing delay histogram. It draws each
+  route as one 100% bar, dwell's share of dwell plus running average first,
+  sorted by that share (ties on route code, routes without a share last, in
+  the frontend), with the seconds and counts in a hover tooltip and the table
+  behind a Chart/Table switch. The feed reports a stop's arrival and its
   departure in separate polls, and a trip's last stop only as an arrival, so
   analyze pairs them per stop visit (trip, service day, stop) with
   `pipeline/db.py`'s `build_stop_visits_ch_sql`, each side the latest
@@ -211,8 +214,9 @@ Given up with the second renderings, accepted as such:
 `RouteTableScreen` asks `GET /api/{agency_id}/reports/route_table` for one row
 per route over the scope:
 
-- **Columns.** Average delay, on-time rate, early-departure rate, the share
-  and the count of departures over five minutes late, and observations. The
+- **Columns.** Average delay, on-time rate, the share and the count of
+  departures over five minutes late, and observations; the early-departure rate
+  joins them under 「統計を表示」. The
   on-time cell carries the 「誤差大」 badge when its 95% interval is wider than
   ±5 points. The early-departure rate counts the departures more than the
   definition's `early_departure_sec` early: the window's early tolerance, one

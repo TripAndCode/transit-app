@@ -294,7 +294,7 @@
     },
     "scope": {
       "title": "What this screen covers",
-      "body": "These controls say which routes, days and hours are counted, and over which period. Pulse compares that period with the same number of days just before it. Click any one to change it."
+      "body": "These controls say which routes, days and hours are counted, and over which period. Pulse compares that period with the past 90 days. Click any one to change it."
     }
   },
   "forecast": {
@@ -534,18 +534,12 @@
   "overview": {
     "hero_unit_min": " min",
     "section_concentration": "Delay concentration",
-    "concentration_legend_one": "Top {{count}} route carries {{pct}}% of the delay of the {{total}} routes observed in {{range}}.",
-    "concentration_legend_other": "Top {{count}} routes carry {{pct}}% of the delay of the {{total}} routes observed in {{range}}.",
+    "concentration_legend_one": "Of the delay on all {{total}} routes, including those observed fewer than {{min}} times, the top {{count}} route carries {{pct}}%.",
+    "concentration_legend_other": "Of the delay on all {{total}} routes, including those observed fewer than {{min}} times, the top {{count}} routes carry {{pct}}%.",
     "concentration_rest_one": "Remaining {{count}} route: {{rest}}%",
     "concentration_rest_other": "Remaining {{count}} routes: {{rest}}%",
-    "section_peak_hour": "Worst hour of day",
-    "peak_hour_callout": "Peak {{range}} ({{avg}} min average)",
     "section_service_split": "By service day",
     "hero_row": {
-      "avg_delay_label_one": "Average delay over one day ({{range}})",
-      "avg_delay_label_other": "Average delay over {{count}} days ({{range}})",
-      "baseline_hint_title": "About the comparison",
-      "baseline_hint_body": "Compares the average delay over {{range}} with the same number of days just before them.",
       "avg_delay_no_baseline": "No comparison data",
       "fact_peak_hour": "Heaviest hour",
       "fact_concentration_one": "Share of delay in the top route",
@@ -554,34 +548,22 @@
       "fact_late_routes": "Averaging {{min}} min or more late",
       "fact_late_routes_of_one": "/ {{count}} route",
       "fact_late_routes_of_other": "/ {{count}} routes",
-      "fact_late_routes_period": "Observed {{min}}+ times, {{range}}",
-      "sparkline_baseline": "{{range}} average {{value}} min",
-      "feed_status_live": "Reporting live",
-      "feed_status_quiet": "No reports for {{duration}}",
-      "feed_status_none": "No reports yet",
-      "feed_status_last": "Last report {{time}}",
+      "fact_late_routes_period": "Observed {{min}}+ times",
+      "sparkline_baseline": "Period average {{value}} min",
       "on_time_pointer": "On-time % is on <routes>Routes</routes> and on each route's page.",
-      "see_trend": "See the trend on Time →"
+      "see_trend": "See the trend on Time →",
+      "avg_delay_label": "Average delay"
     },
     "story": {
-      "state_behind_one": "+{{delta}} min on the day before",
-      "state_behind_other": "+{{delta}} min on the {{count}} days before",
-      "state_ahead_one": "−{{delta}} min on the day before",
-      "state_ahead_other": "−{{delta}} min on the {{count}} days before",
-      "state_flat_one": "About the same as the day before",
-      "state_flat_other": "About the same as the {{count}} days before",
-      "behind_one": "This day averaged {{current}} min, {{change}} longer than the day before ({{previous}} min).",
-      "behind_other": "These {{count}} days averaged {{current}} min, {{change}} longer than the {{count}} days before ({{previous}} min).",
-      "ahead_one": "This day averaged {{current}} min, {{change}} shorter than the day before ({{previous}} min).",
-      "ahead_other": "These {{count}} days averaged {{current}} min, {{change}} shorter than the {{count}} days before ({{previous}} min).",
-      "flat_one": "This day averaged {{current}} min, about the same as the day before ({{previous}} min).",
-      "flat_other": "These {{count}} days averaged {{current}} min, about the same as the {{count}} days before ({{previous}} min).",
       "change_pct": "{{delta}} min ({{pct}}%)",
       "change": "{{delta}} min",
-      "latest_day_1": "The latest day, {{date}}, averaged {{avg}} min: the slowest of the {{days}} days observed in {{range}}.",
-      "latest_day_2": "The latest day, {{date}}, averaged {{avg}} min: the second slowest of the {{days}} days observed in {{range}}.",
-      "latest_day_3": "The latest day, {{date}}, averaged {{avg}} min: the third slowest of the {{days}} days observed in {{range}}.",
-      "latest_day_annotated": "On that day: {{names}}."
+      "latest_day_1": "The latest day, {{date}}, averaged {{avg}} min: the slowest of the {{days}} days observed.",
+      "latest_day_2": "The latest day, {{date}}, averaged {{avg}} min: the second slowest of the {{days}} days observed.",
+      "latest_day_3": "The latest day, {{date}}, averaged {{avg}} min: the third slowest of the {{days}} days observed.",
+      "latest_day_annotated": "On that day: {{names}}.",
+      "behind": "The average was {{current}} min, {{change}} longer than the past {{count}} days ({{previous}} min).",
+      "ahead": "The average was {{current}} min, {{change}} shorter than the past {{count}} days ({{previous}} min).",
+      "flat": "The average was {{current}} min, about the same as the past {{count}} days ({{previous}} min)."
     },
     "reference": {
       "line": "Past {{days}} days ({{range}}): average delay {{value}} min",
@@ -600,19 +582,18 @@
       "hint_coverage": "It is shown when the feed has data on at least {{min_days}} of the {{selected}} days those conditions select, and there are at least {{min_samples}} observations. "
     },
     "routes_to_check": {
-      "title_one": "Routes to check (one day, {{range}})",
-      "title_other": "Routes to check ({{count}} days, {{range}})",
       "scope_one": "Covers the {{count}} route observed {{min}} or more times.",
       "scope_other": "Covers the {{count}} routes observed {{min}} or more times.",
       "empty": "No routes need attention",
       "see_all_one": "See the {{count}} route →",
       "see_all_other": "See all {{count}} routes →",
-      "open_table": "Open the Routes table →"
+      "open_table": "Open the Routes table →",
+      "title": "Routes to check"
     },
     "concentration": {
       "single_route": "{{name}} accounts for 100% — only 1 route counted.",
       "lorenz_label": "Lorenz curve — cumulative share of delay",
-      "lorenz_caption": "Top 20% of the {{total}} routes observed in {{range}} carry {{pct}}% of their delay."
+      "lorenz_caption": "Of all {{total}} routes, including those observed fewer than {{min}} times, the top 20% carry {{pct}}% of the delay."
     },
     "service_split": {
       "type": {
@@ -659,9 +640,9 @@
         "body": "The first rows of the Routes table for these days: the routes with the highest average delay, among the routes observed {{floor}} or more times, leaving out the routes Routes leaves out by default (retired route codes and feeds that always report zero delay). Click a route to open its page, or the link below for every route."
       }
     },
-    "peak_hour": {
-      "see_time": "See every hour by day on Time →"
-    }
+    "window_note": "{{range}}, through the latest day with data",
+    "period_line_one": "{{range}} ({{count}} day)",
+    "period_line_other": "{{range}} ({{count}} days)"
   },
   "markdownMermaid": {
     "diagram_fallback_label": "Diagram"
@@ -1407,7 +1388,20 @@
         "run_samples": "Running-time observations"
       },
       "see_when": "See when delay happens",
-      "compare_day_types": "Compare weekdays with weekends and holidays"
+      "compare_day_types": "Compare weekdays with weekends and holidays",
+      "bars": {
+        "aria": "Dwell and running time as 100% bars, largest dwell share first",
+        "legend_dwell": "Dwell",
+        "legend_run": "Running",
+        "view_label": "View",
+        "view_chart": "Chart",
+        "view_table": "Table",
+        "share_label": "Dwell share",
+        "tip_dwell_one": "Dwell {{sec}} ({{samples}} observation)",
+        "tip_dwell_other": "Dwell {{sec}} ({{samples}} observations)",
+        "tip_run_one": "Running {{sec}} ({{samples}} observation)",
+        "tip_run_other": "Running {{sec}} ({{samples}} observations)"
+      }
     },
     "headway_quality": {
       "title": "Headway quality",
@@ -1636,6 +1630,12 @@
     "export": {
       "xlsx": "Excel workbook (.xlsx)",
       "pptx": "PowerPoint, 3 slides (.pptx)"
+    },
+    "home": {
+      "partial_period": "Of the period you chose, data covers {{range}}",
+      "basis_one": "{{range}}. Mean delay and observations count every route; the on-time and over-5-minutes shares pool the {{count}} route observed {{min}} or more times.",
+      "basis_other": "{{range}}. Mean delay and observations count every route; the on-time and over-5-minutes shares pool the {{count}} routes observed {{min}} or more times.",
+      "basis_none": "{{range}}. Mean delay and observations count every route; no route was observed {{min}} or more times, so the on-time and over-5-minutes shares are not shown."
     }
   },
   "routeTable": {

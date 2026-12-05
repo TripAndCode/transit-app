@@ -55,14 +55,22 @@ What the user sees/does:
   `peak_hour` are left out of that check — see the inline comments in
   `OverviewTab.tsx` for why).
 - **Hero row** — `frontend/src/components/OverviewHeroRow.tsx`: the headline
-  avg-delay over the scope period (through its last day with data) and its
-  delta vs. the same number of days just before it, delayed-route count, and
-  a sparkline, so the hero and the scope bar describe the same period.
-  Every fact value, the delayed-route count included, prints in ink. The
-  sparkline and the day-pulse ribbon under it are glances: a "See the trend on
-  Time" link and the heaviest-hour fact row both open Time's `trend` report
-  over the period's scope, where the trend and the day × hour views are drawn
-  in full.
+  avg-delay over the scope period (through its last day with data), its
+  label, and one comparison line (the trailing reference below), with nothing
+  drawn behind the number. The story sentence beside it judges the same
+  comparison, so the hero and the sentence share one baseline. Below the hero,
+  the trend sparkline has a full-width row of its own, with a "See the trend on
+  Time" link opening Time's `trend` report over the period's scope, where the
+  trend and the day × hour views are drawn in full; so does the heaviest-hour
+  fact row. Every fact value, the delayed-route count included, prints in ink.
+  The hero shows no feed status: the top bar's `DataFreshness` is the one
+  place the app states how fresh the data is.
+- **The period is stated once.** The scope bar and the heading line
+  ("10/16〜11/14（30日）") name the period; no card repeats it. A card names a
+  window only where it differs: when the headline's last day with data falls
+  short of the period's end, the hero, the late-routes fact and the Routes to
+  check title say which window they cover. The API's previous-window baseline
+  (`baseline_avg_min`, `delta_*`) stays in the payload, but no screen shows it.
 - **Trailing reference** — `frontend/src/components/overview/HeadlineReference.tsx`,
   under the headline figure: the headline's own figure over the 90 days
   ending the day before the period (`headline.reference`), under the same
@@ -71,10 +79,10 @@ What the user sees/does:
   (`FLAT_MAX_DELTA_MIN` / `FLAT_MAX_DELTA_PCT` in
   `frontend/src/components/overview/storySentence.ts`: under 0.1 min or under
   5%), and judges nothing when either average is below 0 min, where a lower
-  figure is no longer a better one. The baseline asks "did it change since
-  just before?", the reference "is this usual for the agency?"; when the
-  headline's window is 90 days wide the two are one window, and the line is
-  left to the verdict.
+  figure is no longer a better one. It is the one baseline: the
+  story sentence's branch and figures come from it too. A withheld or
+  missing reference leaves "No comparison data" with no chip; a reference
+  figure beside a negative average leaves no sentence and no chip.
   - The figure is withheld, with a stated reason, when the agency's feed has
     data on fewer than four fifths of the window's days the scope selects
     (`insufficient_days`: a new agency, or a long outage), when it rests on
@@ -111,7 +119,7 @@ What the user sees/does:
   beneath it. The build's default browser target predates subgrid in
   Chromium, so an `@supports not (grid-template-columns: subgrid)` block
   gives every row back its own columns there.
-- **Module sections** — up to three modules, each rendered inline and
+- **Module sections** — up to two modules, each rendered inline and
   always visible when it has data, wrapped in
   `frontend/src/components/overview/RevealSection.tsx`, which animates it
   in as it scrolls into view:
@@ -123,16 +131,12 @@ What the user sees/does:
     Routes table has no sort for, so it stays here rather than linking. Its
     bars are one neutral tone: they show a share of the delay, not minutes,
     so the delay ramp stays off them.
-  - `frontend/src/components/PeakHourSummary.tsx` — the heaviest hour of the
-    service day as one sentence, and a link to Time's `trend` report over the
-    period's scope, the home of the day × hour question. Pulse draws no hour
-    chart of its own.
   - `frontend/src/components/ServiceSplit.tsx` — one sentence comparing the
-    period's day types (slowest against fastest), each day type's mean on a
-    line under it ("not enough data" or "no data" where it has none), and a
+    period's day types (slowest against fastest), one bar per day type on a
+    shared axis with its mean beside it (the `ov-pareto` pattern; "not enough
+    data" or "no data" and no bar where it has none), and a
     link to Day types & agencies (`compare?by=periods`) over the period's scope, the home of the
-    weekday-against-weekend question, compared route by route. Pulse draws no
-    day-type chart of its own. Each date is filed under the
+    weekday-against-weekend question, compared route by route. Each date is filed under the
     timetable class its agency's calendar runs that day
     (`pipeline/day_types.py`: `calendar.txt` weekly flags plus
     `calendar_dates.txt` exceptions, majority by trip count; Saturday /
@@ -161,12 +165,11 @@ What the user sees/does:
 | File | Role |
 |---|---|
 | `frontend/src/tabs/OverviewTab.tsx` | Overview tab shell: modal-open state, empty-state gating, the scoped links to Routes, Time and Day types & agencies |
-| `frontend/src/components/OverviewHeroRow.tsx` | Headline delta + sparkline + delayed-route count |
+| `frontend/src/components/OverviewHeroRow.tsx` | Headline figure, its one comparison line, the trend row and the fact rows |
 | `frontend/src/components/overview/HeadlineReference.tsx` | The headline's trailing 90-day reference line, its judgement chip and hint |
 | `frontend/src/components/overview/RoutesPreview.tsx` | The Routes table's first five rows and the link to the table |
 | `frontend/src/components/ConcentrationBar.tsx` | Pareto bar (card/modal variants) + movers list |
-| `frontend/src/components/PeakHourSummary.tsx` | The heaviest hour and the link to Time |
-| `frontend/src/components/ServiceSplit.tsx` | The day-type sentence, each day type's mean, and the link to Day types & agencies |
+| `frontend/src/components/ServiceSplit.tsx` | The day-type sentence, one bar per day type, and the link to Day types & agencies |
 | `frontend/src/components/OverviewModal.tsx` | Modal chrome the concentration card opens into |
 | `frontend/src/components/overview/RevealSection.tsx` | Scroll-triggered, staggered entrance for each module section; content stays visible at rest |
 | `frontend/src/components/scope/ScopeBar.tsx` | The scope bar, its popovers and pinned strip |
@@ -206,13 +209,14 @@ alone for single-origin):
 2. Open the app — a fresh/remembered agency selection and a bare
    `/agencies/{id}` both land on Pulse (`/agencies/{id}/pulse`); from
    elsewhere, click "Pulse" in the rail.
-3. Expect the hero row (headline delta + sparkline) and a "Routes to check"
-   preview once data exists; with no data yet, expect the empty state instead.
-   Below them, expect the concentration bar, the heaviest-hour card and the
-   day-type card already visible.
+3. Expect the hero row (the figure and one comparison line, the period named
+   only in the scope bar and the heading line), the sparkline row and a
+   "Routes to check" preview once data exists; with no data yet, expect the
+   empty state instead. Below them, expect the concentration bar and the
+   day-type bars already visible.
 4. Click the concentration bar card — expect `OverviewModal` to open with
    the larger variant.
-5. Follow "See all … routes", "See every hour by day on Time", "See the trend
+5. Follow "See all … routes", the heaviest-hour row, "See the trend
    on Time" and the day-type card's link — expect each destination to show
    the same period and filters, and the Routes table to open with the
    preview's routes and figures at its top.

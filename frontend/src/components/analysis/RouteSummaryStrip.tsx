@@ -19,6 +19,7 @@ function Figure({
   note,
   reference,
   pending,
+  unlisted,
 }: {
   label: string;
   value: string | null;
@@ -26,12 +27,18 @@ function Figure({
   /** The figure's trailing reference, under its note. */
   reference?: ReactNode;
   pending: boolean;
+  /** Said in place of a figure the route has none of, as a small note. */
+  unlisted?: string;
 }) {
   return (
     <div className="route-summary__figure">
       <dt>{label}</dt>
       <dd>
-        <strong className="num">{pending ? "…" : (value ?? EM_DASH)}</strong>
+        {!pending && unlisted ? (
+          <span className="focus-muted route-summary__unlisted">{unlisted}</span>
+        ) : (
+          <strong className="num">{pending ? "…" : (value ?? EM_DASH)}</strong>
+        )}
         {!pending && note && <span className="focus-muted">{note}</span>}
         {!pending && reference}
       </dd>
@@ -141,12 +148,9 @@ export function RouteSummaryFigures({
         <Figure
           label={t("summaryShare")}
           pending={pending.overview}
+          unlisted={standing.sharePct == null && topCount > 0 ? t("summaryShareOutside", { count: topCount }) : undefined}
           value={standing.sharePct == null ? null : t("summaryPct", { value: fixedTenth(standing.sharePct) })}
-          note={
-            standing.shareRank != null
-              ? t("summaryShareRank", { rank: formatNumber(standing.shareRank) })
-              : topCount > 0 ? t("summaryShareOutside", { count: topCount }) : null
-          }
+          note={standing.shareRank != null ? t("summaryShareRank", { rank: formatNumber(standing.shareRank) }) : null}
         />
       </dl>
       {onTime && <OnTimeDefinition definition={onTime.definition} />}

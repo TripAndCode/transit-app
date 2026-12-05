@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 
 import type { OverviewDayType, OverviewServiceSplitEntry } from "../api/types";
-import { FILTER_SEPARATOR, formatMinutes, roundTenth } from "../utils/format";
+import { formatMinutes, roundTenth } from "../utils/format";
 import type { LabelT } from "../utils/filterValueLabels";
 import { DAY_TYPE_KEY } from "./dayTypeKey";
 
@@ -38,24 +38,35 @@ function serviceSplitStory(entries: OverviewServiceSplitEntry[], t: LabelT): str
   });
 }
 
-/** Each day type's mean, or why it has none, in display order. */
-function meansLine(entries: OverviewServiceSplitEntry[], t: LabelT): string {
-  return entries
-    .map((e) => {
-      const value =
-        e.avg_min == null
-          ? t("overview.service_split.no_data")
-          : e.insufficient
-            ? t("overview.service_split.insufficient")
-            : formatMinutes(e.avg_min);
-      return `${dayTypeLabel(e.day_type, t)} ${value}`;
-    })
-    .join(FILTER_SEPARATOR);
+/** One day type's bar and figure, or why it has neither. Every bar is scaled
+ *  to `max`, the largest mean on the card, so lengths compare across rows; a
+ *  mean below 0 (departures early on average) draws no bar and keeps its
+ *  figure. */
+function SplitRow({ entry, max, t }: { entry: OverviewServiceSplitEntry; max: number; t: LabelT }) {
+  const label = dayTypeLabel(entry.day_type, t);
+  const mean = comparable(entry) ? entry.avg_min : null;
+  const value =
+    mean != null
+      ? formatMinutes(mean)
+      : entry.avg_min == null
+        ? t("overview.service_split.no_data")
+        : t("overview.service_split.insufficient");
+  const width = mean != null && max > 0 ? Math.max(0, mean / max) * 100 : 0;
+  return (
+    <li className="ov-split-row" title={`${label} ${value}`}>
+      <span className="ov-split-label">{label}</span>
+      <span className="ov-pareto-track" aria-hidden="true">
+        <span className="ov-pareto-fill ov-split-fill" style={{ width: `${width}%` }} />
+      </span>
+      <span className="ov-pareto-pct num">{value}</span>
+    </li>
+  );
 }
 
-/** Pulse's day-type figures: each day type's mean, one sentence comparing
- *  them, and a link to Day types & agencies, where weekday against weekend
- *  is compared route by route. */
+/** Pulse's day-type figures: one sentence comparing them, each day type's
+ *  mean as a bar on one shared scale with its figure beside it, and a link
+ *  to Day types & agencies, where weekday against weekend is compared route
+ *  by route. */
 export function ServiceSplit({
   service_split,
   compareHref,
@@ -65,11 +76,16 @@ export function ServiceSplit({
   compareHref: string;
 }) {
   const { t } = useTranslation();
+  const max = Math.max(0, ...service_split.filter(comparable).map((e) => e.avg_min));
   return (
     <div className="ov-card">
       <p className="ov-card-eyebrow">{t("overview.section_service_split")}</p>
       <p className="ov-card-summary">{serviceSplitStory(service_split, t) ?? t("overview.service_split.story_none")}</p>
-      <p className="ov-card-detail num">{meansLine(service_split, t)}</p>
+      <ul className="ov-split-list">
+        {service_split.map((entry) => (
+          <SplitRow key={entry.day_type} entry={entry} max={max} t={t} />
+        ))}
+      </ul>
       <Link className="ov-card-link" to={compareHref}>
         {t("overview.service_split.see_compare")}
       </Link>

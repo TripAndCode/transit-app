@@ -3,13 +3,11 @@ import type { TFunction } from "i18next";
 import type { OverviewHeadline, OverviewHeadlineReference } from "../../api/types";
 import { InsightHint } from "../InsightHint";
 import { fixedTenth, formatDateRange, formatNumber } from "../../utils/format";
-import { FLAT_MAX_DELTA_MIN, FLAT_MAX_DELTA_PCT, referenceJudgement, windowDays } from "./storySentence";
+import { ReferenceChip } from "../analysis/ReferenceChip";
+import { FLAT_MAX_DELTA_MIN, FLAT_MAX_DELTA_PCT, referenceJudgement } from "./storySentence";
 
 type Props = {
   headline: OverviewHeadline;
-  /** Whether the verdict compares the headline with the same number of days
-   *  just before it. */
-  hasBaseline: boolean;
 };
 
 /** The reference's figure, or why it has none, as one line. */
@@ -40,17 +38,13 @@ function describe(ref: OverviewHeadlineReference, range: string, t: TFunction): 
  * The headline's trailing reference: its own figure over the days before the
  * period, under the same scope, and a judgement against it by the verdict's
  * tolerance (`referenceJudgement`). A withheld reference states why rather
- * than printing a figure.
- *
- * When the window just before the period is as wide as the reference, it is
- * the reference's own window, and the verdict already states that comparison
- * in numbers, so nothing is repeated here.
+ * than printing a figure. It is the one baseline of the hero: the verdict
+ * sentence above it states the same comparison in numbers.
  */
-export function HeadlineReference({ headline, hasBaseline }: Props) {
+export function HeadlineReference({ headline }: Props) {
   const { t } = useTranslation();
   const ref = headline.reference;
   if (!ref) return null;
-  if (hasBaseline && windowDays(headline.window_from, headline.window_to) === ref.days) return null;
 
   const range = formatDateRange(ref.window_from, ref.window_to, { year: false });
   const judgement = ref.reason == null ? referenceJudgement(headline.avg_min, ref) : null;
@@ -68,7 +62,9 @@ export function HeadlineReference({ headline, hasBaseline }: Props) {
     <div className="ov-hero-reference">
       <span className="ov-hero-reference-text">{describe(ref, range, t)}</span>
       {judgement && (
-        <span className="ov-hero-reference-chip">{t(`overview.reference.judgement_${judgement}`, { days: ref.days })}</span>
+        <ReferenceChip judgement={judgement} className="ov-hero-reference-chip">
+          {t(`overview.reference.judgement_${judgement}`, { days: ref.days })}
+        </ReferenceChip>
       )}
       <InsightHint
         title={t("overview.reference.hint_title", { days: ref.days })}
