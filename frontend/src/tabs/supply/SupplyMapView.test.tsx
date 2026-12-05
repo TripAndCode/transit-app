@@ -6,22 +6,28 @@ import { renderWithProviders } from "../../test/renderWithProviders";
 import i18n from "../../i18n";
 import { formatDateRange } from "../../utils/format";
 import { MemoryRouter } from "react-router-dom";
+import * as hooks from "../../api/hooks";
 import * as placesApi from "../../pages/places/placesApi";
 import * as supplyApi from "./supplyApi";
 import type { SupplyMapResponse, SupplyStopDetail } from "./supplyApi";
 import { SupplyMapView } from "./SupplyMapView";
+import { JAPAN_VIEW } from "../../styles/mapStyle";
 
 type Handler = (event?: unknown) => void;
 type Captured = {
+  options: Record<string, unknown>;
+  fitBounds: ReturnType<typeof vi.fn>;
   handlers: Record<string, Handler[]>;
   setStyle: ReturnType<typeof vi.fn>;
   setPaintProperty: ReturnType<typeof vi.fn>;
 };
 const maps: Captured[] = [];
+let stopBoundsHook: { mock: { calls: unknown[][] } };
 
 vi.mock("maplibre-gl", async () => {
   const mock = await import("../../test/maplibreMock");
   class CapturedMap extends mock.MockMap {
+    fitBounds = vi.fn();
     setStyle = vi.fn();
     setPaintProperty = vi.fn();
     // The layer the view adds is there to repaint.
@@ -123,16 +129,25 @@ function stubSupply(data: SupplyMapResponse | undefined, opened: SupplyStopDetai
   } as unknown as UseQueryResult<SupplyMapResponse>);
 }
 
+function renderView() {
+  return renderWithProviders(
+    <MemoryRouter initialEntries={["/agencies/9/why"]}>
+      <SupplyMapView />
+    </MemoryRouter>,
+  );
+}
+
 describe("SupplyMapView", () => {
   beforeEach(async () => {
     maps.length = 0;
+    stopBoundsHook = vi.spyOn(hooks, "useStopBounds").mockReturnValue({ data: [140.6, 40.7, 140.9, 40.9] } as never);
     await i18n.changeLanguage("en");
   });
   afterEach(() => vi.restoreAllMocks());
 
   it("asks for a weekday 10:00 to 16:00 by default and summarises the stops", () => {
     const hook = stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     expect(hook).toHaveBeenCalledWith({ date: "", dayType: "weekday", fromHour: 10, toHour: 16 });
     expect(screen.getByText("Operators read: 1 · stops: 3 · with a gap over 60 min: 2")).toBeInTheDocument();
     expect(screen.getByText("1 stop has no position in the current timetable and is not drawn.")).toBeInTheDocument();
@@ -140,7 +155,7 @@ describe("SupplyMapView", () => {
 
   it("names the operators it cannot show and why, never as zero", () => {
     stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     expect(screen.getByText("芸陽バス: this timetable has not been computed yet")).toBeInTheDocument();
     expect(screen.getByText("備北交通: no timetable in force on this date")).toBeInTheDocument();
     expect(screen.getByText("広島バス: gtfs_static_20260401, typical day 2026-04-06")).toBeInTheDocument();
@@ -148,7 +163,7 @@ describe("SupplyMapView", () => {
 
   it("recounts the gaps against a chosen threshold and passes a chosen band on", async () => {
     const hook = stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     await userEvent.selectOptions(screen.getByLabelText("Highlight gaps over"), "20");
     expect(screen.getByText("Operators read: 1 · stops: 3 · with a gap over 20 min: 3")).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Day type"), "saturday");
@@ -158,7 +173,7 @@ describe("SupplyMapView", () => {
 
   it("downloads the places to monitor for the map's band, against the map's gap when the list takes it", async () => {
     stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     const excel = () => new URL(screen.getByRole("link", { name: /Places to monitor \(Excel\)/ }).getAttribute("href") ?? "", "http://x");
     expect(Object.fromEntries(excel().searchParams)).toEqual({
       day_type: "weekday",
@@ -181,7 +196,7 @@ describe("SupplyMapView", () => {
 
   it("offers no list over a band no gap can outlast an hour in", async () => {
     stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     await userEvent.selectOptions(screen.getByLabelText("To"), "11");
     expect(screen.queryByRole("link", { name: /Places to monitor/ })).not.toBeInTheDocument();
     expect(screen.getByText(/The list needs a band longer than an hour/)).toBeInTheDocument();
@@ -189,7 +204,7 @@ describe("SupplyMapView", () => {
 
   it("shows nothing of the last band once the band ends before it starts", async () => {
     stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     await userEvent.selectOptions(screen.getByLabelText("From"), "16");
     await userEvent.selectOptions(screen.getByLabelText("To"), "10");
     expect(screen.getByRole("alert")).toHaveTextContent("The end must be after the start.");
@@ -200,7 +215,7 @@ describe("SupplyMapView", () => {
 
   it("opens a stop clicked on the map, its last departure past midnight", () => {
     stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     const click = maps[0].handlers.click[0];
     act(() => click({ features: [{ properties: { key: "1:S1" } }] }));
     expect(
@@ -218,7 +233,7 @@ describe("SupplyMapView", () => {
       data: { place_id: "86319b5721cea2b6" },
     } as unknown as UseQueryResult<{ place_id: string } | null>);
     renderWithProviders(
-      <MemoryRouter>
+      <MemoryRouter initialEntries={["/agencies/9/why"]}>
         <SupplyMapView />
       </MemoryRouter>,
     );
@@ -233,7 +248,7 @@ describe("SupplyMapView", () => {
 
   it("sets dashes beside each hour's planned departures when no day of its day type ran on the same timetable", () => {
     stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     act(() => maps[0].handlers.click[0]({ features: [{ properties: { key: "1:S1" } }] }));
     expect(screen.getAllByRole("row").map((row) => row.textContent)).toEqual([
       "HourPlannedObserved a dayOn timeMean delayWait (min)",
@@ -247,7 +262,7 @@ describe("SupplyMapView", () => {
 
   it("sets each hour's observed departures, on-time and waits beside its planned ones", () => {
     stubSupply(response, observed);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     act(() => maps[0].handlers.click[0]({ features: [{ properties: { key: "1:S1" } }] }));
     const rows = screen.getAllByRole("row").map((row) => row.textContent);
     expect(rows).toEqual([
@@ -271,7 +286,7 @@ describe("SupplyMapView", () => {
 
   it("repaints rather than reloading the stops when the mode changes, and switches the legend", async () => {
     stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     expect(screen.getByText("3 or more an hour")).toBeInTheDocument();
     const map = maps[0];
     map.setPaintProperty.mockClear();
@@ -287,7 +302,7 @@ describe("SupplyMapView", () => {
 
   it("restyles the basemap in the new language", async () => {
     stubSupply(response);
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     await act(() => i18n.changeLanguage("ja"));
     expect(maps[0].setStyle).toHaveBeenCalledTimes(1);
     await act(() => i18n.changeLanguage("en"));
@@ -295,7 +310,46 @@ describe("SupplyMapView", () => {
 
   it("says when no operator's stops can be read", () => {
     stubSupply({ ...response, agencies: [response.agencies[2]] });
-    renderWithProviders(<SupplyMapView />);
+    renderView();
     expect(screen.getByText("No operator's stops can be read for this date and day type.")).toBeInTheDocument();
+  });
+
+  it("opens on the agency's stops, never on a fixed city", () => {
+    stubSupply(undefined);
+    renderView();
+    expect(stopBoundsHook.mock.calls[0]).toEqual([9]);
+    expect(maps[0].options).toMatchObject({ center: JAPAN_VIEW.center, zoom: JAPAN_VIEW.zoom });
+    expect(maps[0].fitBounds).toHaveBeenCalledWith(
+      [
+        [140.6, 40.7],
+        [140.9, 40.9],
+      ],
+      expect.objectContaining({ duration: 0 }),
+    );
+  });
+
+  it("keeps the agency's stops framed once every operator's stops arrive", () => {
+    stubSupply(response);
+    renderView();
+    expect(maps[0].fitBounds).toHaveBeenLastCalledWith(
+      [
+        [140.6, 40.7],
+        [140.9, 40.9],
+      ],
+      expect.objectContaining({ duration: 0 }),
+    );
+  });
+
+  it("frames the supply stops when the agency's own extent is unknown", () => {
+    stopBoundsHook = vi.spyOn(hooks, "useStopBounds").mockReturnValue({ data: undefined } as never);
+    stubSupply(response);
+    renderView();
+    expect(maps[0].fitBounds).toHaveBeenLastCalledWith(
+      [
+        [132.45, 34.39],
+        [132.7, 34.6],
+      ],
+      expect.objectContaining({ duration: 0 }),
+    );
   });
 });
