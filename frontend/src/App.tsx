@@ -30,7 +30,11 @@ export default function App() {
   const focused = FOCUSED_TAB_PATTERN.test(pathname);
   useFilterPersistence(agencyIdNum);
   const titleKey = pageTitleKey(pathname);
-  const agencyName = useAgencies().data?.find((a) => a.agency_id === agencyIdNum)?.agency_name;
+  const agencies = useAgencies();
+  const agencyName = agencies.data?.find((a) => a.agency_id === agencyIdNum)?.agency_name;
+  // A tab opened before the agency list resolves would default its period to
+  // the last closed day and fetch for it, then re-default to the data end.
+  const dataEndPending = agencyIdNum != null && agencies.isPending;
   useDocumentLocale([titleKey ? t(titleKey) : null, agencyName]);
   const mainRef = useRef<HTMLElement>(null);
   useRoutedPaneScroll(mainRef, routedPage(useMatches()));
@@ -62,7 +66,7 @@ export default function App() {
               <ViewTransition default={{ nav: "page-nav", default: "none" }}>
                 <div style={{ display: "flex", flexDirection: "column", padding: "clamp(16px, 4vw, 24px)", flex: 1, minHeight: 0, boxSizing: "border-box" }}>
                   <Suspense fallback={<ChunkLoading />}>
-                    <Outlet key={agencyId ?? "root"} />
+                    {dataEndPending ? <ChunkLoading /> : <Outlet key={agencyId ?? "root"} />}
                   </Suspense>
                 </div>
               </ViewTransition>
