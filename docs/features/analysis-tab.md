@@ -10,7 +10,7 @@ section, each scoped to the shared date/dow/time-band/service/route filter.
   report types it hosts (`TIME_REPORT_TYPES` in
   `frontend/src/routes/destinations.ts`); Why and Compare each have one
   report and render it through `SingleReportScreen`, full width with no
-  report list, whatever `report` a link carries (`WHY_REPORT`,
+  report row, whatever `report` a link carries (`WHY_REPORT`,
   `COMPARE_REPORT`):
   - Time (`/agencies/:agencyId/time`, `frontend/src/tabs/TimeTab.tsx`) —
     `trend`, `dow_weekday`, `dow_weekend`, `route_forecast`;
@@ -58,18 +58,22 @@ section, each scoped to the shared date/dow/time-band/service/route filter.
   `reportTypes` and an optional `defaultReport`, and reads the selected one
   from the `report` search param: the param when the screen hosts that type,
   else `defaultReport` when the screen hosts it, else the screen's first
-  type. It composes the report list and the selected report's body;
-  `SingleReportScreen` (same file) renders one report's body with no list.
+  type. It composes the report row and the selected report's body;
+  `SingleReportScreen` (same file) renders one report's body with no row.
 
 What the user sees/does:
 
 - **Scope bar** — `frontend/src/components/scope/ScopeBar.tsx` (see Scope
   below), leaving out what the open report's `scope_applied` did not use.
-- **Report list** (left column; only on screens with several reports, Time
-  and the Reports documents — Why and Compare have none) — one button per
-  report type the hosting screen owns; clicking sets `report={reportType}` on the current URL, keeping
-  the filter query string. A `?` hint icon (`frontend/src/components/InsightHint.tsx`)
-  explains what each report type means.
+- **Report row** (above the report; only on screens with several reports,
+  Time and the Reports documents — Why and Compare have none) — one
+  segmented control (`frontend/src/components/ui/Segmented.tsx`) with an
+  option per report type the hosting screen owns; choosing one sets
+  `report={reportType}` on the current URL, keeping the filter query string.
+  The open report's one-line description is the row's subtitle. A `?` hint
+  icon (`frontend/src/components/InsightHint.tsx`) explains what each report
+  type means. The rail lists screens only, so this row is the one place Time
+  switches reports.
 - **Report body** (right column) — for most report types,
   `frontend/src/components/ReportTable.tsx` renders the rows, and the report
   heading carries a CSV download link. An empty result shows `EmptyState`
@@ -249,7 +253,6 @@ per route over the scope:
   `late5_count`. The routes that need attention come first; `order=best`
   turns the order around. The sorted column alone carries the bar and the
   weight, its header carries `aria-sort`, and on a phone it heads each card.
-  The rail's Routes stops are the four sorts.
 - **Former list links.** A `report` (or a `sort`) naming one of the route
   lists the table replaced opens it sorted the way that list was:
   - `ranking` → `avg`;

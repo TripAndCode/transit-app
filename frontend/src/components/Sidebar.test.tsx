@@ -448,59 +448,23 @@ describe("Sidebar", () => {
   describe("line map", () => {
     beforeEach(() => localStorage.clear());
 
-    const stopNames = (group: HTMLElement) => within(group).getAllByRole("link").map((link) => link.textContent);
-
-    it("opens the current station's stops below it, and no other station's", () => {
-      renderSidebar("/agencies/8/routes");
-      const stops = screen.getByRole("group", { name: "Routes views" });
-      expect(stopNames(stops)).toEqual(["Average delay", "On-time rate", "Share over 5 min", "Impact (count)"]);
-      expect(screen.queryByRole("group", { name: "Time views" })).toBeNull();
-    });
-
-    it("opens no stops on a screen with a single view", () => {
-      renderSidebar("/agencies/8/pulse");
+    it.each([
+      "/agencies/8/routes",
+      "/agencies/8/routes?sort=late5_share",
+      "/agencies/8/time?report=route_forecast",
+      "/agencies/8/compare?by=agencies",
+      "/agencies/8/reports?doc=saved",
+    ])("lists screens only on %s, with no stops under any of them", (path) => {
+      renderSidebar(path);
+      const nav = screen.getByRole("navigation", { name: "Destinations" });
+      expect(within(nav).getAllByRole("link")).toHaveLength(RAIL_ORDER.length);
       expect(screen.queryByRole("group", { name: /views$/ })).toBeNull();
     });
 
-    it.each([
-      ["/agencies/8/routes?report=on_time", "Routes views", "On-time rate"],
-      ["/agencies/8/routes?sort=late5_share", "Routes views", "Share over 5 min"],
-      ["/agencies/8/routes?sort=worst_5min", "Routes views", "Impact (count)"],
-      ["/agencies/8/time", "Time views", "Trend"],
-      ["/agencies/8/why?by=segments", "Why views", "Slow segments"],
-      ["/agencies/8/compare?by=agencies", "Day types & agencies views", "Agencies"],
-      ["/agencies/8/reports?doc=saved", "Reports views", "Saved analyses"],
-    ])("on %s marks the stop the page shows", (path, group, current) => {
-      renderSidebar(path);
-      const stops = within(screen.getByRole("group", { name: group })).getAllByRole("link");
-      expect(stops.filter((link) => link.getAttribute("aria-current") === "true").map((link) => link.textContent)).toEqual([current]);
-    });
-
-    it("marks no stop on a route dossier, which is none of Routes' reports", () => {
-      renderSidebar("/agencies/8/routes/50?routes=50");
-      const stops = within(screen.getByRole("group", { name: "Routes views" })).getAllByRole("link");
-      expect(stops.every((link) => link.getAttribute("aria-current") === "false")).toBe(true);
-    });
-
-    it("opens a stop with its screen's own filters", () => {
+    it("opens a screen with its own remembered filters", () => {
       renderSidebar("/agencies/8/time?from=2026-06-01&to=2026-06-07&report=trend");
-      expect(screen.getByRole("link", { name: "Route forecast" })).toHaveAttribute(
-        "href",
-        "/agencies/8/time?from=2026-06-01&to=2026-06-07&report=route_forecast",
-      );
-    });
-
-    it("keeps the open station's stops as named links once collapsed", async () => {
-      const user = userEvent.setup();
-      renderSidebar("/agencies/8/compare");
-      await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
-      const stops = within(screen.getByRole("group", { name: "Day types & agencies views" })).getAllByRole("link");
-      expect(stops.map((link) => link.getAttribute("aria-label"))).toEqual([
-        "Weekdays and weekends/holidays",
-        "Agencies",
-        "Planned departures",
-        "Transfers",
-      ]);
+      expect(screen.getByRole("link", { name: "Routes" })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: "Route forecast" })).toBeNull();
     });
 
     it("marks each station with its screen's own icon rather than a station code, the link carrying the name", async () => {
@@ -582,16 +546,25 @@ describe("Sidebar", () => {
       vi.restoreAllMocks();
     });
 
-    it("renders Pulse, Routes, Live and Notebook as tabs, leaving the rest to the More sheet", () => {
+    it("renders Pulse, Routes, Time and Reports as tabs, then More, leaving the rest to the sheet", () => {
       renderSidebar();
       const nav = screen.getByRole("navigation", { name: "Primary navigation" });
-      expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["Pulse", "Routes", "Live", "Notebook"]);
+      expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["Pulse", "Routes", "Time", "Reports"]);
+      expect(within(nav).getAllByRole("button").map((button) => button.textContent)).toEqual(["More"]);
     });
 
     it("marks the active tab", () => {
-      renderSidebar("/agencies/1/live");
+      renderSidebar("/agencies/1/time");
       const nav = screen.getByRole("navigation", { name: "Primary navigation" });
-      expect(within(nav).getByRole("link", { name: /Live/ })).toHaveAttribute("aria-current", "page");
+      expect(within(nav).getByRole("link", { name: /Time/ })).toHaveAttribute("aria-current", "page");
+      expect(within(nav).getByRole("button", { name: "More" })).not.toHaveAttribute("aria-current");
+    });
+
+    it.each(["live", "why", "compare", "ask", "bus-town"])("marks More when the screen is %s, which has no tab", (screenName) => {
+      renderSidebar(`/agencies/1/${screenName}`);
+      const nav = screen.getByRole("navigation", { name: "Primary navigation" });
+      expect(within(nav).getByRole("button", { name: "More" })).toHaveAttribute("aria-current", "true");
+      expect(within(nav).queryByRole("link", { current: "page" })).toBeNull();
     });
 
     it("does not render the four destinations outside any agency context", () => {
@@ -606,7 +579,7 @@ describe("Sidebar", () => {
           </I18nextProvider>
         </QueryClientProvider>
       );
-      expect(screen.queryByRole("link", { name: /Live/ })).toBeNull();
+      expect(screen.queryByRole("link", { name: /Time/ })).toBeNull();
       expect(screen.getByRole("button", { name: "More" })).toBeTruthy();
     });
 
@@ -656,7 +629,7 @@ describe("Sidebar", () => {
       vi.restoreAllMocks();
     });
 
-    it("opens a dialog with the brand block and account menu, but not the four tab destinations again", async () => {
+    it("opens a dialog with the brand block and account menu, but not the tab destinations again", async () => {
       const user = userEvent.setup();
       renderSidebar();
       await user.click(screen.getByRole("button", { name: "More" }));
@@ -665,7 +638,7 @@ describe("Sidebar", () => {
       expect(await within(dialog).findByRole("button", { name: "Account menu" })).toBeTruthy();
       // The nav destinations already live in the tab bar underneath; the
       // sheet must not repeat them.
-      expect(within(dialog).queryByRole("link", { name: /Live/ })).toBeNull();
+      expect(within(dialog).queryByRole("link", { name: "Reports" })).toBeNull();
     });
 
     it("puts the account menu above the destinations, on the sheet's first screen", async () => {
@@ -693,13 +666,13 @@ describe("Sidebar", () => {
       const dialog = screen.getByRole("dialog");
       const nav = within(dialog).getByRole("navigation", { name: "Destinations" });
       expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
-        "Time",
         "Why",
         "Day types & agencies",
-        "Reports",
+        "Live",
+        "Notebook",
         "Bus Town",
       ]);
-      expect(within(nav).getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/agencies/1/reports");
+      expect(within(nav).getByRole("link", { name: "Live" })).toHaveAttribute("href", "/agencies/1/live?from=2026-06-01&to=2026-06-07");
       expect(within(nav).getByRole("link", { name: "Bus Town" })).toHaveAttribute("href", "/agencies/1/bus-town");
       expect(within(dialog).getByRole("link", { name: "Help" })).toHaveAttribute("href", "/help");
     });
@@ -768,7 +741,7 @@ describe("Sidebar", () => {
       const user = userEvent.setup();
       renderSidebar();
       await user.click(screen.getByRole("button", { name: "More" }));
-      await user.click(within(screen.getByRole("dialog")).getByRole("link", { name: "Time" }));
+      await user.click(within(screen.getByRole("dialog")).getByRole("link", { name: "Why" }));
       expect(screen.queryByRole("dialog")).toBeNull();
     });
   });
