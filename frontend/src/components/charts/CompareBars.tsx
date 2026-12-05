@@ -54,6 +54,10 @@ function sideSummary(period: Period, row: CompareRow, t: LabelT): string {
   });
 }
 
+function isThin(row: CompareRow): boolean {
+  return isFewData(row.weekday_n, FEW_DATA_MIN_SAMPLES) || isFewData(row.weekend_n, FEW_DATA_MIN_SAMPLES);
+}
+
 function Gap({ row }: { row: CompareRow }) {
   const { t } = useTranslation();
   const verdict = gapVerdict(row);
@@ -74,7 +78,7 @@ function Row({ row, axis, agencyId, search, names }: {
   const shares = PERIODS.map((p) => pct(axisShare(row[p], axis)));
   const present = shares.filter((s): s is number => s != null);
   const summary = PERIODS.map((p) => sideSummary(p, row, t)).join(" · ");
-  const thin = isFewData(row.weekday_n, FEW_DATA_MIN_SAMPLES) || isFewData(row.weekend_n, FEW_DATA_MIN_SAMPLES);
+  const thin = isThin(row);
   return (
     <Tooltip label={`${names.format(row.route_code)}: ${summary}`}>
       <div role="listitem" className="compare-row" data-testid="compare-row" data-route={row.route_code}>
@@ -152,6 +156,12 @@ export function CompareBars({ rows, resetKey }: { rows: readonly unknown[][]; re
   const folded = ordered.slice(COMPARE_ROWS_SHOWN);
   const listLabel = t("compare.bars.aria", { min: Number(fixedTenth(axis.low)), max: Number(fixedTenth(axis.high)) });
   const line = (row: CompareRow) => <Row key={row.route_code} row={row} axis={axis} agencyId={id} search={search} names={names} />;
+  // The table's schema has no count columns, so the gap cell carries the
+  // chart's few-data mark, with both sides' observations behind it.
+  const fewDataCaveat = (raw: unknown[]) => {
+    const [row] = parseCompareRows([raw]);
+    return isThin(row) ? { mark: t("reports.confidence_low_mark"), tip: PERIODS.map((p) => sideSummary(p, row, t)).join(" · ") } : undefined;
+  };
 
   return (
     <div className="compare-bars">
@@ -165,7 +175,7 @@ export function CompareBars({ rows, resetKey }: { rows: readonly unknown[][]; re
         </div>
       </div>
       {view === "table" ? (
-        <ReportTable reportType="compare_ranking" rows={rows as unknown[][]} minSamples={FEW_DATA_MIN_SAMPLES} showStatistics={false} />
+        <ReportTable reportType="compare_ranking" rows={rows as unknown[][]} cellMarks={{ 3: fewDataCaveat }} showStatistics={false} />
       ) : (
         <>
           <div className="compare-bars__legend" data-testid="compare-bars-legend">
