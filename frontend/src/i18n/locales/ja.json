@@ -23,7 +23,6 @@
     "other": "その他",
     "ticket_agency": "事業者",
     "ticket_period": "期間",
-    "stops_label": "{{screen}}の切り替え",
     "pinned_routes": "マイ系統",
     "pinned_routes_empty": "系統のページでピン留めすると、ここからすぐ開けます。",
     "pinned_route_label": "{{route}}、今日の平均 {{delay}}",
@@ -1501,14 +1500,6 @@
     },
     "why": {
       "not_shown_title": "表示できない分析"
-    },
-    "group": {
-      "ranking": "順位",
-      "punctuality": "定時性",
-      "pattern": "傾向",
-      "breakdown": "内訳",
-      "forecast": "予測・記録",
-      "other": "その他"
     },
     "desc": {
       "ranking": "遅れの大きい系統から順に並べます。",

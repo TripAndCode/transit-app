@@ -34,8 +34,8 @@ import { RouteForecastSection } from "../components/RouteForecastSection";
 import { useRouteNames } from "../api/useRouteNames";
 import { useAgencyId } from "../api/useAgencyId";
 import { useCapabilityTier } from "../api/useCapabilityTier";
-import { ReportList } from "../components/analysis/ReportList";
-import { reportLabel } from "../components/analysis/reportGroups";
+import { Segmented } from "../components/ui/Segmented";
+import { reportDescriptionKey, reportLabel } from "../components/analysis/reportGroups";
 import { WhyAnalyses } from "../components/analysis/WhyAnalyses";
 import "./analysisTab.css";
 import { useIsAdmin } from "../api/useIsAdmin";
@@ -81,8 +81,9 @@ function rankingOptions(reportType: string | null | undefined, kept: KeptRoutes)
   return { ...kept };
 }
 
-/** A screen's reports behind a list: the list shows only `reportTypes`, and
- *  the open report is the one `pickReport` resolves from the `report` param. */
+/** A screen's reports behind one segmented row: the row shows only
+ *  `reportTypes`, and the open report is the one `pickReport` resolves from
+ *  the `report` param. The open report's description is the row's subtitle. */
 export function AnalysisTab({
   reportTypes,
   defaultReport,
@@ -108,13 +109,23 @@ export function AnalysisTab({
   const listedTypes = [...(list.data ?? []).map((r) => r.report_type), "route_forecast"].filter((type) =>
     reportTypes.includes(type),
   );
+  const description = reportType ? t(reportDescriptionKey(reportType), { defaultValue: "" }) : "";
   return (
     <ReportScreen
       reportType={reportType}
-      aside={
-        <div className="analysis-report-list" style={{ width: 280, flexShrink: 0 }}>
-          <h3 style={{ marginTop: 0, fontSize: 14, color: "var(--text-secondary)", display: "inline-flex", alignItems: "center", gap: 6 }}>
-            {t("reports.list_title")}
+      switcher={
+        <div className="analysis-report-list" style={{ marginBottom: 16 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {list.data && listedTypes.length > 0 && (
+                <Segmented
+                  aria-label={t("reports.list_title")}
+                  options={listedTypes.map((type) => ({ value: type, label: reportLabel(t, type) }))}
+                  value={reportType ?? null}
+                  onChange={selectReport}
+                />
+              )}
+            </div>
             <InsightHint
               title={t("reports.hint.title")}
               body={
@@ -131,13 +142,15 @@ export function AnalysisTab({
                 </>
               }
             />
-          </h3>
+          </div>
+          {description && (
+            <p style={{ margin: "8px 0 0", color: "var(--text-secondary)", fontSize: "var(--text-sm)" }}>{description}</p>
+          )}
           {list.error && <ErrorBanner error={list.error} onRetry={() => list.refetch()} />}
-          {list.isLoading && <SkeletonTable rows={6} rowHeight={48} />}
+          {list.isLoading && <SkeletonTable rows={1} rowHeight={40} />}
           {list.data && list.data.length === 0 && (
             <EmptyState title={t("reports.empty.title")} hint={t("reports.empty.hint")} />
           )}
-          {list.data && <ReportList types={listedTypes} active={reportType ?? null} onSelect={selectReport} />}
         </div>
       }
     />
@@ -150,9 +163,9 @@ export function SingleReportScreen({ reportType }: { reportType: string }) {
   return <ReportScreen reportType={reportType} />;
 }
 
-/** The open report with its scope bar, and `aside` (a report list)
- *  beside it when the screen has several. */
-function ReportScreen({ reportType, aside }: { reportType: string | null; aside?: ReactNode }) {
+/** The open report with its scope bar, and `switcher` (the report row)
+ *  above it when the screen has several. */
+function ReportScreen({ reportType, switcher }: { reportType: string | null; switcher?: ReactNode }) {
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const id = useAgencyId();
@@ -206,10 +219,10 @@ function ReportScreen({ reportType, aside }: { reportType: string | null; aside?
   return (
     <div className="analysis-tab" style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       {!ownsScope && <ScopeBar applied={scopeApplied} />}
-      <div className="analysis-body" style={{ display: "flex", gap: 16, flex: 1, minHeight: 0 }}>
-      {aside}
+      <div className="analysis-body" style={{ flex: 1, minHeight: 0 }}>
+      {switcher}
 
-      <div style={{ flex: 1, minWidth: 0 }}>
+      <div style={{ minWidth: 0 }}>
         {!reportType && (
           <EmptyState title={t("reports.select_prompt")} />
         )}

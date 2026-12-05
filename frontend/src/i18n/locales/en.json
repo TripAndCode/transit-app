@@ -23,7 +23,6 @@
     "other": "Other",
     "ticket_agency": "Agency",
     "ticket_period": "Period",
-    "stops_label": "{{screen}} views",
     "pinned_routes": "My routes",
     "pinned_routes_empty": "Pin a route on its page to open it from here.",
     "pinned_route_label": "{{route}}, today's mean {{delay}}",
@@ -1501,14 +1500,6 @@
     },
     "why": {
       "not_shown_title": "Analyses not shown"
-    },
-    "group": {
-      "ranking": "Rankings",
-      "punctuality": "Punctuality",
-      "pattern": "Patterns over time",
-      "breakdown": "Breakdowns",
-      "forecast": "Forecasts and records",
-      "other": "Other"
     },
     "desc": {
       "ranking": "Which routes run latest, worst first.",
