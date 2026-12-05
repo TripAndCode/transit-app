@@ -379,6 +379,49 @@ describe("ReportTable route links", () => {
     const chevron = screen.getByRole("link", { name: /C12/ }).querySelector(".report-route-link__chevron");
     expect(chevron?.textContent).toBe("\u00a0›");
   });
+
+  describe("whole-row click", () => {
+    function renderRow() {
+      mockRoutes([]);
+      const go = vi.fn();
+      renderWithNav([tableRow("39061", 5.2)], go);
+      return { go, row: document.querySelector("tr.report-row--link") as HTMLElement };
+    }
+
+    it("opens the route from a click on any other cell, through the route link", async () => {
+      const { go, row } = renderRow();
+      await userEvent.click(row.querySelectorAll("td")[2]);
+      expect(go).toHaveBeenCalledOnce();
+      expect(go.mock.calls[0][0]).toMatch(/^\/agencies\/1\/routes\/39061/);
+    });
+
+    it("leaves a click that ends a text selection alone", async () => {
+      const { go, row } = renderRow();
+      vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "5.2" } as Selection);
+      await userEvent.click(row.querySelectorAll("td")[2]);
+      expect(go).not.toHaveBeenCalled();
+    });
+
+    it("does not double a click on the route link itself", async () => {
+      const { go } = renderRow();
+      await userEvent.click(screen.getByRole("link", { name: /39061/ }));
+      expect(go).toHaveBeenCalledOnce();
+    });
+
+    it("does not take over a button inside the row", async () => {
+      const { go, row } = renderRow();
+      const button = document.createElement("button");
+      row.querySelectorAll("td")[2].appendChild(button);
+      await userEvent.click(button);
+      expect(go).not.toHaveBeenCalled();
+    });
+
+    it("adds no focus stop or role to the row", () => {
+      const { row } = renderRow();
+      expect(row).not.toHaveAttribute("tabindex");
+      expect(row).not.toHaveAttribute("role");
+    });
+  });
 });
 
 describe("ReportTable service column", () => {
