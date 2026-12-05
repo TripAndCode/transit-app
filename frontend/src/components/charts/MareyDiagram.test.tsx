@@ -102,7 +102,7 @@ describe("MareyDiagram", () => {
     const { container } = show({ trips: [trip("T1", 7 * 3600, [0, 660])] });
     const legs = container.querySelectorAll("[data-trip-id] line");
     expect(legs).toHaveLength(1);
-    expect(legs[0].getAttribute("stroke")).toBe("var(--delay-severe)");
+    expect(legs[0].getAttribute("stroke")).toBe("var(--d4)");
   });
 
   it("labels every stop on the y axis", () => {

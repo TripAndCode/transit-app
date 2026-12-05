@@ -2871,10 +2871,8 @@
     "detail_unobserved": "{{pair}}: no run observed in the newest week.",
     "legend": {
       "few": "Too few runs",
-      "within": "Within the timetable",
-      "range": "{{from}}–{{to}} s over",
-      "over": "Over {{sec}} s",
-      "slow_zone": "Slow for weeks"
+      "slow_zone": "Slow for weeks",
+      "title": "Over the timetable, newest week"
     }
   },
   "supply": {

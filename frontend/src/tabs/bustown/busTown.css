@@ -185,15 +185,7 @@
   font: inherit;
 }
 
-.bus-town-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 12px;
-  font-size: var(--text-xs);
-  color: var(--text-secondary);
-}
-.bus-town-legend span + span { margin-left: 4px; }
+.bus-town-legend { margin-top: 12px; }
 
 .bus-town-estimate-note {
   margin: 4px 0 0;

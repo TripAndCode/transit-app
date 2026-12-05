@@ -6,16 +6,13 @@ import type { ForecastOverviewGridCell } from "../../api/types";
 import { BAND_ORDER, bandHours, bandHoursText, bandLabel, bandName } from "../../api/timeBands";
 import { useFirstData } from "../../hooks/useFirstData";
 import { staggerDelay } from "./ChartEnter";
+import { NO_DATA_FILL } from "./NoDataHatch";
 import { formatMinutes } from "../../utils/format";
 import "./DowBandGrid.css";
 
 /** Where a tooltip is anchored: a pointer position, or the cell's own edge for a
  *  keyboard focus, which has no pointer. */
 export type TipAnchor = { clientX: number; clientY: number };
-
-/** A day and time without measurements, hatched so it never reads as a calm cell. */
-export const EMPTY_CELL_FILL =
-  "repeating-linear-gradient(45deg,var(--border-soft),var(--border-soft) 3px,var(--bg-soft) 3px,var(--bg-soft) 6px)";
 
 /** 7-day × time-band grid, one column per band of `BAND_ORDER`. Dense by
  * construction — used for the agency overview and the per-route detail (route
@@ -148,7 +145,7 @@ export function BandGrid({
                     style={{
                       height: 30,
                       borderRadius: 3,
-                      background: EMPTY_CELL_FILL,
+                      background: NO_DATA_FILL,
                       ...highlight,
                       ...staggerStyle,
                     }}

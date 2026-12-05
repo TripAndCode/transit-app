@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { describe, expect, it, vi, afterEach } from "vitest";
 import type { LiveTrip, LiveTripProgressResponse, LiveTripsResponse, RouteShapeResponse, RouteStopProfileRow } from "../../api/types";
 import { makeMockMap, type MockLayer, type MockMap } from "../../test/mockMap";
-import { accentColorResolved, delayColorResolved, readableInkOn, severityStepColors, surfaceColorResolved } from "../../styles/tokens";
+import { accentColorResolved, delayRampResolved, delayRampStops, readableInkOn, surfaceColorResolved } from "../../styles/tokens";
 import { applyTheme } from "../../styles/theme";
 import {
   ACTIVE_ROUTE_FLOW_LAYER,
@@ -124,7 +124,9 @@ describe("useOperationsMapLayers", () => {
     });
 
     const routeLayer = map.getLayer("active-route-line") as MockLayer;
-    expect(routeLayer.paint?.["line-color"]).toBe("#A8391F");
+    // 7 min is the ramp's heaviest step; jsdom has no stylesheet, so the
+    // light --d4 fallback is what resolves.
+    expect(routeLayer.paint?.["line-color"]).toBe("#9C4438");
     expect(routeLayer.paint?.["line-color"]).not.toContain("var(");
   });
 
@@ -353,9 +355,9 @@ describe("buildRouteLineGradient (pure builder)", () => {
     ];
     expect(buildRouteLineGradient(stops)).toEqual([
       "interpolate", ["linear"], ["line-progress"],
-      0, delayColorResolved(0),
-      0.5, delayColorResolved(2),
-      1, delayColorResolved(6),
+      0, delayRampResolved(0),
+      0.5, delayRampResolved(2),
+      1, delayRampResolved(6),
     ]);
   });
 
@@ -376,7 +378,7 @@ describe("activeRouteLinePaint (pure builder)", () => {
 
   it("falls back to the current single delay colour when no profile is available", () => {
     const paint = activeRouteLinePaint(420, undefined);
-    expect(paint["line-color"]).toBe(delayColorResolved(7));
+    expect(paint["line-color"]).toBe(delayRampResolved(7));
     expect(paint["line-gradient"]).toBeUndefined();
   });
 });
@@ -448,7 +450,7 @@ describe("active route line: gradient, casing and the calm flow overlay", () => 
     });
 
     const routeLayer = map.getLayer("active-route-line") as MockLayer;
-    expect(routeLayer.paint?.["line-color"]).toBe(delayColorResolved(7));
+    expect(routeLayer.paint?.["line-color"]).toBe(delayRampResolved(7));
     expect(routeLayer.paint?.["line-gradient"]).toBeUndefined();
   });
 
@@ -573,8 +575,8 @@ describe("active route line: gradient, casing and the calm flow overlay", () => 
 });
 
 describe("a theme toggle repaints layers whose source already exists", () => {
-  const LIGHT = { "--accent": "#3355E0", "--bg-surface": "#ffffff", "--delay-severe": "#A8391F" };
-  const DARK = { "--accent": "#86A2FF", "--bg-surface": "#131B26", "--delay-severe": "#F0837A" };
+  const LIGHT = { "--accent": "#3355E0", "--bg-surface": "#ffffff", "--d4": "#9C4438" };
+  const DARK = { "--accent": "#86A2FF", "--bg-surface": "#131B26", "--d4": "#DC8479" };
 
   function paintTokens(tokens: typeof LIGHT) {
     for (const [prop, value] of Object.entries(tokens)) document.documentElement.style.setProperty(prop, value);
@@ -616,9 +618,9 @@ describe("a theme toggle repaints layers whose source already exists", () => {
     expect(map.getPaintProperty("trip-progress-direction", "text-halo-color")).toBe(DARK["--accent"]);
     expect(map.getPaintProperty("trip-progress-stops", "circle-stroke-color")).toBe(DARK["--bg-surface"]);
     expect(map.getPaintProperty("trip-progress-stops", "circle-color")).toEqual(
-      ["step", ["/", ["get", "delay_sec"], 60], ...severityStepColors()],
+      ["step", ["/", ["get", "delay_sec"], 60], ...delayRampStops()],
     );
-    expect(severityStepColors()).toContain(DARK["--delay-severe"]);
+    expect(delayRampStops()).toContain(DARK["--d4"]);
   });
 
   it("recolours the selected route's casing from the theme surface", () => {

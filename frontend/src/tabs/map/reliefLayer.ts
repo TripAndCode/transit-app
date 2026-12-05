@@ -1,6 +1,6 @@
 import type { LayerSpecification } from "maplibre-gl";
 import type { LiveTrip, TimelineFrame } from "../../api/types";
-import { severityStepColors } from "../../styles/tokens";
+import { HEAVY_DELAY_MIN, delayRampStops } from "../../styles/tokens";
 
 export const RELIEF_SOURCE = "relief-columns";
 export const RELIEF_LAYER = "relief-columns";
@@ -8,9 +8,9 @@ export const RELIEF_LAYER = "relief-columns";
 /** Metres of column per minute of delay. The one encoding this layer has:
  *  height is delay and nothing else -- not sample count, not vehicles. */
 export const RELIEF_HEIGHT_M_PER_MIN = 55;
-/** Delay past this is "severe" at the top of the ramp already, and a column
+/** Delay past this is in the ramp's heaviest step already, and a column
  *  that kept growing would read as a skyscraper rather than a reading. */
-export const RELIEF_CAP_MIN = 5.5;
+export const RELIEF_CAP_MIN = HEAVY_DELAY_MIN + 0.5;
 /** Floor so a punctual stop is still a tile on the ground, not a hole. */
 export const RELIEF_BASE_M = 6;
 /** Half the square's side. Small enough that neighbouring stops stay apart
@@ -84,7 +84,7 @@ export function reliefFeatures(points: ReliefPoint[], scale = 1): ReliefCollecti
 }
 
 /**
- * Paint for the column layer. Colour is the shared severity ramp, the same
+ * Paint for the column layer. Colour is the shared delay ramp, the same
  * one the live and playback circles use, so the column and the dot standing
  * on it always agree.
  *
@@ -95,7 +95,7 @@ export function reliefFeatures(points: ReliefPoint[], scale = 1): ReliefCollecti
  */
 export function reliefPaint(): FillExtrusionPaint {
   return {
-    "fill-extrusion-color": ["step", ["get", "delay_min"], ...severityStepColors()],
+    "fill-extrusion-color": ["step", ["get", "delay_min"], ...delayRampStops()],
     "fill-extrusion-height": ["get", "h"],
     "fill-extrusion-base": 0,
     "fill-extrusion-opacity": 0.92,
