@@ -220,6 +220,16 @@ async def test_a_stop_a_timetable_load_removed_reads_as_out_of_the_timetable(two
     ]
 
 
+async def test_each_member_carries_its_platform_code_or_null(two_operators, pg_conn, api):
+    a, b = two_operators
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE static_stops SET platform_code = '3' WHERE agency_id = %s AND stop_id = 'K1'", (a,))
+        cur.execute("UPDATE static_stops SET platform_code = ' ' WHERE agency_id = %s AND stop_id = '50020 0'", (b,))
+    pg_conn.commit()
+    members = (await _place(api, a, "K1"))["members"]
+    assert [(m["stop_id"], m["platform_code"]) for m in members] == [("K1", "3"), ("50020 0", None)]
+
+
 async def test_a_search_finds_the_place_by_any_of_its_stops_names(two_operators, api):
     body = (await api.get("/api/places", params={"q": "紙屋"})).json()
     assert [(p["name"], p["agencies"], p["stops"]) for p in body["places"]] == [("紙屋町", ["A交通", "B電鉄"], 2)]

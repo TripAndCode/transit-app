@@ -3128,7 +3128,9 @@
       "removed": "時刻表から外れた停留所",
       "note": "近くで同じ名前を持つ停留所を、事業者を問わず一つの場所とします。決め方は算出方法に記しています。",
       "item_grouped_one": "{{operator}}：{{name}}（のりば{{count}}か所）",
-      "item_grouped_other": "{{operator}}：{{name}}（のりば{{count}}か所）"
+      "item_grouped_other": "{{operator}}：{{name}}（のりば{{count}}か所）",
+      "item_platforms": "{{operator}}：{{name}}（のりば {{codes}}）",
+      "platform_separator": "・"
     },
     "map_label": "この場所の停留所の地図",
     "search_eyebrow": "全事業者",
