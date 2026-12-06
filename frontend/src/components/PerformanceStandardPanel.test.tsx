@@ -108,8 +108,8 @@ describe("PerformanceStandardPanel", () => {
 
     expect(screen.getByText("Internal simulation — not an invoice")).toBeInTheDocument();
     expect(screen.getByText(/internal simulation\/estimate, not an actual invoice/i)).toBeInTheDocument();
-    expect(screen.getByText("Route 100")).toBeInTheDocument();
-    expect(screen.getByText("Route 200")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 100)")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 200)")).toBeInTheDocument();
     expect(screen.getByText("100.0%")).toBeInTheDocument(); // R100 achievement rate
     expect(screen.getByText("0.0")).toBeInTheDocument(); // R100 zero estimate
     expect(screen.getByText("50.0%")).toBeInTheDocument(); // R200 achievement rate
@@ -375,7 +375,7 @@ describe("PerformanceStandardPanel", () => {
     });
     renderWithProviders(<PerformanceStandardPanel aid={1} ctx={CTX as never} />);
 
-    expect(screen.getByText("Route 200")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 200)")).toBeInTheDocument();
     expect(screen.queryByText(/^On time =/)).toBeNull();
   });
 
@@ -384,7 +384,7 @@ describe("PerformanceStandardPanel", () => {
     mockPerformanceStandards({ data: response([onTimeRow("200", 70, false)], { on_time_definition: INDUSTRY }) });
     const { unmount } = renderWithProviders(<PerformanceStandardPanel aid={1} ctx={CTX as never} route="200" />);
     expect(hooks.usePerformanceStandards).toHaveBeenCalledWith(1, CTX, true, "200");
-    expect(screen.getByText("Route 200")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 200)")).toBeInTheDocument();
     unmount();
 
     mockPerformanceStandards({ data: response([]) });
@@ -410,7 +410,7 @@ describe("PerformanceStandardPanel", () => {
       refetch: vi.fn(),
     } as never);
     rerender(<PerformanceStandardPanel aid={1} ctx={CTX as never} />);
-    expect(screen.getByText("Route 100")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 100)")).toBeInTheDocument();
     expect(screen.getByText("Meets standard")).toBeInTheDocument();
   });
 

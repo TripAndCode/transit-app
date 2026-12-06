@@ -129,8 +129,8 @@ describe("RoutePickerPill options", () => {
     setup();
     await userEvent.click(screen.getByRole("button", { name: "Route" }));
     const [a, b, c] = screen.getAllByRole("option");
-    expect(a.querySelector(".rp-opt-where")).toHaveTextContent("(111)");
-    expect(b.querySelector(".rp-opt-where")).toHaveTextContent("(222)");
+    expect(a.querySelector(".rp-opt-where")).toHaveTextContent("(route 111)");
+    expect(b.querySelector(".rp-opt-where")).toHaveTextContent("(route 222)");
     expect(c.querySelector(".rp-opt-where")).toBeNull();
   });
 

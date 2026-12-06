@@ -665,7 +665,6 @@
     "no_match": "該当なし",
     "reload": "再読み込み",
     "retry": "再試行",
-    "route_code_fallback": "路線{{code}}",
     "save": "保存",
     "search_placeholder": "検索...",
     "show_more": "さらに{{count}}件表示",
@@ -722,7 +721,9 @@
     "still_working": "まだ処理しています…",
     "still_working_period": "まだ処理しています。期間が長いほど集計に時間がかかります。",
     "narrow_to_week": "期間の最後の7日間に絞る",
-    "admin_login": "管理者ログイン"
+    "admin_login": "管理者ログイン",
+    "route_unnamed": "名称未登録の系統（ID {{id}}）",
+    "route_code_suffix": "（系統 {{code}}）"
   },
   "legal": {
     "privacy": "プライバシーポリシー",

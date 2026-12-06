@@ -2,7 +2,7 @@ import { useTranslation } from "react-i18next";
 import { useTodayRouteSummary } from "../api/hooks";
 import { usePinnedRoutes } from "../api/pinnedRoutes";
 import { todayMeanMinutes } from "../api/todayRouteFigures";
-import { routeDescription, routeWhereText, useRouteNames } from "../api/useRouteNames";
+import { routeDescription, routeWhereText, unnamedRouteText, useRouteNames } from "../api/useRouteNames";
 import { routeHref } from "../routes/destinations";
 import { delayRampVar } from "../styles/tokens";
 import { PendingNavLink } from "./navPending";
@@ -39,7 +39,7 @@ export function SidebarPinnedRoutes({
       {pins.length === 0 && <p className="rail-pins-empty">{t("nav.pinned_routes_empty")}</p>}
       {pins.map((code) => {
         const parts = names.parts.get(code);
-        const name = parts ? routeDescription(parts, t) : t("common.route_code_fallback", { code });
+        const name = parts ? routeDescription(parts, t) : unnamedRouteText(code, t);
         // The badge holds the route's short code, so the line beside it says
         // where the route goes. A route without a code wears its name's first
         // character instead, and its name goes beside it. The route_code is

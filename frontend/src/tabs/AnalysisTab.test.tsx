@@ -639,7 +639,7 @@ describe("Why screen route cap", () => {
     expect(screen.getAllByTestId("dwell-row")).toHaveLength(2);
     await userEvent.click(screen.getByRole("button", { name: "Table" }));
     const table = screen.getByRole("table");
-    expect(within(table).getAllByText(/^Route R\d$/)).toHaveLength(2);
+    expect(within(table).getAllByText(/^Unnamed route \(ID R\d\)$/)).toHaveLength(2);
     expect(within(table).queryByRole("columnheader", { name: "Service" })).toBeNull();
     expect(within(table).queryByText("Weekday")).toBeNull();
     expect(screen.queryByText(/Service: the timetable the trip ran on/)).toBeNull();
@@ -688,7 +688,7 @@ describe("Why screen route cap", () => {
         </Routes>
       </MemoryRouter>
     );
-    const routeCells = () => screen.getAllByText(/^Route R\d+$/);
+    const routeCells = () => screen.getAllByText(/^Unnamed route \(ID R\d+\)$/);
 
     const { rerender } = renderWithProviders(ui());
     expect(routeCells()).toHaveLength(200);

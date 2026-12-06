@@ -41,8 +41,8 @@ describe("RoutesPicker touch targets", () => {
   it("gives each variant row room for a finger", async () => {
     renderPicker();
     await userEvent.click(screen.getByRole("button", { name: "Expand" }));
-    // Two variants that read alike are told apart by their route_ids, the last resort.
-    const variant = screen.getByText("C12 Loop (C12(1))").closest("label")!;
+    // Two variants that read alike are told apart by their route_codes, the last resort.
+    const variant = screen.getByText("(route C12a)").closest("label")!;
     expect(px(variant.style.minHeight)).toBeGreaterThanOrEqual(32);
   });
 });
@@ -71,6 +71,27 @@ describe("RoutesPicker labels", () => {
     expect(screen.getByText("県庁前 → 府中ニュータウン")).toHaveAttribute("title", "3968526772");
     expect(screen.getByText("県庁前 → 府中永田転回場")).toBeInTheDocument();
     expect(screen.queryByText("3968526772")).toBeNull();
+  });
+
+  it("lists a line without a short or long name after the named lines", () => {
+    vi.spyOn(hooks, "useRoutes").mockReturnValue({
+      data: [
+        { route_id: "001", route_short_name: "", route_long_name: "", route_code: "001", trip_headsigns: [] },
+        { route_id: "x9", route_short_name: "", route_long_name: "あさひ線", route_code: "x9", trip_headsigns: [] },
+      ],
+      isPending: false,
+      refetch: vi.fn(),
+    } as never);
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/agencies/1/routes"]}>
+        <Routes>
+          <Route path="/agencies/:agencyId/routes" element={<RoutesPicker selected={[]} onChange={vi.fn()} />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const named = screen.getByText("あさひ線"); // i18n-ignore: feed data
+    const unnamed = screen.getByText("001");
+    expect(named.compareDocumentPosition(unnamed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

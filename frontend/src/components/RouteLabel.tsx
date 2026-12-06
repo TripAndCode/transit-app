@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { routeLabelParts, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
+import { payloadRouteLabelParts, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
 import { routeQualifierText, routeTerminalsText, routeWhereText, type RouteNames } from "../api/useRouteNames";
 import { FILTER_SEPARATOR } from "../utils/format";
 import "./RouteLabel.css";
@@ -14,7 +14,7 @@ import "./RouteLabel.css";
  *
  *  `fallbackName` is a name the caller's own payload carries, read like a
  *  short name until the static routes load or when they lack the code; with
- *  neither, the label reads "Route <code>".
+ *  neither, the label reads "Unnamed route (ID <code>)".
  *
  *  `oneLine` keeps the label to a single line, cut short with an ellipsis, with
  *  the whole name in the tooltip; it implies `compact`.
@@ -39,9 +39,7 @@ export function RouteLabel({
 }) {
   const parts =
     names.parts.get(code) ??
-    (fallbackName
-      ? routeLabelParts({ route_id: code, route_short_name: fallbackName, route_long_name: null }, names.agencyName)
-      : null);
+    (fallbackName ? payloadRouteLabelParts(code, fallbackName, names.agencyName) : null);
   if (parts == null) {
     if (oneLine) {
       const text = names.format(code);

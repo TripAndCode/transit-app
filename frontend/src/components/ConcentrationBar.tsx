@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 import type { OverviewConcentration, OverviewMovers } from "../api/types";
 import { useAgencyId } from "../api/useAgencyId";
+import { payloadRouteLabelParts, routeNameText } from "../api/routeDisplayName";
 import { useRouteNames } from "../api/useRouteNames";
 import { InlineSparkline } from "./InlineSparkline";
 import { RouteLabel } from "./RouteLabel";
@@ -74,7 +75,11 @@ export function ConcentrationBar({
   // Case B — single-route spotlight
   if (concentration.top_routes.length === 1) {
     const only = concentration.top_routes[0];
-    const displayName = names.data.get(only.route_code) ?? (only.route_short_name || names.format(only.route_code));
+    const displayName =
+      names.data.get(only.route_code) ??
+      (only.route_short_name
+        ? routeNameText(payloadRouteLabelParts(only.route_code, only.route_short_name, names.agencyName))
+        : names.format(only.route_code));
 
     // Try to pluck the matching mover for a tonal sparkline
     const matchInWorse = movers?.worse.find((m) => m.route_code === only.route_code);

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useRoutes } from "../api/hooks";
 import { useAgencyId } from "../api/useAgencyId";
-import { distinctRouteTexts, routeDisplayName, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
+import { compareRouteNames, distinctRouteTexts, hasRouteName, routeDisplayName, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
 import { routeWhereText, useRouteNames } from "../api/useRouteNames";
 import type { Route } from "../api/types";
 import { FILTER_SEPARATOR } from "../utils/format";
@@ -16,6 +16,8 @@ type RouteGroup = {
   name: string;
   variants: RouteVariant[];
   shared_long_name: string | null;
+  /** Whether any route of the line has a short or long name. */
+  named: boolean;
 };
 
 /** What sets a variant apart within its line: its own line name, unless the
@@ -48,9 +50,11 @@ function variantTexts(
 function buildRouteGroups(data: Route[] | undefined): RouteGroup[] {
   if (!data) return [];
   const m = new Map<string, RouteVariant[]>();
+  const named = new Map<string, boolean>();
   for (const r of data) {
     if (!r.route_code) continue;
     const name = routeDisplayName(r) || r.route_code;
+    named.set(name, (named.get(name) ?? false) || hasRouteName(r));
     const arr = m.get(name) || [];
     if (!arr.some((v) => v.code === r.route_code)) {
       const headsigns = r.trip_headsigns ?? [];
@@ -68,8 +72,11 @@ function buildRouteGroups(data: Route[] | undefined): RouteGroup[] {
     variants.sort((a, b) => a.code.localeCompare(b.code));
     const longs = new Set(variants.map((v) => v.long_name?.trim() || ""));
     const shared = longs.size === 1 ? variants[0].long_name : null;
-    return { name, variants, shared_long_name: shared };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+    return { name, variants, shared_long_name: shared, named: named.get(name) ?? false };
+  }).sort((a, b) => compareRouteNames(
+    { name: a.name, named: a.named, code: a.variants[0].code },
+    { name: b.name, named: b.named, code: b.variants[0].code },
+  ));
 }
 
 type RouteDelay = { avg_min: number; samples: number };

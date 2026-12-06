@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import i18n from "../i18n";
+import { unnamedRouteText } from "../api/useRouteNames";
 import { buildCardTemplates } from "./askCardTemplates";
 
 const routeName = (code: string) =>
-  code === "1001_2345" ? "70-3 Asahi Line" : i18n.t("common.route_code_fallback", { code });
+  code === "1001_2345" ? "70-3 Asahi Line" : unnamedRouteText(code, i18n.t.bind(i18n));
 
 function summary(id: string, values: Record<string, unknown>) {
   const tpl = buildCardTemplates().find((card) => card.id === id);
@@ -46,9 +47,13 @@ describe("route card summaries", () => {
     expect(text).not.toContain("1001_2345");
   });
 
-  it.each(routeCards)("%s does not say Route twice for a route known only by its code", async (id, param) => {
-    expect(summary(id, { [param]: "9" })).not.toMatch(/Route\s+Route/);
+  it.each(routeCards)("%s calls a route known only by its code an unnamed route, without a second noun", async (id, param) => {
+    const en = summary(id, { [param]: "9" });
+    expect(en).toContain("Unnamed route (ID 9)");
+    expect(en).not.toMatch(/Route\s+Unnamed/i);
     await i18n.changeLanguage("ja");
-    expect(summary(id, { [param]: "9" })).not.toMatch(/路線\s*路線/); // i18n-ignore: expected copy
+    const ja = summary(id, { [param]: "9" });
+    expect(ja).toContain("名称未登録の系統（ID 9）"); // i18n-ignore: expected copy
+    expect(ja).not.toMatch(/(路線|系統)\s*名称未登録/); // i18n-ignore: expected copy
   });
 });

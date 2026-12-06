@@ -91,11 +91,11 @@ describe("ReportTable route link travel", () => {
     mockRoutes([]);
     const go = vi.fn();
     renderWithNav(rows, go);
-    await userEvent.click(screen.getByRole("link", { name: /Route 3/ }));
+    await userEvent.click(screen.getByRole("link", { name: /Unnamed route \(ID 3\)/ }));
     expect(go).toHaveBeenCalledWith("/agencies/1/routes/3?from=2026-09-01");
     const shared = screen.getAllByTestId("route-title-transition");
     expect(shared).toHaveLength(1);
-    expect(shared[0]).toHaveTextContent("Route 3");
+    expect(shared[0]).toHaveTextContent("Unnamed route (ID 3)");
     // The travelling link is one box, chevron included; the rest wrap as text.
     expect(shared[0].firstElementChild).toHaveClass("report-route-link", "report-route-link--travelling");
     expect(document.querySelectorAll(".report-route-link--travelling")).toHaveLength(1);
@@ -104,7 +104,7 @@ describe("ReportTable route link travel", () => {
   it("holds the name only while that row's navigation is pending, so a superseded one leaves nothing named", async () => {
     mockRoutes([]);
     renderWithNav(rows, vi.fn());
-    await userEvent.click(screen.getByRole("link", { name: /Route 3/ }));
+    await userEvent.click(screen.getByRole("link", { name: /Unnamed route \(ID 3\)/ }));
     expect(screen.getByTestId("route-title-transition")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "settle" }));
     expect(screen.queryByTestId("route-title-transition")).toBeNull();
@@ -120,7 +120,7 @@ describe("ReportTable route link travel", () => {
       vi.fn(),
       "delay_certificate",
     );
-    await userEvent.click(screen.getAllByRole("link", { name: /Route 3/ })[1]);
+    await userEvent.click(screen.getAllByRole("link", { name: /Unnamed route \(ID 3\)/ })[1]);
     expect(screen.getAllByTestId("route-title-transition")).toHaveLength(1);
     expect(screen.getAllByRole("row")[2]).toContainElement(screen.getByTestId("route-title-transition"));
   });
@@ -130,7 +130,7 @@ describe("ReportTable route link travel", () => {
     stubReducedMotion();
     const go = vi.fn();
     renderWithNav(rows, go);
-    await userEvent.click(screen.getByRole("link", { name: /Route 3/ }));
+    await userEvent.click(screen.getByRole("link", { name: /Unnamed route \(ID 3\)/ }));
     expect(go).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("route-title-transition")).toBeNull();
   });
@@ -141,7 +141,7 @@ describe("ReportTable route link travel", () => {
     renderWithNav(rows, go);
     const user = userEvent.setup();
     await user.keyboard("{Control>}");
-    await user.click(screen.getByRole("link", { name: /Route 3/ }));
+    await user.click(screen.getByRole("link", { name: /Unnamed route \(ID 3\)/ }));
     await user.keyboard("{/Control}");
     expect(go).not.toHaveBeenCalled();
     expect(screen.queryByTestId("route-title-transition")).toBeNull();
@@ -187,7 +187,7 @@ describe("ReportTable route column", () => {
       { route_id: "T50線(39061)", route_short_name: "T50", route_long_name: "石江・新城線", route_code: "39061", trip_headsigns: [] },
     ]);
     renderTable([tableRow("53011", 5.2)]);
-    expect(screen.getByText("Route 53011")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 53011)")).toBeInTheDocument();
   });
 
   // One line per row: where the route runs moves into the tooltip, so a long
@@ -340,7 +340,7 @@ describe("ReportTable units and route names", () => {
   it("keeps the route column readable when the table scrolls sideways", () => {
     mockRoutes([]);
     renderTable([tableRow("33101", 6.0)]);
-    const cell = screen.getByText("Route 33101").closest("td") as HTMLElement;
+    const cell = screen.getByText("Unnamed route (ID 33101)").closest("td") as HTMLElement;
     expect(cell.style.position).toBe("sticky");
     expect(cell.style.wordBreak).toBe("keep-all");
   });

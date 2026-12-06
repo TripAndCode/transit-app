@@ -372,7 +372,7 @@ describe("Sidebar", () => {
       } as never);
       renderSidebar("/agencies/8/live");
       const mine = screen.getByRole("navigation", { name: "My routes" });
-      expect(within(mine).getByRole("link", { name: "Route 50, today's mean 3.5 min" })).toHaveAttribute(
+      expect(within(mine).getByRole("link", { name: "Unnamed route (ID 50), today's mean 3.5 min" })).toHaveAttribute(
         "href",
         "/agencies/8/routes/50?from=2026-06-01&to=2026-06-07",
       );
@@ -381,7 +381,7 @@ describe("Sidebar", () => {
     it("names a pinned route alone when it has run no trip today", () => {
       togglePinnedRoute(8, "50");
       renderSidebar("/agencies/8/live");
-      expect(within(screen.getByRole("navigation", { name: "My routes" })).getByRole("link", { name: "Route 50" })).toBeTruthy();
+      expect(within(screen.getByRole("navigation", { name: "My routes" })).getByRole("link", { name: "Unnamed route (ID 50)" })).toBeTruthy();
     });
 
     it("says where a pinned route goes beside its plate, and names it in full", () => {
@@ -433,7 +433,7 @@ describe("Sidebar", () => {
     it("gives a pinned route a plain badge until the static routes name it", () => {
       togglePinnedRoute(8, "1471981638");
       renderSidebar("/agencies/8/live");
-      const link = within(screen.getByRole("navigation", { name: "My routes" })).getByRole("link", { name: "Route 1471981638" });
+      const link = within(screen.getByRole("navigation", { name: "My routes" })).getByRole("link", { name: "Unnamed route (ID 1471981638)" });
       expect(link.querySelector(".rail-pin-code")).toHaveTextContent("\u2022");
     });
 
