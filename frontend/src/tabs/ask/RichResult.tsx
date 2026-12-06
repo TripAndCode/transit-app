@@ -330,9 +330,6 @@ function EvidenceCard({
   );
 }
 
-// The disclosure shows the raw route code (not the caller's route-name
-// formatter): it's a compact "how this was scoped" record, and the table
-// above already renders the friendly name via `formatRoute` where relevant.
 function homeLabel(home: CardHome, t: TFunction): string {
   switch (home.screen) {
     case "time":
@@ -346,6 +343,9 @@ function homeLabel(home: CardHome, t: TFunction): string {
   }
 }
 
+// The disclosure shows the raw route code (not the caller's route-name
+// formatter): it's a compact "how this was scoped" record, and the table
+// above already renders the friendly name via `formatRoute` where relevant.
 function formatRouteFallback(args: Record<string, unknown> | null): string {
   const raw = args?.route ?? args?.route_code;
   return typeof raw === "string" ? raw : "";

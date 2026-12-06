@@ -86,7 +86,8 @@ function rankingHome(agencyId: number, metric: unknown, bestFirst: unknown, scop
 }
 
 /** A one-route card's route page over the card's scope. The per-stop cards
- *  open on its By stop tab, which gives the same mean delay at each stop. */
+ *  open on its Stop table, the page's mean delay at each stop over that
+ *  scope, one stop pattern at a time. */
 function routePageHome(
   agencyId: number,
   args: Record<string, unknown>,

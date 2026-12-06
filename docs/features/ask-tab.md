@@ -72,8 +72,9 @@ What the user sees/does:
   a trend card with "See the daily trend on Time": the screen that answers
   its question in full (`analysis-tab.md` ▸ One home per question). A route
   overview card opens its route's page, and a stop-pattern or hotspot card
-  that page's Stop table (`sub_tab=byStop`), which gives the same mean delay
-  at each stop.
+  that page's Stop table (`sub_tab=byStop`): each stop's mean delay over the
+  same scope, one stop pattern at a time. Card args hold the route code the
+  route picker chose, so the code is the page's path.
   - The link carries the scope the card was answered under, not the
     thread's current filters. The card templates send no dates, so the
     period, routes, dow, time band and service come from the message's
