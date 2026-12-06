@@ -24,14 +24,18 @@ from __future__ import annotations
 
 import argparse
 import re
+from datetime import date, timedelta
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from playwright.sync_api import Page, ViewportSize, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 OUT_DIR = Path(__file__).resolve().parent.parent / "frontend" / "public" / "user-manual"
 VIEWPORT: ViewportSize = {"width": 1440, "height": 812}
 AGENCY_ID = 1
+CERTIFICATE_DAYS_BACK = 14
+CERTIFICATE_TRIPS_TRIED = 10
 
 # One label per interactive step, per locale -- each is a real accessible
 # name or visible string read back from the i18n locale files (never a
@@ -42,26 +46,30 @@ LABELS = {
         "hint": "ヒント",
         "on_time": "定時率",
         "agencies_tab": "事業者どうし",
-        "you_badge": "あなた",
+        "viewing_badge": "表示中",
         "ask_card": "遅延の大きい系統：上位5件",
         "returned_data": "取得したデータ",
-        "council_tab": "協議会向けまとめ・遅延の記録",
+        "council_tab": "協議会向け報告・遅延の記録",
         "certificate": "遅延の記録（参考）",
         "route_label": "系統",
         "route_placeholder": "系統を検索",
+        "no_trips": "この日、この系統のリアルタイムデータはありません。",
+        "recorded_stop": "（記録あり）",
         "playback_toggle": "1日の動きを再生",
     },
     "en": {
         "hint": "Hint",
         "on_time": "On-time rate",
         "agencies_tab": "Agencies",
-        "you_badge": "YOU",
+        "viewing_badge": "Viewing",
         "ask_card": "most delayed routes",
         "returned_data": "View returned data",
         "council_tab": "Council report",
         "certificate": "Delay record (for reference)",
         "route_label": "Route",
         "route_placeholder": "Search routes",
+        "no_trips": "There is no live-feed data for this route on this day.",
+        "recorded_stop": " (recorded)",
         "playback_toggle": "Play the day",
     },
 }
@@ -105,6 +113,40 @@ def first_route_code(page: Page, agency: str) -> str:
     if not match:
         raise RuntimeError(f"could not read a route code from the ranking row's link: {href!r}")
     return unquote(match.group(1))
+
+
+def choose_certificate_record(page: Page, labels: dict[str, str]) -> None:
+    """Walk the delay record's date, trip and stop steps to a stop with a
+    recorded departure, so the shot shows a record rather than a prompt.
+
+    The newest day can lack live data for the chosen route, so the date steps
+    back a day at a time until the route has trips; a trip whose stops carry
+    no recorded departure gives way to the next one."""
+    day_input = page.locator(".cert-lookup input[type=date]")
+    selects = page.locator(".cert-lookup select")
+    no_trips = page.get_by_text(labels["no_trips"], exact=True)
+    newest = date.fromisoformat(day_input.input_value())
+    for back in range(CERTIFICATE_DAYS_BACK):
+        if back:
+            day_input.fill((newest - timedelta(days=back)).isoformat())
+            page.wait_for_timeout(300)
+        selects.first.or_(no_trips).wait_for(timeout=30_000)
+        if selects.count() == 0:
+            continue
+        trip_values = [option.get_attribute("value") for option in selects.first.locator("option").all()[1:]]
+        for trip in trip_values[:CERTIFICATE_TRIPS_TRIED]:
+            selects.first.select_option(value=trip)
+            try:
+                selects.nth(1).wait_for(timeout=20_000)
+            except PlaywrightTimeoutError:
+                continue
+            recorded = selects.nth(1).locator("option", has_text=labels["recorded_stop"])
+            if recorded.count():
+                selects.nth(1).select_option(value=recorded.first.get_attribute("value"))
+                # Typing the date leaves its field focused and a segment highlighted.
+                page.evaluate("document.activeElement?.blur()")
+                return
+    raise RuntimeError(f"no recorded departure on the chosen route in the last {CERTIFICATE_DAYS_BACK} days")
 
 
 def new_capture_context(browser, locale: str):
@@ -197,7 +239,7 @@ def capture(base: str, locale: str) -> None:
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(300)
         page.get_by_text(L["agencies_tab"], exact=True).first.click()
-        page.get_by_text(L["you_badge"], exact=True).first.wait_for(timeout=15_000)
+        page.get_by_text(L["viewing_badge"], exact=True).first.wait_for(timeout=15_000)
         page.wait_for_timeout(300)
         shot(page, "10-compare-agencies", locale)
 
@@ -236,9 +278,9 @@ def capture(base: str, locale: str) -> None:
         page.wait_for_timeout(300)
         shot(page, "13-ask-answer", locale)
 
-        # 15: the delay record's full three-step flow -- the same
-        # top-ranked route read off the ranking report earlier, then
-        # whichever departure its own data returns.
+        # 15: the delay record's four steps through to a record -- the same
+        # top-ranked route read off the ranking report earlier, then the
+        # first trip and stop its own data records a departure for.
         page.goto(f"{agency}/reports")
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(300)
@@ -253,13 +295,7 @@ def capture(base: str, locale: str) -> None:
         option = page.get_by_role("option").first
         option.wait_for(timeout=15_000)
         option.click()
-        page.wait_for_timeout(1200)
-        select = page.locator("select").last
-        select.wait_for(timeout=15_000)
-        options = select.locator("option").all()
-        if len(options) > 1:
-            value = options[1].get_attribute("value")
-            select.select_option(value=value)
+        choose_certificate_record(page, L)
         page.wait_for_timeout(500)
         shot(page, "15-reports-certificate", locale)
 
