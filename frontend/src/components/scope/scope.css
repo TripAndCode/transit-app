@@ -620,3 +620,37 @@
 .preset-foot:hover {
   background: var(--bg-soft);
 }
+
+/* On a phone the bar is one line that opens the controls below it. */
+.scope-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  min-height: var(--control-h);
+  padding: 0 var(--space-3);
+  font: inherit;
+  font-size: var(--text-sm);
+  color: var(--text-primary);
+  text-align: start;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.scope-summary__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.scope-panel {
+  margin-top: var(--space-2);
+}
+
+.scope-panel[hidden] {
+  display: none;
+}

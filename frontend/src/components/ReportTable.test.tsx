@@ -485,6 +485,14 @@ describe("ReportTable on a phone", () => {
     expect(within(item).queryByText("39061")).toBeNull();
   });
 
+  it("holds a route's label to one line, cut with an ellipsis, with its whole name in the tooltip", () => {
+    renderTable([tableRow("39061", 5.2, {})], "route_table", { sortBy: "avg" });
+    const label = document.querySelector(".report-cards__route .route-label")!;
+    expect(label).toHaveClass("route-label--one-line");
+    expect(label.querySelector(".route-label__line")).not.toHaveClass("clamp-2");
+    expect(label).toHaveAttribute("title", expect.stringContaining("T50 石江・新城線"));
+  });
+
   it("heads each card with the figure the table is sorted by", () => {
     renderTable([tableRow("39061", 5.2, { share: 9.8 })], "route_table", { sortBy: "late5_share" });
     const [item] = screen.getAllByRole("listitem");

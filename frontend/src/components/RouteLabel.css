@@ -117,3 +117,24 @@
   }
 }
 
+
+/* A label held to one line (`oneLine`): the plate stays whole, the name and
+   where the route runs share the rest and end in an ellipsis. */
+.route-label--one-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35em;
+}
+
+.route-label--one-line > .route-label__plate {
+  flex: none;
+}
+
+.route-label--one-line > .route-label__line,
+.route-label--one-line > .route-label__aside {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

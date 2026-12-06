@@ -4,6 +4,9 @@
   margin: var(--space-3) 0 0;
   padding: 0;
   display: grid;
+  /* minmax(0, …): an auto track grows to a card's min-content, and a
+     one-line route label's min-content is its whole unbroken name. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 .report-cards__item {
@@ -30,6 +33,11 @@
   word-break: keep-all;
   overflow-wrap: break-word;
 }
+/* A card's route holds one line: the link is a flex row so the label can
+   shrink and end in an ellipsis, with the chevron kept after it. */
+.report-cards__route { display: flex; align-items: baseline; gap: var(--space-1); }
+.report-cards__route .report-route-link { display: flex; align-items: baseline; min-width: 0; }
+.report-cards__route .route-label { flex: 1 1 auto; min-width: 0; }
 .report-cards__headline {
   flex: none;
   font-weight: 700;
