@@ -27,8 +27,8 @@ describe("ranking card summaries, which also become the question in the conversa
 
   it("leaves an all-services ranking unqualified in Japanese too", async () => {
     await i18n.changeLanguage("ja");
-    expect(summary("top_delay", { k: 5, service_type: "all" })).toBe("遅延の大きい路線：上位5件"); // i18n-ignore: expected copy
-    expect(summary("top_delay", { k: 5, service_type: "weekday" })).toBe("遅延の大きい路線：上位5件（平日）"); // i18n-ignore: expected copy
+    expect(summary("top_delay", { k: 5, service_type: "all" })).toBe("遅延の大きい系統：上位5件"); // i18n-ignore: expected copy
+    expect(summary("top_delay", { k: 5, service_type: "weekday" })).toBe("遅延の大きい系統：上位5件（平日）"); // i18n-ignore: expected copy
   });
 });
 

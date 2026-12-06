@@ -201,8 +201,8 @@ describe("ScopeBar", () => {
     try {
       mount();
       expect(screen.getByRole("region", { name: "表示の条件" })).toBeInTheDocument();
-      expect(labels()).toEqual(["期間", "曜日", "時間帯", "路線", "定時の幅"]);
-      for (const name of ["曜日 すべて", "時間帯 全日", "路線 すべて"]) {
+      expect(labels()).toEqual(["期間", "曜日", "時間帯", "系統", "定時の幅"]);
+      for (const name of ["曜日 すべて", "時間帯 全日", "系統 すべて"]) {
         expect(screen.getByRole("button", { name })).toBeInTheDocument();
       }
     } finally {

@@ -47,7 +47,7 @@ describe("EmptyState", () => {
       <EmptyState
         title="Nothing here"
         recoveries={[
-          { label: "路線指定を外す", onClick: onClearRoutes },
+          { label: "系統指定を外す", onClick: onClearRoutes },
           { label: "運行種別をすべてに戻す", onClick: onResetService },
           { label: "最新のデータに移動する", onClick: onJumpLatest },
         ]}

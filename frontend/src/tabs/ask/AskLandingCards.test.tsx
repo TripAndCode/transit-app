@@ -148,7 +148,7 @@ describe("AskLandingCards", () => {
     setup();
     expect(screen.getByText("e.g., lists the least on-time routes first, with each route's on-time rate.")).toBeInTheDocument();
     expect(i18n.getFixedT("ja")("ask.card.ontime_rank.example_answer")).toBe(
-      "例: 定時率の低い順に、路線と割合を一覧表示します。",
+      "例: 定時率の低い順に、系統と割合を一覧表示します。",
     );
   });
 

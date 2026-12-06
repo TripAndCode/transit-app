@@ -192,7 +192,7 @@ def test_every_figure_carries_its_basis():
     )
     ja = render_digest(data, "ja")
     assert "ネットワーク平均遅延: 4.0分（観測 3,400 件）" in ja
-    assert "平均 4.0分（観測 3,400 件）、基準比 +1.5分（基準のある路線の観測 3,000 件）" in ja
+    assert "平均 4.0分（観測 3,400 件）、基準比 +1.5分（基準のある系統の観測 3,000 件）" in ja
     assert "- 44372: 8.0分（基準比 +5.0分、観測 120 件）" in ja
     assert "対象日: 2026-04-02（日本時間の運行日）" in ja
     assert "予測値" in ja

@@ -35,6 +35,12 @@ const JA_VARIANTS = [
   [/計測回数/, "観測数"],
   [/計測(記録|が少な|の平均|から)|これまでの計測/, "観測"],
   [/少数サンプル|サンプルが少な/, "観測数が少ない"],
+  // The unit counted per route code is 系統 in every count and per-route
+  // phrase. 路線 names the screen and its pages, the corridor (路線軸), the
+  // map (路線図) and administrative or quoted names. A placeholder becomes a
+  // space before matching, so "{{count}}路線" is a space before 路線; a
+  // numbered heading ("5. 路線") is not.
+  [/(\d ?|上位|全|(?<![.#-]) )路線|路線(別|ごと|数|中)/, "系統"],
 ];
 const EN_VARIANTS = [
   [/Print \/ Save PDF/, "Print / Save as PDF"],

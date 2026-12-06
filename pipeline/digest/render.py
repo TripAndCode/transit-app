@@ -18,7 +18,7 @@ _DIGEST_LOCALES: dict[tuple[str, str], str] = {
     ("network", "en"): "Network avg delay: {avg} min ({n:,} observations)",
     ("network_no_data", "ja"): "対象日のデータがありません。",
     ("network_no_data", "en"): "No data for this day.",
-    ("agency_headline", "ja"): "平均 {avg}分（観測 {n:,} 件）、基準比 {delta:+.1f}分（基準のある路線の観測 {bn:,} 件）",
+    ("agency_headline", "ja"): "平均 {avg}分（観測 {n:,} 件）、基準比 {delta:+.1f}分（基準のある系統の観測 {bn:,} 件）",
     ("agency_headline", "en"): (
         "Avg {avg} min ({n:,} observations), vs baseline {delta:+.1f} min ({bn:,} observations on routes with a "
         "baseline)"
@@ -29,7 +29,7 @@ _DIGEST_LOCALES: dict[tuple[str, str], str] = {
     ("agency_no_data", "en"): "No data for {day}",
     ("mover", "ja"): "- {route}: {avg}分（基準比 {dev:+.1f}分、観測 {n:,} 件）{conf}",
     ("mover", "en"): "- {route}: {avg} min (vs baseline {dev:+.1f} min, {n:,} observations){conf}",
-    ("movers_none", "ja"): "- 悪化路線なし",
+    ("movers_none", "ja"): "- 悪化した系統なし",
     ("movers_none", "en"): "- No worsening routes",
     (
         "section_provisional",
@@ -57,7 +57,7 @@ _DIGEST_LOCALES: dict[tuple[str, str], str] = {
     ("basis_period", "en"): "Day: {day} (service day, Japan time)",
     ("basis_delay", "ja"): "遅延: 停留所イベントごとの出発遅延の平均。{value_basis}",
     ("basis_delay", "en"): "Delay: mean departure delay per stop event, {value_basis}",
-    ("basis_baseline", "ja"): "基準: 路線ごとの、蓄積した全期間の平均遅延",
+    ("basis_baseline", "ja"): "基準: 系統ごとの、蓄積した全期間の平均遅延",
     ("basis_baseline", "en"): "Baseline: each route's mean delay over all the history held",
     ("basis_method", "ja"): "算出方法: {method}",
     ("basis_method", "en"): "Method version: {method}",

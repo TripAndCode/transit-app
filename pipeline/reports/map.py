@@ -377,13 +377,12 @@ async def compute_route_shape(
         else []
     )
 
-    # Render every observed shape variant (系統), not just the one
-    # `chosen_shape_id` above pins for stops/unobserved_stops below —
-    # this repo's Japanese bus operators distinguish 路線 (route_code, the
-    # named line) from 系統 (a route's distinct stopping/geometry patterns,
-    # e.g. a Hiroshima express bus's several variants), and collapsing to one
-    # shape here would hide the others' road
-    # geometry entirely rather than just under-detailing their stop stats.
+    # Render every observed shape variant, not just the one
+    # `chosen_shape_id` above pins for stops/unobserved_stops below — one
+    # route_code can run several stopping/geometry patterns (e.g. a Hiroshima
+    # express bus's variants), and collapsing to one shape here would hide the
+    # others' road geometry entirely rather than just under-detailing their
+    # stop stats.
     # `shape_counts` (built above from real observed trips, not static-only
     # noise) is the natural variant set: every shape with at least one
     # observed trip in the ctx window.

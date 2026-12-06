@@ -51,7 +51,7 @@ const baseRow = {
   id: 1,
   agency_id: 1,
   agency_name: "Aomori Bus",
-  question: "遅延が大きい路線は?",
+  question: "遅延が大きい系統は?",
   route: "rag" as const,
   tool: "top_n",
   status: "ok" as const,
@@ -97,7 +97,7 @@ describe("AdminAskOpsPage", () => {
   it("renders a query row with its route pill and status", () => {
     wrap(<AdminAskOpsPage />);
     expect(screen.getByText("Aomori Bus")).toBeTruthy();
-    expect(screen.getByText(/遅延が大きい路線/)).toBeTruthy();
+    expect(screen.getByText(/遅延が大きい系統/)).toBeTruthy();
   });
 
   it("shows no numeric-guard badge, since no /ask answer carries a guard verdict", () => {

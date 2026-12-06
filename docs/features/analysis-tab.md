@@ -460,7 +460,7 @@ The scope bar (`frontend/src/components/scope/ScopeBar.tsx`) is the app's
 one filter component. Pulse, Routes, Time, Why, Day types & agencies and
 the Reports summary show the scope above their content as a row of
 labelled conditions, each a small label and a button holding its value,
-for example `期間 [9/1〜9/28 28日] 曜日 [すべて] 時間帯 [全日] 路線 [すべて]`.
+for example `期間 [9/1〜9/28 28日] 曜日 [すべて] 時間帯 [全日] 系統 [すべて]`.
 The order is the period, days, timetable, time, routes, stop, direction,
 on-time tolerance and early tolerance. The other screens with filters use
 the same bar and controls:
