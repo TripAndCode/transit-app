@@ -384,9 +384,9 @@ async def test_on_time_rate_defaults_to_the_industry_window_and_a_threshold_keep
         # answer, so it must not need the live scan either.
         within_five = await dispatch("on_time_rate", {"threshold_min": 5}, _ctx(), conn, agency_id, locale="ja")
     assert float(default.rows[0][1]) == float(ranked.rows[0][1]) == 60.0
-    assert default.summary == "定時率 (業界標準: 早発1分・遅延5分以内) 上位1路線"
+    assert default.summary == "定時率 (業界標準: 早発1分・遅延5分以内) 上位1系統"
     assert float(within.rows[0][1]) == float(within_five.rows[0][1]) == 100.0
-    assert within.summary == "定時率 (遅延 1 分以内) 上位1路線"
+    assert within.summary == "定時率 (遅延 1 分以内) 上位1系統"
     assert merged == []
 
 
@@ -727,7 +727,7 @@ async def test_dispatch_schedule_realism_reads_the_segment_aggregate_for_a_confi
     ]
     assert result.rows == [["紙屋町", "広島駅", "09:00–12:00", 9.0, 4.0, 4.0, 1, 5.0, 0.0]]
     assert result.summary == (
-        "路線R1 時刻表の妥当性（余裕時間の可視化）／ダイヤ v1（1日分）／終点早着率 100%（1件中）"
+        "系統R1 時刻表の妥当性（余裕時間の可視化）／ダイヤ v1（1日分）／終点早着率 100%（1件中）"
         "／フィードの予測値に基づく推定値"
     )
     assert result.definition is not None

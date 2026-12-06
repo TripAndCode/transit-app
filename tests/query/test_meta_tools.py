@@ -76,7 +76,7 @@ async def test_describe_data_routes_empty_agency_message(conn_with_seed):
     async with pool.acquire() as conn:
         result = await describe_data({"kind": "routes"}, _ctx(), conn, agency_id + 99999, locale="ja")
     assert result.kind in ("empty", "table")
-    assert "0 路線" not in result.summary  # no awkward "0 路線あります"
+    assert "0 系統" not in result.summary  # no awkward "0 系統あります"
 
 
 @pytest.fixture
@@ -633,4 +633,4 @@ async def test_dispatch_routes_filter_folds_and_escapes(conn_with_fold_names, fr
             "describe_data", {"kind": "routes", "filter_substring": fragment}, _ctx(), conn, agency_id, locale="ja"
         )
     assert [r[0] for r in result.rows] == [code]
-    assert result.summary == f"「{echoed}」に一致する路線: 1 件（先頭 1 件を表示）"
+    assert result.summary == f"「{echoed}」に一致する系統: 1 件（先頭 1 件を表示）"

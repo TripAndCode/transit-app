@@ -57,7 +57,7 @@ def test_summary_interpolates_vars():
 def test_summary_schedule_realism_padding_exact_strings():
     assert (
         _summary("schedule_realism_padding_summary", lang="ja", route="16012")
-        == "路線16012 時刻表の妥当性（余裕時間の可視化）"
+        == "系統16012 時刻表の妥当性（余裕時間の可視化）"
     )
     assert (
         _summary("schedule_realism_padding_summary", lang="en", route="16012")

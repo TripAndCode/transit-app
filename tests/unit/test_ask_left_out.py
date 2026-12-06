@@ -93,7 +93,7 @@ async def test_a_ranking_lists_n_routes_past_the_left_out_codes(fetched, tool, a
 
 
 async def test_the_answer_names_no_left_out_route_in_either_language(fetched):
-    for locale, summary in (("ja", "定時運行ランキング 上位2路線"), ("en", "On-time ranking, top 2 routes")):
+    for locale, summary in (("ja", "定時運行ランキング 上位2系統"), ("en", "On-time ranking, top 2 routes")):
         result = await tools.dispatch(
             "top_n", {"metric": "avg_delay", "best_first": True, "n": 2}, _CTX, _NoCalendarConn(), 7, locale=locale
         )

@@ -36,7 +36,7 @@ async def test_a_timed_out_query_answers_504_with_a_machine_code():
 @pytest.mark.asyncio
 async def test_the_timeout_detail_is_localized():
     body = json.loads(bytes((await clickhouse_error_handler(_request("ja"), _timeout())).body))
-    assert body["detail"] == "この条件では集計に時間がかかりすぎました。期間を短くするか、路線を絞ってお試しください。"
+    assert body["detail"] == "この条件では集計に時間がかかりすぎました。期間を短くするか、系統を絞ってお試しください。"
 
 
 @pytest.mark.asyncio

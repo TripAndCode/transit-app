@@ -168,7 +168,7 @@ _FULLWIDTH_ALNUM = str.maketrans(
     "０１２３４５６７８９ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ",
     "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz",
 )
-_NAMING_PREFIX = r"(?:(?i:route|named|called|name is)|(?:名前|名称|路線名)は)\s*"
+_NAMING_PREFIX = r"(?:(?i:route|named|called|name is)|(?:名前|名称|系統名|路線名)は)\s*"
 # What may follow a number a naming prefix introduces, so "route 7 trips"
 # stays a count while "Route 7 is" and 名前は7です name the route.
 _NAME_END = (

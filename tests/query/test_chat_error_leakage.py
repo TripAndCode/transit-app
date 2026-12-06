@@ -121,7 +121,7 @@ async def test_clickhouse_timeout_asks_for_a_narrower_question(monkeypatch):
     assert ja["success"] is False
     assert _SECRET not in ja["answer"]
     assert ja["answer"] == (
-        "ツール describe_data の集計に時間がかかりすぎました。期間を短くするか、路線を絞ってお試しください。"
+        "ツール describe_data の集計に時間がかかりすぎました。期間を短くするか、系統を絞ってお試しください。"
     )
     assert en["answer"] == "Tool describe_data took too long to count. Try a shorter period or fewer routes."
 
