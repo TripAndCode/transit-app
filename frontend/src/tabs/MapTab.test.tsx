@@ -469,7 +469,7 @@ describe("MapTab when no trip is reporting", () => {
     expect(screen.queryByText("Observed")).toBeNull();
   });
 
-  it("names neither the night nor the feed when a fresh feed has nothing on the filtered routes, and counts zero", () => {
+  it("names neither the night nor the feed when a fresh feed has nothing on the filtered routes, and shows no counts", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     // 14:00 JST; the feed reported a minute ago, on a route the filter leaves out.
     vi.setSystemTime(new Date("2026-10-25T05:00:00Z"));

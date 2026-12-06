@@ -286,13 +286,14 @@ per route over the scope:
   leaves out. `rows_total` is the count the table ranks under the current
   toggles. The table shows 50 rows, and 「すべて表示」 asks for the API's
   maximum.
-- **Context.** One line under the heading names the window (「30日間（…）の集計」),
-  so its figures are not mistaken for the Pulse screen's shorter window, and
-  the observation floor below which a route is not ranked; the table comes
-  right after the controls. The definition's disclosure (「集計のしかた」)
-  holds the reference legend. Under the table sit the on-time definition, a preset called by its reader's name
-  (「定時（業界標準） = 遅れ5分以内、早発1分以内。」 by default), and what
-  「5分超」 counts.
+- **Context.** One line under the heading names the window
+  (「30日間（…）の集計です。」) and the observation floor below which a route
+  is not ranked. Naming the window keeps the figures from being mistaken for
+  the Pulse screen's shorter window. The table comes right after the
+  controls, and the definition's disclosure (「集計のしかた」) holds the
+  reference legend. Under the table sit the on-time definition, a preset
+  called by its reader's name (「定時（業界標準） = 遅れ5分以内、早発1分以内。」
+  by default), and what 「5分超」 counts.
   `HeadwayQualityPanel` follows the on-time sort.
 - **Trailing reference.** The `route_table` and `on_time` responses carry
   `reference`: each listed route's own on-time rate and average delay over
@@ -323,8 +324,8 @@ per route over the scope:
     disclosure says what the chips compare with, or why no route is
     compared, beside an ⓘ for the rules. A chip with a tip keeps each row
     on one line, as the 「誤差大」 badge and its margin do; the rule and the
-    window are stated once, in that disclosure, rather than on every row. A route without a reference has no
-    chip.
+    window are stated once, in that disclosure, rather than on every row.
+    A route without a reference has no chip.
   - The judgement is a fixed tolerance in points
     (`onTimeReferenceJudgement` in
     `frontend/src/components/overview/storySentence.ts`): a change under 1
