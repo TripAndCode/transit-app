@@ -38,7 +38,7 @@ describe("scopeTokens", () => {
   it("says the default scope in words, in both languages", () => {
     expect(labels("ja")).toEqual([
       "agency=青森市バス",
-      "routes=全路線",
+      "routes=全系統",
       "period=9/1〜9/28",
       "days=すべての曜日",
       "time=全時間帯",
@@ -63,7 +63,7 @@ describe("scopeTokens", () => {
   it("names a line picked by name rather than counting its variants", () => {
     expect(labels("ja", { routes: ["61", "62", "63"] })).toContain("routes=K37 観光通り線 (3系統)");
     expect(labels("en", { routes: ["61", "62", "63"] })).toContain("routes=K37 観光通り線 (3 variants)");
-    expect(labels("ja", { routes: ["61", "70"] })).toContain("routes=2路線");
+    expect(labels("ja", { routes: ["61", "70"] })).toContain("routes=2系統");
   });
 
   it("says weekdays and weekends as days, not as timetables", () => {
@@ -208,7 +208,7 @@ describe("suggestedViewName", () => {
   });
 
   it("falls back to the routes and the period when nothing is changed", () => {
-    expect(suggestedViewName(base, ctx("ja"), period)).toBe("全路線・9/1〜9/28");
+    expect(suggestedViewName(base, ctx("ja"), period)).toBe("全系統・9/1〜9/28");
     expect(suggestedViewName(base, ctx("en"), period)).toBe("all routes, 9/1 – 9/28");
   });
 });

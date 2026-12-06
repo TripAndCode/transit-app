@@ -350,7 +350,7 @@ describe("ModelPage in Japanese", () => {
     expect(screen.getByRole("columnheader", { name: "事業者" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "平均誤差（全時間枠）" })).toBeInTheDocument();
     const row = within(screen.getByTestId("model-agencies")).getByText("Hiroden").closest("tr")!;
-    expect(row).toHaveTextContent("路線別予測に反映中");
+    expect(row).toHaveTextContent("系統別予測に反映中");
     expect(row).toHaveTextContent("モデル 63秒 / 従来の見込み 66秒");
     expect(document.body).not.toHaveTextContent("B0");
     expect(document.body).not.toHaveTextContent("エージェンシー");
