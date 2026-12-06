@@ -264,10 +264,12 @@ function Observed({ place }: { place: PlaceResponse }) {
 const byCode = new Intl.Collator(undefined, { numeric: true });
 
 /** The platform codes that tell a row's stops apart, or null when any stop
- *  lacks one or two share one, since a partial list would hide a stop. */
+ *  lacks one or two read as the same platform (2 and ２ included), since a
+ *  partial list would hide a stop. Codes are shown as the feed writes them. */
 function distinctPlatformCodes(codes: (string | null)[]): string[] | null {
   const named = codes.filter((c): c is string => c != null);
-  if (named.length < codes.length || new Set(named).size < named.length) return null;
+  const platforms = new Set(named.map((c) => c.normalize("NFKC")));
+  if (named.length < codes.length || platforms.size < named.length) return null;
   return named.sort(byCode.compare);
 }
 

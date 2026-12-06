@@ -64,7 +64,7 @@ _PLACE_SQL = """
 # next rebuild, out of the timetable and with no name or position.
 _MEMBERS_SQL = """
     SELECT m.agency_id, a.agency_name, m.stop_id, s.stop_id IS NOT NULL AS in_timetable,
-           s.stop_name, s.stop_lat, s.stop_lon, NULLIF(s.platform_code, '') AS platform_code
+           s.stop_name, s.stop_lat, s.stop_lon, NULLIF(btrim(s.platform_code), '') AS platform_code
     FROM stop_place_members m
     JOIN agencies a ON a.agency_id = m.agency_id AND a.deleted_at IS NULL
     LEFT JOIN static_stops s ON s.agency_id = m.agency_id AND s.stop_id = m.stop_id

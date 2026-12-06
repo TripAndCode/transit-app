@@ -381,7 +381,7 @@ describe("PlacePage", () => {
     expect(screen.getByText("A交通: 紙屋町 (platforms 1, 2, 10)")).toBeInTheDocument();
   });
 
-  it("keeps the count when a stop has no code or two share one", () => {
+  it("keeps the count when a stop has no code or two name the same platform", () => {
     const [a, b, c] = place.members;
     const k = (stop_id: string, platform_code: string | null) => ({ ...a, stop_id, platform_code });
     stubPlace({ ...place, members: [k("K1", "1"), k("K2", null), b, c] });
@@ -389,6 +389,10 @@ describe("PlacePage", () => {
     expect(screen.getByText("A交通: 紙屋町 (2 platforms)")).toBeInTheDocument();
     unmount();
     stubPlace({ ...place, members: [k("K1", "1"), k("K2", "1"), b, c] });
+    const second = renderPage();
+    expect(screen.getByText("A交通: 紙屋町 (2 platforms)")).toBeInTheDocument();
+    second.unmount();
+    stubPlace({ ...place, members: [k("K1", "2"), k("K2", "２"), b, c] });
     renderPage();
     expect(screen.getByText("A交通: 紙屋町 (2 platforms)")).toBeInTheDocument();
   });

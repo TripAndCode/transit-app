@@ -224,7 +224,7 @@ async def test_each_member_carries_its_platform_code_or_null(two_operators, pg_c
     a, b = two_operators
     with pg_conn.cursor() as cur:
         cur.execute("UPDATE static_stops SET platform_code = '3' WHERE agency_id = %s AND stop_id = 'K1'", (a,))
-        cur.execute("UPDATE static_stops SET platform_code = '' WHERE agency_id = %s AND stop_id = '50020 0'", (b,))
+        cur.execute("UPDATE static_stops SET platform_code = ' ' WHERE agency_id = %s AND stop_id = '50020 0'", (b,))
     pg_conn.commit()
     members = (await _place(api, a, "K1"))["members"]
     assert [(m["stop_id"], m["platform_code"]) for m in members] == [("K1", "3"), ("50020 0", None)]
