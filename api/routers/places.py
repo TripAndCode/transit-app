@@ -55,6 +55,8 @@ class PlaceMember(BaseModel):
     stop_name: str | None
     lat: float | None
     lon: float | None
+    # stops.txt's platform_code; null where the feed leaves it empty.
+    platform_code: str | None
 
 
 class PlannedHour(BaseModel):

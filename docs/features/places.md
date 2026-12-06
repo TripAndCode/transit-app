@@ -84,7 +84,9 @@ All three are public reads, outside any agency's scope (`api/routers/places.py`)
     stamped one by one;
   - `combined`: the readable operators' planned departures added per hour,
     with the average interval, and the operators left out of it;
-  - no observed figure pooled across operators.
+  - no observed figure pooled across operators;
+  - `members`: each stop of the place with its operator, name, position and
+    `platform_code` (null where the feed leaves it empty).
 
 An operator whose plan no day of the period can be read (a version in force
 but not built, or one that cannot tell the day type) has `delivered_missing:
@@ -101,7 +103,9 @@ An operator's figures are withheld (`shown: false`, `reason`) when a check of
 `/places` (search) and `/places/:placeId` are lazy pages outside the agency
 routes, reached from the sidebar's Places link. The place's map is its own
 chunk (`frontend/src/pages/places/PlaceMap.tsx`). The scope bar shows the
-period alone. A place's screen links the corridors with a point there
+period alone. Its list of stops folds one operator's stops that read alike
+into one row, named by their platform codes when each has its own and
+counted otherwise. A place's screen links the corridors with a point there
 ([corridors.md](corridors.md)), which read each operator's figures at a place
 through `pipeline.reports.places.observed_at`, as this screen does.
 

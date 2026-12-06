@@ -3128,7 +3128,9 @@
       "removed": "no longer in the timetable",
       "note": "Stops of every operator that share a name close by are one place. The methodology gives the rule.",
       "item_grouped_one": "{{operator}}: {{name}} ({{count}} platform)",
-      "item_grouped_other": "{{operator}}: {{name}} ({{count}} platforms)"
+      "item_grouped_other": "{{operator}}: {{name}} ({{count}} platforms)",
+      "item_platforms": "{{operator}}: {{name}} (platforms {{codes}})",
+      "platform_separator": ", "
     },
     "map_label": "Map of the stops at this place",
     "search_eyebrow": "All operators",

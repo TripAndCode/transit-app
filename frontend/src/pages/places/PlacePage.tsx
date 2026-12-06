@@ -261,24 +261,44 @@ function Observed({ place }: { place: PlaceResponse }) {
   );
 }
 
+const byCode = new Intl.Collator(undefined, { numeric: true });
+
+/** The platform codes that tell a row's stops apart, or null when any stop
+ *  lacks one or two share one, since a partial list would hide a stop. */
+function distinctPlatformCodes(codes: (string | null)[]): string[] | null {
+  const named = codes.filter((c): c is string => c != null);
+  if (named.length < codes.length || new Set(named).size < named.length) return null;
+  return named.sort(byCode.compare);
+}
+
 function Members({ place }: { place: PlaceResponse }) {
   const { t } = useTranslation();
-  // The API names no platform, so stops of one operator that read alike are
-  // one row with a count rather than lines the reader cannot tell apart.
-  const rows = new Map<string, { operator: string; name: string; count: number }>();
+  // Stops of one operator that read alike are one row, named by their
+  // platform codes where those tell them apart and counted otherwise.
+  const rows = new Map<string, { operator: string; name: string; codes: (string | null)[] }>();
   for (const m of place.members) {
     const name = m.in_timetable ? (m.stop_name ?? t("places.unnamed")) : t("places.members.removed");
     const key = `${m.agency_id}\u0000${name}`;
     const row = rows.get(key);
-    if (row) row.count += 1;
-    else rows.set(key, { operator: m.agency_name, name, count: 1 });
+    if (row) row.codes.push(m.platform_code);
+    else rows.set(key, { operator: m.agency_name, name, codes: [m.platform_code] });
   }
+  const text = ({ operator, name, codes }: { operator: string; name: string; codes: (string | null)[] }) => {
+    if (codes.length === 1) return t("places.members.item", { operator, name });
+    const named = distinctPlatformCodes(codes);
+    if (named == null) return t("places.members.item_grouped", { operator, name, count: codes.length });
+    return t("places.members.item_platforms", {
+      operator,
+      name,
+      codes: named.join(t("places.members.platform_separator")),
+    });
+  };
   return (
     <section aria-labelledby="place-members" style={SECTION}>
       <h2 id="place-members">{t("places.members.title")}</h2>
       <ul style={{ margin: 0, paddingInlineStart: 18, fontSize: "var(--text-sm)" }}>
         {[...rows.entries()].map(([key, r]) => (
-          <li key={key}>{r.count > 1 ? t("places.members.item_grouped", r) : t("places.members.item", r)}</li>
+          <li key={key}>{text(r)}</li>
         ))}
       </ul>
       <p style={MUTED}>{t("places.members.note")}</p>

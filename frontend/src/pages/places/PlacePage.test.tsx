@@ -50,9 +50,9 @@ const place: PlaceResponse = {
   to: "2026-02-27",
   observed_through: "2026-02-27",
   members: [
-    { agency_id: 1, agency_name: "A交通", stop_id: "K1", in_timetable: true, stop_name: "紙屋町", lat: 34.3955, lon: 132.4558 },
-    { agency_id: 2, agency_name: "B電鉄", stop_id: "50020 0", in_timetable: true, stop_name: "紙屋町", lat: 34.3959, lon: 132.4558 },
-    { agency_id: 3, agency_name: "C観光", stop_id: "X", in_timetable: false, stop_name: null, lat: null, lon: null },
+    { agency_id: 1, agency_name: "A交通", stop_id: "K1", in_timetable: true, stop_name: "紙屋町", lat: 34.3955, lon: 132.4558, platform_code: null },
+    { agency_id: 2, agency_name: "B電鉄", stop_id: "50020 0", in_timetable: true, stop_name: "紙屋町", lat: 34.3959, lon: 132.4558, platform_code: null },
+    { agency_id: 3, agency_name: "C観光", stop_id: "X", in_timetable: false, stop_name: null, lat: null, lon: null, platform_code: null },
   ],
   operators: [
     {
@@ -371,5 +371,25 @@ describe("PlacePage", () => {
     expect(screen.getAllByText(/紙屋町/).filter((el) => el.tagName === "LI")).toHaveLength(2);
     // The same name under another operator stays its own row.
     expect(screen.getByText("B電鉄: 紙屋町")).toBeInTheDocument();
+  });
+
+  it("names a collapsed row's platforms when each stop has its own code", () => {
+    const [a, b, c] = place.members;
+    const k = (stop_id: string, platform_code: string | null) => ({ ...a, stop_id, platform_code });
+    stubPlace({ ...place, members: [k("K1", "10"), k("K2", "2"), k("K3", "1"), b, c] });
+    renderPage();
+    expect(screen.getByText("A交通: 紙屋町 (platforms 1, 2, 10)")).toBeInTheDocument();
+  });
+
+  it("keeps the count when a stop has no code or two share one", () => {
+    const [a, b, c] = place.members;
+    const k = (stop_id: string, platform_code: string | null) => ({ ...a, stop_id, platform_code });
+    stubPlace({ ...place, members: [k("K1", "1"), k("K2", null), b, c] });
+    const { unmount } = renderPage();
+    expect(screen.getByText("A交通: 紙屋町 (2 platforms)")).toBeInTheDocument();
+    unmount();
+    stubPlace({ ...place, members: [k("K1", "1"), k("K2", "1"), b, c] });
+    renderPage();
+    expect(screen.getByText("A交通: 紙屋町 (2 platforms)")).toBeInTheDocument();
   });
 });

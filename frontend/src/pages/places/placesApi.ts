@@ -20,6 +20,8 @@ export interface PlaceMember {
   stop_name: string | null;
   lat: number | null;
   lon: number | null;
+  /** stops.txt's platform_code; null where the feed leaves it empty. */
+  platform_code: string | null;
 }
 
 /** pipeline.reports.stop_supply.AgencyStatus: only "ok" has hours. */
