@@ -1054,7 +1054,9 @@
       "row_count_other": "{{count}}行",
       "stop_unnamed": "名称未設定の停留所",
       "open_home": "「{{screen}}」で開く →",
-      "open_daily_trend": "日ごとの推移を「時間」で見る →"
+      "open_daily_trend": "日ごとの推移を「時間」で見る →",
+      "open_route_page": "この系統のページを開く →",
+      "open_route_stops": "この系統の「停留所の表」で見る →"
     },
     "workspace": {
       "investigations": "これまでの調査",
@@ -1248,7 +1250,7 @@
     },
     "landing": {
       "header_title": "用意された分析から選ぶ",
-      "header_subtitle": "系統や停留所を選ぶだけで、すぐに結果が表示されます",
+      "header_subtitle": "画面と同じ数字を、条件つきの記録として残し、書き出せます",
       "cards_title": "すぐに実行できる調査",
       "pills_title": "その他の分析"
     }

@@ -379,6 +379,30 @@ describe("RichResult's link to the screen answering the card's question", () => 
     );
   });
 
+  it("links a route overview card to its route's page", () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <Wrapper result={tableResult} tool="route_stats" args={{ route_code: "R9" }} conditions={answered} agencyId={8} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Open this route's page →" })).toHaveAttribute(
+      "href",
+      "/agencies/8/routes/R9?from=2026-06-01&to=2026-06-07&dow=weekend",
+    );
+  });
+
+  it("links a per-stop card to its route's Stop table", () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <Wrapper result={tableResult} tool="segment_hotspots" args={{ route: "R9" }} conditions={answered} agencyId={8} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "See it on this route's Stop table →" })).toHaveAttribute(
+      "href",
+      "/agencies/8/routes/R9?from=2026-06-01&to=2026-06-07&dow=weekend&sub_tab=byStop",
+    );
+  });
+
   it("shows no link for a card saved before its conditions kept the period", () => {
     renderWithProviders(
       <MemoryRouter>
