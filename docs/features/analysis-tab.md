@@ -196,8 +196,9 @@ Kept on purpose, because each answers a different question:
 - The Reports period summary keeps its chart and ten-row list, because it is
   the printable period document; each links to its home.
 - The Notebook's cards stay answers in a saved thread, each linking to its
-  home. The per-day-type split of one route (`compare_segments` with
-  `dimension=service_type`) has no home and no link.
+  home; a one-route card links to its route's page instead (`ask-tab.md` ▸
+  Link to the question's home). The per-day-type split of one route
+  (`compare_segments` with `dimension=service_type`) has no home and no link.
 
 Given up with the second renderings, accepted as such:
 

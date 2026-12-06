@@ -1054,7 +1054,9 @@
       "row_count_other": "{{count}} rows",
       "stop_unnamed": "Unnamed stop",
       "open_home": "Open on {{screen}} →",
-      "open_daily_trend": "See the daily trend on Time →"
+      "open_daily_trend": "See the daily trend on Time →",
+      "open_route_page": "Open this route's page →",
+      "open_route_stops": "See it on this route's Stop table →"
     },
     "workspace": {
       "investigations": "Your investigations",
@@ -1248,7 +1250,7 @@
     },
     "landing": {
       "header_title": "Pick a ready-made analysis",
-      "header_subtitle": "Pick a route or stop and see the result right away",
+      "header_subtitle": "The screens' figures, kept as a record with their conditions, ready to export",
       "cards_title": "Run at once",
       "pills_title": "More analyses"
     }

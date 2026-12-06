@@ -99,9 +99,30 @@ describe("cardHome", () => {
     expect(cardHome(8, "cmp_service", { route_code: "R9" }, null)).toBeNull();
   });
 
-  it("has no home for a card the rail screens do not answer", () => {
-    expect(cardHome(8, "route_stats", { route: "R1" }, CONDITIONS)).toBeNull();
+  it("opens a route overview card on its route's page over the scope it was answered under", () => {
+    expect(cardHome(8, "route_stats", { route_code: "R9" }, CONDITIONS)).toEqual({
+      screen: "route",
+      href: `/agencies/8/routes/R9?${SCOPE}`,
+    });
+  });
+
+  it("opens a per-stop card on its route's Stop table", () => {
+    for (const tool of ["route_stop_patterns", "segment_hotspots"]) {
+      expect(cardHome(8, tool, { route: "R 9/A", limit: 5 }, CONDITIONS)).toEqual({
+        screen: "route_stops",
+        href: `/agencies/8/routes/R%209%2FA?${SCOPE}&sub_tab=byStop`,
+      });
+    }
+  });
+
+  it("links a route card nowhere without its route or its period", () => {
+    expect(cardHome(8, "route_stats", {}, CONDITIONS)).toBeNull();
+    expect(cardHome(8, "segment_hotspots", { route: "R9" }, { dow: "weekday" })).toBeNull();
+  });
+
+  it("has no home for a result no card ran", () => {
     expect(cardHome(8, null, null, CONDITIONS)).toBeNull();
+    expect(cardHome(8, "route_meta", { route: "R9" }, CONDITIONS)).toBeNull();
   });
 
   it("links nothing when the recorded period is not one the scope accepts", () => {

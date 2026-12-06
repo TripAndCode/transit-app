@@ -7,7 +7,7 @@ import { DailyChart, type TrendGranularity } from "../../components/charts/Daily
 import { formatNumber } from "../../utils/format";
 import { serviceValueLabel } from "../../utils/filterValueLabels";
 import { exportSvgAsPng } from "./chartPng";
-import { cardHome } from "./cardHome";
+import { cardHome, type CardHome } from "./cardHome";
 import { buildNextStepChips, type NextStepAction } from "./nextStepChips";
 import { conditionsLabel, formatWindow, provenancePath, resultRowCount, toolLabel } from "./provenance";
 import { MAX_STAGGER, rankedBarColor, rankedBarColumn, rankedBarShares } from "./rankedBars";
@@ -295,7 +295,7 @@ function EvidenceCard({
 
       {home && (
         <Link className="ask-evidence-home" to={home.href} style={{ display: "inline-block", marginTop: 10, fontSize: 12, color: "var(--accent-strong)" }}>
-          {home.screen === "time" ? t("ask.evidence.open_daily_trend") : t("ask.evidence.open_home", { screen: t(`nav.${home.screen}`) })}
+          {homeLabel(home, t)}
         </Link>
       )}
 
@@ -333,6 +333,19 @@ function EvidenceCard({
 // The disclosure shows the raw route code (not the caller's route-name
 // formatter): it's a compact "how this was scoped" record, and the table
 // above already renders the friendly name via `formatRoute` where relevant.
+function homeLabel(home: CardHome, t: TFunction): string {
+  switch (home.screen) {
+    case "time":
+      return t("ask.evidence.open_daily_trend");
+    case "route":
+      return t("ask.evidence.open_route_page");
+    case "route_stops":
+      return t("ask.evidence.open_route_stops");
+    default:
+      return t("ask.evidence.open_home", { screen: t(`nav.${home.screen}`) });
+  }
+}
+
 function formatRouteFallback(args: Record<string, unknown> | null): string {
   const raw = args?.route ?? args?.route_code;
   return typeof raw === "string" ? raw : "";
