@@ -140,12 +140,12 @@ def choose_certificate_record(page: Page, labels: dict[str, str]) -> None:
                 selects.nth(1).wait_for(timeout=20_000)
             except PlaywrightTimeoutError:
                 continue
-            for option in selects.nth(1).locator("option").all():
-                if labels["recorded_stop"] in option.inner_text():
-                    selects.nth(1).select_option(value=option.get_attribute("value"))
-                    # Typing the date leaves its field focused and a segment highlighted.
-                    page.evaluate("document.activeElement?.blur()")
-                    return
+            recorded = selects.nth(1).locator("option", has_text=labels["recorded_stop"])
+            if recorded.count():
+                selects.nth(1).select_option(value=recorded.first.get_attribute("value"))
+                # Typing the date leaves its field focused and a segment highlighted.
+                page.evaluate("document.activeElement?.blur()")
+                return
     raise RuntimeError(f"no recorded departure on the chosen route in the last {CERTIFICATE_DAYS_BACK} days")
 
 
