@@ -29,7 +29,7 @@ import { useAgencyId } from "../api/useAgencyId";
 import { ApiError, apiPost, rangeNotRetainedFloor } from "../api/client";
 import { hhmm, quietFor } from "./map/format";
 import { relativeTime } from "../utils/relativeTime";
-import { EM_DASH, FILTER_SEPARATOR, formatJstTime, formatReportTime } from "../utils/format";
+import { FILTER_SEPARATOR, formatJstTime, formatReportTime } from "../utils/format";
 import { buildStyle, getMapStyleOverride, MAP_STYLE_IDS, readMapDimPref, writeMapDimPref } from "../styles/mapStyle";
 import { useMapStylePref } from "./map/useMapStylePref";
 import { MapStyleControl } from "./map/MapStyleControl";
@@ -329,16 +329,10 @@ export function MapTab() {
   const stopProfileQuery = useRouteStopProfile(id, effectiveRoute);
   // The live table keeps only the last few days, so a feed stalled longer has
   // no live timestamp; the summary then dates its newest report from the
-  // history. The header, the empty map and the tiles all read this one value.
+  // history. The header and the empty map read this one value.
   const latestReport = liveQuery.data?.latest_captured_at ?? summaryQuery.data?.latest_captured_at ?? null;
   const freshness = freshnessFor(latestReport, clock);
   const emptyReason = emptyMapReason(latestReport, clock, hoursQuery.data);
-  // The tiles count trips reporting now. A trip on the map proves the feed
-  // current; with none, zero is a claim only a current feed, the timetable's
-  // hours or the overnight break can make, so a stalled or silent one reads
-  // unknown.
-  const countsKnown = liveRows.length > 0 || freshness === "normal" || freshness === "delayed"
-    || emptyReason === "overnight" || emptyReason === "before_first" || emptyReason === "ended";
   const lastReportedRows = emptyReason === "stale" ? filterLastReportedRows(liveQuery.data?.rows ?? [], ctx.routes) : [];
   const showingLastReported = !playbackOn && liveRows.length === 0 && lastReportedRows.length > 0
     && lastReportedFor != null && lastReportedFor === latestReport;
@@ -615,13 +609,17 @@ export function MapTab() {
           <h2 className="focus-queue-title">{td("attention")}</h2>
           {/* The only live reading of these counts on the screen. Repeating
               them next to the filters invited the reader to check whether the
-              two agreed instead of reading either. A stalled feed shows here
-              only as "—", since a zero would claim no trip is reporting. */}
-          <div className="focus-summary-strip">
-            <StatTile label={td("observedLabel")} value={countsKnown ? liveRows.length : EM_DASH} />
-            <StatTile label={td("delayedLabel", { edge: lateEdge })} value={countsKnown ? delayedRows.length : EM_DASH} flagged={countsKnown && delayedRows.length > 0} />
-            {onTimePct != null && <StatTile label={td("onTimePct")} value={onTimePct} suffix="%" />}
-          </div>
+              two agreed instead of reading either. With no trip reporting
+              there is nothing to count, and a zero would claim more than a
+              stalled or silent feed shows, so the empty map's message is the
+              one statement. */}
+          {liveRows.length > 0 && (
+            <div className="focus-summary-strip">
+              <StatTile label={td("observedLabel")} value={liveRows.length} />
+              <StatTile label={td("delayedLabel", { edge: lateEdge })} value={delayedRows.length} flagged={delayedRows.length > 0} />
+              {onTimePct != null && <StatTile label={td("onTimePct")} value={onTimePct} suffix="%" />}
+            </div>
+          )}
           {onTimePct != null && (
             <p className="focus-muted" data-testid="live-on-time-note">{td("onTimeNote", windowLabels(onTimeWindow, t))}</p>
           )}

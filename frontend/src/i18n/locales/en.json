@@ -1641,8 +1641,8 @@
   },
   "routeTable": {
     "title": "Delays by route",
-    "window_one": "{{count}} day ({{range}})",
-    "window_other": "{{count}} days ({{range}})",
+    "window_one": "{{count}} day ({{range}}).",
+    "window_other": "{{count}} days ({{range}}).",
     "sort": {
       "label": "Sort by",
       "avg": "Average delay",
@@ -1656,7 +1656,8 @@
       "best": "Best first"
     },
     "early_note": "Early = departures more than {{early}} early, as a share of the route's observations.",
-    "late5_note": "Over 5 min = departures more than 5 minutes late: the share of the route's observations, and how many."
+    "late5_note": "Over 5 min = departures more than 5 minutes late: the share of the route's observations, and how many.",
+    "floor": "Routes observed fewer than {{floor}} times are not ranked."
   },
   "routeReference": {
     "on_time": "Past {{days}} days ({{range}}): on time {{value}}%",
