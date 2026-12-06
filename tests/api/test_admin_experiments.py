@@ -308,11 +308,15 @@ async def test_a_new_hub_reads_its_stops_and_a_cleared_one_drops_them(client, ac
     other = await aconn.fetchval("SELECT place_id FROM stop_place_members WHERE stop_id = 'O1'")
 
     url = f"/api/admin/experiments/{created['id']}"
-    moved = await client.patch(url, json=_body(setup, hub_place_id=other), cookies={"sid": sid}, headers=_ORIGIN)
+    moved = await client.patch(
+        url, json=_body(setup, hub_place_id=other, active=True), cookies={"sid": sid}, headers=_ORIGIN
+    )
     assert moved.status_code == 200, moved.text
     assert await _kept(aconn, created["id"]) == [(setup["bus"], "O1")]
 
-    cleared = await client.patch(url, json=_body(setup, hub_place_id=None), cookies={"sid": sid}, headers=_ORIGIN)
+    cleared = await client.patch(
+        url, json=_body(setup, hub_place_id=None, active=True), cookies={"sid": sid}, headers=_ORIGIN
+    )
     assert cleared.status_code == 200, cleared.text
     assert await _kept(aconn, created["id"]) == []
 
@@ -339,6 +343,6 @@ async def test_a_soft_deleted_operators_route_stays_listed_but_cannot_be_written
     listed = (await client.get("/api/admin/experiments", cookies={"sid": sid})).json()
     assert len(listed[0]["routes"]) == 3
     r = await client.patch(
-        f"/api/admin/experiments/{created['id']}", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN
+        f"/api/admin/experiments/{created['id']}", json=_body(setup, active=True), cookies={"sid": sid}, headers=_ORIGIN
     )
     assert r.status_code == 422 and str(setup["tram"]) in r.json()["detail"]
