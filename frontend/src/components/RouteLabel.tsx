@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { routeLabelParts, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
+import { payloadRouteLabelParts, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
 import { routeQualifierText, routeTerminalsText, routeWhereText, type RouteNames } from "../api/useRouteNames";
 import { FILTER_SEPARATOR } from "../utils/format";
 import "./RouteLabel.css";
@@ -39,9 +39,7 @@ export function RouteLabel({
 }) {
   const parts =
     names.parts.get(code) ??
-    (fallbackName
-      ? routeLabelParts({ route_id: code, route_short_name: fallbackName, route_long_name: null }, names.agencyName)
-      : null);
+    (fallbackName ? payloadRouteLabelParts(code, fallbackName, names.agencyName) : null);
   if (parts == null) {
     if (oneLine) {
       const text = names.format(code);

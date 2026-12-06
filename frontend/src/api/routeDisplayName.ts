@@ -157,6 +157,12 @@ function routeTerminals(route: RouteNameFields): RouteTerminals | null {
   return null;
 }
 
+/** The label of a route known only by a name the caller's own payload
+ *  carries, read like a short name. */
+export function payloadRouteLabelParts(code: string, name: string, agencyName?: string | null): RouteLabelParts {
+  return routeLabelParts({ route_id: code, route_short_name: name, route_long_name: null }, agencyName);
+}
+
 /** One route's label, without a qualifier: that needs the agency's other
  *  routes (see `routeLabelPartsByCode`). */
 export function routeLabelParts(route: RouteNameFields, agencyName?: string | null): RouteLabelParts {
@@ -191,8 +197,9 @@ function qualifierKey(q: RouteQualifier | null): string {
 
 /** route_code → label for an agency's routes. A route whose label matches
  *  another's takes its headsign as a qualifier, where that tells them apart;
- *  a route that already reads as its own shows no headsign. A route whose
- *  one-line name matches another's is marked `ambiguous`. */
+ *  a route that already reads as its own shows no headsign. Routes that
+ *  still read the same after that carry their route_code as `disambiguator`.
+ *  A route whose one-line name matches another's is marked `ambiguous`. */
 export function routeLabelPartsByCode(routes: Route[], agencyName?: string | null): Map<string, RouteLabelParts> {
   const coded = routes.filter((r): r is Route & { route_code: string } => !!r.route_code);
   const labels = coded.map((r) => routeLabelParts(r, agencyName));

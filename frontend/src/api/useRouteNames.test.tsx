@@ -59,10 +59,8 @@ describe("useRouteNames", () => {
     expect(result.current.format("1021")).toBe("国道・古川線(1021)");
   });
 
-  it("shows the bare-code fallback when no static route matches", () => {
-    // Genuine miss (e.g. a static-data gap for that route_code): no name
-    // field is available at all, so the localized "Unnamed route (ID {{id}})" template
-    // is the correct, honest fallback.
+  it("reads as an unnamed route when no static route matches", () => {
+    // A route_code the static routes lack has no name field to show.
     mockRoutes([
       { route_id: "T50線(39061)", route_short_name: "T50", route_long_name: "石江・新城線", route_code: "39061", trip_headsigns: [] },
     ]);
