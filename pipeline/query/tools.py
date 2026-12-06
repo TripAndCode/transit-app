@@ -97,7 +97,7 @@ _JST = ZoneInfo("Asia/Tokyo")
 # string-concatenation noise. Add a new template here rather than peppering
 # inline ``if locale == "en"`` conditionals through the handlers.
 _LOCALES: dict[tuple[str, str], str] = {
-    ("stop_patterns", "ja"): "路線{route}：観測便を現在の時刻表に照合した経路別全停留所。未観測の経路は含みません。",
+    ("stop_patterns", "ja"): "系統{route}：観測便を現在の時刻表に照合した経路別全停留所。未観測の経路は含みません。",
     ("stop_patterns", "en"): "Route {route}: complete current-schedule stop lists for observed patterns only.",
     ("stop_patterns_empty", "ja"): "照合できる経路がありません。期間・系統または時刻表との対応を確認してください。",
     ("stop_patterns_empty", "en"): "No matching pattern. Check the period, route scope and schedule mapping.",
@@ -106,28 +106,28 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("route_arg_required", "ja"): "route 引数が必要です。",
     ("route_arg_required", "en"): "The route argument is required.",
     ("route_not_registered", "ja"): (
-        "'{route}' は登録されている路線コードではありません。/api/{agency_id}/routes で一覧を確認してください。"
+        "'{route}' は登録されている系統コードではありません。/api/{agency_id}/routes で一覧を確認してください。"
     ),
     ("route_not_registered", "en"): (
         "'{route}' is not a registered route code. See /api/{agency_id}/routes for the full list."
     ),
     ("route_no_data", "ja"): (
-        "路線{route} の集計データが選択期間 ({from_date}〜{to_date}) にありません。"
+        "系統{route} の集計データが選択期間 ({from_date}〜{to_date}) にありません。"
         "期間を広げるか、フィルタを解除して試してください。"
     ),
     ("route_no_data", "en"): (
         "No aggregated data for route {route} in the selected window "
         "({from_date} to {to_date}). Try widening the range or clearing filters."
     ),
-    ("route_summary", "ja"): "路線{route} の遅延サマリ",
+    ("route_summary", "ja"): "系統{route} の遅延サマリ",
     ("route_summary", "en"): "Delay summary for route {route}",
     ("unknown_metric", "ja"): "未知の metric: {metric}",
     ("unknown_metric", "en"): "Unknown metric: {metric}",
     ("no_data", "ja"): "データがありません。",
     ("no_data", "en"): "No data available.",
-    ("ranking_summary", "ja"): "{label}ランキング 上位{count}路線",
+    ("ranking_summary", "ja"): "{label}ランキング 上位{count}系統",
     ("ranking_summary", "en"): "{label} ranking, top {count} routes",
-    ("ranking_summary_worst", "ja"): "{label}ランキング 下位{count}路線",
+    ("ranking_summary_worst", "ja"): "{label}ランキング 下位{count}系統",
     ("ranking_summary_worst", "en"): "{label} ranking, bottom {count} routes",
     ("label_ranking_ontime", "ja"): "定時運行",
     ("label_ranking_ontime", "en"): "On-time",
@@ -143,9 +143,9 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("compare_summary_dow", "en"): "Weekday vs weekend/holiday delay comparison",
     ("compare_service_needs_route", "ja"): "dimension=service_type の場合は route が必要です。",
     ("compare_service_needs_route", "en"): "dimension=service_type requires a route argument.",
-    ("compare_route_no_data", "ja"): "路線{route} の比較データなし。",
+    ("compare_route_no_data", "ja"): "系統{route} の比較データなし。",
     ("compare_route_no_data", "en"): "No comparison data for route {route}.",
-    ("compare_summary_service", "ja"): "路線{route} 日種別比較",
+    ("compare_summary_service", "ja"): "系統{route} 日種別比較",
     ("compare_summary_service", "en"): "Day-type comparison for route {route}",
     ("unknown_dimension", "ja"): "未知の dimension: {dimension}",
     ("unknown_dimension", "en"): "Unknown dimension: {dimension}",
@@ -159,41 +159,41 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("trend_summary_month", "en"): "Monthly trend ({from_date} to {to_date}): mean {avg:.2f} min",
     ("on_time_no_data", "ja"): "定時率を計算できるデータがありません。",
     ("on_time_no_data", "en"): "Not enough data to compute on-time rate.",
-    ("on_time_summary", "ja"): "定時率 (遅延 {threshold_min} 分以内) 上位{count}路線",
+    ("on_time_summary", "ja"): "定時率 (遅延 {threshold_min} 分以内) 上位{count}系統",
     ("on_time_summary", "en"): "On-time rate (within {threshold_min} min) — top {count} routes",
-    ("on_time_summary_worst", "ja"): "定時率 (遅延 {threshold_min} 分以内) 下位{count}路線",
+    ("on_time_summary_worst", "ja"): "定時率 (遅延 {threshold_min} 分以内) 下位{count}系統",
     ("on_time_summary_worst", "en"): "On-time rate (within {threshold_min} min) — bottom {count} routes",
-    ("on_time_summary_default", "ja"): "定時率 (業界標準: 早発{early_min}分・遅延{late_min}分以内) 上位{count}路線",
+    ("on_time_summary_default", "ja"): "定時率 (業界標準: 早発{early_min}分・遅延{late_min}分以内) 上位{count}系統",
     ("on_time_summary_default", "en"): (
         "On-time rate (industry standard: no more than {early_min} min early, {late_min} min late) — top {count} routes"
     ),
     (
         "on_time_summary_default_worst",
         "ja",
-    ): "定時率 (業界標準: 早発{early_min}分・遅延{late_min}分以内) 下位{count}路線",
+    ): "定時率 (業界標準: 早発{early_min}分・遅延{late_min}分以内) 下位{count}系統",
     ("on_time_summary_default_worst", "en"): (
         "On-time rate (industry standard: no more than {early_min} min early, {late_min} min late) "
         "— bottom {count} routes"
     ),
-    ("route_meta_not_found", "ja"): "路線{route} の路線情報が見つかりません。",
+    ("route_meta_not_found", "ja"): "系統{route} の系統情報が見つかりません。",
     ("route_meta_not_found", "en"): "No metadata found for route {route}.",
-    ("route_meta_summary", "ja"): "路線{route} 路線情報",
+    ("route_meta_summary", "ja"): "系統{route} 系統情報",
     ("route_meta_summary", "en"): "Route info — {route}",
-    ("segment_hotspots_summary", "ja"): "路線{route} 遅延ホットスポット",
+    ("segment_hotspots_summary", "ja"): "系統{route} 遅延ホットスポット",
     ("segment_hotspots_summary", "en"): "Delay hotspots — route {route}",
-    ("segment_hotspots_no_data", "ja"): "路線{route} の区間別データが選択期間にありません。",
+    ("segment_hotspots_no_data", "ja"): "系統{route} の区間別データが選択期間にありません。",
     ("segment_hotspots_no_data", "en"): "No per-segment data for route {route} in the selected window.",
     ("unnamed_stop", "ja"): "{stop_sequence}番停留所",
     ("unnamed_stop", "en"): "Stop #{stop_sequence}",
-    ("time_pattern_summary", "ja"): "路線{route} 時間帯・曜日パターン",
+    ("time_pattern_summary", "ja"): "系統{route} 時間帯・曜日パターン",
     ("time_pattern_summary", "en"): "Time-of-day/day-of-week pattern — route {route}",
-    ("time_pattern_no_data", "ja"): "路線{route} の時間帯別データがありません。",
+    ("time_pattern_no_data", "ja"): "系統{route} の時間帯別データがありません。",
     ("time_pattern_no_data", "en"): "No time-of-day pattern data for route {route}.",
-    ("schedule_realism_summary", "ja"): "路線{route} 時刻表の妥当性",
+    ("schedule_realism_summary", "ja"): "系統{route} 時刻表の妥当性",
     ("schedule_realism_summary", "en"): "Schedule realism — route {route}",
-    ("schedule_realism_no_data", "ja"): "路線{route} の区間別データが選択期間にありません。",
+    ("schedule_realism_no_data", "ja"): "系統{route} の区間別データが選択期間にありません。",
     ("schedule_realism_no_data", "en"): "No per-segment data for route {route} in the selected window.",
-    ("schedule_realism_padding_summary", "ja"): "路線{route} 時刻表の妥当性（余裕時間の可視化）",
+    ("schedule_realism_padding_summary", "ja"): "系統{route} 時刻表の妥当性（余裕時間の可視化）",
     ("schedule_realism_padding_summary", "en"): "Schedule realism — route {route} (padding view)",
     ("schedule_realism_terminus_suffix", "ja"): "／終点早着率 {pct}%（{n}件中）",
     ("schedule_realism_terminus_suffix", "en"): " — terminus early-arrival rate {pct}% (n={n})",
@@ -201,9 +201,9 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("schedule_realism_timetable_suffix", "en"): " — timetable {version} ({days} days)",
     ("schedule_realism_feed_estimate", "ja"): "／フィードの予測値に基づく推定値",
     ("schedule_realism_feed_estimate", "en"): " — feed-based estimate",
-    ("trend_shift_summary", "ja"): "路線{route} トレンド変化",
+    ("trend_shift_summary", "ja"): "系統{route} トレンド変化",
     ("trend_shift_summary", "en"): "Trend shift — route {route}",
-    ("trend_shift_no_data", "ja"): "路線{route} のトレンドデータが選択期間にありません。",
+    ("trend_shift_no_data", "ja"): "系統{route} のトレンドデータが選択期間にありません。",
     ("trend_shift_no_data", "en"): "No trend data for route {route} in the selected window.",
     ("trend_shift_first_half", "ja"): "前半平均",
     ("trend_shift_first_half", "en"): "First-half avg",
@@ -215,7 +215,7 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("trend_shift_days", "en"): "Days",
     ("trend_shift_days_value", "ja"): "{n}日",
     ("trend_shift_days_value", "en"): "{n}",
-    ("meta_label_name", "ja"): "路線名",
+    ("meta_label_name", "ja"): "系統名",
     ("meta_label_name", "en"): "Route name",
     ("meta_label_stops", "ja"): "停留所数",
     ("meta_label_stops", "en"): "Stops",
@@ -246,7 +246,7 @@ _LOCALES: dict[tuple[str, str], str] = {
         "Data for this view hasn't been prepared in this environment yet. Please try again later."
     ),
     ("query_timeout", "ja"): (
-        "この条件では集計に時間がかかりすぎました。期間を短くするか、路線を絞ってお試しください。"
+        "この条件では集計に時間がかかりすぎました。期間を短くするか、系統を絞ってお試しください。"
     ),
     ("query_timeout", "en"): "This took too long to count. Try a shorter period or fewer routes.",
     ("range_not_retained", "ja"): (
@@ -259,7 +259,7 @@ _LOCALES: dict[tuple[str, str], str] = {
     ),
     ("route_did_you_mean", "ja"): "'{raw}' は見つかりません。もしかして: {candidates}",
     ("route_did_you_mean", "en"): "'{raw}' not found. Did you mean: {candidates}",
-    ("did_you_mean_candidate", "ja"): "路線{code}({name})",
+    ("did_you_mean_candidate", "ja"): "系統{code}({name})",
     ("did_you_mean_candidate", "en"): "route {code} ({name})",
     # render_tool_result decorations
     ("series_top_offenders", "ja"): " (悪化: {routes})",
@@ -268,7 +268,7 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("series_line", "en"): "{date}: mean {avg:.2f} min / {samples} observations{top}",
     ("more_rows", "ja"): "…他{n}件",
     ("more_rows", "en"): "…{n} more",
-    ("route_prefix", "ja"): "路線{route}",
+    ("route_prefix", "ja"): "系統{route}",
     ("route_prefix", "en"): "route {route}",
     # pipeline.query.meta_tools's describe_data/capabilities strings live here
     # too, so the merged tool-calling surface (tools.py + meta_tools.py share
@@ -276,21 +276,21 @@ _LOCALES: dict[tuple[str, str], str] = {
     # instead of two.
     ("mt_unknown_kind", "ja"): "未知の kind: {kind}。有効値: {valid}",
     ("mt_unknown_kind", "en"): "unknown kind: {kind}. valid: {valid}",
-    ("mt_routes_filter_no_match", "ja"): "「{substring}」に該当する路線がありません。",
+    ("mt_routes_filter_no_match", "ja"): "「{substring}」に該当する系統がありません。",
     ("mt_routes_filter_no_match", "en"): "no matching routes for '{substring}'.",
     ("mt_routes_filter_page", "ja"): (
-        "「{substring}」に一致する全{total}路線中 {shown_from}–{shown_to}件を表示（続きは「次の{limit}件」）"
+        "「{substring}」に一致する全{total}系統中 {shown_from}–{shown_to}件を表示（続きは「次の{limit}件」）"
     ),
     ("mt_routes_filter_page", "en"): (
         "routes matching '{substring}' {shown_from}–{shown_to} of {total} (next: 'next {limit}')"
     ),
-    ("mt_routes_filter_first", "ja"): "「{substring}」に一致する路線: {total} 件（先頭 {shown} 件を表示）",
+    ("mt_routes_filter_first", "ja"): "「{substring}」に一致する系統: {total} 件（先頭 {shown} 件を表示）",
     ("mt_routes_filter_first", "en"): "routes matching '{substring}': {total} (showing first {shown})",
-    ("mt_routes_none", "ja"): "このエージェンシーには路線が登録されていません。",
+    ("mt_routes_none", "ja"): "このエージェンシーには系統が登録されていません。",
     ("mt_routes_none", "en"): "no routes registered for this agency.",
-    ("mt_routes_page", "ja"): "全{total}路線中 {shown_from}–{shown_to}件を表示（続きは「次の{limit}件」）",
+    ("mt_routes_page", "ja"): "全{total}系統中 {shown_from}–{shown_to}件を表示（続きは「次の{limit}件」）",
     ("mt_routes_page", "en"): "routes {shown_from}–{shown_to} of {total} (next: 'next {limit}')",
-    ("mt_routes_first", "ja"): "このエージェンシーには {total} 路線あります（先頭 {shown} 件を表示）",
+    ("mt_routes_first", "ja"): "このエージェンシーには {total} 系統あります（先頭 {shown} 件を表示）",
     ("mt_routes_first", "en"): "This agency has {total} routes (showing first {shown})",
     ("mt_stops_filter_no_match", "ja"): "「{substring}」に該当する停留所がありません。",
     ("mt_stops_filter_no_match", "en"): "no matching stops for '{substring}'.",
@@ -326,7 +326,7 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("mt_sample_counts_no_data", "ja"): "選択期間 ({from_date}〜{to_date}) に観測がありません。",
     ("mt_sample_counts_no_data", "en"): "no observations in the selected window ({from_date} – {to_date}).",
     ("mt_sample_counts_page_asc", "ja"): (
-        "観測数の少ない順 全{total}路線中 {shown_from}–{shown_to}件を表示"
+        "観測数の少ない順 全{total}系統中 {shown_from}–{shown_to}件を表示"
         "（続きは「次の{limit}件」）({from_date}〜{window_end})"
     ),
     ("mt_sample_counts_page_asc", "en"): (
@@ -334,14 +334,14 @@ _LOCALES: dict[tuple[str, str], str] = {
         "({from_date} – {window_end})"
     ),
     ("mt_sample_counts_page_desc", "ja"): (
-        "観測数 全{total}路線中 {shown_from}–{shown_to}件を表示（続きは「次の{limit}件」）({from_date}〜{window_end})"
+        "観測数 全{total}系統中 {shown_from}–{shown_to}件を表示（続きは「次の{limit}件」）({from_date}〜{window_end})"
     ),
     ("mt_sample_counts_page_desc", "en"): (
         "observation count {shown_from}–{shown_to} of {total} (next: 'next {limit}') ({from_date} – {window_end})"
     ),
-    ("mt_sample_counts_first_asc", "ja"): "観測数の少ない順 {n}路線 ({from_date}〜{window_end})",
+    ("mt_sample_counts_first_asc", "ja"): "観測数の少ない順 {n}系統 ({from_date}〜{window_end})",
     ("mt_sample_counts_first_asc", "en"): "observation count bottom-{n} ({from_date} – {window_end})",
-    ("mt_sample_counts_first_desc", "ja"): "観測数 上位{n}路線 ({from_date}〜{window_end})",
+    ("mt_sample_counts_first_desc", "ja"): "観測数 上位{n}系統 ({from_date}〜{window_end})",
     ("mt_sample_counts_first_desc", "en"): "observation count top-{n} ({from_date} – {window_end})",
     ("mt_overview_summary", "ja"): "データセット概要",
     ("mt_overview_summary", "en"): "dataset overview",
@@ -1177,7 +1177,7 @@ async def _tool_top_n(args: dict, ctx: RangeCtx, conn, agency_id: int, locale: s
     if not rows:
         return ToolResult(kind="empty", summary=_summary("no_data", lang=locale))
 
-    # For on_time_rate with best_first=False, show "下位N路線" to make clear
+    # For on_time_rate with best_first=False, show "下位N系統" to make clear
     # the result is the worst routes, not the best.
     summary_key = "ranking_summary_worst" if metric == "on_time_rate" and not best_first else "ranking_summary"
     return ToolResult(

@@ -13,7 +13,7 @@ import re
 import pytest
 
 from pipeline.digest import render as digest_render
-from pipeline.query import formatter, meta_tools, tools
+from pipeline.query import chat, formatter, meta_tools, tools
 from pipeline.reports import council_layout, forecast, performance_standard, weather
 
 _JA_RETIRED = [
@@ -27,6 +27,12 @@ _EN_RETIRED = [
     re.compile(r"\blow sample\b", re.IGNORECASE),
     re.compile(r"\bsample counts?\b", re.IGNORECASE),
 ]
+
+# 系統 is the unit counted per route code; 路線 names only the corridor (路線軸),
+# the route map (路線図) and the Routes screen by its quoted name (「路線」). The
+# UI's glossary guard holds the same rule with more context, because the UI
+# also names the Routes screen's pages; these tables name none of them.
+_JA_ROUTE_AS_UNIT = re.compile(r"路線(?![軸図」])")
 
 # A `{samples}` placeholder is a field name, not the word a reader sees; a space
 # keeps the words around it apart (観測データ{samples}件 reads 観測データ 件).
@@ -88,3 +94,42 @@ def test_the_guard_catches_what_was_retired(lang, text):
 )
 def test_the_guard_leaves_legitimate_terms_alone(lang, text):
     assert retired_names(lang, text) == []
+
+
+_ROUTE_TABLES = {
+    **_VALUES,
+    "chat._CHAT_STRINGS": _by_locale_key(chat._CHAT_STRINGS),
+}
+
+
+def route_as_unit(text: str) -> bool:
+    return _JA_ROUTE_AS_UNIT.search(text) is not None
+
+
+@pytest.mark.parametrize("table", _ROUTE_TABLES)
+def test_the_counted_unit_is_keito(table):
+    offenders = [text[:60] for lang, text in _ROUTE_TABLES[table] if lang == "ja" and route_as_unit(text)]
+    assert not offenders, f"{table} names the counted unit 路線 rather than 系統: {offenders}"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "路線{route} の遅延サマリ",
+        "{label}ランキング 上位{count}路線",
+        "全{total}路線中 {shown_from}–{shown_to}件を表示",
+        "'{route}' は登録されている路線コードではありません。",
+        "期間を短くするか、路線を絞ってお試しください。",
+        "このエージェンシーには路線が登録されていません。",
+    ],
+)
+def test_the_unit_guard_catches_route_as_a_count(text):
+    assert route_as_unit(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["この事業者が走る路線軸", "路線図の上で再生します", "「路線」タブで確認できます"],
+)
+def test_the_unit_guard_leaves_screens_and_corridors_alone(text):
+    assert not route_as_unit(text)

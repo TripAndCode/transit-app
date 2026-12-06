@@ -262,7 +262,7 @@ async def test_the_summary_names_the_sort_in_the_requested_language(reports_clie
     en = (await client.get(_url(agency_id, "", "&sort=late5_share"), headers={"Accept-Language": "en"})).json()
     assert ja["text"] == (
         "【系統一覧：5分超の割合が高い順】\n"
-        "1位: 路線S1 平均1.7分、定時率75.0%、1分を超える早発0.0%、5分超25.0%（25件）、観測100件"
+        "1位: 系統S1 平均1.7分、定時率75.0%、1分を超える早発0.0%、5分超25.0%（25件）、観測100件"
     )
     assert en["text"] == (
         "[Routes, highest share over 5 min first]\n"

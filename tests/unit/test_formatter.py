@@ -104,7 +104,7 @@ def test_fmt_compare_ranking_names_the_day_types_it_splits():
     rows = [("19042", 2.6, 8.2, 5.6, 5.6)]
     ja = format_result("compare_ranking", rows, {})
     en = format_result("compare_ranking", rows, {}, locale="en")
-    assert ja == "【平日・土日祝 遅延差ランキング】\n1位: 路線19042 平日2.6分 / 土日祝8.2分（差：5.6分、土日祝>平日）"
+    assert ja == "【平日・土日祝 遅延差ランキング】\n1位: 系統19042 平日2.6分 / 土日祝8.2分（差：5.6分、土日祝>平日）"
     assert en == (
         "[Weekday vs weekend/holiday delay-delta ranking]\n"
         "#1 route 19042 weekday 2.6 min / weekend/holiday 8.2 min (Δ 5.6 min, weekend/holiday>weekday)"
@@ -144,7 +144,7 @@ def test_fmt_dow_ranking_weekend_names_the_weekend_and_holiday_day_type():
     rows = [("16101", None, "土日祝", 8.8, 114)]
     ja = format_result("dow_ranking", rows, {"dow_group": "weekend"})
     en = format_result("dow_ranking", rows, {"dow_group": "weekend"}, locale="en")
-    assert ja == "【土日祝遅延ランキング】\n1位: 路線16101 土日祝：平均8.8分（114件）"
+    assert ja == "【土日祝遅延ランキング】\n1位: 系統16101 土日祝：平均8.8分（114件）"
     assert en == "[Weekend/holiday delay ranking]\n#1 route 16101 Weekend/Holiday: mean 8.8 min (114 observations)"
 
 
@@ -185,13 +185,13 @@ _TWO_RANKED = [("16101", None, 7.9, 4.8, 22.8, 152), ("16102", None, 3.1, 2.0, 9
 @pytest.mark.parametrize(
     ("intent", "locale", "header"),
     [
-        ({"limit": 100, "sort_order": "desc"}, "ja", "【遅延ランキング上位2路線】"),
+        ({"limit": 100, "sort_order": "desc"}, "ja", "【遅延ランキング上位2系統】"),
         ({"limit": 100, "sort_order": "desc"}, "en", "[Delay ranking — top 2 routes]"),
-        ({"limit": 100, "sort_order": "asc"}, "ja", "【平均遅延の少ない順 上位2路線】"),
+        ({"limit": 100, "sort_order": "asc"}, "ja", "【平均遅延の少ない順 上位2系統】"),
         ({"limit": 100, "sort_order": "asc"}, "en", "[Lowest average delay — top 2 routes]"),
-        ({"limit": 100, "sort_order": "desc", "service": "平日"}, "ja", "【平日の遅延ランキング上位2路線】"),
+        ({"limit": 100, "sort_order": "desc", "service": "平日"}, "ja", "【平日の遅延ランキング上位2系統】"),
         ({"limit": 100, "sort_order": "desc", "service": "平日"}, "en", "[Weekday: Delay ranking — top 2 routes]"),
-        ({"limit": 100, "sort_order": "asc", "service": "日祝"}, "ja", "【日祝の平均遅延の少ない順 上位2路線】"),
+        ({"limit": 100, "sort_order": "asc", "service": "日祝"}, "ja", "【日祝の平均遅延の少ない順 上位2系統】"),
         (
             {"limit": 100, "sort_order": "asc", "service": "日祝"},
             "en",
@@ -291,7 +291,7 @@ def test_fmt_route_table_names_its_sort_and_order_in_both_languages():
     intent = {"sort": "on_time", "order": "best", "service": "平日", "early_departure_sec": 60}
     assert format_result("route_table", rows, intent) == (
         "【平日の系統一覧：定時率の高い順】\n"
-        "1位: 路線S1 平均1.7分、定時率75.0%、1分を超える早発2.0%、5分超25.0%（25件）、観測100件"
+        "1位: 系統S1 平均1.7分、定時率75.0%、1分を超える早発2.0%、5分超25.0%（25件）、観測100件"
     )
     en_intent = {"sort": "avg", "order": "worst", "early_departure_sec": 90}
     assert format_result("route_table", rows, en_intent, locale="en") == (

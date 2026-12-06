@@ -117,7 +117,7 @@ _CHAT_STRINGS = {
     ("service_unreachable", "ja"): "AI サービスに接続できませんでした。後ほど再試行してください。",
     ("service_unreachable", "en"): "Could not reach the AI service. Please retry later.",
     ("llm_rate_limited", "ja"): (
-        "本日のAIの利用が上限に達しました。路線一覧・遅延ランキング・停留所数などの質問は引き続きご利用いただけます。"
+        "本日のAIの利用が上限に達しました。系統一覧・遅延ランキング・停留所数などの質問は引き続きご利用いただけます。"
     ),
     ("llm_rate_limited", "en"): (
         "Today's AI usage limit is reached. Questions like route lists, delay rankings, and stop counts still work."
@@ -125,13 +125,13 @@ _CHAT_STRINGS = {
     ("llm_unconfigured", "ja"): "AIプロバイダーが設定されていません。",
     ("llm_unconfigured", "en"): "No AI provider is configured.",
     ("llm_disabled", "ja"): (
-        "AIによる回答は現在停止しています。路線一覧・遅延ランキング・停留所数などの質問は引き続きご利用いただけます。"
+        "AIによる回答は現在停止しています。系統一覧・遅延ランキング・停留所数などの質問は引き続きご利用いただけます。"
     ),
     ("llm_disabled", "en"): (
         "AI answers are switched off right now. Questions like route lists, delay rankings, and stop counts still work."
     ),
     ("llm_not_approved", "ja"): (
-        "この機能は現在、管理者の承認が必要です。路線一覧・遅延ランキング・停留所数などの質問は引き続きご利用いただけます。"
+        "この機能は現在、管理者の承認が必要です。系統一覧・遅延ランキング・停留所数などの質問は引き続きご利用いただけます。"
     ),
     ("llm_not_approved", "en"): (
         "This feature currently requires admin approval. "
@@ -161,7 +161,7 @@ _CHAT_STRINGS = {
     # A ClickHouse query that ran out its time budget: a retry would time out
     # again, so this asks for a narrower question instead.
     ("query_timeout", "ja"): (
-        "ツール {name} の集計に時間がかかりすぎました。期間を短くするか、路線を絞ってお試しください。"
+        "ツール {name} の集計に時間がかかりすぎました。期間を短くするか、系統を絞ってお試しください。"
     ),
     ("query_timeout", "en"): "Tool {name} took too long to count. Try a shorter period or fewer routes.",
 }
