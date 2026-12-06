@@ -1640,8 +1640,8 @@
   },
   "routeTable": {
     "title": "系統別の遅れ",
-    "window_one": "{{count}}日間（{{range}}）の集計",
-    "window_other": "{{count}}日間（{{range}}）の集計",
+    "window_one": "{{count}}日間（{{range}}）の集計です。",
+    "window_other": "{{count}}日間（{{range}}）の集計です。",
     "sort": {
       "label": "並べ替え",
       "avg": "平均遅延",
@@ -1655,7 +1655,8 @@
       "best": "良い順"
     },
     "early_note": "早発 = 定刻より{{early}}を超えて早い出発。割合はその系統の観測に占める割合です。",
-    "late5_note": "5分超 = 5分を超えて遅れた出発。割合はその系統の観測に占める割合、回数はその数です。"
+    "late5_note": "5分超 = 5分を超えて遅れた出発。割合はその系統の観測に占める割合、回数はその数です。",
+    "floor": "観測{{floor}}回未満の系統は順位づけしません。"
   },
   "routeReference": {
     "on_time": "過去{{days}}日（{{range}}）の定時率 {{value}}%",

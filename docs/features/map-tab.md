@@ -110,9 +110,9 @@ but are not plotted.
   - When the timetable runs no trip that day, does not cover it, or the
     hours cannot be read, the fixed overnight break (00:00–05:00 JST) stands
     in for them.
-  - While the feed is not current, "Observed" and "5+ min late" read "—"
-    rather than 0, except where the timetable or the night accounts for the
-    silence.
+  - The "Observed" and "5+ min late" tiles show only while at least one trip
+    is reporting. With none, the tiles are hidden and the empty map's message
+    is the one statement, so neither a dash nor a zero stands for it.
 - A delayed trip's row in the attention panel links to
   `/agencies/:agencyId/routes/<route_code>`, that route's dossier
   (built by `routeHref` in `frontend/src/routes/destinations.ts`), the one

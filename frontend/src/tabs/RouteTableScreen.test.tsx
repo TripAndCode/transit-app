@@ -9,11 +9,13 @@ import * as adminHook from "../api/useIsAdmin";
 import type { DefinitionMeta, ReportResponse, RouteReference, RouteReferences } from "../api/types";
 import { RouteTableScreen } from "./RouteTableScreen";
 import { resetShowStatisticsForTests } from "../api/statisticsPref";
+import i18n from "../i18n";
 
 // The statistics setting is per browser; each test starts from its default.
-afterEach(() => {
+afterEach(async () => {
   localStorage.removeItem("transit.showStatistics");
   resetShowStatisticsForTests();
+  await i18n.changeLanguage("en");
 });
 
 vi.mock("../components/HeadwayQualityPanel", () => ({ HeadwayQualityPanel: () => <div>headway-panel</div> }));
@@ -171,9 +173,22 @@ describe("RouteTableScreen", () => {
     expect(options()?.order).toBeUndefined();
   });
 
-  it("states the window the figures cover", () => {
-    setup("/agencies/1/routes");
-    expect(screen.getByText(/^30 days \(/)).toBeInTheDocument();
+  it("opens with one line naming the period and the observation floor", () => {
+    setup("/agencies/1/routes", tableResponse({ reliable_min_samples: 100 }));
+    expect(screen.getByText(/^30 days \(.+\)\. Routes observed fewer than 100 times are not ranked\.$/)).toBeInTheDocument();
+  });
+
+  it("ends the period phrase as a sentence in Japanese too, so the floor sentence does not run into it", async () => {
+    await i18n.changeLanguage("ja");
+    setup("/agencies/1/routes", tableResponse({ reliable_min_samples: 100 }));
+    expect(screen.getByText(/^30日間（.+）の集計です。観測100回未満の系統は順位づけしません。$/)).toBeInTheDocument();
+  });
+
+  it("keeps the reference legend inside the how-it-was-counted disclosure", () => {
+    setup("/agencies/1/routes", tableResponse({ reference: reference({ "42": { on_time_pct: 10.0 } }) }));
+    const disclosure = screen.getByTestId("definition-meta");
+    expect(within(disclosure).getByText(/compare it with the route’s own past 90 days/)).toBeInTheDocument();
+    expect(document.querySelector(".route-table-screen__body > .route-reference")).toBeNull();
   });
 
   it("says what it leaves out by default and how many, with a toggle to show each", async () => {
