@@ -11,6 +11,11 @@ import {
 } from "./routeDisplayName";
 import { FILTER_SEPARATOR } from "../utils/format";
 
+/** The label of a route the static routes do not name. */
+export function unnamedRouteText(code: string, t: TFunction): string {
+  return t("common.route_unnamed", { id: code });
+}
+
 /** A route's terminals as text: "A → B", "A ⇄ B", or a loop from its origin. */
 export function routeTerminalsText(terminals: RouteTerminals, t: TFunction): string {
   const { from, to, loop, bidirectional } = terminals;
@@ -23,12 +28,14 @@ export function routeQualifierText(qualifier: RouteQualifier, t: TFunction): str
 }
 
 /** The label's second line as text, or null when nothing says where the
- *  route runs: its terminals and via point, then its qualifier. */
+ *  route runs: its terminals and via point, its qualifier, then its code where
+ *  nothing else tells it from a route with the same name. */
 export function routeWhereText(parts: RouteLabelParts, t: TFunction): string | null {
   const pieces = [
     parts.terminals && routeTerminalsText(parts.terminals, t),
     parts.terminals?.via && t("common.route_via", { via: parts.terminals.via }),
     parts.qualifier && routeQualifierText(parts.qualifier, t),
+    parts.disambiguator && t("common.route_code_suffix", { code: parts.disambiguator }),
   ].filter((piece): piece is string => !!piece);
   return pieces.length ? pieces.join(FILTER_SEPARATOR) : null;
 }
@@ -51,7 +58,7 @@ export type RouteNames = {
   /** The agency's own name, which `RouteLabel` strips from a payload's name too. */
   agencyName: string | null;
   /** The one-line name, with where the route runs added when another route
-   *  shares the name; "Route <code>" when the static routes lack the code.
+   *  shares the name; "Unnamed route (ID <code>)" when the static routes lack the code.
    *  One parameter only: it is handed to `Array.map` as a callback. */
   format: (route_code: string | null | undefined) => string;
   /** The one-line name and where the route runs, with `format`'s fallback. */
@@ -68,7 +75,7 @@ export function buildRouteNames(
   const names = new Map([...parts].map(([code, p]) => [code, routeNameText(p)]));
 
   function fallback(route_code: string): string {
-    return t("common.route_code_fallback", { code: route_code });
+    return unnamedRouteText(route_code, t);
   }
 
   function format(route_code: string | null | undefined): string {

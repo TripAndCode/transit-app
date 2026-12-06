@@ -35,6 +35,9 @@ export type RouteLabelParts = {
   /** Another route of the agency has the same plate and line name, so a
    *  one-line label has to say where this one runs to be told apart. */
   ambiguous: boolean;
+  /** The route_code, set when nothing else (terminals, headsign) tells this
+   *  route from another with the same label, so the label has to carry it. */
+  disambiguator: string | null;
   /** The feed's route_id: never shown in a list, kept for a tooltip. */
   id: string;
 };
@@ -47,6 +50,10 @@ type RouteNameFields = Pick<Route, "route_id" | "route_short_name" | "route_long
 const LEADING_CODE = /^([A-Za-z]?\d+[A-Za-z]?(?:-\d+)*[A-Za-z]?)\s+(.+)$/u;
 /** A name field that is nothing but such a code. */
 const WHOLE_CODE = /^[A-Za-z]?\d+[A-Za-z]?(?:-\d+)*[A-Za-z]?$/;
+/** A letters-only code ("K", "JR") that opens a name field, or is one. Capitals
+ *  only: a lowercase word is a name, not a code painted on the bus. */
+const LEADING_LETTERS = /^([A-Z]{1,3})\s+(.+)$/u;
+const WHOLE_LETTERS = /^[A-Z]{1,3}$/;
 /** Longer codes ("904-14-01") are a feed's internal ids, not what is
  *  painted on the bus. */
 const PLATE_MAX_LENGTH = 6;
@@ -63,8 +70,12 @@ function halfWidth(text: string): string {
   return text.replace(/[\uFF01-\uFF5E\u3000]/gu, (c) => (c === "\u3000" ? " " : String.fromCharCode(c.charCodeAt(0) - 0xfee0)));
 }
 
+function hasDigit(code: string): boolean {
+  return /\d/.test(halfWidth(code));
+}
+
 function isPlate(code: string): boolean {
-  return code.length <= PLATE_MAX_LENGTH && /\d/.test(halfWidth(code));
+  return code.length <= PLATE_MAX_LENGTH && (hasDigit(code) || WHOLE_LETTERS.test(halfWidth(code)));
 }
 
 /** A name without the agency's own name in front of it. Only a whole leading
@@ -90,7 +101,7 @@ function joinNames(a: string, b: string): string {
  *  "12号線" holds "12" while "Line 10" does not hold "1". */ // i18n-ignore: JSDoc example
 function holdsShortName(name: string, short: string): boolean {
   const [text, code] = [halfWidth(name), halfWidth(short)];
-  if (!WHOLE_CODE.test(code)) return text.includes(code);
+  if (!WHOLE_CODE.test(code) && !WHOLE_LETTERS.test(code)) return text.includes(code);
   // `code` is letters, digits and hyphens only, so it is safe in a pattern.
   return new RegExp(`(?<![0-9A-Za-z-])${code}(?![0-9A-Za-z-])`).test(text);
 }
@@ -100,7 +111,9 @@ function splitCode(name: string): { code: string; rest: string } | null {
   const matchable = halfWidth(name);
   const lead = LEADING_CODE.exec(matchable);
   if (lead) return { code: name.slice(0, lead[1].length), rest: name.slice(matchable.length - lead[2].length) };
-  return WHOLE_CODE.test(matchable) ? { code: name, rest: "" } : null;
+  const letters = LEADING_LETTERS.exec(matchable);
+  if (letters) return { code: name.slice(0, letters[1].length), rest: name.slice(matchable.length - letters[2].length) };
+  return WHOLE_CODE.test(matchable) || WHOLE_LETTERS.test(matchable) ? { code: name, rest: "" } : null;
 }
 
 function plateAndLine(route: RouteNameFields, agencyName: string | null | undefined): { plate: string | null; line: string | null } {
@@ -121,7 +134,7 @@ function plateAndLine(route: RouteNameFields, agencyName: string | null | undefi
   }
   let longName = long === short ? "" : long;
   let codeFromLong = false;
-  if (longCode && longCode.rest && isPlate(longCode.code) && (plate == null || halfWidth(plate) === halfWidth(longCode.code))) {
+  if (longCode && longCode.rest && isPlate(longCode.code) && (plate == null ? hasDigit(longCode.code) : halfWidth(plate) === halfWidth(longCode.code))) {
     plate = longCode.code;
     longName = longCode.rest;
     codeFromLong = true;
@@ -147,7 +160,7 @@ function routeTerminals(route: RouteNameFields): RouteTerminals | null {
 /** One route's label, without a qualifier: that needs the agency's other
  *  routes (see `routeLabelPartsByCode`). */
 export function routeLabelParts(route: RouteNameFields, agencyName?: string | null): RouteLabelParts {
-  return { ...plateAndLine(route, agencyName), terminals: routeTerminals(route), qualifier: null, ambiguous: false, id: route.route_id };
+  return { ...plateAndLine(route, agencyName), terminals: routeTerminals(route), qualifier: null, ambiguous: false, disambiguator: null, id: route.route_id };
 }
 
 const VIA_SUFFIX = "経由"; // i18n-ignore: a headsign suffix to read, not display text
@@ -196,6 +209,15 @@ export function routeLabelPartsByCode(routes: Route[], agencyName?: string | nul
       labels[i] = { ...labels[i], qualifier: qualifiers[j] };
     });
   }
+  const sameFinal = new Map<string, number[]>();
+  labels.forEach((p, i) => {
+    const key = JSON.stringify([p.plate, p.line, p.terminals, qualifierKey(p.qualifier)]);
+    sameFinal.set(key, [...(sameFinal.get(key) ?? []), i]);
+  });
+  for (const group of sameFinal.values()) {
+    if (group.length < 2) continue;
+    for (const i of group) labels[i] = { ...labels[i], disambiguator: coded[i].route_code };
+  }
   const sameName = new Map<string, number>();
   for (const p of labels) sameName.set(routeNameText(p), (sameName.get(routeNameText(p)) ?? 0) + 1);
   return new Map(coded.map((r, i) => [r.route_code, { ...labels[i], ambiguous: (sameName.get(routeNameText(labels[i])) ?? 0) > 1 }]));
@@ -228,4 +250,19 @@ export function distinctRouteTexts(entries: { key: string; name: string; full: s
   const first = entries.map((e) => (sharedNames.has(e.name) ? e.full : e.name));
   const sharedFirst = shared(first);
   return new Map(entries.map((e, i) => [e.key, sharedFirst.has(first[i]) ? `${first[i]} (${e.id})` : first[i]]));
+}
+
+/** Whether the static routes name the route at all. */
+export function hasRouteName(route: Pick<Route, "route_short_name" | "route_long_name">): boolean {
+  return clean(route.route_short_name) !== "" || clean(route.route_long_name) !== "";
+}
+
+/** Orders routes by name, those without a name after those with one, and by
+ *  code where the names tie. */
+export function compareRouteNames(
+  a: { name: string; named: boolean; code: string },
+  b: { name: string; named: boolean; code: string },
+): number {
+  if (a.named !== b.named) return a.named ? -1 : 1;
+  return a.name.localeCompare(b.name) || a.code.localeCompare(b.code);
 }

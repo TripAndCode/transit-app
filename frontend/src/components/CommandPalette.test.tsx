@@ -207,8 +207,8 @@ describe("CommandPalette", () => {
     );
     openWithCtrlK();
     await user.type(screen.getByRole("combobox"), "号線");
-    expect(screen.getByRole("option", { name: /^12号線 \(111\)/ })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /^12号線 \(222\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /^12号線 · \(route 111\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /^12号線 · \(route 222\)/ })).toBeInTheDocument();
     await user.clear(screen.getByRole("combobox"));
     await user.type(screen.getByRole("combobox"), "70-3");
     expect(screen.getByRole("option", { name: /70-3 あさひが丘線.*広島バスセンター → あさひが丘下/ })).toBeInTheDocument();

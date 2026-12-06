@@ -665,7 +665,6 @@
     "no_match": "No matches",
     "reload": "Reload",
     "retry": "Retry",
-    "route_code_fallback": "Route {{code}}",
     "save": "Save",
     "search_placeholder": "Search...",
     "show_more": "Show {{count}} more",
@@ -722,7 +721,9 @@
     "still_working": "Still working on it…",
     "still_working_period": "Still working: a long period takes longer to count.",
     "narrow_to_week": "Narrow to the last 7 days of the period",
-    "admin_login": "Admin sign-in"
+    "admin_login": "Admin sign-in",
+    "route_unnamed": "Unnamed route (ID {{id}})",
+    "route_code_suffix": "(route {{code}})"
   },
   "legal": {
     "privacy": "Privacy Policy",

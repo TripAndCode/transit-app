@@ -158,7 +158,7 @@ describe("DailyChart tooltip", () => {
     );
     fireEvent.mouseEnter(dayRects(container)[0]);
     expect(screen.getByText("7-day avg 1.3 min")).toBeInTheDocument();
-    expect(screen.getByText(/Route R1 \(4\.8 min\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Unnamed route \(ID R1\) \(4\.8 min\)/)).toBeInTheDocument();
   });
 
   it("names a worst route by the caller's route label rather than its route_id", () => {

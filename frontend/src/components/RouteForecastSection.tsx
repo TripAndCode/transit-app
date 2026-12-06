@@ -600,7 +600,7 @@ function RoutePicker({
             {optionTexts.get(r.route_code)}
           </option>
         ))}
-        {!listed && <option value={focusedRoute}>{names.data.get(focusedRoute) ?? focusedRoute}</option>}
+        {!listed && <option value={focusedRoute}>{names.data.get(focusedRoute) ?? names.format(focusedRoute)}</option>}
       </select>
     </label>
   );

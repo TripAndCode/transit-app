@@ -119,6 +119,14 @@ What the user sees/does:
   beneath it. The build's default browser target predates subgrid in
   Chromium, so an `@supports not (grid-template-columns: subgrid)` block
   gives every row back its own columns there.
+- **One label rule for every route** — `routeDisplayName.ts`,
+  `useRouteNames.ts` and `RouteLabel` are the only parts that name a route.
+  A short public code of one to six characters with a digit, or one to
+  three capital letters ("K"), is the plate. Routes whose labels nothing
+  else separates (terminals, then a headsign) carry their route_code as
+  「（系統 {{code}}）」. A route the static routes lack reads
+  「名称未登録の系統（ID {{id}}）」, and a list that sorts by name puts such
+  routes after the named ones.
 - **Module sections** — up to two modules, each rendered inline and
   always visible when it has data, wrapped in
   `frontend/src/components/overview/RevealSection.tsx`, which animates it

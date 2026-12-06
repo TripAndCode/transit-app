@@ -43,8 +43,8 @@ describe("HeadwayQualityPanel", () => {
     });
     renderWithProviders(<HeadwayQualityPanel aid={1} ctx={CTX as never} showStatistics />);
 
-    expect(screen.getByText("Route 100")).toBeInTheDocument();
-    expect(screen.getByText("Route 200")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 100)")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 200)")).toBeInTheDocument();
     // 183.75s rounds to +3 min via the shared signed-minute formatting.
     expect(screen.getByText("+3 min")).toBeInTheDocument();
     expect(screen.getByText("0.88")).toBeInTheDocument();

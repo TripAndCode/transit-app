@@ -153,9 +153,9 @@ describe("RouteLabel", () => {
     expect(long.container).toHaveTextContent(/^あさひが丘線$/);
   });
 
-  it("reads as Route <code> when nothing names it", () => {
+  it("reads as Unnamed route (ID <code>) when nothing names it", () => {
     const { container } = render(<RouteLabel code="53011" names={names} />);
-    expect(container).toHaveTextContent(/^Route 53011$/);
+    expect(container).toHaveTextContent(/^Unnamed route \(ID 53011\)$/);
   });
 
   describe("in a list's plate column", () => {
@@ -173,7 +173,7 @@ describe("RouteLabel", () => {
       const { container } = render(<RouteLabel code="53011" names={names} plateColumn />);
       const label = container.firstElementChild;
       expect(label).toHaveClass("route-label", "route-label--plate-column");
-      expect(label?.querySelector(".route-label__line")).toHaveTextContent(/^Route 53011$/);
+      expect(label?.querySelector(".route-label__line")).toHaveTextContent(/^Unnamed route \(ID 53011\)$/);
     });
 
     it("leaves a label outside such a list as it was", () => {

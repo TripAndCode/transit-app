@@ -18,6 +18,7 @@ import {
   useHiddenAnnotationKinds,
 } from "./chartAnnotations";
 import type { Annotation, AnnotationKind, AnnotationsResponse, TrendDay } from "../../api/types";
+import { unnamedRouteText } from "../../api/useRouteNames";
 import "./chartAnnotations.css";
 
 /** The width drawn at until the container has been measured, and wherever
@@ -81,7 +82,7 @@ type Props = {
    *  than driving the page's filters. */
   brushable?: boolean;
   /** A worst route's name in the tooltip, from the caller's route labels.
-   *  Without it (the landing page's sample chart) a route reads "Route <code>". */
+   *  Without it (the landing page's sample chart) a route reads "Unnamed route (ID <code>)". */
   routeName?: (code: string) => string;
 };
 
@@ -601,7 +602,7 @@ export function DailyChart({
               {days[cursor].top_offenders
                 .slice(0, 3)
                 .map((o) => t("reports.daily.offender", {
-                  route: routeName ? routeName(o.route_code) : t("common.route_code_fallback", { code: o.route_code }),
+                  route: routeName ? routeName(o.route_code) : unnamedRouteText(o.route_code, t),
                   min: formatMinutes(o.avg_min),
                 }))
                 .join(t("common.list_separator"))}

@@ -197,7 +197,7 @@ describe("WhyAnalyses", () => {
     show(DWELL, NO_STATION, { rows: [], ctx: CTX, unavailable_reason: "no_high_frequency_routes", last_checked: null });
 
     const list = screen.getByRole("list", { name: "Dwell and running time as 100% bars, largest dwell share first" });
-    expect(within(list).getByText("Route 7")).toBeInTheDocument();
+    expect(within(list).getByText("Unnamed route (ID 7)")).toBeInTheDocument();
     expect(list.compareDocumentPosition(notShown()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(notShown()).queryByRole("listitem", { name: "Dwell/running time" })).not.toBeInTheDocument();
     expect(within(row("Rain vs. dry average delay")).getByText("Not set up")).toBeInTheDocument();
@@ -209,7 +209,7 @@ describe("WhyAnalyses", () => {
     show(DWELL, WEATHER, HEADWAY);
     expect(screen.queryByRole("region", { name: "Analyses not shown" })).not.toBeInTheDocument();
     expect(screen.getByText("Station: Example Station")).toBeInTheDocument();
-    expect(screen.getByText("Route 100")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route (ID 100)")).toBeInTheDocument();
   });
 
   it("tells a feed that can't carry arrival times from a check that never ran", () => {
@@ -365,10 +365,10 @@ describe("WhyAnalyses", () => {
 
     it("carries the seconds and observation counts in the hover tooltip and for a screen reader", async () => {
       show({ ...DWELL, routes: [bar("7", 30, 120, { dwell_samples: 12, run_samples: 1500 })] }, WEATHER, HEADWAY);
-      const text = "Route 7: Dwell 30s (12 observations) · Running 120s (1,500 observations)";
+      const text = "Unnamed route (ID 7): Dwell 30s (12 observations) · Running 120s (1,500 observations)";
       await userEvent.hover(screen.getByTestId("dwell-row"));
       expect(await screen.findByRole("tooltip")).toHaveTextContent(text);
-      expect(screen.getByTestId("dwell-row").querySelector(".dwell-bars__sr")).toHaveTextContent(text.replace("Route 7: ", ""));
+      expect(screen.getByTestId("dwell-row").querySelector(".dwell-bars__sr")).toHaveTextContent(text.replace("Unnamed route (ID 7): ", ""));
     });
 
     it("counts a single observation in the singular", () => {
@@ -381,7 +381,7 @@ describe("WhyAnalyses", () => {
     it("gives a route with no share the tooltip's dashes", async () => {
       show({ ...DWELL, routes: [bar("Z", null, 100, { dwell_samples: 0 })] }, WEATHER, HEADWAY);
       await userEvent.hover(screen.getByTestId("dwell-row"));
-      expect(await screen.findByRole("tooltip")).toHaveTextContent("Route Z: Dwell — (0 observations) · Running 100s (400 observations)");
+      expect(await screen.findByRole("tooltip")).toHaveTextContent("Unnamed route (ID Z): Dwell — (0 observations) · Running 100s (400 observations)");
     });
 
     it.each([false, true])("puts the few-data mark right after the route name with statistics %s, in chart and table", async (showStatistics) => {
@@ -406,7 +406,7 @@ describe("WhyAnalyses", () => {
       show({ ...DWELL, routes: ROUTES }, WEATHER, HEADWAY, { showStatistics: true });
       await openTable();
       const rows = within(dwellTable()).getAllByRole("row").slice(1);
-      expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual(["Route A", "Route B", "Route 9", "Route 5", "Route C", "Route Z"]);
+      expect(rows.map((r) => within(r).getAllByRole("cell")[1].textContent)).toEqual(["Unnamed route (ID A)", "Unnamed route (ID B)", "Unnamed route (ID 9)", "Unnamed route (ID 5)", "Unnamed route (ID C)", "Unnamed route (ID Z)"]);
       expect(within(rows[0]).getAllByRole("cell")[2]).toHaveTextContent("90s");
       expect(within(rows[0]).getAllByRole("cell")[3]).toHaveTextContent("25s");
       expect(within(rows[0]).getAllByRole("cell")[5]).toHaveTextContent("400");

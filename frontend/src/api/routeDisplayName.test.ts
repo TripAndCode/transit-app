@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { distinctRouteTexts, routeLabelParts, routeLabelPartsByCode, routeNameText, routesAlike } from "./routeDisplayName";
+import { compareRouteNames, distinctRouteTexts, hasRouteName, routeLabelParts, routeLabelPartsByCode, routeNameText, routesAlike } from "./routeDisplayName";
 import type { Route } from "./types";
 
 function route(fields: Partial<Route>): Route {
@@ -289,5 +289,73 @@ describe("distinctRouteTexts", () => {
     expect(labels.get("c")).toBe("2-5 2号線 · 県庁前 → 府中永田転回場");
     expect(labels.get("d")).toBe("12号線 (111)");
     expect(labels.get("e")).toBe("12号線 (222)");
+  });
+});
+
+describe("letter-only short codes", () => {
+  it("get a plate like an alphanumeric code", () => {
+    expect(nameOf({ route_short_name: "K 観光通り線" })).toEqual({ plate: "K", line: "観光通り線" });
+    expect(nameOf({ route_short_name: "K", route_long_name: "観光通り線" })).toEqual({ plate: "K", line: "観光通り線" });
+    expect(nameOf({ route_short_name: "K37 観光通り線" })).toEqual({ plate: "K37", line: "観光通り線" });
+    expect(nameOf({ route_short_name: "JR 山手線" }).plate).toBe("JR");
+  });
+
+  it("do not make a plate of a lowercase or longer word", () => {
+    expect(nameOf({ route_short_name: "Line 観光" }).plate).toBeNull();
+    expect(nameOf({ route_short_name: "ABCD 観光線" }).plate).toBeNull();
+    expect(nameOf({ route_short_name: "shuttle バス" }).plate).toBeNull();
+  });
+
+  it("do not take a letter prefix out of a long name beside a different plate", () => {
+    expect(nameOf({ route_short_name: "7", route_long_name: "K 観光線" }).plate).toBe("7");
+  });
+});
+
+describe("a disambiguator for routes nothing else separates", () => {
+  const loop = { origin_name: "青森駅", is_loop: true, trip_headsigns: ["青森駅発着(循環)", "青森駅(循環)"] };
+
+  it("carries the route_code when terminals and headsigns leave two labels identical", () => {
+    const parts = routeLabelPartsByCode([
+      route({ route_id: "a", route_code: "18142", route_short_name: "横内環状線", ...loop }),
+      route({ route_id: "b", route_code: "18143", route_short_name: "横内環状線", ...loop }),
+      route({ route_id: "c", route_code: "9", route_short_name: "別の線" }),
+    ]);
+    expect(parts.get("18142")?.disambiguator).toBe("18142");
+    expect(parts.get("18143")?.disambiguator).toBe("18143");
+    expect(parts.get("9")?.disambiguator).toBeNull();
+  });
+
+  it("stays off where the terminal pair already tells the routes apart", () => {
+    const parts = routeLabelPartsByCode([
+      route({ route_id: "a", route_code: "a", route_short_name: "2-5", route_long_name: "2号線", origin_name: "県庁前", destination_name: "府中ニュータウン" }),
+      route({ route_id: "b", route_code: "b", route_short_name: "2-5", route_long_name: "2号線", origin_name: "県庁前", destination_name: "府中永田転回場" }),
+    ]);
+    expect(parts.get("a")?.disambiguator).toBeNull();
+    expect(parts.get("b")?.disambiguator).toBeNull();
+  });
+
+  it("stays off where headsigns tell the routes apart", () => {
+    const parts = routeLabelPartsByCode([
+      route({ route_id: "a", route_code: "a", route_short_name: "A1 国道線", trip_headsigns: ["明の星→青森駅"] }),
+      route({ route_id: "b", route_code: "b", route_short_name: "A1 国道線", trip_headsigns: ["中央大橋→青森駅"] }),
+    ]);
+    expect(parts.get("a")?.disambiguator).toBeNull();
+  });
+});
+
+describe("naming and ordering", () => {
+  it("counts a route as named when either name field has text", () => {
+    expect(hasRouteName({ route_short_name: " ", route_long_name: null })).toBe(false);
+    expect(hasRouteName({ route_short_name: null, route_long_name: "山手線" })).toBe(true);
+  });
+
+  it("sorts unnamed routes after named ones, then by name and code", () => {
+    const rows = [
+      { name: "Unnamed route (ID 1)", named: false, code: "1" },
+      { name: "b線", named: true, code: "3" },
+      { name: "a線", named: true, code: "2" },
+      { name: "Unnamed route (ID 0)", named: false, code: "0" },
+    ];
+    expect(rows.sort(compareRouteNames).map((r) => r.code)).toEqual(["2", "3", "0", "1"]);
   });
 });

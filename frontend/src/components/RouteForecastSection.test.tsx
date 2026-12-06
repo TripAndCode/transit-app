@@ -368,7 +368,7 @@ describe("RouteForecastSection", () => {
       "All routes",
       "Loop Line (C12a)",
       "Loop Line (C12b)",
-      "900",
+      "Unnamed route (ID 900)",
     ]);
   });
 

@@ -41,8 +41,8 @@ describe("RoutesPicker touch targets", () => {
   it("gives each variant row room for a finger", async () => {
     renderPicker();
     await userEvent.click(screen.getByRole("button", { name: "Expand" }));
-    // Two variants that read alike are told apart by their route_ids, the last resort.
-    const variant = screen.getByText("C12 Loop (C12(1))").closest("label")!;
+    // Two variants that read alike are told apart by their route_codes, the last resort.
+    const variant = screen.getByText("(route C12a)").closest("label")!;
     expect(px(variant.style.minHeight)).toBeGreaterThanOrEqual(32);
   });
 });

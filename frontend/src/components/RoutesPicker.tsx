@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useRoutes } from "../api/hooks";
 import { useAgencyId } from "../api/useAgencyId";
-import { distinctRouteTexts, routeDisplayName, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
+import { compareRouteNames, distinctRouteTexts, hasRouteName, routeDisplayName, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
 import { routeWhereText, useRouteNames } from "../api/useRouteNames";
 import type { Route } from "../api/types";
 import { FILTER_SEPARATOR } from "../utils/format";
@@ -48,9 +48,11 @@ function variantTexts(
 function buildRouteGroups(data: Route[] | undefined): RouteGroup[] {
   if (!data) return [];
   const m = new Map<string, RouteVariant[]>();
+  const unnamed = new Set<string>();
   for (const r of data) {
     if (!r.route_code) continue;
     const name = routeDisplayName(r) || r.route_code;
+    if (!hasRouteName(r)) unnamed.add(name);
     const arr = m.get(name) || [];
     if (!arr.some((v) => v.code === r.route_code)) {
       const headsigns = r.trip_headsigns ?? [];
@@ -69,7 +71,10 @@ function buildRouteGroups(data: Route[] | undefined): RouteGroup[] {
     const longs = new Set(variants.map((v) => v.long_name?.trim() || ""));
     const shared = longs.size === 1 ? variants[0].long_name : null;
     return { name, variants, shared_long_name: shared };
-  }).sort((a, b) => a.name.localeCompare(b.name));
+  }).sort((a, b) => compareRouteNames(
+    { name: a.name, named: unnamed.has(a.name) === false, code: a.name },
+    { name: b.name, named: unnamed.has(b.name) === false, code: b.name },
+  ));
 }
 
 type RouteDelay = { avg_min: number; samples: number };

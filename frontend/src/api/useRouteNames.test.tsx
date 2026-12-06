@@ -61,14 +61,25 @@ describe("useRouteNames", () => {
 
   it("shows the bare-code fallback when no static route matches", () => {
     // Genuine miss (e.g. a static-data gap for that route_code): no name
-    // field is available at all, so the localized "Route {{code}}" template
+    // field is available at all, so the localized "Unnamed route (ID {{id}})" template
     // is the correct, honest fallback.
     mockRoutes([
       { route_id: "T50線(39061)", route_short_name: "T50", route_long_name: "石江・新城線", route_code: "39061", trip_headsigns: [] },
     ]);
     const { result } = setupHook();
-    expect(result.current.format("53011")).toBe("Route 53011");
-    expect(result.current.describe("53011")).toBe("Route 53011");
+    expect(result.current.format("53011")).toBe("Unnamed route (ID 53011)");
+    expect(result.current.describe("53011")).toBe("Unnamed route (ID 53011)");
+  });
+
+  it("names the route_code in the label of routes nothing else separates", () => {
+    const loop = { route_short_name: "横内環状線", route_long_name: null, origin_name: "青森駅", is_loop: true, trip_headsigns: [] };
+    mockRoutes([
+      { route_id: "a", route_code: "18142", ...loop },
+      { route_id: "b", route_code: "18143", ...loop },
+    ]);
+    const { result } = setupHook();
+    expect(result.current.describe("18142")).toBe("横内環状線 · Loop from 青森駅 · (route 18142)");
+    expect(result.current.format("18143")).toContain("(route 18143)");
   });
 
   it("tells variants of one line apart by their headsigns, and leaves a route that reads as its own alone", () => {

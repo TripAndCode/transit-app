@@ -14,7 +14,7 @@ import "./RouteLabel.css";
  *
  *  `fallbackName` is a name the caller's own payload carries, read like a
  *  short name until the static routes load or when they lack the code; with
- *  neither, the label reads "Route <code>".
+ *  neither, the label reads "Unnamed route (ID <code>)".
  *
  *  `oneLine` keeps the label to a single line, cut short with an ellipsis, with
  *  the whole name in the tooltip; it implies `compact`.
