@@ -55,12 +55,13 @@ import math
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from typing import Any, Literal
 
 from api.range import RangeCtx
+from pipeline.cache import async_lru_cache
 from pipeline.day_types import fallback_day_type, public_holidays_between
 from pipeline.histogram import on_time_count_sql
 from pipeline.reports import comparability
@@ -68,8 +69,8 @@ from pipeline.reports.comparability import ComparableReason, assess, ci_half_wid
 from pipeline.reports.monitoring import MIN_GAP_THRESHOLD_MIN, Folded, fold
 from pipeline.reports.performance_standard import delivered_reading
 from pipeline.reports.places import feed_counts, figures_shown
-from pipeline.reports.service_delivered import compute_service_delivered_by_route
-from pipeline.reports.stop_supply import AgencyStatus, in_force, version_on
+from pipeline.reports.service_delivered import DeliveredMissing, RouteDelivered, compute_service_delivered_by_route
+from pipeline.reports.stop_supply import in_force, version_on
 from pipeline.route_catalog import route_code_sql, zero_delay_route_codes
 from pipeline.stats import combined_interval, ratio_mean_interval
 from pipeline.stop_supply import HourCell
@@ -94,14 +95,16 @@ DEFAULT_TO_HOUR = 16
 
 #: Why a difference is not drawn: the two routes are different operators'
 #: and the figure rests on their feeds; a period is not defined or has not
-#: started; or one of the four figures is withheld.
-DiffReason = Literal["cross_operator", "period_missing", "not_comparable"]
+#: started; one of the four figures is withheld; or one of them has no
+#: interval (a mean over too few service days), so the difference would have
+#: none either and read more certain than it is.
+DiffReason = Literal["cross_operator", "period_missing", "not_comparable", "no_interval"]
 
 #: Why a gap-time figure is unknown on a day: an operator at the hub has no
 #: timetable in force, its supply is not built, or its timetable cannot tell
-#: the day type's typical day (stop_supply.AgencyStatus); or no operator's
-#: timetable departs from the hub's stops on any day type, which may only mean
-#: the timetable knows them by other ids.
+#: the day type's typical day (the values of stop_supply.AgencyStatus); or an
+#: operator's timetable departs from none of its kept stops on any day type,
+#: which may only mean the timetable knows them by other ids.
 GapUnknown = Literal["no_timetable", "not_built", "unknown_day", "not_served"]
 
 
@@ -222,10 +225,10 @@ def observed_cell(
 
 def supply_cell(
     *,
-    delivered_missing: str | None,
+    delivered_missing: DeliveredMissing | None,
     split_known: bool,
     plan_days: int,
-    route: Any,
+    route: RouteDelivered | None,
     zero_delay: bool,
 ) -> dict[str, Any]:
     """One route's planned trips and service-delivered share over a period,
@@ -236,7 +239,7 @@ def supply_cell(
     may not be judged."""
     planned = route.planned_trips if route is not None else 0
     per_day = _quantize(Decimal(planned) / plan_days, "0.1") if split_known and plan_days > 0 else None
-    delivered, why = delivered_reading(delivered_missing, split_known, route, zero_delay=zero_delay)  # type: ignore[arg-type]
+    delivered, why = delivered_reading(delivered_missing, split_known, route, zero_delay=zero_delay)
     low, high = (None, None) if delivered is None else trip_interval(delivered, 100, planned)
     return {
         "planned_trips": planned if per_day is not None else None,
@@ -351,7 +354,9 @@ def difference(
     """Each figure's change on the treated route minus the change on the
     control route, from the pre-period to a later one, with its interval. A
     figure resting on the feeds is not drawn across operators; any figure is
-    not drawn without both periods, or with one of its four figures withheld."""
+    not drawn without both periods, or with one of its four figures withheld;
+    a sampled figure is not drawn when one of the four has no interval. Planned
+    trips are counts of the timetable and are drawn without one."""
     out: dict[str, dict[str, Any]] = {}
     cells = (treated_after, treated_pre, control_after, control_pre)
     for name, field, low_field, high_field, feed_based in DIFFERENCES:
@@ -366,9 +371,12 @@ def difference(
             out[name] = {"value": None, "ci_low": None, "ci_high": None, "reason": reason}
             continue
         a, b, c, d = (x for x in cells if x is not None)
-        if low_field is None or high_field is None or any(x[low_field] is None for x in (a, b, c, d)):
+        if low_field is None or high_field is None:
             value = (a[field] - b[field]) - (c[field] - d[field])
             out[name] = {"value": round(value, 1), "ci_low": None, "ci_high": None, "reason": None}
+            continue
+        if any(x[low_field] is None or x[high_field] is None for x in (a, b, c, d)):
+            out[name] = {"value": None, "ci_low": None, "ci_high": None, "reason": "no_interval"}
             continue
         terms = [
             (sign, x[field], x[low_field], x[high_field]) for sign, x in zip((1, -1, -1, 1), (a, b, c, d), strict=True)
@@ -442,23 +450,23 @@ def day_gap(
     version's typical day per day type as the supply aggregates built them,
     *cells* each version's hub stops' hourly cells per day type and stop. An
     operator that cannot be read makes the day unknown: its departures could
-    only shorten the gaps."""
+    only shorten the gaps. So does an operator whose version departs from none
+    of its kept stops on any day type, since that timetable may know them by
+    other ids."""
     stops: list[Mapping[int, HourCell]] = []
-    departs = False
     for agency_id, version in sorted(versions.items()):
         if version is None:
-            return AgencyStatus.NO_TIMETABLE.value  # type: ignore[return-value]
+            return "no_timetable"
         key = (agency_id, *version)
         days = built.get(key)
         if days is None or day_type not in days:
-            return AgencyStatus.NOT_BUILT.value  # type: ignore[return-value]
+            return "not_built"
         if days[day_type] is None:
-            return AgencyStatus.UNKNOWN_DAY.value  # type: ignore[return-value]
+            return "unknown_day"
         by_type = cells.get(key, {})
-        departs = departs or bool(by_type)
+        if not by_type:
+            return "not_served"
         stops.extend(by_type.get(day_type, {}).values())
-    if not departs:
-        return "not_served"
     return gap_seconds(fold(stops), from_hour, to_hour)
 
 
@@ -506,7 +514,7 @@ async def read_hub(
 
 
 _EXPERIMENT_SQL = """
-    SELECT id, name, start_date, end_date, pre_days, post_days, hub_place_id
+    SELECT id, name, start_date, end_date, pre_days, post_days, hub_place_id, updated_at
     FROM experiments WHERE id = $1 AND active
 """
 
@@ -514,12 +522,12 @@ _MEMBERS_SQL = """
     SELECT r.agency_id, r.route_code, r.role, a.agency_name, a.ingest_strategy
     FROM experiment_routes r
     JOIN agencies a USING (agency_id)
-    WHERE r.experiment_id = $1
+    WHERE r.experiment_id = $1 AND a.deleted_at IS NULL
     ORDER BY r.agency_id, r.role DESC, r.route_code
 """
 
 # The place holding most of the hub's kept stops now, ties to the lowest id.
-_HUB_SQL = """
+HUB_SQL = """
     SELECT p.place_id, p.name_ja
     FROM experiment_hub_stops h
     JOIN stop_place_members m ON m.agency_id = h.agency_id AND m.stop_id = h.stop_id
@@ -528,6 +536,14 @@ _HUB_SQL = """
     GROUP BY p.place_id, p.name_ja
     ORDER BY count(*) DESC, p.place_id
     LIMIT 1
+"""
+
+_HUB_STOPS_SQL = """
+    SELECT h.agency_id, h.stop_id
+    FROM experiment_hub_stops h
+    JOIN agencies a ON a.agency_id = h.agency_id AND a.deleted_at IS NULL
+    WHERE h.experiment_id = $1
+    ORDER BY h.agency_id, h.stop_id
 """
 
 _ROUTE_NAMES_SQL = f"""
@@ -542,16 +558,15 @@ _ROUTE_NAMES_SQL = f"""
 
 
 async def read_experiment(conn, experiment_id: int) -> dict[str, Any] | None:
-    """An active experiment's definition with its members and hub, or None."""
+    """An active experiment's definition with its members and hub, or None.
+    A soft-deleted operator's routes and hub stops are left out, as every
+    reader across operators leaves it out."""
     row = await conn.fetchrow(_EXPERIMENT_SQL, experiment_id)
     if row is None:
         return None
     members = await conn.fetch(_MEMBERS_SQL, experiment_id)
-    hub_stops = await conn.fetch(
-        "SELECT agency_id, stop_id FROM experiment_hub_stops WHERE experiment_id = $1 ORDER BY agency_id, stop_id",
-        experiment_id,
-    )
-    hub = await conn.fetchrow(_HUB_SQL, experiment_id) if hub_stops else None
+    hub_stops = await conn.fetch(_HUB_STOPS_SQL, experiment_id)
+    hub = await conn.fetchrow(HUB_SQL, experiment_id) if hub_stops else None
     return {
         **dict(row),
         "members": [dict(m) for m in members],
@@ -585,7 +600,7 @@ async def compare(
     for m in experiment["members"]:
         agencies.setdefault(m["agency_id"], m)
     names = {
-        (r["agency_id"], r["code"]): r["route_long_name"] or r["route_short_name"]
+        (r["agency_id"], r["code"]): (r["route_short_name"], r["route_long_name"])
         for r in await conn.fetch(_ROUTE_NAMES_SQL, list(agencies), [m.route_code for m in members])
     }
     operators = []
@@ -600,7 +615,8 @@ async def compare(
             routes.append(
                 {
                     "route_code": m.route_code,
-                    "route_name": names.get((agency_id, m.route_code)),
+                    "route_short_name": names.get((agency_id, m.route_code), (None, None))[0],
+                    "route_long_name": names.get((agency_id, m.route_code), (None, None))[1],
                     "role": m.role,
                     "cells": by_period,
                 }
@@ -651,3 +667,25 @@ async def compare(
         "pairs": pairs,
         "hub": None if hub is None else {**hub, "cells": {p.key: hub_cells.get(p.key) for p in spans}},
     }
+
+
+@async_lru_cache(maxsize=32, ttl_seconds=300)
+async def compare_cached(
+    conn,
+    ch,
+    experiment_id: int,
+    updated_at: datetime,
+    last_closed: date,
+    window: tuple[int | None, int],
+    from_hour: int,
+    to_hour: int,
+) -> dict[str, Any] | None:
+    """:func:`compare` of the active experiment *experiment_id*, None when
+    there is none. *updated_at* is the definition's, read by the caller first:
+    every admin write moves it, so an edited experiment is read again at once
+    rather than after the cache's lifetime. Every analyze rebuild drops the
+    cache whole. The result is shared and must not be modified."""
+    experiment = await read_experiment(conn, experiment_id)
+    if experiment is None:
+        return None
+    return await compare(conn, ch, experiment, last_closed, window, from_hour, to_hour)

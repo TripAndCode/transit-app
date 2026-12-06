@@ -16,8 +16,12 @@ import { formatDateRange } from "../../utils/format";
 import { usePlaceSearch } from "../places/placesApi";
 import { AdminButton, StatusChip } from "./adminControls";
 
-/** The API's bounds on an experiment. */
+/** The API's bounds on an experiment: its routes, and its period, the
+ *  longest range a report reads (api.range.MAX_RANGE_DAYS). */
 const MAX_ROUTES = 20;
+const MAX_DAYS = 365;
+
+/** The form's starting pre-period: four weeks, a month of each weekday. */
 const DEFAULT_PRE_DAYS = 28;
 
 type Draft = {
@@ -26,7 +30,8 @@ type Draft = {
   end_date: string;
   pre_days: string;
   post_days: string;
-  hub: { place_id: string; name: string | null } | null;
+  /** `lost` marks a kept hub none of whose stops is in a place now. */
+  hub: { place_id: string; name: string | null; lost: boolean } | null;
   routes: ExperimentRouteInput[];
   active: boolean;
 };
@@ -49,7 +54,12 @@ function toDraft(e: AdminExperiment): Draft {
     end_date: e.end_date,
     pre_days: String(e.pre_days),
     post_days: e.post_days == null ? "" : String(e.post_days),
-    hub: e.hub_place_id == null ? null : { place_id: e.hub_place_id, name: null },
+    // The hub as last written is saved back unchanged, which keeps its stops;
+    // its name is the place holding them now.
+    hub:
+      e.hub_place_id == null
+        ? null
+        : { place_id: e.hub_place_id, name: e.hub?.name ?? null, lost: e.hub != null && e.hub.place_id == null },
     routes: e.routes,
     active: e.active,
   };
@@ -134,8 +144,17 @@ export function AdminExperimentsPage() {
     routeCode !== "" &&
     draft.routes.length < MAX_ROUTES &&
     !draft.routes.some((r) => r.agency_id === agencyId && r.route_code === routeCode);
+  const spanDays =
+    draft.start_date !== "" && draft.end_date !== ""
+      ? Math.round((Date.parse(draft.end_date) - Date.parse(draft.start_date)) / 86_400_000) + 1
+      : 0;
+  const tooLong = spanDays > MAX_DAYS;
   const canSave =
-    !save.isPending && draft.name.trim() !== "" && draft.start_date !== "" && draft.end_date !== "" && draft.routes.some((r) => r.role === "treated");
+    !save.isPending &&
+    draft.name.trim() !== "" &&
+    spanDays > 0 &&
+    !tooLong &&
+    draft.routes.some((r) => r.role === "treated");
   const title = t(editing == null ? "admin.experiments.new_title" : "admin.experiments.edit_title");
   return (
     <div style={{ padding: 24, maxWidth: 1000 }}>
@@ -196,6 +215,11 @@ export function AdminExperimentsPage() {
             <input type="number" min={7} max={366} value={draft.post_days} onChange={(e) => set({ post_days: e.target.value })} />
           </label>
         </div>
+        {tooLong && (
+          <p role="status" style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-warning-text)" }}>
+            {t("admin.experiments.too_long", { max: MAX_DAYS })}
+          </p>
+        )}
         <fieldset style={{ border: "1px solid var(--border-soft)", borderRadius: "var(--radius)", padding: 12, display: "grid", gap: 8 }}>
           <legend>{t("admin.experiments.routes_legend", { max: MAX_ROUTES })}</legend>
           {draft.routes.length === 0 ? (
@@ -273,7 +297,13 @@ export function AdminExperimentsPage() {
             <p style={{ margin: 0, ...FIELD }}>{t("admin.experiments.no_hub")}</p>
           ) : (
             <p style={{ margin: 0 }}>
-              <span style={{ marginInlineEnd: 8 }}>{draft.hub.name ?? draft.hub.place_id}</span>
+              {draft.hub.lost ? (
+                <span role="status" style={{ marginInlineEnd: 8, color: "var(--color-warning-text)" }}>
+                  {t("admin.experiments.hub_lost")}
+                </span>
+              ) : (
+                <span style={{ marginInlineEnd: 8 }}>{draft.hub.name ?? draft.hub.place_id}</span>
+              )}
               <AdminButton variant="secondary" onClick={() => set({ hub: null })}>
                 {t("admin.experiments.remove")}
               </AdminButton>
@@ -287,7 +317,7 @@ export function AdminExperimentsPage() {
             <ul aria-label={t("admin.experiments.hits_label")} style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 4 }}>
               {(hits.data?.places ?? []).map((h) => (
                 <li key={h.place_id} style={{ fontSize: "var(--text-sm)" }}>
-                  <AdminButton variant="secondary" onClick={() => set({ hub: { place_id: h.place_id, name: h.name } })}>
+                  <AdminButton variant="secondary" onClick={() => set({ hub: { place_id: h.place_id, name: h.name, lost: false } })}>
                     {t("admin.experiments.choose_hub", { name: h.name ?? h.place_id })}
                   </AdminButton>{" "}
                   <span style={{ color: "var(--text-secondary)" }}>{h.agencies.join(t("places.list_separator"))}</span>

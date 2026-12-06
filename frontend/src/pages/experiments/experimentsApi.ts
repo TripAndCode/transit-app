@@ -25,9 +25,11 @@ export interface ExperimentPeriod {
   days: number;
 }
 
-/** One route over one period. The on-time and delay figures are null unless
- *  `shown`; `reason` then names the gate's first failed check, or
- *  `zero_delay_feed`. Null is unknown, never zero. */
+/** One route over one period. The on-time and delay figures and their bounds
+ *  are null unless `shown`; `reason` then names the gate's first failed check,
+ *  or `zero_delay_feed`. `on_time_ci_half_width` is the one exception: it
+ *  stays with the figures withheld, so a ci_wide reason quotes the width the
+ *  gate judged. Null is unknown, never zero. */
 export interface ExperimentCell {
   samples: number;
   days_observed: number;
@@ -56,7 +58,9 @@ export interface ExperimentCell {
 
 export interface ExperimentRoute {
   route_code: string;
-  route_name: string | null;
+  /** The loaded timetable's names; null for a route it has retired. */
+  route_short_name: string | null;
+  route_long_name: string | null;
   role: Role;
   cells: Partial<Record<PeriodKey, ExperimentCell | null>>;
 }
@@ -76,7 +80,7 @@ export interface Difference {
   value: number | null;
   ci_low: number | null;
   ci_high: number | null;
-  reason: "cross_operator" | "period_missing" | "not_comparable" | null;
+  reason: "cross_operator" | "period_missing" | "not_comparable" | "no_interval" | null;
 }
 
 export interface ExperimentPair {

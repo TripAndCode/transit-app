@@ -58,6 +58,15 @@ def setup(pg_conn) -> dict:
     return {"bus": bus, "tram": tram, "place": place}
 
 
+def _stop(pg_conn, agency_id: int, stop_id: str, name: str, lat: float) -> None:
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO static_stops (agency_id, stop_id, stop_name, stop_lat, stop_lon, geom) "
+            "VALUES (%s, %s, %s, %s, 132.5, ST_SetSRID(ST_MakePoint(132.5, %s), 4326))",
+            (agency_id, stop_id, name, lat, lat),
+        )
+
+
 def _body(setup: dict, **overrides) -> dict:
     return {
         "name": "29号線 フィーダー化",
@@ -165,7 +174,7 @@ async def test_create_update_delete_each_write_an_audit_row_and_keep_the_hubs_st
         pytest.param({"routes": []}, id="no route"),
         pytest.param({"routes": [{"agency_id": 1, "route_code": "30", "role": "control"}]}, id="no treated route"),
         pytest.param({"routes": [{"agency_id": 1, "route_code": "29", "role": "treated"}] * 2}, id="one route twice"),
-        pytest.param({"end_date": "2028-03-31"}, id="too long"),
+        pytest.param({"end_date": "2027-03-01"}, id="longer than the longest range"),
     ],
 )
 async def test_an_unusable_definition_is_refused(client, aconn, setup, overrides):
@@ -247,3 +256,89 @@ async def test_the_list_is_admin_only_and_holds_inactive_experiments(client, aco
     assert [(e["name"], e["active"], len(e["routes"])) for e in listed] == [("29号線 フィーダー化", False, 3)]
     # The public list holds active experiments only.
     assert (await client.get("/api/experiments")).json() == {"experiments": []}
+
+
+async def _kept(aconn, experiment_id: int) -> list[tuple]:
+    rows = await aconn.fetch(
+        "SELECT agency_id, stop_id FROM experiment_hub_stops WHERE experiment_id = $1 ORDER BY 1, 2", experiment_id
+    )
+    return [tuple(r) for r in rows]
+
+
+@pytest.mark.asyncio
+async def test_a_period_of_the_longest_range_is_accepted(client, aconn, setup):
+    # 2026-03-01 to 2027-02-28 is 365 days, both ends counted.
+    body = _body(setup, start_date="2026-03-01", end_date="2027-02-28")
+    r = await client.post("/api/admin/experiments", json=body, cookies={"sid": await _admin(aconn)}, headers=_ORIGIN)
+    assert r.status_code == 201, r.text
+
+
+@pytest.mark.asyncio
+async def test_an_edit_after_a_rebuild_moved_the_hubs_id_keeps_its_stops(client, aconn, pg_conn, setup):
+    sid = await _admin(aconn)
+    created = (
+        await client.post("/api/admin/experiments", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN)
+    ).json()
+    # A stop sorting below N1 joins the place and becomes its lowest member, so its id moves.
+    _stop(pg_conn, setup["bus"], "A0", "温品", 34.42)
+    assert stop_places.rebuild(pg_conn)
+    pg_conn.commit()
+    assert await aconn.fetchval("SELECT count(*) FROM stop_places WHERE place_id = $1", setup["place"]) == 0
+
+    edit = _body(setup, active=False)
+    r = await client.patch(f"/api/admin/experiments/{created['id']}", json=edit, cookies={"sid": sid}, headers=_ORIGIN)
+
+    assert r.status_code == 200, r.text
+    assert await _kept(aconn, created["id"]) == [(setup["bus"], "N1"), (setup["tram"], "N2")]
+    listed = (await client.get("/api/admin/experiments", cookies={"sid": sid})).json()
+    moved = await aconn.fetchval("SELECT place_id FROM stop_place_members WHERE stop_id = 'A0'")
+    assert listed[0]["hub_place_id"] == setup["place"]
+    assert listed[0]["hub"] == {"place_id": moved, "name": "温品"}
+
+
+@pytest.mark.asyncio
+async def test_a_new_hub_reads_its_stops_and_a_cleared_one_drops_them(client, aconn, pg_conn, setup):
+    sid = await _admin(aconn)
+    created = (
+        await client.post("/api/admin/experiments", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN)
+    ).json()
+    _stop(pg_conn, setup["bus"], "O1", "大内越峠", 34.50)
+    stop_places.rebuild(pg_conn)
+    pg_conn.commit()
+    other = await aconn.fetchval("SELECT place_id FROM stop_place_members WHERE stop_id = 'O1'")
+
+    url = f"/api/admin/experiments/{created['id']}"
+    moved = await client.patch(url, json=_body(setup, hub_place_id=other), cookies={"sid": sid}, headers=_ORIGIN)
+    assert moved.status_code == 200, moved.text
+    assert await _kept(aconn, created["id"]) == [(setup["bus"], "O1")]
+
+    cleared = await client.patch(url, json=_body(setup, hub_place_id=None), cookies={"sid": sid}, headers=_ORIGIN)
+    assert cleared.status_code == 200, cleared.text
+    assert await _kept(aconn, created["id"]) == []
+
+
+@pytest.mark.asyncio
+async def test_a_hub_none_of_whose_stops_is_in_a_place_lists_as_unresolved(client, aconn, pg_conn, setup):
+    sid = await _admin(aconn)
+    await client.post("/api/admin/experiments", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN)
+    with pg_conn.cursor() as cur:
+        cur.execute("DELETE FROM static_stops WHERE stop_id IN ('N1', 'N2')")
+    stop_places.rebuild(pg_conn)
+    pg_conn.commit()
+    listed = (await client.get("/api/admin/experiments", cookies={"sid": sid})).json()
+    assert listed[0]["hub"] == {"place_id": None, "name": None}
+
+
+@pytest.mark.asyncio
+async def test_a_soft_deleted_operators_route_stays_listed_but_cannot_be_written(client, aconn, setup):
+    sid = await _admin(aconn)
+    created = (
+        await client.post("/api/admin/experiments", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN)
+    ).json()
+    await aconn.execute("UPDATE agencies SET deleted_at = now() WHERE agency_id = $1", setup["tram"])
+    listed = (await client.get("/api/admin/experiments", cookies={"sid": sid})).json()
+    assert len(listed[0]["routes"]) == 3
+    r = await client.patch(
+        f"/api/admin/experiments/{created['id']}", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN
+    )
+    assert r.status_code == 422 and str(setup["tram"]) in r.json()["detail"]

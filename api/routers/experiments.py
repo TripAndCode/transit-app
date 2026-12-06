@@ -54,10 +54,12 @@ class ExperimentPeriod(BaseModel):
 
 
 class Cell(BaseModel):
-    """One route over one period. The on-time and delay figures are None
-    unless shown; reason then names the gate's first failed check, or
-    zero_delay_feed. Planned trips and the service-delivered share stand on
-    their own reasons. None is unknown, never zero."""
+    """One route over one period. The on-time and delay figures and their
+    bounds are None unless shown; reason then names the gate's first failed
+    check, or zero_delay_feed. on_time_ci_half_width is the one exception: it
+    stays with the figures withheld, so a ci_wide reason quotes the width the
+    gate judged. Planned trips and the service-delivered share stand on their
+    own reasons. None is unknown, never zero."""
 
     samples: int
     days_observed: int
@@ -86,7 +88,11 @@ class Cell(BaseModel):
 
 class ExperimentRouteRow(BaseModel):
     route_code: str
-    route_name: str | None
+    # The loaded timetable's names, which frontend/src/api/routeDisplayName.ts
+    # turns into the one label every screen gives a route; None for a route it
+    # has retired.
+    route_short_name: str | None
+    route_long_name: str | None
     role: report.Role
     # Keyed by period; None for a period not defined or not started.
     cells: dict[report.PeriodKey, Cell | None]
@@ -197,15 +203,23 @@ async def experiment(
     if found is None:
         raise HTTPException(status_code=404, detail="no such experiment")
     window = ON_TIME_PRESETS[preset]
-    result = await report.compare(conn, ch, found, last_closed_jst_day(), window, from_hour, to_hour)
-    read = [p for p in result["periods"] if p["status"] != "not_started"]
+    cached = await report.compare_cached(
+        conn, ch, experiment_id, found["updated_at"], last_closed_jst_day(), window, from_hour, to_hour
+    )
+    if cached is None:
+        raise HTTPException(status_code=404, detail="no such experiment")
+    # The cached comparison is shared, so each operator's stamp and footnotes,
+    # which follow the request's language, go on copies.
+    operators = [dict(o) for o in cached["operators"]]
+    read = [p for p in cached["periods"] if p["status"] != "not_started"]
     if read:
         first, last = min(p["from_"] for p in read), max(p["to"] for p in read)
         meta = resolve_definition_meta("on_time", *window)
-        for operator in result["operators"]:
+        for operator in operators:
             schedule = await read_schedule_days(conn, operator["agency_id"], first, last)
             operator["definition"] = await stamp_build(conn, meta, operator["agency_id"], schedule)
             operator["footnotes"] = format_definition_footnotes(operator["definition"], locale)
+    result = {**cached, "operators": operators}
     return ExperimentResponse(
         id=found["id"],
         name=found["name"],

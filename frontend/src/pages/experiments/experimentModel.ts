@@ -2,7 +2,8 @@ import type { TFunction } from "i18next";
 import type { ComparabilityThresholds } from "../../api/types";
 import { unrankedReason } from "../../components/comparabilityReason";
 import { EM_DASH, fixedTenth, formatNumber } from "../../utils/format";
-import type { DiffName, Difference, ExperimentCell } from "./experimentsApi";
+import { routeDisplayName } from "../../api/routeDisplayName";
+import type { DiffName, Difference, ExperimentCell, ExperimentRoute } from "./experimentsApi";
 
 /** The figures a route's row shows per period, in order. */
 export const METRICS = ["on_time", "avg_delay", "service_delivered", "planned"] as const;
@@ -52,6 +53,11 @@ export function withheldReason(cell: ExperimentCell, metric: Metric, limits: Com
   }
   if (metric === "planned") return t(`experiments.reason.${cell.planned_reason ?? "unknown"}`);
   if (cell.reason === "zero_delay_feed") return t("experiments.reason.zero_delay_feed");
+  // The route's plan not split by route on every day leaves its coverage
+  // unmeasurable; that, not the feed's trip ids, is the cause to name.
+  if (cell.reason === "coverage_unknown" && cell.planned_reason === "route_plan_unknown") {
+    return t("experiments.reason.route_plan_unknown");
+  }
   if (cell.reason === "ci_wide") {
     return t("network.unranked_reason.ci_wide", {
       half: cell.on_time_ci_half_width == null ? EM_DASH : fixedTenth(cell.on_time_ci_half_width),
@@ -68,7 +74,7 @@ export function withheldReason(cell: ExperimentCell, metric: Metric, limits: Com
         ci_low: cell.on_time_ci_low,
         ci_high: cell.on_time_ci_high,
         clamp_pct: cell.clamp_pct,
-        delivered_missing: null,
+        delivered_missing: cell.service_delivered_reason === "unreadable" ? "unreadable" : null,
       },
       limits,
       t,
@@ -84,4 +90,15 @@ export function differenceText(diff: Difference): Shown | null {
     value: signed(diff.value),
     interval: diff.ci_low == null || diff.ci_high == null ? null : { low: signed(diff.ci_low), high: signed(diff.ci_high) },
   };
+}
+
+/** A member route's label, by the rule every screen labels a route with. */
+export function experimentRouteName(route: Pick<ExperimentRoute, "route_short_name" | "route_long_name" | "route_code">): string {
+  return routeDisplayName({ route_short_name: route.route_short_name, route_long_name: route.route_long_name, route_id: route.route_code });
+}
+
+/** A gap-time period's unknown days by reason, in order, for the copy that
+ *  names each cause. */
+export function unknownGapParts(unknown: Record<string, number>): { reason: string; count: number }[] {
+  return Object.entries(unknown).map(([reason, count]) => ({ reason, count }));
 }

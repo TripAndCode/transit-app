@@ -415,15 +415,20 @@ Endpoints:
   definition.
 - `DELETE /api/admin/experiments/{id}` — delete an experiment.
 
-An experiment names a period of at most two years, a pre-period of 7 to 366
+An experiment names a period of at most 365 days (`api.range.MAX_RANGE_DAYS`), a pre-period of 7 to 366
 days, an optional post-period, one to twenty routes with at least one treated,
 and an optional hub place. A write is refused with 422 for an unknown operator
-or a hub place with no stop, naming it ([experiments.md](experiments.md)).
+or a hub place with no stop, naming it ([experiments.md](experiments.md)). An
+edit that names the hub as last written keeps the stops kept then, so it
+stands after a rebuild of the places moved the place's id; the list shows the
+place holding those stops now, and flags a hub none of whose stops is in a
+place.
 
 Tables: reads and writes `experiments`, `experiment_routes` and
 `experiment_hub_stops`. Every write records an `admin_audit` entry in its own
 transaction (`experiment.create`, `.update`, `.delete`, with the row and its
-routes before and after).
+routes before and after). A soft-deleted operator's routes stay listed so an
+admin can remove them, but a write naming one is refused.
 
 ## Annotations
 

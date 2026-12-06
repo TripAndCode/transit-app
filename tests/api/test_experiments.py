@@ -245,3 +245,47 @@ async def test_an_inactive_or_unknown_experiment_is_not_found(api, aconn):
     )
     assert (await api.get("/api/experiments/5")).status_code == 404
     assert (await api.get("/api/experiments")).json() == {"experiments": []}
+
+
+@pytest.mark.asyncio
+async def test_an_edit_is_read_at_once_not_after_the_cache_expires(api, aconn, seeded):
+    fixture, ids, hub = seeded
+    experiment_id = await _create(api, aconn, fixture, ids, hub)
+    first = (await api.get(f"/api/experiments/{experiment_id}")).json()
+    assert len(first["pairs"]) == 2
+
+    sid = (await seed_session(aconn, role="admin")).sid
+    edit = {
+        "name": "フィーダー化実証",
+        "start_date": fixture.start.isoformat(),
+        "end_date": fixture.end.isoformat(),
+        "pre_days": 7,
+        "post_days": None,
+        "hub_place_id": hub,
+        "routes": [
+            {"agency_id": ids[1], "route_code": "T", "role": "treated"},
+            {"agency_id": ids[1], "route_code": "C", "role": "control"},
+        ],
+        "active": True,
+    }
+    r = await api.patch(f"/api/admin/experiments/{experiment_id}", json=edit, cookies={"sid": sid}, headers=_ORIGIN)
+    assert r.status_code == 200, r.text
+
+    second = (await api.get(f"/api/experiments/{experiment_id}")).json()
+    assert [p["control"]["route_code"] for p in second["pairs"]] == ["C"]
+    assert [o["agency_id"] for o in second["operators"]] == [ids[1]]
+
+
+@pytest.mark.asyncio
+async def test_a_soft_deleted_operator_is_left_out_and_routes_carry_both_names(api, aconn, seeded):
+    fixture, ids, hub = seeded
+    experiment_id = await _create(api, aconn, fixture, ids, hub)
+    await aconn.execute("UPDATE agencies SET deleted_at = now() WHERE agency_id = $1", ids[2])
+
+    body = (await api.get(f"/api/experiments/{experiment_id}")).json()
+
+    assert [o["agency_id"] for o in body["operators"]] == [ids[1]]
+    assert [p["control"]["route_code"] for p in body["pairs"]] == ["C"]
+    treated = body["operators"][0]["routes"][0]
+    assert (treated["route_code"], treated["route_short_name"], treated["route_long_name"]) == ("T", "T", None)
+    assert [s["agency_id"] for s in body["hub"]["stops"]] == [ids[1]]

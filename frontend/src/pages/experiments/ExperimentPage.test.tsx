@@ -79,7 +79,7 @@ const RESPONSE: ExperimentResponse = {
       definition: null,
       footnotes: [],
       routes: [
-        { route_code: "T", route_name: "Feeder", role: "treated", cells: { pre: cell(), during: cell({ on_time_pct: 97.5 }), post: null } },
+        { route_code: "T", route_short_name: null, route_long_name: "Feeder", role: "treated", cells: { pre: cell(), during: cell({ on_time_pct: 97.5 }), post: null } },
       ],
     },
     {
@@ -87,7 +87,7 @@ const RESPONSE: ExperimentResponse = {
       agency_name: "Tram Co",
       definition: null,
       footnotes: [],
-      routes: [{ route_code: "X", route_name: "Line 2", role: "control", cells: { pre: WITHHELD, during: WITHHELD, post: null } }],
+      routes: [{ route_code: "X", route_short_name: "2", route_long_name: "Line 2", role: "control", cells: { pre: WITHHELD, during: WITHHELD, post: null } }],
     },
   ],
   pairs: [
@@ -117,7 +117,7 @@ const RESPONSE: ExperimentResponse = {
     stops: [{ agency_id: 1, stop_id: "H1" }],
     cells: {
       pre: { gap_hours_per_day: 0, days: 7, unknown_days: {} },
-      during: { gap_hours_per_day: null, days: 7, unknown_days: { not_built: 2 } },
+      during: { gap_hours_per_day: null, days: 7, unknown_days: { not_built: 2, not_served: 1 } },
       post: null,
     },
   },
@@ -182,7 +182,11 @@ describe("ExperimentPage", () => {
     stub(RESPONSE);
     renderPage();
     expect(screen.getByText(/Not started yet/)).toBeInTheDocument();
-    expect(screen.getByText("During: Unknown: the timetable could not be read on 2 of 7 days")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "During: Unknown: 2 days with an operator's supply not yet built, 1 days with an operator whose timetable departs from none of its hub stops of 7 days",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("Before: 0.00 h a day on average over 7 days")).toBeInTheDocument();
   });
 
@@ -196,7 +200,8 @@ describe("ExperimentPage", () => {
       })),
     });
     renderPage();
-    // The shared line once, each operator's own under its name.
+    // The shared line once, each operator's own under its name; an operator
+    // with no line of its own gets no empty line.
     expect(screen.getByText("Timetable: v1 (7 days)")).toBeInTheDocument();
     expect(screen.getByText("Bus Co: Value basis: Bus Co predicted delays")).toBeInTheDocument();
     expect(screen.getByText("Tram Co: Value basis: Tram Co predicted delays")).toBeInTheDocument();
@@ -206,5 +211,40 @@ describe("ExperimentPage", () => {
     const spy = stub(RESPONSE);
     renderPage("/experiments/4?preset=legacy_60s");
     expect(spy).toHaveBeenCalledWith("4", "legacy_60s", "en");
+  });
+});
+
+describe("ExperimentPage, edge cases", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("en");
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("labels a route short name first, as every screen does", () => {
+    stub(RESPONSE);
+    renderPage();
+    expect(screen.getAllByText("2").length).toBeGreaterThan(0);
+    expect(screen.queryByText("Line 2")).toBeNull();
+    expect(screen.getAllByText("Feeder").length).toBeGreaterThan(0);
+  });
+
+  it("prints a single operator's footnote lines once, with no name split", () => {
+    const one = { ...RESPONSE.operators[0], definition: { method_version: "v" } as ExperimentResponse["operators"][number]["definition"], footnotes: ["Value basis: predicted delays"] };
+    stub({ ...RESPONSE, operators: [one], pairs: [] });
+    renderPage();
+    expect(screen.getByText("Value basis: predicted delays")).toBeInTheDocument();
+    expect(screen.queryByText(/^Bus Co: /)).toBeNull();
+  });
+
+  it("names the one date a running period is read through, and why a mean difference is withheld", () => {
+    const noInterval = { value: null, ci_low: null, ci_high: null, reason: "no_interval" as const };
+    stub({
+      ...RESPONSE,
+      periods: RESPONSE.periods.map((p) => (p.key === "during" ? { ...p, status: "partial" as const, to: "2026-11-24" } : p)),
+      pairs: [{ ...RESPONSE.pairs[0], same_operator: true, differences: { during: { ...RESPONSE.pairs[0].differences.during!, avg_delay_min: noInterval } } }],
+    });
+    renderPage();
+    expect(screen.getByText(/Still running: read through Nov 24, 2026\./)).toBeInTheDocument();
+    expect(screen.getByText("No interval (fewer than 7 service days)")).toBeInTheDocument();
   });
 });

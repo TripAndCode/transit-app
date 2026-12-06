@@ -6,11 +6,15 @@ from __future__ import annotations
 import math
 from datetime import date
 from itertools import pairwise
+from typing import get_args
 
 import pytest
 
+from api.routers.experiments import Preset
 from pipeline.reports import experiments as ex
 from pipeline.reports.monitoring import fold
+from pipeline.reports.rankings import ON_TIME_PRESETS
+from pipeline.reports.stop_supply import AgencyStatus
 from pipeline.stats import combined_interval, ratio_mean_interval
 from pipeline.stop_supply import HourCell
 
@@ -244,3 +248,35 @@ def test_a_period_with_an_unknown_day_has_no_gap_figure():
         "days": 4,
         "unknown_days": {"no_timetable": 1, "not_built": 2},
     }
+
+
+def test_a_withheld_ci_wide_cell_keeps_the_width_the_gate_judged():
+    cell = _cell(_days(*[(100, 99, 3000)] * 7), observed=10, planned=10)
+    assert (cell["reason"], cell["on_time_ci_low"], cell["on_time_ci_high"]) == ("ci_wide", None, None)
+    assert cell["on_time_ci_half_width"] > 3.0
+
+
+def test_a_mean_without_an_interval_draws_no_difference():
+    shown = _figures(90.0, (1.0, 1.0), 1.0, 0.1)
+    no_interval = {**_figures(90.0, (1.0, 1.0), 1.0, 0.1), "avg_delay_ci_low": None, "avg_delay_ci_high": None}
+    out = ex.difference(shown, no_interval, shown, shown, same_operator=True)
+    assert out["avg_delay_min"] == {"value": None, "ci_low": None, "ci_high": None, "reason": "no_interval"}
+    assert out["on_time_pp"]["value"] == 0.0
+    assert out["planned_trips_per_day"]["value"] == 0.0
+
+
+def test_an_operator_departing_from_none_of_its_kept_stops_leaves_the_day_unknown():
+    version = ("v", "c")
+    built = {(1, "v", "c"): {"weekday": date(2026, 3, 2)}, (2, "v", "c"): {"weekday": date(2026, 3, 2)}}
+    cells = {(1, "v", "c"): {"weekday": {"S": _cells(*(h * H for h in range(10, 16)))}}}
+    assert ex.day_gap({1: version}, "weekday", built, cells, 10, 16) == 0
+    assert ex.day_gap({1: version, 2: version}, "weekday", built, cells, 10, 16) == "not_served"
+
+
+def test_the_gap_reasons_name_the_supply_statuses():
+    statuses = {s.value for s in AgencyStatus} - {AgencyStatus.OK.value}
+    assert statuses | {"not_served"} == set(get_args(ex.GapUnknown))
+
+
+def test_the_presets_a_request_may_name_are_the_on_time_presets():
+    assert set(get_args(Preset)) == set(ON_TIME_PRESETS)

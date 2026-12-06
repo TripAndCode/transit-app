@@ -8,7 +8,7 @@ import { experimentHref, useExperiments } from "./experimentsApi";
 
 const MUTED: CSSProperties = { color: "var(--text-secondary)", fontSize: "var(--text-sm)" };
 
-/** Every experiment an admin has defined, newest period first. */
+/** Every active experiment, newest period first. */
 export function ExperimentListPage() {
   const { t } = useTranslation();
   const query = useExperiments();

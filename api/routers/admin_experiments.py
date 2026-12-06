@@ -20,21 +20,24 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from api.admin_audit import record_admin_action
 from api.deps import get_conn
+from api.range import MAX_RANGE_DAYS
 from api.routers.places import PLACE_ID_MAX_LEN
 from api.security import User, csrf_guard, require_admin
-from pipeline.reports.experiments import Role
+from pipeline.reports.experiments import HUB_SQL, Role
 
 router = APIRouter(prefix="/api/admin/experiments", tags=["admin"])
 
-# Each experiment reads every member route's aggregates per period on every
-# open, so the list stays the experiments a council evaluates.
+# Bounds the admin list and the audit volume: the experiments a council
+# evaluates, not a catalogue.
 MAX_EXPERIMENTS = 50
+# Each open reads every member route's aggregates for each period, so the
+# routes and the period's length bound what one read costs. The period is at
+# most the longest range any report reads.
 MAX_ROUTES = 20
-MAX_SPAN_DAYS = 730
 
 _COLUMNS = "id, name, start_date, end_date, pre_days, post_days, hub_place_id, active, created_at, updated_at"
 
-_HUB_SQL = """
+_KEEP_HUB_SQL = """
     INSERT INTO experiment_hub_stops (experiment_id, agency_id, stop_id)
     SELECT $1, agency_id, stop_id FROM stop_place_members WHERE place_id = $2
     RETURNING agency_id
@@ -70,8 +73,8 @@ class ExperimentIn(BaseModel):
     def _consistent(self) -> ExperimentIn:
         if self.end_date < self.start_date:
             raise ValueError("end_date must not be before start_date")
-        if (self.end_date - self.start_date).days > MAX_SPAN_DAYS:
-            raise ValueError(f"an experiment spans at most {MAX_SPAN_DAYS} days")
+        if (self.end_date - self.start_date).days + 1 > MAX_RANGE_DAYS:
+            raise ValueError(f"an experiment spans at most {MAX_RANGE_DAYS} days")
         keys = [(r.agency_id, r.route_code) for r in self.routes]
         if len(set(keys)) != len(keys):
             raise ValueError("a route may appear once in an experiment")
@@ -90,10 +93,21 @@ class ExperimentReplace(ExperimentIn):
     active: bool
 
 
+class HubNow(BaseModel):
+    """The place holding most of the hub's kept stops now, as the experiment
+    screen reads it; place_id and name are None when none of them is in a
+    place any more. hub_place_id is the place as last written, which a
+    rebuild of the places can leave behind."""
+
+    place_id: str | None
+    name: str | None
+
+
 class ExperimentOut(ExperimentIn):
     id: int
     created_at: datetime
     updated_at: datetime
+    hub: HubNow | None = None
 
 
 def _client_ip(request: Request) -> str | None:
@@ -112,9 +126,9 @@ async def _routes_of(conn: asyncpg.Connection, ids: list[int]) -> dict[int, list
     return out
 
 
-async def _write_members(conn: asyncpg.Connection, experiment_id: int, body: ExperimentIn) -> None:
-    """Keep the routes and the hub's stops, or 422 naming an unknown operator
-    or a hub place with no stop."""
+async def _write_members(conn: asyncpg.Connection, experiment_id: int, body: ExperimentIn, *, hub: bool) -> None:
+    """Keep the routes and, when *hub*, the hub place's stops now, or 422
+    naming an unknown operator or a hub place with no stop."""
     agencies = sorted({r.agency_id for r in body.routes})
     live = {
         r[0]
@@ -128,11 +142,17 @@ async def _write_members(conn: asyncpg.Connection, experiment_id: int, body: Exp
         "INSERT INTO experiment_routes (experiment_id, agency_id, route_code, role) VALUES ($1, $2, $3, $4)",
         [(experiment_id, r.agency_id, r.route_code, r.role) for r in body.routes],
     )
-    if body.hub_place_id is not None and not await conn.fetch(_HUB_SQL, experiment_id, body.hub_place_id):
+    if hub and body.hub_place_id is not None and not await conn.fetch(_KEEP_HUB_SQL, experiment_id, body.hub_place_id):
         raise HTTPException(status_code=422, detail=f"hub_place_id: unknown place {body.hub_place_id}")
 
 
-async def _insert_or_update(conn: asyncpg.Connection, body: ExperimentIn, experiment_id: int | None) -> dict[str, Any]:
+async def _insert_or_update(
+    conn: asyncpg.Connection, body: ExperimentIn, experiment_id: int | None, before_hub: str | None = None
+) -> dict[str, Any]:
+    """Write *body*. A replacement naming the hub as last written keeps the
+    stops kept then: a rebuild of the places moves a place's id routinely, so
+    re-reading the old id would refuse the edit or keep another place's
+    stops. Only a new or cleared hub reads the stops again."""
     values = (
         body.name,
         body.start_date,
@@ -156,9 +176,11 @@ async def _insert_or_update(conn: asyncpg.Connection, body: ExperimentIn, experi
             *values,
         )
         await conn.execute("DELETE FROM experiment_routes WHERE experiment_id = $1", experiment_id)
+    hub_changed = experiment_id is None or body.hub_place_id != before_hub
+    if experiment_id is not None and hub_changed:
         await conn.execute("DELETE FROM experiment_hub_stops WHERE experiment_id = $1", experiment_id)
     after = dict(row)
-    await _write_members(conn, after["id"], body)
+    await _write_members(conn, after["id"], body, hub=hub_changed)
     return {**after, "routes": [r.model_dump() for r in body.routes]}
 
 
@@ -166,10 +188,19 @@ async def _insert_or_update(conn: asyncpg.Connection, body: ExperimentIn, experi
 async def list_all(
     _admin: User = Depends(require_admin), conn: asyncpg.Connection = Depends(get_conn)
 ) -> list[dict[str, Any]]:
-    """Every experiment, inactive ones included, oldest first."""
+    """Every experiment, inactive ones included, oldest first, each with its
+    hub as read now and its routes, a soft-deleted operator's among them so
+    an admin can remove them."""
     rows = [dict(r) for r in await conn.fetch(f"SELECT {_COLUMNS} FROM experiments ORDER BY id")]
     routes = await _routes_of(conn, [r["id"] for r in rows])
-    return [{**r, "routes": routes[r["id"]]} for r in rows]
+    out = []
+    for r in rows:
+        hub = None
+        if r["hub_place_id"] is not None:
+            now = await conn.fetchrow(HUB_SQL, r["id"])
+            hub = {"place_id": now["place_id"] if now else None, "name": now["name_ja"] if now else None}
+        out.append({**r, "routes": routes[r["id"]], "hub": hub})
+    return out
 
 
 @router.post("", response_model=ExperimentOut, status_code=201)
@@ -213,7 +244,7 @@ async def replace_experiment(
         if before is None:
             raise HTTPException(status_code=404, detail="unknown experiment")
         before_routes = (await _routes_of(conn, [experiment_id]))[experiment_id]
-        after = await _insert_or_update(conn, body, experiment_id)
+        after = await _insert_or_update(conn, body, experiment_id, before["hub_place_id"])
         await record_admin_action(
             conn,
             actor_id=admin.user_id,

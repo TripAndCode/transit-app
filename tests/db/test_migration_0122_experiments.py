@@ -47,7 +47,7 @@ def test_rolling_back_drops_the_tables_and_migrating_up_restores_them(apply_sche
     [
         ("  ", "2026-03-01", "2026-03-31", 28, None),
         ("ok", "2026-03-31", "2026-03-01", 28, None),
-        ("ok", "2026-03-01", "2028-03-31", 28, None),
+        ("ok", "2026-03-01", "2027-03-01", 28, None),
         ("ok", "2026-03-01", "2026-03-31", 6, None),
         ("ok", "2026-03-01", "2026-03-31", 28, 400),
     ],
@@ -58,6 +58,19 @@ def test_the_checks_refuse_an_unusable_experiment(pg_conn, name, start, end, pre
             "INSERT INTO experiments (name, start_date, end_date, pre_days, post_days) VALUES (%s, %s, %s, %s, %s)",
             (name, start, end, pre_days, post_days),
         )
+
+
+def test_a_period_of_365_days_is_the_longest(pg_conn):
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO experiments (name, start_date, end_date, pre_days) "
+            "VALUES ('e', '2026-01-01', '2026-12-31', 28)"
+        )
+        with pytest.raises(psycopg2.errors.CheckViolation):
+            cur.execute(
+                "INSERT INTO experiments (name, start_date, end_date, pre_days) "
+                "VALUES ('e', '2026-01-01', '2027-01-01', 28)"
+            )
 
 
 def test_a_route_role_is_treated_or_control(pg_conn):

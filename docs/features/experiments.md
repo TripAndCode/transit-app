@@ -24,7 +24,12 @@ hub_place_id, active, created_at, updated_at)`, `experiment_routes
 - **The hub is its stops.** As with corridor points, a write keeps every stop
   the hub place holds then, in the statement that checks the place exists, and
   the hub is read at those stops; the place's name is the one holding most of
-  them now.
+  them now. A replacement naming the hub as last written keeps those stops:
+  analyze refreshes the places and moves their ids routinely, so re-reading
+  the old id would refuse the edit or keep another place's stops. Only a new
+  or cleared hub reads the stops again.
+- **The period is at most 365 days** (`api.range.MAX_RANGE_DAYS`), the
+  longest range any report reads; the pre- and post-periods at most 366 each.
 
 ## Reading
 
@@ -42,16 +47,26 @@ differences, then the hub's gap time (`read_hub`).
 - **Differences.** `difference` draws treated change minus control change
   from the pre-period, with a MOVER interval (`stats.combined_interval`).
   Feed-based figures (on time, mean delay, service delivered) are never drawn
-  across operators (`cross_operator`); planned trips are.
+  across operators (`cross_operator`); planned trips are. A sampled figure one
+  of whose four cells has no interval (a mean over fewer than seven service
+  days) is not drawn either (`no_interval`), rather than shown more certain
+  than it is.
 - **Gap time.** Each date's operators' versions in force
   (`stop_supply.in_force`) and day type map to one read of
   `agg_stop_supply_hourly` per version, folded across operators with
   `monitoring.fold`; `gap_seconds` sums stretches longer than the
-  places-to-monitor list's shortest gap threshold. An unreadable operator or a
-  hub no version departs from makes the day unknown, and a period with an
-  unknown day has no figure (`period_gap`).
+  places-to-monitor list's shortest gap threshold. An unreadable operator, or
+  one whose version departs from none of its kept stops, makes the day
+  unknown, and a period with an unknown day has no figure (`period_gap`).
+- **Soft-deleted operators** are left out of the members and the hub, as
+  every reader across operators leaves them out.
 - **Stamp.** Each operator's figures carry their own `DefinitionMeta`, stamped
-  over the periods read.
+  over the periods read, with the same as footnote lines in the request's
+  language.
+- **Cache.** `compare_cached` keeps a comparison for five minutes, keyed on
+  the definition's `updated_at`, which every admin write moves, so an edit is
+  read at once; every analyze rebuild drops it. The stamps and footnotes are
+  added per request, outside it, since they follow the language.
 
 ## API
 

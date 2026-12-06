@@ -1172,7 +1172,14 @@ export type ExperimentInput = {
   active: boolean;
 };
 
-export type AdminExperiment = ExperimentInput & { id: number; created_at: string; updated_at: string };
+export type AdminExperiment = ExperimentInput & {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  /** The place holding most of the hub's kept stops now (null fields when
+   *  none does); `hub_place_id` is the place as last written. */
+  hub: { place_id: string | null; name: string | null } | null;
+};
 
 /** Every experiment, inactive ones included. */
 export function useAdminExperiments() {

@@ -20,6 +20,7 @@ const EXPERIMENT: AdminExperiment = {
   active: true,
   created_at: "2026-11-01T00:00:00Z",
   updated_at: "2026-11-01T00:00:00Z",
+  hub: { place_id: "p9", name: "Nukushina" },
 };
 
 const AGENCIES = [
@@ -110,6 +111,44 @@ describe("AdminExperimentsPage", () => {
       routes: [{ agency_id: 1, route_code: "30", role: "treated" }],
       active: true,
     });
+  });
+
+  it("shows the hub as read now and saves it back as last written", async () => {
+    const calls = stub(200);
+    open();
+    await screen.findByText("Feeder pilot");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const form = screen.getByRole("form", { name: "Edit pilot" });
+    expect(within(form).getByText("Nukushina")).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect((calls.find((c) => c.method === "PATCH")?.body as { hub_place_id: string }).hub_place_id).toBe("p1");
+  });
+
+  it("flags a hub none of whose stops is in a place now", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) => {
+        const path = String(url);
+        const body = path.includes("/api/agencies") ? AGENCIES : [{ ...EXPERIMENT, hub: { place_id: null, name: null } }];
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
+      }),
+    );
+    open();
+    await screen.findByText("Feeder pilot");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(screen.getByRole("status")).toHaveTextContent("no longer in a place");
+  });
+
+  it("refuses a period longer than the longest range", async () => {
+    stub();
+    open();
+    await screen.findByText("Feeder pilot");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const form = screen.getByRole("form", { name: "Edit pilot" });
+    fireEvent.change(within(form).getByLabelText("Last day"), { target: { value: "2027-11-20" } });
+    expect(within(form).getByRole("status")).toHaveTextContent("at most 365 days");
+    expect(within(form).getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
   it("edits an experiment in place and shows the server's reason when refused", async () => {

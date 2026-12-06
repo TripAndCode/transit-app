@@ -1,12 +1,17 @@
 """Pure statistical helpers with no DB/I/O dependency.
 
-Kept separate from ``api.triage``'s ``LOW_CONFIDENCE_SAMPLES`` (a flat
-sample-count floor): a proportion's actual sampling uncertainty depends on
-*both* the sample count and how close the proportion sits to 50% (variance
-peaks at p=0.5 and shrinks toward 0%/100% for the same n), so two
-percentages can clear the same raw sample-count floor and still carry very
-different confidence. These helpers answer that narrower question for a
-single binomial proportion (e.g. an on-time or late-5-minute rate).
+The binomial helpers answer how certain a single proportion is (an on-time
+or late-5-minute rate). Kept separate from ``api.triage``'s
+``LOW_CONFIDENCE_SAMPLES`` (a flat sample-count floor): a proportion's actual
+sampling uncertainty depends on *both* the sample count and how close the
+proportion sits to 50% (variance peaks at p=0.5 and shrinks toward 0%/100%
+for the same n), so two percentages can clear the same raw sample-count floor
+and still carry very different confidence.
+
+:func:`ratio_mean_interval` gives a mean pooled from clusters (a delay mean
+from each service day's count and sum) its interval, with the clusters as the
+sampling units; :func:`combined_interval` combines independent estimates'
+intervals into one for their sum or difference.
 """
 
 from __future__ import annotations

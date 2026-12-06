@@ -8,13 +8,23 @@ import { ErrorBanner } from "../../components/ErrorBanner";
 import { ExportMenu } from "../../components/ExportMenu";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { fixedTenth, formatDateRange, formatNumber } from "../../utils/format";
+import { fixedTenth, formatDate, formatDateRange, formatNumber } from "../../utils/format";
 import { placeHref } from "../places/placesApi";
-import { DIFFERENCES, METRICS, differenceText, shownFigure, withheldReason, type Metric } from "./experimentModel";
+import {
+  DIFFERENCES,
+  METRICS,
+  differenceText,
+  experimentRouteName,
+  shownFigure,
+  unknownGapParts,
+  withheldReason,
+  type Metric,
+} from "./experimentModel";
 import {
   PRESETS,
   useExperiment,
   type ExperimentCell,
+  type ExperimentOperator,
   type ExperimentPeriod,
   type ExperimentResponse,
   type PeriodKey,
@@ -63,7 +73,7 @@ export function ExperimentPage() {
         <>
           <Periods experiment={experiment} />
           {experiment.operators.map((operator) => (
-            <OperatorTable key={operator.agency_id} experiment={experiment} operatorId={operator.agency_id} />
+            <OperatorTable key={operator.agency_id} experiment={experiment} operator={operator} />
           ))}
           <Differences experiment={experiment} />
           <Hub experiment={experiment} />
@@ -91,7 +101,7 @@ function Periods({ experiment }: { experiment: ExperimentResponse }) {
               range: formatDateRange(p.from, p.requested_to),
               days: p.days,
             })}
-            {p.status === "partial" && ` ${t("experiments.status.partial", { to: formatDateRange(p.from, p.to) })}`}
+            {p.status === "partial" && ` ${t("experiments.status.partial", { to: formatDate(p.to) })}`}
             {p.status === "not_started" && ` ${t("experiments.status.not_started")}`}
           </li>
         ))}
@@ -120,10 +130,9 @@ function Figure({ cell, metric, limits }: { cell: ExperimentCell | null | undefi
   );
 }
 
-function OperatorTable({ experiment, operatorId }: { experiment: ExperimentResponse; operatorId: number }) {
+function OperatorTable({ experiment, operator }: { experiment: ExperimentResponse; operator: ExperimentOperator }) {
   const { t } = useTranslation();
-  const operator = experiment.operators.find((o) => o.agency_id === operatorId);
-  if (operator == null) return null;
+  const operatorId = operator.agency_id;
   const periods = experiment.periods;
   return (
     <section aria-labelledby={`experiment-operator-${operatorId}`} style={SECTION}>
@@ -146,7 +155,7 @@ function OperatorTable({ experiment, operatorId }: { experiment: ExperimentRespo
               <tr key={metric}>
                 {i === 0 && (
                   <th scope="rowgroup" rowSpan={METRICS.length} style={{ ...th(), textAlign: "left", verticalAlign: "top" }}>
-                    {route.route_name ?? route.route_code}
+                    {experimentRouteName(route)}
                     <span className="experiment-role"> {t(`experiments.role.${route.role}`)}</span>
                   </th>
                 )}
@@ -166,7 +175,7 @@ function OperatorTable({ experiment, operatorId }: { experiment: ExperimentRespo
           items: operator.routes
             .map((r) =>
               t("experiments.samples_item", {
-                route: r.route_name ?? r.route_code,
+                route: experimentRouteName(r),
                 counts: periods
                   .map((p) => {
                     const cell = r.cells[p.key];
@@ -186,7 +195,7 @@ function OperatorTable({ experiment, operatorId }: { experiment: ExperimentRespo
 function routeName(experiment: ExperimentResponse, ref: { agency_id: number; route_code: string }): string {
   const operator = experiment.operators.find((o) => o.agency_id === ref.agency_id);
   const route = operator?.routes.find((r) => r.route_code === ref.route_code);
-  return `${operator?.agency_name ?? ""} ${route?.route_name ?? ref.route_code}`.trim();
+  return `${operator?.agency_name ?? ""} ${route ? experimentRouteName(route) : ref.route_code}`.trim();
 }
 
 function Differences({ experiment }: { experiment: ExperimentResponse }) {
@@ -232,7 +241,7 @@ function Differences({ experiment }: { experiment: ExperimentResponse }) {
                     <td key={p.key} style={td({ align: "right" })}>
                       {text == null ? (
                         <span className="experiment-withheld">
-                          {t(`experiments.no_difference.${diff?.reason ?? "period_missing"}`)}
+                          {t(`experiments.no_difference.${diff?.reason ?? "period_missing"}`, { days: experiment.min_interval_days })}
                         </span>
                       ) : (
                         <span>
@@ -273,8 +282,12 @@ function Hub({ experiment }: { experiment: ExperimentResponse }) {
             let text: string;
             if (cell == null) text = t("experiments.status.not_started_short");
             else if (cell.gap_hours_per_day == null) {
-              const unknown = Object.values(cell.unknown_days).reduce((a, b) => a + b, 0);
-              text = t("experiments.gap_unknown", { count: unknown, days: cell.days });
+              text = t("experiments.gap_unknown", {
+                days: cell.days,
+                reasons: unknownGapParts(cell.unknown_days)
+                  .map(({ reason, count }) => t(`experiments.gap_unknown_reason.${reason}`, { count }))
+                  .join(t("places.list_separator")),
+              });
             } else text = t("experiments.gap_value", { hours: cell.gap_hours_per_day.toFixed(2), days: cell.days });
             return <li key={p.key}>{t("experiments.gap_line", { period: periodLabel(p, t), text })}</li>;
           })}
@@ -296,7 +309,9 @@ function Footnotes({ experiment }: { experiment: ExperimentResponse }) {
   const stamped = experiment.operators.filter((o) => o.definition != null);
   // A line every operator's stamp shares (the on-time rule, the dedup rule)
   // prints once; the rest (timetables, build day, completeness) per operator.
-  const common = stamped.length === 0 ? [] : stamped[0].footnotes.filter((line) => stamped.every((o) => o.footnotes.includes(line)));
+  // With one operator every line is its own, and prints once without a name.
+  const common =
+    stamped.length < 2 ? [] : stamped[0].footnotes.filter((line) => stamped.every((o) => o.footnotes.includes(line)));
   return (
     <section aria-labelledby="experiment-footnotes" style={SECTION} className="experiment-footnotes">
       <h2 id="experiment-footnotes">{t("experiments.footnotes_title")}</h2>
@@ -310,17 +325,17 @@ function Footnotes({ experiment }: { experiment: ExperimentResponse }) {
       <p style={MUTED}>{t("experiments.footnote_intervals", { days: experiment.min_interval_days })}</p>
       <p style={MUTED}>{t("places.observed.not_pooled")}</p>
       {common.length > 0 && <p style={MUTED}>{common.join(t("experiments.item_separator"))}</p>}
-      {stamped.map((o) => (
+      {stamped.map((o) => {
+        const own = o.footnotes.filter((line) => !common.includes(line)).join(t("experiments.item_separator"));
+        return (
         <div key={o.agency_id} style={MUTED}>
-          <p style={MUTED}>
-            {t("experiments.footnote_own", {
-              name: o.agency_name,
-              lines: o.footnotes.filter((line) => !common.includes(line)).join(t("experiments.item_separator")),
-            })}
-          </p>
+          {own !== "" && (
+            <p style={MUTED}>{stamped.length < 2 ? own : t("experiments.footnote_own", { name: o.agency_name, lines: own })}</p>
+          )}
           <span className="print-hide">{o.definition && <DefinitionMetaBlock definition={o.definition} />}</span>
         </div>
-      ))}
+        );
+      })}
     </section>
   );
 }

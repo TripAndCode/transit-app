@@ -2516,7 +2516,9 @@
       "choose_hub": "Use {{name}}",
       "save_error": "The pilot could not be saved.",
       "create": "Create",
-      "save": "Save"
+      "save": "Save",
+      "hub_lost": "The hub's stops are no longer in a place. Choose the hub again.",
+      "too_long": "A pilot period is at most {{max}} days."
     }
   },
   "palette": {
@@ -3418,7 +3420,8 @@
     "no_difference": {
       "cross_operator": "Not drawn across operators",
       "period_missing": "No period to compare",
-      "not_comparable": "Not comparable"
+      "not_comparable": "Not comparable",
+      "no_interval": "No interval (fewer than {{days}} service days)"
     },
     "no_control": "No control route is defined, so no difference is drawn.",
     "cross_operator_note": "On time, mean delay and service delivered rest on what each operator's feed reports: its predicted delays and the trips it reports as not run. How far those differ from the buses' actual running differs by feed, so a change on one operator's route is never subtracted from a change on another operator's. Each route's own figures stand side by side above. Planned trips are counted from each operator's published timetable without the feed, so their difference is drawn across operators.",
@@ -3428,7 +3431,7 @@
     "hub_lost": "The hub's stops are no longer in a place.",
     "gap_line": "{{period}}: {{text}}",
     "gap_value": "{{hours}} h a day on average over {{days}} days",
-    "gap_unknown": "Unknown: the timetable could not be read on {{count}} of {{days}} days",
+    "gap_unknown": "Unknown: {{reasons}} of {{days}} days",
     "gap_note": "Gap time is the time between {{from}}:00 and {{to}}:00 inside stretches longer than {{min}} minutes without a departure at the hub's stops, every operator's departures together, from each operator's timetable in force on each date. An operator whose timetable cannot be read leaves the day unknown, never zero.",
     "footnotes_title": "Definitions and caveats",
     "footnote_gate": "Each route and period is judged on its own trips: on time and mean delay are shown only with observation coverage of at least {{coverage}}%, an on-time interval no wider than ±{{half}} points and implausible readings no more than {{clamp}}%. Otherwise the cell reads \"Not comparable\" with the first check it fails.",
@@ -3445,6 +3448,12 @@
       "unreadable": "The plan could not be read",
       "unknown": "Unknown"
     },
-    "footnote_own": "{{name}}: {{lines}}"
+    "footnote_own": "{{name}}: {{lines}}",
+    "gap_unknown_reason": {
+      "no_timetable": "{{count}} days with an operator without a timetable in force",
+      "not_built": "{{count}} days with an operator's supply not yet built",
+      "unknown_day": "{{count}} days with an operator whose timetable has no typical day of the day type",
+      "not_served": "{{count}} days with an operator whose timetable departs from none of its hub stops"
+    }
   }
 }

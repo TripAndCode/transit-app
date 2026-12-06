@@ -60,6 +60,13 @@ describe("experimentModel", () => {
     );
   });
 
+  it("names the route's unsplit plan, not the feed, when coverage cannot be measured for it", () => {
+    const unsplit = cell({ shown: false, reason: "coverage_unknown", on_time_pct: null, planned_reason: "route_plan_unknown", coverage_planned_trips: null });
+    expect(withheldReason(unsplit, "on_time", LIMITS, i18n.t)).toBe("The plan is not split by route on every day");
+    const unreadable = cell({ shown: false, reason: "coverage_unknown", on_time_pct: null, coverage_planned_trips: null, service_delivered_reason: "unreadable" });
+    expect(withheldReason(unreadable, "on_time", LIMITS, i18n.t)).toMatch(/could not be read|couldn't be read|unreadable/i);
+  });
+
   it("signs a difference and prints nothing for one not drawn", () => {
     expect(differenceText({ value: 7.5, ci_low: 3.1, ci_high: -0.2, reason: null })).toEqual({
       value: "+7.5",

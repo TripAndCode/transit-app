@@ -9,7 +9,8 @@
 -- hub_place_id is the hub place as the admin last wrote it. A place's id moves
 -- when a rebuild of the places gives it another lowest member, so
 -- experiment_hub_stops keeps every stop the place held when the experiment was
--- written, and the hub is read at those stops.
+-- written, and the hub is read at those stops. The experiment's own period is
+-- at most api.range.MAX_RANGE_DAYS (365) days, the longest range a report reads.
 CREATE TABLE IF NOT EXISTS experiments (
     id           SERIAL      PRIMARY KEY,
     name         TEXT        NOT NULL CHECK (length(btrim(name)) BETWEEN 1 AND 120),
@@ -21,7 +22,7 @@ CREATE TABLE IF NOT EXISTS experiments (
     active       BOOLEAN     NOT NULL DEFAULT TRUE,
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CHECK (end_date >= start_date AND end_date - start_date <= 730)
+    CHECK (end_date >= start_date AND end_date - start_date < 365)
 );
 
 CREATE TABLE IF NOT EXISTS experiment_routes (
