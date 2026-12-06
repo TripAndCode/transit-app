@@ -77,6 +77,7 @@ const RESPONSE: ExperimentResponse = {
       agency_id: 1,
       agency_name: "Bus Co",
       definition: null,
+      footnotes: [],
       routes: [
         { route_code: "T", route_name: "Feeder", role: "treated", cells: { pre: cell(), during: cell({ on_time_pct: 97.5 }), post: null } },
       ],
@@ -85,6 +86,7 @@ const RESPONSE: ExperimentResponse = {
       agency_id: 2,
       agency_name: "Tram Co",
       definition: null,
+      footnotes: [],
       routes: [{ route_code: "X", route_name: "Line 2", role: "control", cells: { pre: WITHHELD, during: WITHHELD, post: null } }],
     },
   ],
@@ -184,9 +186,25 @@ describe("ExperimentPage", () => {
     expect(screen.getByText("Before: 0.00 h a day on average over 7 days")).toBeInTheDocument();
   });
 
+  it("prints each operator's definition footnote lines", () => {
+    stub({
+      ...RESPONSE,
+      operators: RESPONSE.operators.map((o) => ({
+        ...o,
+        definition: { method_version: "2026.11.22" } as ExperimentResponse["operators"][number]["definition"],
+        footnotes: [`Value basis: ${o.agency_name} predicted delays`, "Timetable: v1 (7 days)"],
+      })),
+    });
+    renderPage();
+    // The shared line once, each operator's own under its name.
+    expect(screen.getByText("Timetable: v1 (7 days)")).toBeInTheDocument();
+    expect(screen.getByText("Bus Co: Value basis: Bus Co predicted delays")).toBeInTheDocument();
+    expect(screen.getByText("Tram Co: Value basis: Tram Co predicted delays")).toBeInTheDocument();
+  });
+
   it("asks for the on-time preset named in the URL", () => {
     const spy = stub(RESPONSE);
     renderPage("/experiments/4?preset=legacy_60s");
-    expect(spy).toHaveBeenCalledWith("4", "legacy_60s");
+    expect(spy).toHaveBeenCalledWith("4", "legacy_60s", "en");
   });
 });

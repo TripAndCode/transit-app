@@ -66,6 +66,8 @@ export interface ExperimentOperator {
   agency_name: string;
   routes: ExperimentRoute[];
   definition: DefinitionMeta | null;
+  /** The definition as printed footnote lines, in the request's language. */
+  footnotes: string[];
 }
 
 export type DiffName = "on_time_pp" | "avg_delay_min" | "service_delivered_pp" | "planned_trips_per_day";
@@ -120,10 +122,11 @@ export function useExperiments(): UseQueryResult<{ experiments: ExperimentSummar
   });
 }
 
-export function useExperiment(id: string, preset: Preset): UseQueryResult<ExperimentResponse> {
+export function useExperiment(id: string, preset: Preset, language: string): UseQueryResult<ExperimentResponse> {
   const params = new URLSearchParams({ preset });
   return useQuery({
-    queryKey: ["experiment", id, preset],
+    // The footnotes come in the UI's language, so a switch reads them again.
+    queryKey: ["experiment", id, preset, language],
     queryFn: ({ signal }) =>
       apiGet<ExperimentResponse>(`/api/experiments/${encodeURIComponent(id)}?${params.toString()}`, { signal }),
     staleTime: 5 * 60 * 1000,

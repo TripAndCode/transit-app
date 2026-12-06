@@ -167,6 +167,8 @@ async def test_the_comparison_matches_the_hand_computed_figures(api, aconn, seed
         assert definition["preset"] == "standard_m1_p5"
         assert definition["method_version"]
         assert definition["value_basis"] == "feed_prediction"
+        assert any(line.startswith("値の根拠") for line in operator["footnotes"])
+        assert any(line.startswith("時刻表") for line in operator["footnotes"])
 
 
 @pytest.mark.asyncio

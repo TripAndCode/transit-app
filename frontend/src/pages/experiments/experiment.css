@@ -6,13 +6,26 @@
 .experiment-reason { display: block; font-size: var(--text-xs); }
 
 /* The evaluation is one sheet of council material: A4, its tables and
-   footnotes kept whole on it. */
+   footnotes kept whole on it. A named page, taken by the whole document only
+   while this page is shown, so the margins never reach another screen
+   printed later in the session, and the switch to it opens no blank sheet. */
+@page experiment { size: A4; margin: 10mm; }
 @media print {
-  @page { size: A4; margin: 10mm; }
-  .experiment-page { font-size: 8.5pt; }
-  .experiment-page h1 { font-size: 13pt; }
-  .experiment-page h2 { font-size: 10pt; margin: 0; }
-  .experiment-table td, .experiment-table th { font-size: 8pt; padding: 1px 4px; }
-  .experiment-reason { font-size: 7pt; }
-  .experiment-table, .experiment-footnotes { break-inside: avoid; }
+  /* The tables' and sections' spacing is inline (tableStyles, the page's
+     SECTION), so the sheet's tighter spacing needs !important to win. */
+  body:has(.experiment-page) { page: experiment; }
+  .experiment-page { font-size: 7pt; line-height: 1.25; }
+  .experiment-page h1 { font-size: 12pt !important; margin: 0 !important; }
+  .experiment-page h2 { font-size: 9pt !important; margin: 0 !important; }
+  .experiment-page .ui-page-header { margin-bottom: 2px !important; }
+  .experiment-page .ui-page-header__text { gap: 0 !important; }
+  .experiment-page .ui-page-header__subtitle { font-size: 7pt !important; max-width: none !important; }
+  .experiment-page section { margin-top: 5px !important; gap: 2px !important; }
+  .experiment-page p, .experiment-page ul { margin: 0 !important; font-size: 7pt !important; }
+  .experiment-table { width: 100% !important; table-layout: fixed; }
+  .experiment-table td, .experiment-table th {
+    font-size: 7pt !important; padding: 0 4px !important; line-height: 1.2; white-space: normal !important;
+  }
+  .experiment-reason { font-size: 6.5pt; }
+  .experiment-table { break-inside: avoid; }
 }

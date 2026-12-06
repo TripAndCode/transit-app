@@ -3433,7 +3433,6 @@
     "footnotes_title": "Definitions and caveats",
     "footnote_gate": "Each route and period is judged on its own trips: on time and mean delay are shown only with observation coverage of at least {{coverage}}%, an on-time interval no wider than ±{{half}} points and implausible readings no more than {{clamp}}%. Otherwise the cell reads \"Not comparable\" with the first check it fails.",
     "footnote_intervals": "Intervals are 95%: shares by the Wilson method with trips as the sample size; mean delay with service days as the sampling units, none under {{days}} days.",
-    "footnote_method": "{{name}}: method version {{version}}",
     "reason": {
       "zero_delay_feed": "The feed reports zero delay only",
       "no_plan": "No timetable plans these days",
@@ -3445,6 +3444,7 @@
       "feed_reports_no_cancellations": "The feed has reported no trip not run",
       "unreadable": "The plan could not be read",
       "unknown": "Unknown"
-    }
+    },
+    "footnote_own": "{{name}}: {{lines}}"
   }
 }

@@ -3433,7 +3433,6 @@
     "footnotes_title": "定義と注意",
     "footnote_gate": "系統と期間ごとに、その系統の便だけで判定します。定時率と平均遅延は、観測カバー率 {{coverage}}% 以上、定時率の95%信頼区間 ±{{half}}ポイント以内、異常値 {{clamp}}% 以下のときだけ示し、それ以外は最初に満たさない条件とともに「比較できない」と示します。",
     "footnote_intervals": "区間は95%信頼区間です。割合は便数を標本の大きさとするWilson法、平均遅延は運行日を標本の単位とする方法で求め、{{days}} 日未満では示しません。",
-    "footnote_method": "{{name}}：算出方法 {{version}}",
     "reason": {
       "zero_delay_feed": "フィードが遅延0のみを報告しています",
       "no_plan": "この期間の計画がありません",
@@ -3445,6 +3444,7 @@
       "feed_reports_no_cancellations": "フィードが運休を一度も報告していません",
       "unreadable": "計画を読めませんでした",
       "unknown": "不明"
-    }
+    },
+    "footnote_own": "{{name}}：{{lines}}"
   }
 }

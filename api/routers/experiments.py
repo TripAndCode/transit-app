@@ -10,12 +10,18 @@ from clickhouse_connect.driver.asyncclient import AsyncClient
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 
-from api.deps import get_ch, get_conn
+from api.deps import get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
 from api.range import last_closed_jst_day
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
 from pipeline.reports import experiments as report
-from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
+from pipeline.reports.definition import (
+    DefinitionMeta,
+    forget_stale_builds,
+    format_definition_footnotes,
+    resolve_definition_meta,
+    stamp_build,
+)
 from pipeline.reports.rankings import DEFAULT_PRESET, ON_TIME_PRESETS
 from pipeline.reports.schedule_revision import read_schedule_days
 from pipeline.reports.stop_supply import FIRST_HOUR, LAST_HOUR
@@ -91,8 +97,10 @@ class ExperimentOperator(BaseModel):
     agency_name: str
     routes: list[ExperimentRouteRow]
     # The on-time definition, method and timetables over the periods read,
-    # stamped for this operator alone.
+    # stamped for this operator alone, and the same as the printed footnote
+    # lines, in the request's language.
     definition: DefinitionMeta | None = None
+    footnotes: list[str] = []
 
 
 class RouteRef(BaseModel):
@@ -175,6 +183,7 @@ async def experiment(
     experiment_id: Annotated[int, Path(ge=1)],
     conn: asyncpg.Connection = Depends(get_conn),
     ch: AsyncClient = Depends(get_ch),
+    locale: str = Depends(get_locale),
     preset: Preset = Query(DEFAULT_PRESET),
     from_hour: int = Query(report.DEFAULT_FROM_HOUR, ge=FIRST_HOUR, lt=LAST_HOUR),
     to_hour: int = Query(report.DEFAULT_TO_HOUR, gt=FIRST_HOUR, le=LAST_HOUR),
@@ -196,6 +205,7 @@ async def experiment(
         for operator in result["operators"]:
             schedule = await read_schedule_days(conn, operator["agency_id"], first, last)
             operator["definition"] = await stamp_build(conn, meta, operator["agency_id"], schedule)
+            operator["footnotes"] = format_definition_footnotes(operator["definition"], locale)
     return ExperimentResponse(
         id=found["id"],
         name=found["name"],

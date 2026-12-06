@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useUrlState } from "../../api/useUrlState";
 import type { ComparabilityThresholds } from "../../api/types";
-import { DefinitionMetaBlock, OnTimeDefinition } from "../../components/DefinitionMetaBlock";
+import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { ExportMenu } from "../../components/ExportMenu";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
@@ -30,10 +30,10 @@ const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: 
  *  method, the treated-minus-control change where it may be drawn, and the
  *  gap time at its hub. Laid out to print on one page. */
 export function ExperimentPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { experimentId = "" } = useParams();
   const [preset, setPreset] = useUrlState<Preset>("preset", "standard_m1_p5", PRESETS);
-  const query = useExperiment(experimentId, preset);
+  const query = useExperiment(experimentId, preset, i18n.language);
   const experiment = query.data;
   return (
     <div className="experiment-page focus-page">
@@ -294,11 +294,12 @@ function Hub({ experiment }: { experiment: ExperimentResponse }) {
 function Footnotes({ experiment }: { experiment: ExperimentResponse }) {
   const { t } = useTranslation();
   const stamped = experiment.operators.filter((o) => o.definition != null);
-  const first = stamped[0]?.definition;
+  // A line every operator's stamp shares (the on-time rule, the dedup rule)
+  // prints once; the rest (timetables, build day, completeness) per operator.
+  const common = stamped.length === 0 ? [] : stamped[0].footnotes.filter((line) => stamped.every((o) => o.footnotes.includes(line)));
   return (
     <section aria-labelledby="experiment-footnotes" style={SECTION} className="experiment-footnotes">
       <h2 id="experiment-footnotes">{t("experiments.footnotes_title")}</h2>
-      {first && <OnTimeDefinition definition={first} />}
       <p style={MUTED}>
         {t("experiments.footnote_gate", {
           coverage: formatNumber(experiment.comparability.min_coverage_pct),
@@ -308,16 +309,17 @@ function Footnotes({ experiment }: { experiment: ExperimentResponse }) {
       </p>
       <p style={MUTED}>{t("experiments.footnote_intervals", { days: experiment.min_interval_days })}</p>
       <p style={MUTED}>{t("places.observed.not_pooled")}</p>
+      {common.length > 0 && <p style={MUTED}>{common.join(t("experiments.item_separator"))}</p>}
       {stamped.map((o) => (
-        <p key={o.agency_id} style={MUTED}>
-          {t("experiments.footnote_method", { name: o.agency_name, version: o.definition?.method_version ?? "" })}
-        </p>
-      ))}
-      {stamped.map((o) => (
-        <details key={o.agency_id} style={MUTED} className="print-hide">
-          <summary>{t("places.observed.definition", { name: o.agency_name })}</summary>
-          {o.definition && <DefinitionMetaBlock definition={o.definition} />}
-        </details>
+        <div key={o.agency_id} style={MUTED}>
+          <p style={MUTED}>
+            {t("experiments.footnote_own", {
+              name: o.agency_name,
+              lines: o.footnotes.filter((line) => !common.includes(line)).join(t("experiments.item_separator")),
+            })}
+          </p>
+          <span className="print-hide">{o.definition && <DefinitionMetaBlock definition={o.definition} />}</span>
+        </div>
       ))}
     </section>
   );
