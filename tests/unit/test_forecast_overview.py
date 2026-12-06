@@ -279,7 +279,7 @@ def test_the_agency_overview_does_not_call_its_figures_one_routes(locale):
     ml = summarize_agency_overview([], [], locale=locale, ml_cells=[{"dow": 1, "hour": 9, "mean_min": 3.0}])
     for disclaimer in (out["disclaimer"], ml["disclaimer"]):
         assert names_the_agency in disclaimer
-        assert "この路線" not in disclaimer
+        assert "この系統" not in disclaimer
         assert "this route" not in disclaimer
 
 

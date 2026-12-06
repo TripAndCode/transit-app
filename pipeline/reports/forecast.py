@@ -34,7 +34,7 @@ from api.triage import LOW_CONFIDENCE_SAMPLES
 # Defines an "observation" inline so the unit is never ambiguous.
 _DISCLAIMER: dict[tuple[str, str], str] = {
     ("heatmap", "ja"): (
-        "曜日・時間帯ごとに、この路線の過去の遅れの観測から平均を出したものです"
+        "曜日・時間帯ごとに、この系統の過去の遅れの観測から平均を出したものです"
         "（1件＝ある日のある停留所での1観測）。事故・天候・当日の運行状況は反映していません。"
     ),
     ("heatmap", "en"): (
@@ -47,7 +47,7 @@ _DISCLAIMER: dict[tuple[str, str], str] = {
     # would then be false for those cells.
     ("heatmap_ml", "ja"): (
         "曜日・時間帯ごとの見込みです。一部は予測モデルによる見込み値で、"
-        "残りはこの路線の過去の遅れの観測から平均を出したものです"
+        "残りはこの系統の過去の遅れの観測から平均を出したものです"
         "（1件＝ある日のある停留所での1観測）。事故・天候・当日の運行状況を"
         "完全には反映していません。"
     ),
@@ -59,7 +59,7 @@ _DISCLAIMER: dict[tuple[str, str], str] = {
     ),
     # The agency-wide overview pools every route, so it names the agency's routes, not one route.
     ("overview", "ja"): (
-        "曜日・時間帯ごとに、この事業者の全路線の過去の遅れの観測から平均を出したものです"
+        "曜日・時間帯ごとに、この事業者の全系統の過去の遅れの観測から平均を出したものです"
         "（1件＝ある日のある停留所での1観測）。事故・天候・当日の運行状況は反映していません。"
     ),
     ("overview", "en"): (
@@ -69,7 +69,7 @@ _DISCLAIMER: dict[tuple[str, str], str] = {
     ),
     ("overview_ml", "ja"): (
         "曜日・時間帯ごとの見込みです。一部は予測モデルによる見込み値で、"
-        "残りはこの事業者の全路線の過去の遅れの観測から平均を出したものです"
+        "残りはこの事業者の全系統の過去の遅れの観測から平均を出したものです"
         "（1件＝ある日のある停留所での1観測）。事故・天候・当日の運行状況を"
         "完全には反映していません。"
     ),
