@@ -11,7 +11,7 @@ service-day seconds. The observed side pools the aggregates' exact counts
 date filed under the timetable in force on it like every aggregate, so its
 figures are the feed's predicted delays (pipeline.reports.definition.VALUE_BASIS).
 
-The definitions a reader sees are in docs/methodology.md (改正の前後の路線).
+The definitions a reader sees are in docs/methodology.md (改正の前後の系統).
 """
 
 from __future__ import annotations
