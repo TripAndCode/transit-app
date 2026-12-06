@@ -223,6 +223,8 @@ def _dummy_value(annotation: Any) -> Any:
 _DUMMY_BY_FIELD_NAME: dict[str, Any] = {
     "email": "member@example.com",
     "place_ids": ["a", "b"],
+    "pre_days": 28,
+    "post_days": None,
     "scope_id": None,
 }
 
