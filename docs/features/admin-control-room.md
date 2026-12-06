@@ -402,6 +402,29 @@ an `admin_audit` entry in its own transaction (`corridor.create`, `.update`,
 corridors through `/api/corridors` (`api/routers/corridors.py`,
 `pipeline/reports/corridors.py`).
 
+## Pilot evaluations
+
+Route: `/admin/experiments`, backed by `AdminExperimentsPage`.
+
+Endpoints:
+- `GET /api/admin/experiments` — every experiment, inactive ones included,
+  with its routes.
+- `POST /api/admin/experiments` — create an experiment; refused with 409 past
+  `MAX_EXPERIMENTS`.
+- `PATCH /api/admin/experiments/{id}` — replace an experiment's whole
+  definition.
+- `DELETE /api/admin/experiments/{id}` — delete an experiment.
+
+An experiment names a period of at most two years, a pre-period of 7 to 366
+days, an optional post-period, one to twenty routes with at least one treated,
+and an optional hub place. A write is refused with 422 for an unknown operator
+or a hub place with no stop, naming it ([experiments.md](experiments.md)).
+
+Tables: reads and writes `experiments`, `experiment_routes` and
+`experiment_hub_stops`. Every write records an `admin_audit` entry in its own
+transaction (`experiment.create`, `.update`, `.delete`, with the row and its
+routes before and after).
+
 ## Annotations
 
 No page of its own: an admin clicks a day on Time's trend chart, or presses

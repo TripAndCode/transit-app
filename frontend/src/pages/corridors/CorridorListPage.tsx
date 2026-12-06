@@ -15,6 +15,9 @@ export function CorridorListPage() {
   return (
     <div>
       <PageHeader eyebrow={t("corridors.list_eyebrow")} title={t("corridors.list_title")} subtitle={t("corridors.list_subtitle")} />
+      <p style={MUTED}>
+        <Link to="/experiments">{t("corridors.experiments_link")}</Link>
+      </p>
       {query.error ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
       {query.data && corridors.length === 0 && <p style={MUTED}>{t("corridors.list_none")}</p>}
       {corridors.length > 0 && (

@@ -11,6 +11,7 @@ import {
   MessageSquare,
   ChevronLeft,
   ChevronRight,
+  FlaskConical,
   MoreHorizontal,
   NotebookPen,
   Route,
@@ -299,6 +300,17 @@ export function Sidebar() {
             >
               <Route size={18} strokeWidth={1.5} aria-hidden="true" style={{ marginTop: collapsedFlag ? 0 : 2, flexShrink: 0 }} />
               {!collapsedFlag && <span>{t("nav.corridors")}</span>}
+            </PendingNavLink>
+          </RailTooltip>
+          <RailTooltip collapsed={collapsedFlag} label={t("nav.experiments")}>
+            <PendingNavLink
+              to="/experiments"
+              aria-label={collapsedFlag ? t("nav.experiments") : undefined}
+              onClick={() => onNavigate?.()}
+              {...otherNav}
+            >
+              <FlaskConical size={18} strokeWidth={1.5} aria-hidden="true" style={{ marginTop: collapsedFlag ? 0 : 2, flexShrink: 0 }} />
+              {!collapsedFlag && <span>{t("nav.experiments")}</span>}
             </PendingNavLink>
           </RailTooltip>
           <RailTooltip collapsed={collapsedFlag} label={t("nav.help")}>

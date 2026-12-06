@@ -36,6 +36,7 @@ from __future__ import annotations
 import io
 import zipfile
 from dataclasses import dataclass
+from datetime import date as date_
 from datetime import datetime, timedelta, timezone
 
 # ISODOW helper for the fixed dates below (see `date`/`dow` on each pattern) —
@@ -457,3 +458,200 @@ def null_delays() -> SyntheticPattern:
 
 # All patterns, for callers that iterate every pattern rather than naming one.
 ALL_PATTERNS = (uniform_delays, outlier_spike, null_delays)
+
+
+@dataclass(frozen=True)
+class ExperimentFixture:
+    """A 実証運行 experiment's whole operation, with a timetable change inside
+    its own period, for pipeline.reports.experiments end to end.
+
+    Two operators. Operator 1 runs the treated route T, the control route C
+    and a feeder F that is no member; its timetable A is in force until the
+    third day of the experiment, and timetable B from then on. Operator 2 runs
+    one control route X under one timetable. F and X call at one hub, F at
+    stop HUB1 and X at HUB2 forty metres away, so the places make them one.
+
+    The pre-period is the seven days before the experiment, all under A; the
+    experiment runs seven days, two under A and five under B. Every planned
+    trip of T, C and X is observed once, at its first stop, 30 s late (on time)
+    or 420 s late (late under either preset); F is never observed.
+
+    ``zips`` maps each operator (1, 2) to its timetables' (stem, files) in load
+    order; ``update_rows`` maps each to its ``insert_updates`` rows.
+    ``expected`` holds the comparison's hand-computed figures, derived in
+    :func:`experiment_timetable_change`'s comments.
+    """
+
+    pre_first: date_
+    start: date_
+    change: date_
+    end: date_
+    zips: dict[int, list[tuple[str, dict[str, str]]]]
+    update_rows: dict[int, list[tuple]]
+    expected: dict
+
+
+def _experiment_files(first: date_, last: date_, trips: dict[str, tuple[str, list[str]]], stops: str) -> dict:
+    """A timetable's files: *trips* maps route_id to (first stop, departures
+    from it, ``HH:MM``); each trip runs to that route's second stop 10 minutes
+    later, every day from *first* to *last*."""
+
+    def clock(hhmm: str, plus: int) -> str:
+        hh, mm = (int(x) for x in hhmm.split(":"))
+        total = hh * 60 + mm + plus
+        return f"{total // 60:02d}:{total % 60:02d}:00"
+
+    trip_rows, time_rows = [], []
+    for route, (stop, departures) in trips.items():
+        for departs in departures:
+            trip_id = f"{route}_{departs.replace(':', '')}"
+            trip_rows.append(f"{trip_id},{route},ALL")
+            time_rows.append(f"{trip_id},1,{stop},{clock(departs, 0)},{clock(departs, 0)}")
+            time_rows.append(f"{trip_id},2,{route}_END,{clock(departs, 10)},{clock(departs, 10)}")
+    return {
+        "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\n" + stops,
+        "routes.txt": "route_id,route_short_name\n" + "\n".join(f"{r},{r}" for r in trips),
+        "trips.txt": "trip_id,route_id,service_id\n" + "\n".join(trip_rows),
+        "stop_times.txt": "trip_id,stop_sequence,stop_id,arrival_time,departure_time\n" + "\n".join(time_rows),
+        "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
+        f"ALL,1,1,1,1,1,1,1,{first:%Y%m%d},{last:%Y%m%d}",
+        "feed_info.txt": "feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date\n"
+        f"test,https://example.com,ja,{first:%Y%m%d},{last:%Y%m%d}",
+    }
+
+
+def _every(first: str, minutes: int, n: int) -> list[str]:
+    hh, mm = (int(x) for x in first.split(":"))
+    return [f"{(hh * 60 + mm + minutes * k) // 60:02d}:{(hh * 60 + mm + minutes * k) % 60:02d}" for k in range(n)]
+
+
+def experiment_timetable_change(last_day: date_) -> ExperimentFixture:
+    """The experiment of :class:`ExperimentFixture`, its last day *last_day*
+    (a closed JST day)."""
+    end = last_day
+    start = end - timedelta(days=6)
+    change = start + timedelta(days=2)
+    pre_first = start - timedelta(days=7)
+    jst = timezone(timedelta(hours=9))
+
+    # T: 60 trips a day under A (every 15 min from 05:00), 80 under B (every
+    # 12 min). C: 60 a day under both. X: one, at 12:00.
+    t_a, t_b, c_all = _every("05:00", 15, 60), _every("05:00", 12, 80), _every("05:05", 15, 60)
+    # F at the hub: hourly 06:00-15:00 under A; under B, half-hourly early,
+    # then 10:00, 11:00, 14:00, 15:00, 16:00, leaving 11:00-14:00 empty.
+    f_a = _every("06:00", 60, 10)
+    f_b = [*_every("06:00", 30, 7), "10:00", "11:00", "14:00", "15:00", "16:00"]
+    stops_1 = "\n".join(
+        [
+            "HUB1,実験ハブ,34.40000,132.45000",
+            "T1,T起点,34.41,132.41",
+            "C1,C起点,34.42,132.42",
+            "T_END,T終点,34.43,132.43",
+            "C_END,C終点,34.44,132.44",
+            "F_END,F終点,34.45,132.45",
+        ]
+    )
+    stops_2 = "HUB2,実験ハブ,34.40036,132.45000\nX_END,X終点,34.46,132.46"
+    far = end + timedelta(days=365)
+    zips = {
+        1: [
+            (
+                f"gtfs_static_{pre_first - timedelta(days=30):%Y%m%d}",
+                _experiment_files(
+                    pre_first - timedelta(days=30),
+                    far,
+                    {"T": ("T1", t_a), "C": ("C1", c_all), "F": ("HUB1", f_a)},
+                    stops_1,
+                ),
+            ),
+            (
+                f"gtfs_static_{change - timedelta(days=5):%Y%m%d}",
+                _experiment_files(change, far, {"T": ("T1", t_b), "C": ("C1", c_all), "F": ("HUB1", f_b)}, stops_1),
+            ),
+        ],
+        2: [
+            (
+                f"gtfs_static_{pre_first - timedelta(days=30):%Y%m%d}",
+                _experiment_files(pre_first - timedelta(days=30), far, {"X": ("HUB2", ["12:00"])}, stops_2),
+            )
+        ],
+    }
+
+    def rows(route: str, stop: str, day: date_, departures: list[str], late: set[int]) -> list[tuple]:
+        out = []
+        for k, departs in enumerate(departures):
+            hh, mm = (int(x) for x in departs.split(":"))
+            scheduled = datetime(day.year, day.month, day.day, hh, mm, tzinfo=jst)
+            captured = (scheduled - timedelta(minutes=1)).astimezone(timezone.utc)
+            out.append(
+                (
+                    f"{route}_{day:%Y%m%d}_{k}.pb",
+                    captured.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    f"{route}_{departs.replace(':', '')}",
+                    "ALL",
+                    f"{departs}:00",
+                    route,
+                    1,
+                    420 if k in late else 30,
+                    stop,
+                )
+            )
+        return out
+
+    pre_days = [pre_first + timedelta(days=i) for i in range(7)]
+    during_days = [start + timedelta(days=i) for i in range(7)]
+    # Late trips: T pre 3 a day (21 of 420); T during 13 in all, on its last
+    # day under B (13 of 520); C pre none; C during 3 a day (21 of 420).
+    updates_1: list[tuple] = []
+    for day in pre_days:
+        updates_1 += rows("T", "T1", day, t_a, {0, 1, 2})
+        updates_1 += rows("C", "C1", day, c_all, set())
+    for day in during_days:
+        updates_1 += rows("T", "T1", day, t_a if day < change else t_b, set(range(13)) if day == end else set())
+        updates_1 += rows("C", "C1", day, c_all, {0, 1, 2})
+    updates_2 = [r for day in pre_days + during_days for r in rows("X", "HUB2", day, ["12:00"], set())]
+
+    expected = {
+        # Each trip observed once: on time / observed, to one decimal.
+        "on_time_pct": {
+            ("T", "pre"): 95.0,  # 399 / 420
+            ("T", "during"): 97.5,  # 507 / 520: 2 days x 60 + 5 x 80
+            ("C", "pre"): 100.0,  # 420 / 420
+            ("C", "during"): 95.0,  # 399 / 420
+        },
+        # (30 s x on time + 420 s x late) / observed / 60, to one decimal.
+        "avg_delay_min": {
+            ("T", "pre"): 0.8,  # 20790 / 420 = 49.5 s = 0.825 min
+            ("T", "during"): 0.7,  # 20670 / 520 = 39.75 s = 0.6625 min
+            ("C", "pre"): 0.5,  # 30 s
+            ("C", "during"): 0.8,  # 20790 / 420
+        },
+        "samples": {("T", "pre"): 420, ("T", "during"): 520, ("C", "pre"): 420, ("C", "during"): 420},
+        # Planned trips over the days, per day, to one decimal: timetable A's
+        # count before the change, B's from it.
+        "planned_trips_per_day": {
+            ("T", "pre"): 60.0,  # 420 / 7
+            ("T", "during"): 74.3,  # (2 x 60 + 5 x 80) / 7 = 520 / 7
+            ("C", "pre"): 60.0,
+            ("C", "during"): 60.0,
+            ("X", "pre"): 1.0,
+            ("X", "during"): 1.0,
+        },
+        "planned_trips": {("T", "pre"): 420, ("T", "during"): 520},
+        # Treated change minus control change, T against C.
+        "on_time_pp": 7.5,  # (97.5 - 95.0) - (95.0 - 100.0)
+        "avg_delay_min_did": -0.4,  # (0.7 - 0.8) - (0.8 - 0.5)
+        "planned_did": {"C": 14.3, "X": 14.3},  # (74.3 - 60.0) - 0.0
+        # X: seven trips a period, an interval far wider than the gate's 3 pp.
+        "x_reason": "ci_wide",
+        # Gap time at the hub over 10:00-16:00, stretches longer than an hour.
+        # Under A, F leaves hourly 10:00-15:00 and X at 12:00: no stretch
+        # longer than an hour (15:00 to the band's end is an hour exactly).
+        # Under B, F leaves at 10:00, 11:00, 14:00, 15:00 and X at 12:00:
+        # 12:00 to 14:00 is two hours; 11:00-12:00 is an hour exactly.
+        "gap_hours_per_day": {
+            "pre": 0.0,  # seven days under A
+            "during": 1.43,  # two days under A, five under B: 5 x 2 h / 7 = 1.428...
+        },
+    }
+    return ExperimentFixture(pre_first, start, change, end, zips, {1: updates_1, 2: updates_2}, expected)

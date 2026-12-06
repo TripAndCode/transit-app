@@ -64,6 +64,12 @@ const CorridorListPage = lazy(() =>
   import("./pages/corridors/CorridorListPage").then((m) => ({ default: m.CorridorListPage })),
 );
 const CorridorPage = lazy(() => import("./pages/corridors/CorridorPage").then((m) => ({ default: m.CorridorPage })));
+const ExperimentListPage = lazy(() =>
+  import("./pages/experiments/ExperimentListPage").then((m) => ({ default: m.ExperimentListPage })),
+);
+const ExperimentPage = lazy(() =>
+  import("./pages/experiments/ExperimentPage").then((m) => ({ default: m.ExperimentPage })),
+);
 const ModelPage = lazy(() => import("./pages/ModelPage").then((m) => ({ default: m.ModelPage })));
 const LegalPage = lazy(() => import("./pages/LegalPage").then((m) => ({ default: m.LegalPage })));
 const SnapshotPage = lazy(() => import("./pages/SnapshotPage").then((m) => ({ default: m.SnapshotPage })));
@@ -88,6 +94,9 @@ const AdminFlagsPage = lazy(() =>
 );
 const AdminCorridorsPage = lazy(() =>
   import("./pages/admin/AdminCorridorsPage").then((m) => ({ default: m.AdminCorridorsPage })),
+);
+const AdminExperimentsPage = lazy(() =>
+  import("./pages/admin/AdminExperimentsPage").then((m) => ({ default: m.AdminExperimentsPage })),
 );
 const AdminTransfersPage = lazy(() =>
   import("./pages/admin/AdminTransfersPage").then((m) => ({ default: m.AdminTransfersPage }))
@@ -178,6 +187,8 @@ const router = createBrowserRouter([
       { path: "places/:placeId", element: <PlacePage /> },
       { path: "corridors", element: <CorridorListPage /> },
       { path: "corridors/:corridorId", element: <CorridorPage /> },
+      { path: "experiments", element: <ExperimentListPage /> },
+      { path: "experiments/:experimentId", element: <ExperimentPage /> },
       { path: "model", element: <RequireAdmin><ModelPage /></RequireAdmin> },
       {
         path: "admin",
@@ -203,6 +214,7 @@ const router = createBrowserRouter([
           { path: "flags", element: <AdminFlagsPage /> },
           { path: "transfers", element: <AdminTransfersPage /> },
           { path: "corridors", element: <AdminCorridorsPage /> },
+          { path: "experiments", element: <AdminExperimentsPage /> },
         ],
       },
       { path: "*", element: <Navigate to="/" replace /> },

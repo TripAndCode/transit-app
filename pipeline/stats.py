@@ -12,6 +12,7 @@ single binomial proportion (e.g. an on-time or late-5-minute rate).
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
 from decimal import Decimal
 
 # Standard normal critical value for a 95% two-sided interval.
@@ -113,3 +114,48 @@ def _successes(pct: float, samples: int) -> int:
     """The on-time count behind a percentage rounded from it, clamped to the
     observations it came from."""
     return max(0, min(samples, round(pct / 100 * samples)))
+
+
+def ratio_mean_interval(
+    clusters: Sequence[tuple[int, float]], *, min_clusters: int, z: float = _Z95
+) -> tuple[float, float] | None:
+    """The 95% interval of a mean pooled from *clusters*, each a count of
+    observations and the sum of their values, with the clusters as the
+    sampling units: ``mean ± z · se``, where se is the linearized standard
+    error of the ratio estimator Σsum / Σcount,
+    ``se² = k / (k - 1) · Σ (sum_i - mean · count_i)² / (Σ count_i)²``.
+
+    Observations within one cluster move together (a service day's delays
+    share its traffic and weather), so counting them as independent would
+    claim an interval far too narrow; the clusters are the independent draws.
+    The normal approximation needs enough of them, so fewer than
+    *min_clusters* clusters with an observation give None, as does no
+    observation at all."""
+    kept = [(n, s) for n, s in clusters if n > 0]
+    k = len(kept)
+    if k < max(min_clusters, 2):
+        return None
+    total = sum(n for n, _s in kept)
+    mean = sum(s for _n, s in kept) / total
+    variance = k / (k - 1) * sum((s - mean * n) ** 2 for n, s in kept) / total**2
+    margin = z * math.sqrt(variance)
+    return (mean - margin, mean + margin)
+
+
+def combined_interval(
+    terms: Sequence[tuple[int, float, float, float]],
+) -> tuple[float, float, float]:
+    """A linear combination Σ cᵢ·xᵢ of independent estimates and its interval
+    by the method of variance estimates recovery (MOVER; Zou & Donner 2008),
+    from each estimate's own interval. Each term is ``(c, x, low, high)``
+    with c ±1. Returns ``(estimate, low, high)``.
+
+    The lower bound takes, for each term, the side of its interval that moves
+    the combination down: ``x - low`` for c = +1, ``high - x`` for c = -1,
+    and the upper bound the other side. It keeps each interval's own
+    asymmetry, so Wilson intervals near 0% or 100% combine without the
+    normal approximation they avoid."""
+    estimate = sum(c * x for c, x, _low, _high in terms)
+    down = math.sqrt(sum(((x - low) if c > 0 else (high - x)) ** 2 for c, x, low, high in terms))
+    up = math.sqrt(sum(((high - x) if c > 0 else (x - low)) ** 2 for c, x, low, high in terms))
+    return (estimate, estimate - down, estimate + up)

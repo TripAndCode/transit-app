@@ -1,0 +1,18 @@
+.experiment-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 8px 0; font-size: var(--text-sm); }
+.experiment-table td, .experiment-table th { font-size: var(--text-sm); }
+.experiment-role { color: var(--text-secondary); font-weight: 400; }
+.experiment-interval { color: var(--text-secondary); }
+.experiment-withheld { color: var(--text-secondary); }
+.experiment-reason { display: block; font-size: var(--text-xs); }
+
+/* The evaluation is one sheet of council material: A4, its tables and
+   footnotes kept whole on it. */
+@media print {
+  @page { size: A4; margin: 10mm; }
+  .experiment-page { font-size: 8.5pt; }
+  .experiment-page h1 { font-size: 13pt; }
+  .experiment-page h2 { font-size: 10pt; margin: 0; }
+  .experiment-table td, .experiment-table th { font-size: 8pt; padding: 1px 4px; }
+  .experiment-reason { font-size: 7pt; }
+  .experiment-table, .experiment-footnotes { break-inside: avoid; }
+}
