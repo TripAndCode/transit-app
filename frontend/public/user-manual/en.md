@@ -493,7 +493,7 @@ For each day another timetable took effect (a revision), the timetables before a
 
 ## 11. Notebook — ready-made analyses
 
-The investigation notebook holds ready-made analyses of delay. Each one is a card that runs a fixed analysis and shows a table or chart, so you do not have to find the right report first. Each result is kept as a step in a saved thread, with exports and the evidence behind it. You pick a card; you do not type a question. Open it with **Notebook** in the sidebar, below the screens.
+The investigation notebook holds ready-made analyses of delay. Each one is a card that runs a fixed analysis and shows a table or chart, so you do not have to find the right report first. The figures are the screens' own; the notebook keeps them as a record with their conditions. Each result is kept as a step in a saved thread, with exports and the evidence behind it. You pick a card; you do not type a question. Open it with **Notebook** in the sidebar, below the screens.
 
 ![Notebook](./12-ask-landing.en.png)
 
@@ -511,7 +511,7 @@ The investigation notebook holds ready-made analyses of delay. Each one is a car
 - The analysis name heads the result, with the table or chart under it.
 - “Where this result comes from” names the route, the conditions and how the figures were made. A “SQL only” badge means they were computed directly from the data; “LLM” marks a summary written by a language model from a result already fetched.
 - Buttons under the result suggest next steps, such as “View morning peak only”, “View on the map”, “Compare with two weeks ago” and “Save as PNG”.
-- A ranking or weekday-against-weekend result ends with “Open on …”, and a trend result with “See the daily trend on Time”: each opens the screen that shows the same figures in full (**Routes**, **Day types & agencies** or **Time**) for the result’s own period and conditions. A result kept from before these links were added has none.
+- Each result ends with a link that opens the screen its figures come from, for the result’s own period and conditions: “Open on …” after a ranking or weekday-against-weekend result (**Routes** or **Day types & agencies**), “See the daily trend on Time” after a trend, “Open this route's page” after a route overview, and “See it on this route's Stop table” after a stop analysis. A result kept from before these links were added has none.
 - “Download result (JSON)”, and a CSV for each table, save the result.
 - Each analysis you run becomes a step of the investigation. “Investigation steps” lists them so you can look back; “Return to latest” brings you back to the newest.
 
