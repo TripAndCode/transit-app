@@ -11,6 +11,7 @@ import {
   type Scope,
   type ScopePatch,
 } from "../../api/scope";
+import { MOBILE_BREAKPOINT_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { useAgencyId } from "../../api/useAgencyId";
 import type { ScopeSummary } from "../../api/types";
 import { useRouteNames } from "../../api/useRouteNames";
@@ -227,6 +228,9 @@ export function ScopeBar({
   const [pinnedPref, setPinned] = useState(readScopePinned);
   const pinned = showActions && pinnedPref;
   const sectionRef = useRef<HTMLElement>(null);
+  const phone = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
+  const [expanded, setExpanded] = useState(false);
+  const panelId = useId();
   const agencyName = agencies?.find((a) => a.agency_id === id)?.agency_name ?? "";
   const phrases = {
     t,
@@ -280,6 +284,21 @@ export function ScopeBar({
     writeScopePinned(next);
   }
 
+  // On a phone the bar is one line, the period first, that opens the controls.
+  // The bar's order puts the period first; the on-time window and early
+  // departures are named only once they differ from the default.
+  const summaryLine = conditions
+    .filter((tok) => (tok.key !== "tolerance" && tok.key !== "early") || isChanged(tok.key))
+    .map((tok) => tok.label)
+    .join(translationT(t, "common.list_separator"));
+  const summaryText = summaryLine || t("scope.label");
+
+  function toggleExpanded() {
+    // A popover left open while the panel folds would reopen with it.
+    if (expanded) setOpenKey(null);
+    setExpanded(!expanded);
+  }
+
   const actions = (
     <>
       {id != null && (
@@ -297,8 +316,9 @@ export function ScopeBar({
     </>
   );
 
-  return (
-    <section ref={sectionRef} tabIndex={-1} aria-label={t("scope.label")} className="scope">
+  const folded = phone && !expanded;
+  const body = (
+    <>
       <div className="scope-row">
         {/* A div, not a <p>: each item's popover holds block content. */}
         <div className="scope-bar">
@@ -324,7 +344,7 @@ export function ScopeBar({
             </button>
           )}
         </div>
-        {showActions && (slot ? createPortal(actions, slot) : <div className="scope-actions">{actions}</div>)}
+        {showActions && (slot && !phone ? createPortal(actions, slot) : <div className="scope-actions">{actions}</div>)}
       </div>
       {pinned && (
         <div className="scope-strip">
@@ -340,6 +360,31 @@ export function ScopeBar({
               );
             })}
         </div>
+      )}
+    </>
+  );
+
+  return (
+    <section ref={sectionRef} tabIndex={-1} aria-label={t("scope.label")} className="scope">
+      {phone ? (
+        <>
+          <button
+            type="button"
+            className="scope-summary"
+            aria-expanded={expanded}
+            aria-controls={panelId}
+            title={summaryText}
+            onClick={toggleExpanded}
+          >
+            <span className="scope-summary__text">{summaryText}</span>
+            <span aria-hidden="true"> {expanded ? "▴" : "▾"}</span>
+          </button>
+          <div id={panelId} className="scope-panel" hidden={folded}>
+            {body}
+          </div>
+        </>
+      ) : (
+        body
       )}
     </section>
   );

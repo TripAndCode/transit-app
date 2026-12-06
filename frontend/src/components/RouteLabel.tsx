@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { routeLabelParts, type RouteLabelParts } from "../api/routeDisplayName";
+import { routeLabelParts, routeNameText, type RouteLabelParts } from "../api/routeDisplayName";
 import { routeQualifierText, routeTerminalsText, routeWhereText, type RouteNames } from "../api/useRouteNames";
 import { FILTER_SEPARATOR } from "../utils/format";
 import "./RouteLabel.css";
@@ -16,6 +16,9 @@ import "./RouteLabel.css";
  *  short name until the static routes load or when they lack the code; with
  *  neither, the label reads "Route <code>".
  *
+ *  `oneLine` keeps the label to a single line, cut short with an ellipsis, with
+ *  the whole name in the tooltip; it implies `compact`.
+ *
  *  `plateColumn` is for a list that lines its routes' names up on one
  *  column whatever their plates (see RouteLabel.css); the list's grid sets
  *  the column. */
@@ -24,12 +27,14 @@ export function RouteLabel({
   names,
   fallbackName,
   compact = false,
+  oneLine = false,
   plateColumn = false,
 }: {
   code: string;
   names: RouteNames;
   fallbackName?: string | null;
   compact?: boolean;
+  oneLine?: boolean;
   plateColumn?: boolean;
 }) {
   const parts =
@@ -38,6 +43,14 @@ export function RouteLabel({
       ? routeLabelParts({ route_id: code, route_short_name: fallbackName, route_long_name: null }, names.agencyName)
       : null);
   if (parts == null) {
+    if (oneLine) {
+      const text = names.format(code);
+      return (
+        <span className="route-label route-label--one-line" title={text}>
+          <span className="route-label__line">{text}</span>
+        </span>
+      );
+    }
     // Bare text in the list's grid would land in the plate's track.
     return plateColumn ? (
       <span className="route-label route-label--full route-label--plate-column">
@@ -47,7 +60,7 @@ export function RouteLabel({
       <>{names.format(code)}</>
     );
   }
-  return <RoutePartsLabel parts={parts} compact={compact} plateColumn={plateColumn} />;
+  return <RoutePartsLabel parts={parts} compact={compact} oneLine={oneLine} plateColumn={plateColumn} />;
 }
 
 /** `RouteLabel` for a caller that holds the label's parts rather than a code.
@@ -56,24 +69,32 @@ export function RouteLabel({
  *  for a caller that shows where the route runs beside the label itself. */
 export function RoutePartsLabel({
   parts,
-  compact = false,
+  compact: compactProp = false,
   nameOnly = false,
+  oneLine = false,
   plateColumn = false,
 }: {
   parts: RouteLabelParts;
   compact?: boolean;
   nameOnly?: boolean;
+  oneLine?: boolean;
   plateColumn?: boolean;
 }) {
   const { t } = useTranslation();
   const { plate, line, terminals, qualifier, ambiguous, id } = parts;
+  const compact = compactProp || oneLine;
   const where = routeWhereText(parts, t);
   const twoLines = !compact && where != null;
   const aside = compact && ambiguous && !nameOnly ? where : null;
-  const title = compact && where ? `${where}${FILTER_SEPARATOR}${id}` : id;
+  const title = oneLine
+    ? [routeNameText(parts), where, id].filter((piece, i, all) => piece && all.indexOf(piece) === i).join(FILTER_SEPARATOR)
+    : compact && where
+      ? `${where}${FILTER_SEPARATOR}${id}`
+      : id;
   const className = [
     "route-label",
     compact ? "route-label--compact" : "route-label--full",
+    oneLine ? "route-label--one-line" : "",
     plate ? "route-label--plated" : "",
     twoLines ? "route-label--has-ends" : "",
     plateColumn ? "route-label--plate-column" : "",
