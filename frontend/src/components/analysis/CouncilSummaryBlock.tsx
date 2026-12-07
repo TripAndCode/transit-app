@@ -4,7 +4,7 @@ import type { ReportResponse } from "../../api/types";
 import type { TierState } from "../../api/useCapabilityTier";
 import { EM_DASH, fmtPct, formatDuration, formatMinutes, formatNumber } from "../../utils/format";
 import { unrankedReason } from "../comparabilityReason";
-import type { CouncilMark } from "../snapshotCompare";
+import type { CouncilCorridorComparison, CouncilMark } from "../snapshotCompare";
 import { CouncilCorridors } from "./CouncilCorridors";
 import { CouncilPrint } from "./CouncilPrint";
 import { councilTiles, gateFigures, type CouncilTile } from "./councilTiles";
@@ -22,7 +22,7 @@ type Figure = Words & { key: CouncilTile; today?: string; side?: "snapshot" | "t
 
 /** Today's council report for the same query, and how each tile that reads
  *  differently stands (snapshotCompare.ts's compareCouncilTiles). */
-type CouncilComparison = { today: CouncilReport; marks: ReadonlyMap<CouncilTile, CouncilMark> };
+type CouncilComparison = { today: CouncilReport; marks: ReadonlyMap<CouncilTile, CouncilMark>; corridors?: CouncilCorridorComparison };
 
 function count(v: number | null): string {
   return v == null ? EM_DASH : formatNumber(v);
@@ -183,7 +183,26 @@ export function CouncilSummaryBlock({
           {line}
         </p>
       ))}
-      {report.corridors && <CouncilCorridors section={report.corridors} period={{ from: report.ctx?.from, to: report.ctx?.to }} />}
+      {report.corridors && (
+        <CouncilCorridors
+          section={report.corridors}
+          period={{ from: report.ctx?.from, to: report.ctx?.to }}
+          marks={compare?.corridors?.marks}
+          side={compare?.corridors?.sectionMark === "today" ? undefined : compare?.corridors?.sectionMark ?? undefined}
+        />
+      )}
+      {compare?.today.corridors && compare.corridors && (compare.corridors.count > 0 || compare.corridors.unavailable) && (
+        <details>
+          <summary>{t("snapshot.compare.corridors_today")}</summary>
+          <CouncilCorridors
+            section={compare.today.corridors}
+            title={t("snapshot.compare.corridors_today")}
+            period={{ from: compare.today.ctx?.from, to: compare.today.ctx?.to }}
+            marks={compare.corridors.marks}
+            side={compare.corridors.sectionMark === "snapshot" ? undefined : compare.corridors.sectionMark ?? undefined}
+          />
+        </details>
+      )}
       <CouncilPrint report={report} snapshot={snapshot} />
     </div>
   );

@@ -6,6 +6,7 @@ import type { CouncilCorridor, CouncilCorridors, DefinitionMeta, ReportResponse 
 import type { OperatorObserved } from "../../pages/places/placesApi";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { CouncilSummaryBlock } from "./CouncilSummaryBlock";
+import { compareCouncilCorridors } from "../snapshotCompare";
 
 type CouncilReport = Extract<ReportResponse, { report_type: "council_summary" }>;
 
@@ -137,5 +138,71 @@ describe("CouncilSummaryBlock's corridors", () => {
     expect(screen.queryByRole("region", { name: "Corridors this operator runs along" })).toBeNull();
     expect(screen.getByText("On time 80.0%.")).toBeTruthy();
     expect(screen.getByText("* A footnote")).toBeTruthy();
+  });
+});
+
+describe("snapshot corridor comparison", () => {
+  const compare = (before: CouncilCorridors | undefined, after: CouncilCorridors | undefined) =>
+    compareCouncilCorridors(before, after, i18n.t);
+
+  it("marks a changed corridor even when no headline figure changed", () => {
+    const today = { ...CORRIDOR, planned: CORRIDOR.planned.map((day) => ({ ...day, trips: 18 })) };
+    const result = compare(section([CORRIDOR]), section([today]));
+    expect(result.marks).toEqual(new Map([[3, "changed"]]));
+    expect(result.count).toBe(1);
+  });
+
+  it("compares displayed precision and ignores hidden observations and prose", () => {
+    const today = {
+      ...CORRIDOR,
+      name: "Renamed corridor",
+      planned: CORRIDOR.planned.map((day) => ({ ...day, own_share_pct: day.own_share_pct == null ? null : 85.74 })).reverse(),
+      observed: [{ position: 0, place_id: "p0", observed: observed({ on_time_pct: 80.04, ci_low: 77.64, avg_delay_min: 1.44, days: 21, on_time: 999 }) }],
+    };
+    expect(compare(section([CORRIDOR]), section([today])).count).toBe(0);
+  });
+
+  it("compares each displayed observed value, interval and withheld reason", () => {
+    for (const change of [{ samples: 1300 }, { on_time_pct: 82 }, { ci_low: 75 }, { avg_delay_min: 1.8 }, { coverage_pct: 75 }]) {
+      const today = { ...CORRIDOR, observed: [{ position: 0, place_id: "p0", observed: observed(change) }] };
+      expect(compare(section([CORRIDOR]), section([today])).marks.get(3)).toBe("changed");
+    }
+    const before = { ...CORRIDOR, observed: [{ position: 0, place_id: "p0", observed: observed({ shown: false }) }] };
+    const hiddenChange = { ...before, observed: [{ position: 0, place_id: "p0", observed: observed({ shown: false, on_time_pct: 99, avg_delay_min: 8 }) }] };
+    expect(compare(section([before]), section([hiddenChange])).count).toBe(0);
+    const tooWide = (width: number) => ({ ...before, observed: [{ position: 0, place_id: "p0", observed: observed({ shown: false, reason: "ci_wide", ci_half_width: width }) }] });
+    expect(compare(section([tooWide(3.1)]), section([tooWide(4.2)])).marks.get(3)).toBe("changed");
+  });
+
+  it("matches persistent ids across reordered corridors and marks additions and removals", () => {
+    const other = { ...CORRIDOR, id: 8, name: "Other corridor" };
+    expect(compare(section([CORRIDOR, other]), section([other, CORRIDOR])).count).toBe(0);
+    expect(compare(section([CORRIDOR]), section([other])).marks).toEqual(new Map([[3, "snapshot"], [8, "today"]]));
+  });
+
+  it("does not interpret unread sections as deleted or added corridors", () => {
+    for (const [before, after] of [[section([CORRIDOR]), section(null)], [section(null), section([CORRIDOR])], [section(null), section(null)]]) {
+      expect(compare(before, after)).toEqual({ marks: new Map(), sectionMark: null, unavailable: true, count: 0 });
+    }
+  });
+
+  it("distinguishes an older snapshot with no section from a known empty section", () => {
+    expect(compare(undefined, undefined).count).toBe(0);
+    expect(compare(undefined, section([]))).toEqual({ marks: new Map(), sectionMark: "today", unavailable: false, count: 1 });
+    expect(compare(section([CORRIDOR]), undefined).marks.get(3)).toBe("snapshot");
+    expect(compare(section([]), section([CORRIDOR])).marks.get(3)).toBe("today");
+  });
+
+  it("marks a changed place scope or unread-plan reason", () => {
+    const newPlace = { ...CORRIDOR, points: CORRIDOR.points.map((point) => ({ ...point, place_id: "replacement" })) };
+    expect(compare(section([CORRIDOR]), section([newPlace])).marks.get(3)).toBe("changed");
+    const today = { ...CORRIDOR, planned: CORRIDOR.planned.map((day) => ({ ...day, not_read: day.not_read.map((o) => ({ ...o, status: "no_timetable" as const })) })) };
+    expect(compare(section([CORRIDOR]), section([today])).marks.get(3)).toBe("changed");
+  });
+
+  it("marks a changed minimum-place scope even when both sections have no corridor rows", () => {
+    expect(compare(section([]), { ...section([]), min_consecutive_places: 3 })).toEqual({
+      marks: new Map(), sectionMark: "changed", unavailable: false, count: 1,
+    });
   });
 });

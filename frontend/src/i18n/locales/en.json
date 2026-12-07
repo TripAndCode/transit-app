@@ -1709,7 +1709,11 @@
       "today_value": "today {{value}}",
       "today_value_note": "today {{value}} ({{note}})",
       "only_snapshot": "only in the snapshot",
-      "only_today": "only today"
+      "only_today": "only today",
+      "corridor_changed": "Changed since the snapshot",
+      "corridors_today": "Today's corridor figures",
+      "corridors_unavailable": "Some corridor figures could not be compared with today's.",
+      "compared_figures_match": "The figures that could be compared match today's."
     },
     "route_page": {
       "not_frozen": "Not part of this snapshot: the map, the day's trips and the comparison with the previous period. They read live data, so the snapshot leaves them out."

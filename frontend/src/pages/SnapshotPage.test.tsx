@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import i18n from "../i18n";
 import { renderWithProviders } from "../test/renderWithProviders";
-import type { DefinitionMeta, ReportFigures, ReportResponse, Route } from "../api/types";
+import type { CouncilCorridors, DefinitionMeta, ReportFigures, ReportResponse, Route } from "../api/types";
 import type { Snapshot, SnapshotToday } from "../api/snapshots";
 import * as adminHook from "../api/useIsAdmin";
 import { SnapshotPage } from "./SnapshotPage";
@@ -81,6 +81,24 @@ function council(text: string): ReportResponse {
     window_days: 31,
     delivered_missing: null,
   } as ReportResponse;
+}
+
+function corridorSection(trips: number): CouncilCorridors {
+  return {
+    date: "2026-10-31",
+    min_consecutive_places: 2,
+    definition: DEFINITION,
+    comparability: { min_coverage_pct: 70, max_ci_half_width_pp: 3, max_clamp_pct: 5 },
+    corridors: [{
+      id: 3,
+      name: "Station corridor",
+      points: [],
+      broken: false,
+      planned: [{ day_type: "weekday", trips, own_trips: 12, own_share_pct: 85.7, not_read: [] }],
+      observed: [],
+      others: [],
+    }],
+  };
 }
 
 function snapshot(overrides: Partial<Snapshot> = {}): Snapshot {
@@ -500,6 +518,45 @@ describe("SnapshotPage compared with today", () => {
     expect(within(figures).getByText("540,357").closest("li")).not.toHaveTextContent("today");
     expect(screen.getByText("On time 22.6% of the time.")).toBeInTheDocument();
     expect(screen.getByText("1 difference from today's figures.")).toBeInTheDocument();
+  });
+
+  it("counts corridor changes and preserves the stored table beside an expandable current table", async () => {
+    const before = { ...council("Council report"), corridors: corridorSection(14) } as ReportResponse;
+    const after = { ...council("Council report"), corridors: corridorSection(18) } as ReportResponse;
+    stubApi(snapshot({ screen: "council_report", payloads: { report: { en: before, ja: before }, routes: [], credit: {} } }), {
+      status: 200, body: { report: after, unavailable: null },
+    });
+    renderPage();
+    await screen.findByText("14");
+    expect(screen.queryByText("Today's corridor figures")).toBeNull();
+    await userEvent.click(screen.getByRole("checkbox", { name: "Compare with today's figures" }));
+    const storedSection = screen.getByRole("region", { name: "Corridors this operator runs along" });
+    expect(await within(storedSection).findByText("Changed since the snapshot")).toBeInTheDocument();
+    expect(screen.getByText("1 difference from today's figures.")).toBeInTheDocument();
+    expect(screen.queryByText("Every figure matches today's.")).toBeNull();
+    const currentSection = screen.getByRole("region", { name: "Today's corridor figures" });
+    const details = currentSection.closest("details")!;
+    await userEvent.click(details.querySelector("summary")!);
+    expect(details).toHaveAttribute("open");
+    expect(within(storedSection).getByText("14")).toBeInTheDocument();
+    expect(within(currentSection).getByText("18")).toBeInTheDocument();
+    expect(storedSection.getAttribute("aria-labelledby")).not.toBe(currentSection.getAttribute("aria-labelledby"));
+    expect(within(currentSection).getByText(i18n.t("reports.council.corridors.basis", { date: "2026-10-31" }))).toBeInTheDocument();
+  });
+
+  it("does not claim all figures match or that corridors disappeared when today's section is unread", async () => {
+    const before = { ...council("Council report"), corridors: corridorSection(14) } as ReportResponse;
+    const after = { ...council("Council report"), corridors: { ...corridorSection(14), corridors: null } } as ReportResponse;
+    stubApi(snapshot({ screen: "council_report", payloads: { report: { en: before, ja: before }, routes: [], credit: {} } }), {
+      status: 200, body: { report: after, unavailable: null },
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    expect(await screen.findByText("Some corridor figures could not be compared with today's.")).toBeInTheDocument();
+    expect(screen.getByText("The figures that could be compared match today's.")).toBeInTheDocument();
+    expect(screen.queryByText("Every figure matches today's.")).toBeNull();
+    expect(screen.queryByText("only in the snapshot")).toBeNull();
+    expect(screen.getByText("14")).toBeInTheDocument();
   });
 });
 

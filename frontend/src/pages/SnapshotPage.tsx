@@ -29,10 +29,12 @@ import { isScopeConditionOff, scopeTokens } from "../components/scope/scopePhras
 import type { CouncilTile } from "../components/analysis/councilTiles";
 import {
   compareCouncilTiles,
+  compareCouncilCorridors,
   compareRouteTables,
   differenceCount,
   sameOnTimeWindow,
   type CouncilMark,
+  type CouncilCorridorComparison,
   type RowMark,
 } from "../components/snapshotCompare";
 import { contentLocale } from "../i18n/contentLocale";
@@ -77,16 +79,17 @@ type Comparison =
       capped: boolean;
       count: number;
     }
-  | { report_type: "council_summary"; today: CouncilReport; marks: Map<CouncilTile, CouncilMark>; count: number };
+  | { report_type: "council_summary"; today: CouncilReport; marks: Map<CouncilTile, CouncilMark>; corridors: CouncilCorridorComparison; count: number };
 
-function compareWithToday(report: ReportResponse | undefined, today: ReportResponse | null | undefined): Comparison | null {
+function compareWithToday(report: ReportResponse | undefined, today: ReportResponse | null | undefined, t: TFunction): Comparison | null {
   if (report?.report_type === "route_table" && today?.report_type === "route_table") {
     const { rows, marks, capped } = compareRouteTables(report, today);
     return { report_type: "route_table", today, rows, marks, capped, count: differenceCount(marks) };
   }
   if (report?.report_type === "council_summary" && today?.report_type === "council_summary") {
     const marks = compareCouncilTiles(report, today);
-    return { report_type: "council_summary", today, marks, count: marks.size };
+    const corridors = compareCouncilCorridors(report.corridors, today.corridors, t);
+    return { report_type: "council_summary", today, marks, corridors, count: marks.size + corridors.count };
   }
   return null;
 }
@@ -134,7 +137,7 @@ function SnapshotBody({ snapshot }: { snapshot: Snapshot }) {
   const comparable = report?.report_type === "route_table" || report?.report_type === "council_summary";
   const [comparing, setComparing] = useState(false);
   const today = useSnapshotToday(snapshot.snapshot_id, comparing && comparable);
-  const comparison = comparing ? compareWithToday(report, today.data?.report) : null;
+  const comparison = comparing ? compareWithToday(report, today.data?.report, t) : null;
   // The read carries the tier, since a signed-out reader can't reach the
   // agency catalogue.
   const tier: TierState = snapshot.capability_tier;
@@ -300,6 +303,7 @@ function TodayStatus({
   const after = comparison.today.definition;
   const oneSided = comparison.report_type === "route_table" && comparison.marks.some((m) => m.side !== "both");
   const capped = comparison.report_type === "route_table" && comparison.capped;
+  const corridorsUnavailable = comparison.report_type === "council_summary" && comparison.corridors.unavailable;
   return (
     <div className="snapshot-compare__status">
       <p>{t("snapshot.compare.explainer")}</p>
@@ -312,8 +316,9 @@ function TodayStatus({
       )}
       {!sameOnTimeWindow(before, after) && <p>{t("snapshot.compare.on_time_differs")}</p>}
       <p className="snapshot-compare__count">
-        {comparison.count > 0 ? t("snapshot.compare.differences", { count: comparison.count }) : t("snapshot.compare.no_differences")}
+        {comparison.count > 0 ? t("snapshot.compare.differences", { count: comparison.count }) : t(corridorsUnavailable ? "snapshot.compare.compared_figures_match" : "snapshot.compare.no_differences")}
       </p>
+      {corridorsUnavailable && <p>{t("snapshot.compare.corridors_unavailable")}</p>}
       {oneSided && <p>{t(capped ? "snapshot.compare.one_side_note_capped" : "snapshot.compare.one_side_note")}</p>}
     </div>
   );
@@ -433,7 +438,7 @@ function CouncilSnapshot({
   tier: TierState;
 }) {
   const { t } = useTranslation();
-  const compare = comparison && { today: comparison.today, marks: comparison.marks };
+  const compare = comparison && { today: comparison.today, marks: comparison.marks, corridors: comparison.corridors };
   return (
     <section>
       <DefinitionMetaBlock definition={report.definition} tiers={tiers} />

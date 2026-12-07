@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -8,10 +8,16 @@ import { ObservedRow } from "../../pages/places/ObservedRow";
 import { fixedTenth, formatNumber } from "../../utils/format";
 import { DefinitionMetaBlock } from "../DefinitionMetaBlock";
 import { SHARED_TABLE, td, th } from "../tableStyles";
+import type { CouncilMark } from "../snapshotCompare";
 
 const MUTED: CSSProperties = { color: "var(--text-secondary)", fontSize: "var(--text-sm)" };
 const LIST: CSSProperties = { ...MUTED, margin: "2px 0 0", paddingInlineStart: 18 };
 const CAPTION: CSSProperties = { ...MUTED, textAlign: "left", paddingBottom: 4 };
+const MARK_KEYS = {
+  changed: "snapshot.compare.corridor_changed",
+  snapshot: "snapshot.compare.only_snapshot",
+  today: "snapshot.compare.only_today",
+} as const;
 
 function placeName(point: CorridorPoint | undefined, t: TFunction): string {
   return point?.name ?? t("corridors.points.unresolved");
@@ -25,10 +31,12 @@ function Corridor({
   corridor,
   context,
   comparability,
+  mark,
 }: {
   corridor: CouncilCorridor;
   context: Record<string, string>;
   comparability: ComparabilityThresholds;
+  mark?: CouncilMark;
 }) {
   const { t } = useTranslation();
   const at = new Map(corridor.points.map((p) => [p.position, p]));
@@ -38,6 +46,11 @@ function Corridor({
       <h4 style={{ margin: "12px 0 2px" }}>
         <Link to={corridorHref(corridor.id, context)}>{corridor.name}</Link>
       </h4>
+      {mark && (
+        <span className="caveat-badge">
+          {t(MARK_KEYS[mark])}
+        </span>
+      )}
       <p style={{ ...MUTED, margin: 0 }}>{corridor.points.map((p) => placeName(p, t)).join(t("corridors.arrow"))}</p>
       {corridor.broken && <p style={MUTED}>{t("reports.council.corridors.broken")}</p>}
       <table style={SHARED_TABLE}>
@@ -113,13 +126,21 @@ function Corridor({
  *  alone. A section that could not be read says so, never that there is no
  *  corridor. `period` is the report's dates, carried to the corridor's
  *  screen. */
-export function CouncilCorridors({ section, period }: { section: Section; period: { from?: string; to?: string } }) {
+export function CouncilCorridors({ section, period, marks, side, title }: {
+  section: Section;
+  period: { from?: string; to?: string };
+  marks?: ReadonlyMap<number, CouncilMark>;
+  side?: CouncilMark;
+  title?: string;
+}) {
   const { t } = useTranslation();
+  const titleId = useId();
   const context = { ...(period.from ? { from: period.from } : {}), ...(period.to ? { to: period.to } : {}), date: section.date };
   const corridors = section.corridors;
   return (
-    <section className="council-corridors" aria-labelledby="council-corridors-title">
-      <h3 id="council-corridors-title">{t("reports.council.corridors.title")}</h3>
+    <section className="council-corridors" aria-labelledby={titleId}>
+      <h3 id={titleId}>{title ?? t("reports.council.corridors.title")}</h3>
+      {side && <span className="caveat-badge">{t(MARK_KEYS[side])}</span>}
       {corridors == null ? (
         <p>{t("reports.council.corridors.unavailable")}</p>
       ) : corridors.length === 0 ? (
@@ -128,7 +149,7 @@ export function CouncilCorridors({ section, period }: { section: Section; period
         <>
           <p style={MUTED}>{t("reports.council.corridors.basis", { date: section.date })}</p>
           {corridors.map((c) => (
-            <Corridor key={c.id} corridor={c} context={context} comparability={section.comparability} />
+            <Corridor key={c.id} corridor={c} context={context} comparability={section.comparability} mark={marks?.get(c.id)} />
           ))}
           <p style={MUTED}>{t("reports.council.corridors.planned_note")}</p>
           <p style={MUTED}>{t("corridors.observed.note")}</p>
