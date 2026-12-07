@@ -893,18 +893,20 @@ def relisted(day: date) -> Scenario:
     )
 
 
-# The turnback line: its 07:00 weekday trip turns back at the third stop, and
-# a service the timetable adds on the first day alone fills the weekday's
-# 09:10-09:30 gap. Each trip's id, service, first departure and stops served.
+# The turnback line: its 07:00 weekday trip turns back at the third stop,
+# and from 09:00 a trip leaves every 12 minutes for three hours, the 10:12
+# under a service the timetable adds on the first day alone. Each trip's id,
+# service, first departure and stops served.
 _TURNBACK_STOP_SEC = 300
+_TURNBACK_EXTRA = "10:12:00"
 _TURNBACK_TRIPS = (
     ("T1_0700", "平日", "07:00:00", 3),
-    ("T1_0900", "平日", "09:00:00", 4),
-    ("T1_0910", "平日", "09:10:00", 4),
-    ("T1_0920", "臨時", "09:20:00", 4),
-    ("T1_0930", "平日", "09:30:00", 4),
+    *(
+        (f"T1_{clock[:2]}{clock[3:5]}", "臨時" if clock == _TURNBACK_EXTRA else "平日", clock, 4)
+        for clock in (gtfs_clock(gtfs_seconds("09:00:00") + k * 720) for k in range(15))
+    ),
 )
-_TURNBACK_LATE = {"T1_0910": 500}
+_TURNBACK_LATE = {"T1_0912": 560}
 
 
 def turnback(day: date) -> Scenario:
@@ -1819,7 +1821,7 @@ def _plans_of(
                 times[trip.route_id][stop.stop_id].append(sec)
         for route_id, by_stop in times.items():
             gaps = tuple(sorted(b - a for secs in by_stop.values() for a, b in itertools.pairwise(sorted(secs))))
-            out[(route_id, day.date)] = oracle.Plan(gaps, oracle.median(gaps))
+            out[(route_id, day.date)] = oracle.Plan(gaps, oracle.median(gaps), oracle.stop_departures(by_stop))
     return out
 
 
@@ -1908,8 +1910,8 @@ _LOWER_MIDDLE_DIVERGENCE = Divergence(
     name="scheduled headway is the lower middle gap",
     reason=(
         "Taking the lower of a route's two middle scheduled gaps (PERCENTILE_DISC(0.5)) rather than their mean "
-        "reads a timetable whose gaps split evenly between long and short as its short gap, and classes the "
-        "route high-frequency"
+        "reads a timetable whose gaps split evenly between long and short as its short gap, and judges the "
+        "day's long gaps and bunching against it"
     ),
     view=_scheduled_headway_is_the_lower_middle_gap,
 )
@@ -2531,81 +2533,91 @@ def test_a_days_scheduled_headways_class_and_excess_wait_are_worked_by_hand(obse
     the 07:00 trip's 07:10 at the third stop, nor the fourth, every other
     trip's last. No run reports a departure from its last stop either.
 
-    First day, planned (gaps in seconds):
-      stop 1: 07:00 09:00 09:10 09:20 09:30 -> 7200 600 600 600
-      stop 2: 07:05 09:05 09:15 09:25 09:35 -> 7200 600 600 600
-      stop 3: 09:10 09:20 09:30 09:40       -> 600 600 600
-      eleven gaps, median 600 <= 720 s: high-frequency;
-      sum 2 x 7200 + 9 x 600 = 19800;
-      squares 2 x 51,840,000 + 9 x 360,000 = 106,920,000;
-      scheduled wait 106,920,000 / (2 x 19800) = 2700.
-    First day, run, the 09:10 run 500 s late:
-      stop 1: 07:00 09:00 09:18:20 09:20 09:30 -> 7200 1100 100 600
-      stop 2: 07:05 09:05 09:23:20 09:25 09:35 -> 7200 1100 100 600
-      stop 3: 09:10 09:28:20 09:30 09:40       -> 1100 100 600
-      eleven gaps, sum 19800;
-      squares 2 x 51,840,000 + 3 x 1,210,000 + 3 x 360,000 + 3 x 10,000 = 108,420,000;
-      excess wait (108,420,000 - 106,920,000) / (2 x 19800) = 1250/33, about 37.88 s;
-      long, over 1.75 x 600 = 1050: the two of 7200 and three of 1100;
-      bunched, under 600 / 4 = 150: the three of 100.
-    Second day, planned and run alike, every run on time:
-      stop 1: 07:00 09:00 09:10 09:30 -> 7200 600 1200
-      stop 2: 07:05 09:05 09:15 09:35 -> 7200 600 1200
-      stop 3: 09:10 09:20 09:40       -> 600 1200
-      eight gaps, median (1200 + 1200) / 2 = 1200 > 720 s: not high-frequency,
-      so no window pools it, and a window of it alone has no such route;
-      sum 3 x 600 + 3 x 1200 + 2 x 7200 = 19800;
-      squares 3 x 360,000 + 3 x 1,440,000 + 2 x 51,840,000 = 109,080,000;
-      long, over 1.75 x 1200 = 2100: the two of 7200; bunched, under 300: none.
+    First day, planned (gaps in seconds), each stop leaving every 12 minutes
+    for three hours from 09:00, 09:05 and 09:10:
+      stop 1: 07:00 09:00 09:12 ... 11:48 -> 7200 and 14 of 720
+      stop 2: 07:05 09:05 09:17 ... 11:53 -> 7200 and 14 of 720
+      stop 3: 09:10 09:22 ... 11:58       -> 14 of 720
+      44 gaps, median 720; sum 2 x 7200 + 42 x 720 = 44,640;
+      squares 2 x 51,840,000 + 42 x 518,400 = 125,452,800;
+      scheduled wait 125,452,800 / (2 x 44,640) = 43560/31, about 1405.16 s.
+      High-frequency: gaps of 720 cover 30,240 of 44,640 s, 21/31 >= 1/2,
+      and each stop has five departures in each of hours 9, 10 and 11, a
+      median stop's run of 3 hours.
+    First day, run, the 09:12 run 560 s late, leaving at 09:21:20 and so on:
+      stop 1: 07:00 09:00 09:21:20 09:24 ... 11:48 -> 7200 1280 160 and 12 of 720
+      stop 2: 07:05 09:05 09:26:20 09:29 ... 11:53 -> 7200 1280 160 and 12 of 720
+      stop 3: 09:10 09:31:20 09:34 ... 11:58       -> 1280 160 and 12 of 720
+      44 gaps, sum 44,640;
+      squares 2 x 51,840,000 + 3 x 1,638,400 + 3 x 25,600 + 36 x 518,400 = 127,334,400;
+      excess wait (127,334,400 - 125,452,800) / (2 x 44,640) = 1960/93, about 21.08 s;
+      long, over 1.75 x 720 = 1260: the two of 7200 and three of 1280;
+      bunched, under 720 / 4 = 180: the three of 160.
+    Second day, planned and run alike, every run on time, no 10:12:
+      stop 1: 07:00 09:00 ... 10:00 10:24 ... 11:48 -> 7200 1440 and 12 of 720
+      stop 2: 07:05 09:05 ... 10:05 10:29 ... 11:53 -> 7200 1440 and 12 of 720
+      stop 3: 09:10 ... 10:10 10:34 ... 11:58       -> 1440 and 12 of 720
+      41 gaps, median 720, and gaps of 720 cover 25,920 of 44,640 s, 18/31;
+      but hour 10 has four departures at every stop, so no stop runs five
+      an hour for more than one hour: not high-frequency, though its median
+      gap is 12 minutes, so no window pools it, and a window of it alone has
+      no such route;
+      sum 2 x 7200 + 3 x 1440 + 36 x 720 = 44,640;
+      squares 2 x 51,840,000 + 3 x 2,073,600 + 36 x 518,400 = 128,563,200;
+      long, over 1260: the two of 7200 and three of 1440; bunched, under 180: none.
 
     Planned under the weekday service alone, the first day would read the
-    second's 1200 and not be high-frequency; planned at each trip's last
-    stop as well, it would add 7200 at the third stop and three of 600 at
-    the fourth: a scheduled wait of 159,840,000 / (2 x 28,800) = 2775.
+    second's plan and not be high-frequency; planned at each trip's last
+    stop as well, it would add 7200 at the third stop and 14 of 720 at the
+    fourth: a scheduled wait of 184,550,400 / (2 x 61,920) = 64080/43.
     """
     first, second = (d.date for d in observed.scenario.days)
     wanted = {
         first: {
-            "scheduled_headway_median_sec": 600,
+            "scheduled_headway_median_sec": 720,
             "is_high_frequency": True,
-            "scheduled_headway_sum_sec": 19800,
-            "scheduled_headway_sumsq_sec2": 106_920_000,
-            "actual_samples": 11,
-            "actual_headway_sum_sec": 19800,
-            "actual_headway_sumsq_sec2": 108_420_000,
+            "scheduled_headway_sum_sec": 44_640,
+            "scheduled_headway_sumsq_sec2": 125_452_800,
+            "actual_samples": 44,
+            "actual_headway_sum_sec": 44_640,
+            "actual_headway_sumsq_sec2": 127_334_400,
             "long_gap_count": 5,
             "bunched_count": 3,
-            "bunching_judged": 11,
+            "bunching_judged": 44,
         },
         second: {
-            "scheduled_headway_median_sec": 1200,
+            "scheduled_headway_median_sec": 720,
             "is_high_frequency": False,
-            "scheduled_headway_sum_sec": 19800,
-            "scheduled_headway_sumsq_sec2": 109_080_000,
-            "actual_samples": 8,
-            "actual_headway_sum_sec": 19800,
-            "actual_headway_sumsq_sec2": 109_080_000,
-            "long_gap_count": 2,
+            "scheduled_headway_sum_sec": 44_640,
+            "scheduled_headway_sumsq_sec2": 128_563_200,
+            "actual_samples": 41,
+            "actual_headway_sum_sec": 44_640,
+            "actual_headway_sumsq_sec2": 128_563_200,
+            "long_gap_count": 5,
             "bunched_count": 0,
-            "bunching_judged": 8,
+            "bunching_judged": 41,
         },
     }
     rows = {r["date"]: r for r in observed.tables["agg_route_headway_daily"] if r["route_code"] == "T1"}
     assert {day: {column: row[column] for column in wanted[day]} for day, row in rows.items()} == wanted
 
     truth = observed.truth
-    assert truth.plans[("T1", first)] == oracle.Plan((600,) * 9 + (7200,) * 2, Fraction(600))
-    assert truth.plans[("T1", second)] == oracle.Plan((600,) * 3 + (1200,) * 3 + (7200,) * 2, Fraction(1200))
+    planned = truth.plans[("T1", first)]
+    assert (planned.gaps, planned.headway_sec) == ((720,) * 42 + (7200,) * 2, Fraction(720))
+    assert planned.high_frequency
+    unfilled = truth.plans[("T1", second)]
+    assert (unfilled.gaps, unfilled.headway_sec) == ((720,) * 36 + (1440,) * 3 + (7200,) * 2, Fraction(720))
+    assert not unfilled.high_frequency
     quality = oracle.headway_quality(truth, first, second)["T1"]
-    assert (quality.scheduled_wait_sec, quality.excess_wait_sec) == (2700, Fraction(1250, 33))
-    assert (quality.samples, quality.long_gaps, quality.bunched) == (11, 5, 3)
+    assert (quality.scheduled_wait_sec, quality.excess_wait_sec) == (Fraction(43560, 31), Fraction(1960, 93))
+    assert (quality.samples, quality.long_gaps, quality.bunched) == (44, 5, 3)
 
     for window in ((first, second), (first, first)):
         (row,) = observed.headways[window]["rows"]
-        assert (row["route_code"], row["samples"]) == ("T1", 11)
-        assert Rounded(Fraction(1250, 33), 2).matches(row["ewt_sec"])
-        assert Rounded(Fraction(5, 11), 4).matches(row["long_gap_rate"])
-        assert Rounded(Fraction(3, 11), 4).matches(row["bunching_rate"])
+        assert (row["route_code"], row["samples"]) == ("T1", 44)
+        assert Rounded(Fraction(1960, 93), 2).matches(row["ewt_sec"])
+        assert Rounded(Fraction(5, 44), 4).matches(row["long_gap_rate"])
+        assert Rounded(Fraction(3, 44), 4).matches(row["bunching_rate"])
     alone = observed.headways[(second, second)]
     assert (alone["rows"], alone["unavailable_reason"]) == ([], _NO_HIGH_FREQUENCY_ROUTES)
 

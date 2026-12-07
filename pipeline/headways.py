@@ -56,8 +56,25 @@ from typing import NamedTuple, Sequence
 # up without consulting a timetable. The literature's usual cutoff for a
 # "frequent network" spans roughly 10-12 minutes; this picks the loose
 # (upper) end of that band so a route sitting anywhere in it still counts,
-# rather than arbitrarily excluding one end.
+# rather than arbitrarily excluding one end. A gap this short or shorter is
+# a frequent one.
 HIGH_FREQUENCY_HEADWAY_SEC = 12 * 60
+
+# Frequent gaps must cover at least this share of the route's scheduled gap
+# time, pooled over its stops: a passenger arriving at a random moment of the
+# route's day mostly meets one. A median gap alone would pass a route whose
+# short gaps all sit in one rush, however long it waits the rest of the day.
+HIGH_FREQUENCY_MIN_COVERAGE = 0.5
+
+# An hour of a stop is frequent with this many distinct departures, the
+# hourly count of a HIGH_FREQUENCY_HEADWAY_SEC headway. Hours are those of
+# the service day, so 24 and later exist.
+HIGH_FREQUENCY_MIN_DEPARTURES_PER_HOUR = 5
+
+# The median over the route's stops of each one's longest run of consecutive
+# frequent hours must last this long, so a burst of an hour or less in the
+# morning does not make the route one people can use without a timetable.
+HIGH_FREQUENCY_MIN_SPAN_HOURS = 3
 
 # A gap this many times the scheduled headway counts as "long" -- a
 # passenger waiting through one sees roughly double (or more) their
@@ -134,15 +151,73 @@ def headway_median_sec(event_times_sec: Sequence[float]) -> float | None:
     return _median(gaps)
 
 
-def is_high_frequency(scheduled_headway_median_sec: float | None) -> bool:
-    """True iff *scheduled_headway_median_sec* is known and at or under the
-    high-frequency cutoff.
+class FrequencyInputs(NamedTuple):
+    """What the high-frequency test reads of a route's scheduled departures
+    under one timetable (:func:`frequency_inputs`)."""
 
-    ``None`` (no scheduled data to derive a median from) is never
-    high-frequency -- absence of a schedule is not evidence of frequent
-    service.
+    # Gap time in gaps of HIGH_FREQUENCY_HEADWAY_SEC or less, and in every gap:
+    # each stop's gaps between its distinct departures, pooled over the stops.
+    covered_sec: int
+    total_sec: int
+    # The median over the route's stops of each one's longest_frequent_run.
+    median_run_hours: float
+
+
+def longest_frequent_run(departures: Iterable[int]) -> int:
+    """The longest run of consecutive service-day hours in each of which a
+    stop has HIGH_FREQUENCY_MIN_DEPARTURES_PER_HOUR distinct *departures*
+    (seconds on the service-day axis) or more; 0 when no hour has."""
+    per_hour = Counter(sec // 3600 for sec in set(departures))
+    frequent = sorted(hour for hour, count in per_hour.items() if count >= HIGH_FREQUENCY_MIN_DEPARTURES_PER_HOUR)
+    longest = run = 0
+    previous = None
+    for hour in frequent:
+        run = run + 1 if previous == hour - 1 else 1
+        longest = max(longest, run)
+        previous = hour
+    return longest
+
+
+def frequency_inputs(stop_departures: Iterable[Iterable[int]]) -> FrequencyInputs:
+    """A route's :class:`FrequencyInputs` from each of its stops' scheduled
+    departures, in seconds on the service-day axis (each trip's last stop
+    already left out). Two trips leaving a stop at the same second are one
+    departure, so no gap is zero. Every stop counts toward the median run,
+    one whose hours are never frequent, or with a single departure, as 0."""
+    covered = total = 0
+    runs = []
+    for departures in stop_departures:
+        times = sorted(set(departures))
+        for earlier, later in pairwise(times):
+            gap = later - earlier
+            total += gap
+            if gap <= HIGH_FREQUENCY_HEADWAY_SEC:
+                covered += gap
+        runs.append(longest_frequent_run(times))
+    return FrequencyInputs(covered, total, _median(runs) if runs else 0)
+
+
+def is_high_frequency(frequency: FrequencyInputs | None) -> bool:
+    """Whether a route is high-frequency under a timetable: its frequent gaps
+    cover HIGH_FREQUENCY_MIN_COVERAGE of its gap time or more, and its stops'
+    median run of frequent hours lasts HIGH_FREQUENCY_MIN_SPAN_HOURS or more.
+
+    The one place the thresholds are applied; SQL only reads the departures.
+    No departure (None) or no gap is never high-frequency: absence of a
+    schedule is not evidence of frequent service.
     """
-    return scheduled_headway_median_sec is not None and scheduled_headway_median_sec <= HIGH_FREQUENCY_HEADWAY_SEC
+    return (
+        frequency is not None
+        and frequency.total_sec > 0
+        and frequency.covered_sec >= HIGH_FREQUENCY_MIN_COVERAGE * frequency.total_sec
+        and frequency.median_run_hours >= HIGH_FREQUENCY_MIN_SPAN_HOURS
+    )
+
+
+def with_frequency_class(rows: Iterable[Sequence]) -> list[tuple]:
+    """*rows* whose last column, each stop's scheduled departures
+    (agg_sql.route_headway_sql), is replaced by the route's high-frequency class."""
+    return [(*row[:-1], is_high_frequency(frequency_inputs(row[-1] or ()))) for row in rows]
 
 
 def mean_wait_from_moments(mean_headway_sec: float | None, mean_headway_sq_sec2: float | None) -> float | None:
@@ -316,13 +391,15 @@ def dominant_contents(ch_rows: Iterable[tuple], content_of: Callable[[str], str]
 
 class ScheduledHeadways(NamedTuple):
     """A route's scheduled headways under one timetable: their median, sum and
-    sum of squares. Each is None where the timetable gives the route no gap;
-    pipeline.static_headways reads the sums as None for a timetable kept before
-    they were."""
+    sum of squares, and what its high-frequency test reads. Each is None where
+    the timetable gives the route no gap; pipeline.static_headways reads the
+    sums as None for a timetable kept before they were, and keeps its class,
+    not its frequency inputs."""
 
     median_sec: float | None
     sum_sec: float | None
     sumsq_sec2: float | None
+    frequency: FrequencyInputs | None = None
 
 
 def daily_headway_rows(
@@ -359,7 +436,7 @@ def daily_headway_rows(
                     if schedule is None
                     else (
                         schedule.median_sec,
-                        is_high_frequency(schedule.median_sec),
+                        is_high_frequency(schedule.frequency),
                         schedule.sum_sec,
                         schedule.sumsq_sec2,
                     )

@@ -195,12 +195,14 @@ def _ensure_agency(scratch_conn, agency_id: int, row: tuple) -> None:
 
 # Every column route_headway_by_content keeps of a route, beside its key.
 _KEPT_COLUMNS = (
-    "route_code, logic_version, scheduled_headway_median_sec, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2"
+    "route_code, logic_version, scheduled_headway_median_sec, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2, "
+    "is_high_frequency"
 )
 
 
 def copy_medians(scratch_conn, target_conn, agency_id: int, key: str) -> int:
-    """Copy content *key*'s kept headways, medians and sums, from the scratch to the target; the rows inserted."""
+    """Copy content *key*'s kept headways, medians, sums and classes, from the scratch to the target; the rows
+    inserted."""
     with scratch_conn.cursor() as cur:
         cur.execute(
             f"SELECT {_KEPT_COLUMNS} FROM {static_headways.TABLE} "
@@ -302,20 +304,20 @@ def _archived_contents(ch, agency_id: int) -> set[str]:
     return {row[0] for row in rows}
 
 
-# The columns a timetable's kept sums are written to (migration 0098).
-_SUM_COLUMNS = ("scheduled_headway_sum_sec", "scheduled_headway_sumsq_sec2")
+# The columns a timetable's kept sums (migration 0098) and classes (migration 0123) are written to.
+_RECORDED_COLUMNS = ("scheduled_headway_sum_sec", "scheduled_headway_sumsq_sec2", "is_high_frequency")
 
 
-def _has_sums(conn) -> bool:
+def _has_recorded_columns(conn) -> bool:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) FROM information_schema.columns "
             "WHERE table_schema = current_schema() AND table_name = %s AND column_name = ANY(%s)",
-            (static_headways.TABLE, list(_SUM_COLUMNS)),
+            (static_headways.TABLE, list(_RECORDED_COLUMNS)),
         )
         found = cur.fetchone()[0]
     conn.rollback()
-    return found == len(_SUM_COLUMNS)
+    return found == len(_RECORDED_COLUMNS)
 
 
 def _names(archived: Archived) -> str:
@@ -436,22 +438,27 @@ def _headways(args, ch, target_conn, scratch_conn) -> int:
         plans[agency] = _plan_headways(target_conn, ch, agency, args.static_dir)
     chosen = {agency: [archived for archived in plan if archived.zips] for agency, plan in plans.items()}
     total = sum(map(len, chosen.values()))
-    without_sums = [
-        which for which, conn in (("target", target_conn), ("scratch", scratch_conn)) if not _has_sums(conn)
+    unmigrated = [
+        which for which, conn in (("target", target_conn), ("scratch", scratch_conn)) if not _has_recorded_columns(conn)
     ]
     if not total:
         print("nothing to re-record")
     elif not args.apply:
-        for which in without_sums:
-            print(f"note: the {which} database keeps no scheduled-gap sums; --apply refuses until `make migrate`")
+        for which in unmigrated:
+            print(
+                f"note: the {which} database keeps no scheduled-gap sums or classes; --apply refuses until "
+                "`make migrate`"
+            )
         print(
             f"dry run: {total} timetable(s) would be re-recorded; --apply loads each kept zip and re-records the "
             "timetable it reproduces"
         )
     if not args.apply:
         return 0
-    if total and without_sums:
-        raise Refusal(f"the {' and '.join(without_sums)} database keeps no scheduled-gap sums; run `make migrate`")
+    if total and unmigrated:
+        raise Refusal(
+            f"the {' and '.join(unmigrated)} database keeps no scheduled-gap sums or classes; run `make migrate`"
+        )
     if total:
         try:
             static_archive.require_mirror(scratch_conn)

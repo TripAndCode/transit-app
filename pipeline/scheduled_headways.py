@@ -9,8 +9,10 @@ running rule, pipeline.day_types.ServiceCalendar), at every stop but each
 trip's last one, where no one boards: the actual side reads departures, and a
 trip's terminus reports none. They are taken per (route, stop) on the
 service-day axis, as the actual gaps are (headways.pool_daily_gaps). Their
-median classes the date (headways.is_high_frequency) and sets its long-gap and
-bunching thresholds; their sum and sum of squares give its scheduled wait.
+median sets the date's long-gap and bunching thresholds, and their sum and sum
+of squares give its scheduled wait. Each stop's departures are read as well:
+what the date's high-frequency test reads (headways.frequency_inputs) is
+computed from them in Python, where the test's thresholds are.
 
 A date whose timetable, calendar or schedule the archive does not keep, or
 whose calendar does not cover it, is not judged (None): no other timetable
@@ -27,26 +29,28 @@ from typing import NamedTuple, cast
 
 from pipeline import static_archive
 from pipeline.day_types import ServiceCalendar
-from pipeline.headways import ScheduledHeadways, dominant_contents
+from pipeline.headways import ScheduledHeadways, dominant_contents, frequency_inputs
 from pipeline.route_catalog import route_code_sql
 from pipeline.service_day import service_day_offset_ch
 from pipeline.timetable_sampling import service_calendar
 
 _NO_GAP = ScheduledHeadways(None, None, None)
 
-# Per (service set, route): the median, sum and sum of squares of each stop's
-# departure gaps over the trips run under any of the set's services. Each
-# trip's last stop is left out by stop_sequence, so a loop's terminus still
-# counts where other visits depart from it. A zero gap is no headway, and the
-# median matches statistics.median on the actual side.
+# Per (service set, route), over the trips of any of the set's services: each
+# stop's gaps (median, sum, sum of squares) and distinct departures. Each trip's
+# last stop is left out by stop_sequence, so a loop's terminus still counts where
+# other visits depart from it. A zero gap (two trips at one second, or
+# arrayDifference's leading 0) is no headway; a route with no gap is absent.
 SCHEDULED_HEADWAYS_SQL = f"""
     SELECT set_id, route_code,
-           quantileExactInclusive(0.5)(gap) AS median_sec,
-           sum(toFloat64(gap)) AS sum_sec,
-           sum(toFloat64(gap) * toFloat64(gap)) AS sumsq_sec2
+           quantileExactInclusiveArray(0.5)(gaps) AS median_sec,
+           sumArray(arrayMap(g -> toFloat64(g), gaps)) AS sum_sec,
+           sumArray(arrayMap(g -> toFloat64(g) * toFloat64(g), gaps)) AS sumsq_sec2,
+           groupArray(departures) AS stop_departures
     FROM (
         SELECT set_id, route_code,
-               arrayFilter(g -> g > 0, arrayDifference(arraySort(groupArray(sec)))) AS gaps
+               arraySort(groupUniqArray(sec)) AS departures,
+               arrayFilter(g -> g > 0, arrayDifference(departures)) AS gaps
         FROM (
             SELECT sets.set_id AS set_id, {route_code_sql("s.route_id")} AS route_code, st.stop_id AS stop_id,
                    toInt64(assumeNotNull({service_day_offset_ch("s.scheduled_sec")})) AS sec
@@ -67,8 +71,8 @@ SCHEDULED_HEADWAYS_SQL = f"""
         )
         GROUP BY set_id, route_code, stop_id
     )
-    ARRAY JOIN gaps AS gap
     GROUP BY set_id, route_code
+    HAVING sum(length(gaps)) > 0
 """
 
 
@@ -158,7 +162,8 @@ def read_headways(
     ch, agency_id: int, content: str, service_sets: Iterable[frozenset[str]]
 ) -> dict[tuple[frozenset[str], str], ScheduledHeadways]:
     """The scheduled headways of the agency's archived *content* under each of
-    *service_sets*, keyed (set, route); a route with no gap under a set is absent."""
+    *service_sets*, keyed (set, route), with what their high-frequency test
+    reads; a route with no gap under a set is absent."""
     sets = sorted({services for services in service_sets if services}, key=sorted)
     if not sets:
         return {}
@@ -173,8 +178,10 @@ def read_headways(
         },
     ).result_rows
     return {
-        (sets[set_id], route_code): ScheduledHeadways(float(median), float(total), float(squares))
-        for set_id, route_code, median, total, squares in rows
+        (sets[set_id], route_code): ScheduledHeadways(
+            float(median), float(total), float(squares), frequency_inputs(stop_departures)
+        )
+        for set_id, route_code, median, total, squares, stop_departures in rows
     }
 
 

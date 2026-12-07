@@ -28,12 +28,12 @@
     "version": 6
   },
   "agg_route_headway": {
-    "hash": "7e85fbbf2c22b17f1d0710d00f149b9e0fc481df81c831e38b9aa94ae17edd38",
-    "version": 4
+    "hash": "30fde5bdc77728d4e516ea30dc5d8667dbdb8455ccf557136dd40dbd88b0268c",
+    "version": 5
   },
   "agg_route_headway_daily": {
-    "hash": "db9726a322b28fcf4b77fdecfb1fd6a1cde90fbcc223cdd86fd5a8b0fc621990",
-    "version": 8
+    "hash": "b9095cc43ddeca9bc855d49765bcea2d08e15365c1feeb96f621262137dd9856",
+    "version": 9
   },
   "agg_route_hour": {
     "hash": "6ff0188308995b10235e276272e5fa5257710561c22f05ba74f3181648bccb06",

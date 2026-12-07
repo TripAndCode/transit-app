@@ -11,7 +11,7 @@ from pipeline import agg_sql
 from pipeline.clickhouse import LIVE_SOURCED
 from pipeline.db import hms_to_sec_sql, stop_event_filter_ch
 from pipeline.dwell_run import DWELL_HI, DWELL_LO, DWELL_WIDTH, RUN_HI, RUN_LO, RUN_WIDTH
-from pipeline.headways import HIGH_FREQUENCY_HEADWAY_SEC, dominant_service_ctes
+from pipeline.headways import dominant_service_ctes
 from pipeline.histogram import bucket_case_sql, hist_array_sql
 from pipeline.service_day import service_date_ch, service_day_offset_ch, service_day_seconds_sql
 from pipeline.static_archive import FILED_DATE_SQL
@@ -99,11 +99,13 @@ def test_postgres_statements_bind_their_parameters_by_name(name):
     assert sql.replace("%(agency_id)s", "").replace("%(rebuild_dates)s", "").count("%") == 0
 
 
-def test_route_headway_reads_the_dominant_service_and_the_high_frequency_bound():
+def test_route_headway_reads_the_dominant_service_and_each_stops_departures_for_the_class():
     sql = agg_sql.route_headway_sql()
     assert dominant_service_ctes("%(agency_id)s") in sql
     assert service_day_seconds_sql(hms_to_sec_sql("sst.departure_time")) in sql
-    assert f"scheduled_headway_median_sec <= {HIGH_FREQUENCY_HEADWAY_SEC} AS is_high_frequency" in sql
+    assert "array_agg(DISTINCT dep_sec ORDER BY dep_sec) AS departures" in sql
+    assert sql.rstrip().endswith("FROM medians m JOIN route_departures d USING (route_code)")
+    assert "is_high_frequency" not in sql
     assert "MAX(sst.stop_sequence) OVER (PARTITION BY sst.trip_id) AS last_sequence" in sql
     assert "stop_sequence < last_sequence" in sql
 

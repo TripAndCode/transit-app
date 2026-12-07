@@ -136,7 +136,10 @@ What the user sees/does:
 - `/headway_quality` carries the same `unavailable_reason` / `last_checked`
   fields, and names `no_high_frequency_routes` ahead of
   any coverage reason when no timetable in force over the period classes a
-  route high-frequency (the loaded one standing in where those are unknown).
+  route high-frequency: the class each keeps at the current version
+  (`route_headway_by_content.is_high_frequency`, `pipeline.headways.is_high_frequency`),
+  the loaded one standing in where those are unknown, a timetable recorded
+  before classes were kept included.
   It judges each day by the timetable in force on it, from every service
   that timetable's calendar runs that day, and
   counts the days it could not: `days_timetable_not_kept` (left out, their

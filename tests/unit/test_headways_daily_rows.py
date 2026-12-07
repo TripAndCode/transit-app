@@ -4,6 +4,7 @@ from datetime import date
 from statistics import median
 
 from pipeline.headways import (
+    FrequencyInputs,
     ScheduledHeadways,
     count_long_gaps,
     daily_headway_rows,
@@ -37,7 +38,7 @@ def test_zero_and_negative_gaps_are_dropped():
 def test_each_row_carries_the_moments_and_the_long_gap_count():
     pooled = {("R1", D1): [600.0, 600.0, 1800.0]}
     gaps = pooled[("R1", D1)]
-    schedule = ScheduledHeadways(600.0, None, None)
+    schedule = ScheduledHeadways(600.0, None, None, FrequencyInputs(600, 600, 4))
     assert daily_headway_rows(7, pooled, {("R1", D1): schedule}) == [
         (
             7,
@@ -105,11 +106,19 @@ def test_a_name_counts_as_many_events_as_carry_it():
 
 
 def test_a_daily_row_carries_its_own_timetables_high_frequency_test_and_scheduled_sums():
-    pooled = {("R1", 1): [600.0, 600.0], ("R1", 2): [600.0, 1500.0], ("R2", 1): [900.0, 900.0]}
+    pooled = {
+        ("R1", 1): [600.0, 600.0],
+        ("R1", 2): [600.0, 1500.0],
+        ("R2", 1): [900.0, 900.0],
+        ("R3", 1): [600.0, 600.0],
+    }
     schedule = {
-        ("R1", 1): ScheduledHeadways(720.0, 1440.0, 1036800.0),
+        ("R1", 1): ScheduledHeadways(720.0, 1440.0, 1036800.0, FrequencyInputs(1440, 1440, 3)),
         ("R1", 2): None,
         ("R2", 1): ScheduledHeadways(None, None, None),
+        # A median gap of 12 minutes, yet frequent gaps cover too little of the
+        # day and no stop sees five departures an hour: a morning burst.
+        ("R3", 1): ScheduledHeadways(720.0, 1440.0, 1036800.0, FrequencyInputs(1440, 43_800, 0)),
     }
     rows = daily_headway_rows(9, pooled, schedule)
 
@@ -121,6 +130,7 @@ def test_a_daily_row_carries_its_own_timetables_high_frequency_test_and_schedule
         # Judged, and not high-frequency: its timetable gives the route no gap,
         # so there is no headway to judge bunching against.
         (9, "R2", 1, 900.0, 2, 1800.0, 1620000.0, 0, None, False, None, None, None, None),
+        (9, "R3", 1, 600.0, 2, 1200.0, 720000.0, 0, 720.0, False, 1440.0, 1036800.0, 0, 2),
     ]
 
 

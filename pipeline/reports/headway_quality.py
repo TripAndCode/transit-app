@@ -25,11 +25,9 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from api.range import RangeCtx, dow_clause
+from pipeline import static_headways
 from pipeline.day_types import agrees, load_day_types, load_dominant_day_types
-from pipeline.headways import (
-    HIGH_FREQUENCY_HEADWAY_SEC,
-    coefficient_of_variation_from_pooled,
-)
+from pipeline.headways import coefficient_of_variation_from_pooled
 from pipeline.stats import bunching_interval_pct, ewt_interval_min, ewt_sec_of_days, sum_present
 from pipeline.strategies.static_join import rt_field_coverage_gap
 
@@ -88,19 +86,26 @@ _IN_FORCE_SQL = """
     ORDER BY first_day
 """
 
-# Of the contents named, how many keep scheduled headways, and how many of
-# their routes they class, and class as high-frequency: every route each one
-# plans, each content at its highest version, as
-# pipeline.static_headways.route_headways reads them.
-_KEPT_CLASSES_SQL = f"""
-    SELECT count(DISTINCT r.content_hash) AS kept,
-           count(r.scheduled_headway_median_sec) AS classified,
-           count(*) FILTER (WHERE r.scheduled_headway_median_sec <= {HIGH_FREQUENCY_HEADWAY_SEC}) AS high_frequency
-    FROM route_headway_by_content r
-    JOIN (SELECT content_hash, max(logic_version) AS logic_version FROM route_headway_by_content
-          WHERE agency_id = $1 AND content_hash = ANY($2::text[]) GROUP BY content_hash) latest
-      USING (content_hash, logic_version)
-    WHERE r.agency_id = $1
+# Of the contents named, how many keep their routes' classes, and how many of
+# their routes they class, and class as high-frequency: the class each one kept
+# for every route it plans, at the current version of agg_route_headway
+# (pipeline.static_headways). A content kept only at an older version, or with
+# any route's class NULL, is unknown, as one keeping nothing is: a class it
+# would give now cannot be read from it.
+_KEPT_CLASSES_SQL = """
+    WITH classes AS (
+        SELECT content_hash,
+               count(scheduled_headway_median_sec) AS classified,
+               count(*) FILTER (WHERE is_high_frequency) AS high_frequency
+        FROM route_headway_by_content
+        WHERE agency_id = $1 AND content_hash = ANY($2::text[]) AND logic_version = $3
+        GROUP BY content_hash
+        HAVING bool_and(is_high_frequency IS NOT NULL)
+    )
+    SELECT count(*) AS kept,
+           coalesce(sum(classified), 0) AS classified,
+           coalesce(sum(high_frequency), 0) AS high_frequency
+    FROM classes
 """
 
 _AVAILABLE = {"unavailable_reason": None, "last_checked": None}
@@ -140,15 +145,19 @@ async def _no_high_frequency_route(agency_id: int, ctx: RangeCtx, conn) -> bool:
     """Whether no timetable in force over *ctx*'s dates classes any route
     high-frequency, while one classes some route.
 
-    Read from the scheduled headways each timetable in force keeps, for every
-    route it plans, whether or not the route has a day in range. A day no
-    recorded timetable covers, or a timetable in force that keeps no
-    headways, is unknown, and the timetable loaded now stands in for it: then
-    the loaded one must also class routes but none as high-frequency.
+    Read from the class each timetable in force keeps for every route it
+    plans, whether or not the route has a day in range. A day no recorded
+    timetable covers, or a timetable in force that keeps no class at the
+    current version, is unknown, and the timetable loaded now stands in for
+    it: then the loaded one must also class routes but none as high-frequency.
     """
     segments = await conn.fetch(_IN_FORCE_SQL, agency_id, ctx.from_date, ctx.to_date)
     contents = sorted({segment["content_hash"] for segment in segments})
-    kept = await conn.fetchrow(_KEPT_CLASSES_SQL, agency_id, contents) if contents else None
+    kept = (
+        await conn.fetchrow(_KEPT_CLASSES_SQL, agency_id, contents, static_headways.logic_version())
+        if contents
+        else None
+    )
     if kept is not None and kept["high_frequency"]:
         return False
     if kept is not None and kept["kept"] == len(contents) and _covers(segments, ctx.from_date, ctx.to_date):

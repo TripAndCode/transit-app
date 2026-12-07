@@ -136,6 +136,20 @@ def _clamp() -> str:
     return f"MAX_PLAUSIBLE_DELAY_SEC={db.MAX_PLAUSIBLE_DELAY_SEC!r}"
 
 
+def _frequency_class() -> list[str]:
+    """The high-frequency test both headway tables store, from the departures their SQL reads."""
+    return [
+        inspect.getsource(headways.FrequencyInputs),
+        inspect.getsource(headways.longest_frequent_run),
+        inspect.getsource(headways.frequency_inputs),
+        inspect.getsource(headways.is_high_frequency),
+        f"HIGH_FREQUENCY_HEADWAY_SEC={headways.HIGH_FREQUENCY_HEADWAY_SEC!r}",
+        f"HIGH_FREQUENCY_MIN_COVERAGE={headways.HIGH_FREQUENCY_MIN_COVERAGE!r}",
+        f"HIGH_FREQUENCY_MIN_DEPARTURES_PER_HOUR={headways.HIGH_FREQUENCY_MIN_DEPARTURES_PER_HOUR!r}",
+        f"HIGH_FREQUENCY_MIN_SPAN_HOURS={headways.HIGH_FREQUENCY_MIN_SPAN_HOURS!r}",
+    ]
+
+
 def _headway_daily() -> list[str]:
     return [
         *(agg_sql.route_headway_daily_ch_sql("", stamp) for stamp in Stamp),
@@ -160,10 +174,9 @@ def _headway_daily() -> list[str]:
         inspect.getsource(headways.daily_headway_rows),
         inspect.getsource(headways.count_long_gaps),
         inspect.getsource(headways.count_bunched),
-        inspect.getsource(headways.is_high_frequency),
+        *_frequency_class(),
         f"LONG_GAP_MULTIPLIER={headways.LONG_GAP_MULTIPLIER!r}",
         f"BUNCHING_HEADWAY_FRACTION={headways.BUNCHING_HEADWAY_FRACTION!r}",
-        f"HIGH_FREQUENCY_HEADWAY_SEC={headways.HIGH_FREQUENCY_HEADWAY_SEC!r}",
     ]
 
 
@@ -211,17 +224,22 @@ def _entries() -> list[AggTable]:
         ),
         AggTable(
             "agg_route_headway",
-            4,
+            5,
             Kind.STATIC_ONLY,
             Timetable.LOADED,
             # pipeline.static_headways keeps each timetable's headways (median,
-            # sum and sum of squares) under this version, so the SQL computing
-            # them is rendered here too.
-            lambda: [agg_sql.route_headway_sql(), agg_sql.route_headway_sql(all_routes=True)],
+            # sum and sum of squares) and class under this version, so the SQL
+            # and the test computing them are rendered here too.
+            lambda: [
+                agg_sql.route_headway_sql(),
+                agg_sql.route_headway_sql(all_routes=True),
+                inspect.getsource(headways.with_frequency_class),
+                *_frequency_class(),
+            ],
         ),
         AggTable(
             "agg_route_headway_daily",
-            8,
+            9,
             Kind.DATED,
             Timetable.ARCHIVED,
             _headway_daily,
@@ -466,6 +484,7 @@ METHOD_VERSIONS: tuple[MethodVersion, ...] = (
     MethodVersion("2026.11.21", {"agg_stop_hour_daily": 1}),
     MethodVersion("2026.11.22", {"agg_stop_departures_daily": 1}),
     MethodVersion("2026.12.0", {"agg_route_headway": 4, "agg_route_headway_daily": 8}),
+    MethodVersion("2026.12.1", {"agg_route_headway": 5, "agg_route_headway_daily": 9}),
 )
 
 # The method every report, CSV and council document names beside its figures

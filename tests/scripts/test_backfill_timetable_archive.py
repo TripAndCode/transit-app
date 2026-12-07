@@ -258,8 +258,8 @@ def test_the_medians_kept_in_the_scratch_reach_the_target(pg_conn, agency_id, sc
         )
         cur.execute(
             "INSERT INTO route_headway_by_content (agency_id, content_hash, route_code, logic_version, "
-            "scheduled_headway_median_sec, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2) "
-            "VALUES (%s, 'k', 'R1', 1, 600, 1200, 720000)",
+            "scheduled_headway_median_sec, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2, "
+            "is_high_frequency) VALUES (%s, 'k', 'R1', 1, 600, 1200, 720000, TRUE)",
             (agency_id,),
         )
     scratch.commit()
@@ -268,11 +268,11 @@ def test_the_medians_kept_in_the_scratch_reach_the_target(pg_conn, agency_id, sc
     scratch.close()
     with pg_conn.cursor() as cur:
         cur.execute(
-            "SELECT route_code, scheduled_headway_median_sec, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2 "
-            "FROM route_headway_by_content WHERE agency_id = %s AND content_hash = 'k'",
+            "SELECT route_code, scheduled_headway_median_sec, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2, "
+            "is_high_frequency FROM route_headway_by_content WHERE agency_id = %s AND content_hash = 'k'",
             (agency_id,),
         )
-        assert cur.fetchall() == [("R1", 600.0, 1200.0, 720000.0)]
+        assert cur.fetchall() == [("R1", 600.0, 1200.0, 720000.0, True)]
 
 
 def test_a_failed_median_copy_leaves_the_name_for_a_rerun(
@@ -316,7 +316,9 @@ def _headway_timetable(
 
 
 # timetable_old's gaps at s1 are 600 s and 1200 s, its median their mean; s2, the terminus, has none.
-_OLD_HEADWAYS = ScheduledHeadways(900.0, 1800.0, 600.0**2 + 1200.0**2)
+# Three departures in one hour make no frequent hour, so R1 is not high-frequency.
+_OLD_FIGURES = (900.0, 1800.0, 600.0**2 + 1200.0**2)
+_OLD_HEADWAYS = ScheduledHeadways(*_OLD_FIGURES)
 
 
 def _old_timetable(folder, departures=("08:00:00", "08:10:00", "08:30:00"), stop_sequence: str = "1") -> str:
@@ -352,7 +354,7 @@ def _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client):
     )
     analyze(agency_id, pg_conn, ch_client)
     new_content = _mapped_contents(ch_client, agency_id)["timetable_new"]
-    assert _scheduled_on(pg_conn, agency_id, date(2026, 6, 1)) == tuple(_OLD_HEADWAYS)
+    assert _scheduled_on(pg_conn, agency_id, date(2026, 6, 1)) == _OLD_FIGURES
     return static_dir, old, new_content
 
 
@@ -376,7 +378,8 @@ def _kept_rows(pg_conn, agency_id) -> list:
     with pg_conn.cursor() as cur:
         cur.execute(
             "SELECT content_hash, route_code, logic_version, scheduled_headway_median_sec, scheduled_headway_sum_sec, "
-            "scheduled_headway_sumsq_sec2 FROM route_headway_by_content WHERE agency_id = %s ORDER BY 1, 2, 3",
+            "scheduled_headway_sumsq_sec2, is_high_frequency FROM route_headway_by_content WHERE agency_id = %s "
+            "ORDER BY 1, 2, 3",
             (agency_id,),
         )
         rows = cur.fetchall()
@@ -430,7 +433,7 @@ def test_the_headways_dry_run_lists_every_agencys_timetables_and_writes_nothing(
     assert _archive_rows(ch_client, agency_id) == archive
 
 
-def test_the_headways_apply_re_records_the_timetables_headways_with_their_sums(
+def test_the_headways_apply_re_records_the_timetables_headways_with_their_sums_and_class(
     tmp_path, pg_conn, agency_id, ch_client, scratch_url, capsys
 ):
     static_dir, old, new = _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client)
@@ -438,7 +441,7 @@ def test_the_headways_apply_re_records_the_timetables_headways_with_their_sums(
     assert f"re-recorded {old} from timetable_old: 1 route(s)" in capsys.readouterr().out
     assert static_headways.current_contents(pg_conn, agency_id) == {old, new}
     assert static_headways.route_headways(pg_conn, agency_id, [old]) == {(old, "R1"): _OLD_HEADWAYS}
-    assert (old, "R1", _CURRENT_VERSION, *_OLD_HEADWAYS) in _kept_rows(pg_conn, agency_id)
+    assert (old, "R1", _CURRENT_VERSION, *_OLD_FIGURES, False) in _kept_rows(pg_conn, agency_id)
 
 
 def test_the_headways_apply_clears_no_state(tmp_path, pg_conn, agency_id, ch_client, scratch_url):
@@ -449,7 +452,7 @@ def test_the_headways_apply_clears_no_state(tmp_path, pg_conn, agency_id, ch_cli
     assert _run_headways(scratch_url, static_dir, "--apply", agency=agency_id) == 0
     assert _states(pg_conn, agency_id) == states
     analyze(agency_id, pg_conn, ch_client)
-    assert _scheduled_on(pg_conn, agency_id, date(2026, 6, 1)) == tuple(_OLD_HEADWAYS)
+    assert _scheduled_on(pg_conn, agency_id, date(2026, 6, 1)) == _OLD_FIGURES
 
 
 def test_the_headways_apply_leaves_the_archive_the_map_and_its_mirror_as_they_were(
@@ -541,7 +544,7 @@ def test_the_headways_apply_refuses_a_database_without_the_sums(
 ):
     static_dir, _, _ = _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client)
     kept = _kept_rows(pg_conn, agency_id)
-    monkeypatch.setattr(backfill, "_SUM_COLUMNS", (*backfill._SUM_COLUMNS, "scheduled_headway_absent"))
+    monkeypatch.setattr(backfill, "_RECORDED_COLUMNS", (*backfill._RECORDED_COLUMNS, "scheduled_headway_absent"))
     assert _run_headways(scratch_url, static_dir, "--apply", agency=agency_id) == 1
     assert "make migrate" in capsys.readouterr().err
     assert _kept_rows(pg_conn, agency_id) == kept
