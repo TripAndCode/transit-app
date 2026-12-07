@@ -230,6 +230,16 @@ describe("SnapshotPage", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("shows no route grades under a stored council report, even for an admin", async () => {
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(true);
+    const fetchMock = stubFetch(200, snapshot({ screen: "council_report", payloads: { report: { ja: council("報告"), en: council("Report") }, routes: [], credit: { ja: null, en: null } } })); // i18n-ignore: fixture prose
+    await import("../components/reportCard/CouncilReportCardsTable");
+    renderPage();
+    expect(await screen.findByRole("list", { name: "Headline figures" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /Route grades/ })).toBeNull();
+    expect(fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/report-cards"))).toEqual([]);
+  });
+
   it("names every condition the figures were computed under, marking one the screen did not use", async () => {
     const params = { from: "2026-10-01", to: "2026-10-31", dow: "weekday", time_band: "morning", service: "all", routes: ["42"], hour: null, stop: null, dir: null, late: 120, early: null };
     const report = { ...routeTable("Route table"), scope_applied: { from: true, to: true, dow: true, time_band: false, routes: true, late: true } } as ReportResponse;

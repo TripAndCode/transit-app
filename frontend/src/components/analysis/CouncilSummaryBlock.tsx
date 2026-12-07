@@ -4,6 +4,7 @@ import type { ReportResponse } from "../../api/types";
 import type { TierState } from "../../api/useCapabilityTier";
 import { EM_DASH, fmtPct, formatDuration, formatMinutes, formatNumber } from "../../utils/format";
 import { unrankedReason } from "../comparabilityReason";
+import { CouncilReportCards, type CouncilPeriod } from "../reportCard/CouncilReportCards";
 import type { CouncilMark } from "../snapshotCompare";
 import { CouncilCorridors } from "./CouncilCorridors";
 import { CouncilPrint } from "./CouncilPrint";
@@ -135,17 +136,22 @@ function comparedFigures(own: Figure[], compare: CouncilComparison, t: TFn, tier
  *  figures (CouncilPrint). Given the agency's `tier`, a basic-tier agency's
  *  missing rate and unmeasurable coverage are stated as outside its tier.
  *  The corridors the agency runs along follow (CouncilCorridors), where the
- *  response has them. */
+ *  response has them. Given `routeGrades`, the period the live screen's
+ *  report resolved to, each route's issued grade follows the print action
+ *  (CouncilReportCards): a screen that stores or compares a report passes
+ *  none, so the grades stay out of its snapshots. */
 export function CouncilSummaryBlock({
   report,
   compare,
   snapshot,
   tier,
+  routeGrades,
 }: {
   report: CouncilReport;
   compare?: CouncilComparison;
   snapshot?: SnapshotSpec | null;
   tier?: TierState;
+  routeGrades?: CouncilPeriod | null;
 }) {
   const { t } = useTranslation();
   const own = councilFigures(report, t, tier ?? null);
@@ -185,6 +191,7 @@ export function CouncilSummaryBlock({
       ))}
       {report.corridors && <CouncilCorridors section={report.corridors} period={{ from: report.ctx?.from, to: report.ctx?.to }} />}
       <CouncilPrint report={report} snapshot={snapshot} />
+      {routeGrades && <CouncilReportCards period={routeGrades} />}
     </div>
   );
 }
