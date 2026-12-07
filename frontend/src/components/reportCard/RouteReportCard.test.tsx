@@ -74,6 +74,7 @@ function response(over: Partial<RouteReportCardResponse> = {}): RouteReportCardR
       built_at: null,
       value_basis: "feed_prediction",
     } as never,
+    issued: null,
     ...over,
   };
 }
@@ -126,6 +127,25 @@ describe("RouteReportCardView", () => {
     expect(screen.queryByText(/For the next grade:/)).not.toBeInTheDocument();
   });
 
+  it("says a month not issued is computed from the current aggregates", () => {
+    render(response());
+    expect(screen.getByText("Not issued: computed from the current aggregates.")).toBeInTheDocument();
+  });
+
+  it("says when an issued month was issued and how many of its days came mostly from the live path", () => {
+    const issued = { issue_id: 4, issued_at: "2026-10-02T16:30:00+00:00", method_version: "2026.11.20", live_sourced_days: 3, note: null };
+    render(response({ issued }));
+    expect(screen.getByText(/Issued 2026-10-03 \(method 2026.11.20\)\./)).toHaveTextContent(
+      "When issued, 3 days of the month had most of their observations from the live path rather than the archive.",
+    );
+    expect(screen.queryByText(/Not issued/)).not.toBeInTheDocument();
+  });
+
+  it("leaves out the live-data note when every day came from the archive", () => {
+    render(response({ issued: { issue_id: 4, issued_at: "2026-10-03T00:00:00+09:00", method_version: "v", live_sourced_days: 0, note: null } }));
+    expect(screen.getByText(/Issued 2026-10-03/)).not.toHaveTextContent(/live path/);
+  });
+
   it("says when the route has no card that month", () => {
     render(response({ card: null }));
     expect(screen.getByText(/neither observed nor planned/)).toBeInTheDocument();
@@ -150,6 +170,20 @@ describe("RouteReportCardView", () => {
   it("keeps the month the reader picked in the picker while that month loads", () => {
     renderWithProviders(<RouteReportCardView data={response()} error={null} onRetry={() => {}} month="2026-08" onMonth={vi.fn()} />);
     expect(screen.getByRole("combobox")).toHaveValue("2026-08");
+  });
+
+  it("names an issue that no longer reads instead of offering a retry", () => {
+    const body = JSON.stringify({ detail: { code: "issue_unreadable", issue_id: 7 } });
+    renderWithProviders(<RouteReportCardView data={undefined} error={new client.ApiError(422, body)} onRetry={() => {}} month="" onMonth={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Issue #7's stored cards no longer read");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("offers a retry for any other failure", async () => {
+    const onRetry = vi.fn();
+    renderWithProviders(<RouteReportCardView data={undefined} error={new client.ApiError(500, "boom")} onRetry={onRetry} month="" onMonth={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalled();
   });
 });
 

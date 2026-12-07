@@ -1,17 +1,27 @@
+import { useState, type FormEvent } from "react";
+import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { apiUrl } from "../../api/client";
 import { useAgencyId } from "../../api/useAgencyId";
+import { useIsAdmin } from "../../api/useIsAdmin";
 import { useRouteNames } from "../../api/useRouteNames";
 import { useUrlState } from "../../api/useUrlState";
 import { CsvLink } from "../../components/analysis/CsvLink";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
-import { ErrorBanner } from "../../components/ErrorBanner";
+import { ReportCardError } from "../../components/reportCard/ReportCardError";
 import { EmptyState } from "../../components/EmptyState";
 import { RouteLabel } from "../../components/RouteLabel";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
-import { GradeBadge } from "../../components/reportCard/RouteReportCard";
-import { reportCardListPath, useReportCards } from "../../components/reportCard/reportCardApi";
+import { GradeBadge, IssueStatus } from "../../components/reportCard/RouteReportCard";
+import {
+  issueRefusal,
+  reportCardListPath,
+  useIssueReportCards,
+  useReportCards,
+  useWithdrawReportCardIssue,
+  type ReportCardIssue,
+} from "../../components/reportCard/reportCardApi";
 import { METRICS, formatFigure, formatMonth, notGradedText, recentMonths } from "../../components/reportCard/reportCardModel";
 import { routeHref } from "../../routes/destinations";
 import "../../components/reportCard/reportCard.css";
@@ -25,6 +35,7 @@ export function ReportCardsView() {
   const names = useRouteNames(id);
   const [month, setMonth] = useUrlState<string>("card_month", "");
   const query = useReportCards(id, month || null);
+  const isAdmin = useIsAdmin();
   if (id == null) return null;
   const data = query.data;
   return (
@@ -45,7 +56,17 @@ export function ReportCardsView() {
           {data && <CsvLink href={apiUrl(reportCardListPath(id, month || data.month, true))} />}
         </div>
       </div>
-      {query.error && <ErrorBanner error={query.error} onRetry={() => void query.refetch()} />}
+      {data && (
+        <div className={query.isPlaceholderData ? "report-card__issue report-card__stale" : "report-card__issue"}>
+          <IssueStatus issued={data.issued} />
+          {/* Remounted per month and issue, so a draft never carries over to
+              another month or outlives the issue it was written for. */}
+          {isAdmin && !query.isPlaceholderData && (
+            <IssueControls key={`${data.month}:${data.issued?.issue_id ?? ""}`} agencyId={id} month={data.month} issued={data.issued} />
+          )}
+        </div>
+      )}
+      {query.error && <ReportCardError error={query.error} onRetry={() => void query.refetch()} />}
       {data && data.cards.length === 0 && <EmptyState title={t("report_card.list_empty", { month: formatMonth(data.month) })} />}
       {data && data.cards.length > 0 && (
         <div style={{ width: "100%", overflowX: "auto", marginTop: 12 }}>
@@ -96,5 +117,73 @@ export function ReportCardsView() {
       {data && <p className="report-card__muted report-card__rules">{t("report_card.rules.list")}</p>}
       {data && <DefinitionMetaBlock definition={data.definition} />}
     </section>
+  );
+}
+
+const NOTE_MAX = 2000;
+
+const REFUSALS = new Set(["month_not_closed", "already_issued", "already_withdrawn", "issue_not_found"]);
+
+function refusalText(t: TFunction, err: unknown): string {
+  const refusal = issueRefusal(err);
+  if (refusal?.code === "aggregates_behind") {
+    return refusal.builtThrough == null
+      ? t("report_card.issue.error.no_aggregates")
+      : t("report_card.issue.error.aggregates_behind", { date: refusal.builtThrough });
+  }
+  if (refusal != null && REFUSALS.has(refusal.code)) return t(`report_card.issue.error.${refusal.code}`);
+  return t("report_card.issue.error.failed");
+}
+
+/** Issue the month's cards, with an optional note, or withdraw its issue for
+ *  a reason. Each opens a short form that states what it does before it is
+ *  confirmed; the list is read again once it succeeds. */
+function IssueControls({ agencyId, month, issued }: { agencyId: number; month: string; issued: ReportCardIssue | null }) {
+  const { t } = useTranslation();
+  const issue = useIssueReportCards(agencyId);
+  const withdraw = useWithdrawReportCardIssue(agencyId);
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const action = issued == null ? issue : withdraw;
+  const close = () => {
+    setOpen(false);
+    setText("");
+    action.reset();
+  };
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (issued == null) issue.mutate({ month, note: text }, { onSuccess: close });
+    else withdraw.mutate({ issueId: issued.issue_id, reason: text.trim() }, { onSuccess: close });
+  };
+  if (!open) {
+    return (
+      <button type="button" className="btn btn--secondary btn--sm" onClick={() => setOpen(true)}>
+        {t(issued == null ? "report_card.issue.open" : "report_card.issue.withdraw_open")}
+      </button>
+    );
+  }
+  return (
+    <form className="report-card__issue-form" onSubmit={submit}>
+      <p className="report-card__muted">
+        {t(issued == null ? "report_card.issue.confirm" : "report_card.issue.withdraw_confirm", { month: formatMonth(month) })}
+      </p>
+      <label>
+        <span className="report-card__muted">{t(issued == null ? "report_card.issue.note" : "report_card.issue.reason")}</span>
+        <textarea rows={2} maxLength={NOTE_MAX} required={issued != null} value={text} onChange={(e) => setText(e.target.value)} />
+      </label>
+      {action.error && (
+        <p role="alert" className="report-card__muted">
+          {refusalText(t, action.error)}
+        </p>
+      )}
+      <div className="report-card__actions">
+        <button type="submit" className="btn btn--primary btn--sm" disabled={action.isPending || (issued != null && text.trim() === "")}>
+          {t(issued == null ? "report_card.issue.submit" : "report_card.issue.withdraw_submit")}
+        </button>
+        <button type="button" className="btn btn--secondary btn--sm" onClick={close}>
+          {t("common.cancel")}
+        </button>
+      </div>
+    </form>
   );
 }

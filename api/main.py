@@ -66,6 +66,7 @@ from api.routers.network import router as network_router
 from api.routers.overview import router as overview_router
 from api.routers.places import router as places_router
 from api.routers.replay import router as replay_router
+from api.routers.report_cards import admin_router as admin_report_cards_router
 from api.routers.report_cards import router as report_cards_router
 from api.routers.reports import router as reports_router
 from api.routers.scope_summary import router as scope_summary_router
@@ -383,6 +384,7 @@ app.include_router(admin_flags_router)
 app.include_router(admin_corridors_router)
 app.include_router(admin_transfers_router)
 app.include_router(admin_snapshots_router)
+app.include_router(admin_report_cards_router)
 app.include_router(agencies_router)
 app.include_router(annotations_router)
 app.include_router(ask_router)
