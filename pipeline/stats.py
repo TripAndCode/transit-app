@@ -111,12 +111,12 @@ def _ewt_sec(
     return None if actual is None or scheduled is None else actual - scheduled
 
 
-def _without(total: float | None, present: int, value: float | None) -> tuple[float | None, int]:
-    """*total* of the non-null values less one day's *value*, and how many
-    non-null values remain; None when none remain."""
+def _without(total: float | None, present: int, value: float | None) -> float | None:
+    """*total* of *present* non-null values less one day's *value*; None when
+    that day held the only one."""
     if value is None:
-        return total, present
-    return (None if present == 1 else (total or 0.0) - value), present - 1
+        return total
+    return None if present == 1 else (total or 0.0) - value
 
 
 def ewt_sec_of_days(days: Sequence[Mapping]) -> float | None:
@@ -162,8 +162,8 @@ def ewt_interval_min(days: Sequence[Mapping]) -> tuple[float, float] | None:
     sched_q = sum(d["scheduled_headway_sumsq_sec2"] for d in days)
     loo: list[float] = []
     for d in days:
-        s_rest, _ = _without(s_total, s_present, d["actual_headway_sum_sec"])
-        q_rest, _ = _without(q_total, q_present, d["actual_headway_sumsq_sec2"])
+        s_rest = _without(s_total, s_present, d["actual_headway_sum_sec"])
+        q_rest = _without(q_total, q_present, d["actual_headway_sumsq_sec2"])
         value = _ewt_sec(
             n_all - d["actual_samples"],
             s_rest,

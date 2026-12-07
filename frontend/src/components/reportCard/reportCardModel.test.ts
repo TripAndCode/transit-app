@@ -29,8 +29,12 @@ describe("reportCardModel", () => {
   });
 
   it("prints an excess wait interval that crosses zero with its sign, and a bound that rounds to zero unsigned", () => {
-    expect(formatInterval(-0.3, 1.2)).toBe("-0.3–1.2");
+    expect(formatInterval(-0.3, 1.2)).toBe("-0.3 – 1.2");
     expect(formatInterval(-0.04, 0.5)).toBe("0.0–0.5");
+  });
+
+  it("spaces the dash when a bound prints negative, so the signs stay apart", () => {
+    expect(formatInterval(-0.7, -0.1)).toBe("-0.7 – -0.1");
   });
 
   it("lists a year of months back from the newest closed one, across a year end", () => {
