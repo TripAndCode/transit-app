@@ -1,4 +1,4 @@
-"""Pure-logic tests for headway reconstruction and high-frequency classification.
+"""Pure-logic tests for headway reconstruction and headway quality metrics.
 
 No DB fixtures needed -- `pipeline.headways` is pure Python (see that module's
 docstring for why the reconstruction/classification logic is split out from
@@ -7,14 +7,12 @@ its ClickHouse/Postgres callers in `pipeline.analyze`).
 
 from pipeline.headways import (
     BUNCHING_HEADWAY_FRACTION,
-    HIGH_FREQUENCY_HEADWAY_SEC,
     coefficient_of_variation,
     coefficient_of_variation_from_pooled,
     count_bunched,
     count_long_gaps,
     excess_wait_time_sec,
     headway_median_sec,
-    is_high_frequency,
     long_gap_rate,
     mean_wait_from_pooled,
     mean_wait_sec,
@@ -57,24 +55,6 @@ def test_headway_median_sec_odd_and_even_gap_counts():
     assert headway_median_sec([0, 10, 30]) == 15
     # 4 events -> 3 gaps (10, 10, 10) -> exact median.
     assert headway_median_sec([0, 10, 20, 30]) == 10
-
-
-def test_is_high_frequency_known_8_minute_route():
-    # ~8-minute scheduled headway median -> high-frequency.
-    eight_min_sec = 8 * 60
-    assert is_high_frequency(eight_min_sec) is True
-
-
-def test_is_high_frequency_known_30_minute_route():
-    # 30-minute scheduled headway median -> not high-frequency.
-    thirty_min_sec = 30 * 60
-    assert is_high_frequency(thirty_min_sec) is False
-
-
-def test_is_high_frequency_boundary_and_missing_data():
-    assert is_high_frequency(HIGH_FREQUENCY_HEADWAY_SEC) is True  # inclusive boundary
-    assert is_high_frequency(HIGH_FREQUENCY_HEADWAY_SEC + 1) is False
-    assert is_high_frequency(None) is False  # no schedule data is never high-frequency
 
 
 # Headway QUALITY metrics: Excess Waiting Time, coefficient of variation,

@@ -3,7 +3,7 @@
 from datetime import date
 
 from pipeline.day_types import ServiceCalendar, WeeklyService
-from pipeline.headways import ScheduledHeadways
+from pipeline.headways import FrequencyInputs, ScheduledHeadways
 from pipeline.scheduled_headways import (
     DayServices,
     DayTimetable,
@@ -111,14 +111,19 @@ class _Client:
 
 
 def test_each_set_of_services_is_read_once_under_its_own_number():
-    client = _Client([(0, "R1", 600, 1200, 720000), (1, "R1", 300, 900, 270000)])
+    client = _Client(
+        [
+            (0, "R1", 600, 1200, 720000, [[28800, 29400, 30000]]),
+            (1, "R1", 300, 900, 270000, [[28800, 29100, 29400], [28860, 29160]]),
+        ]
+    )
     sets = [frozenset({"WD", "EXTRA"}), frozenset({"SA"}), frozenset(), frozenset({"EXTRA", "WD"})]
     got = read_headways(client, 9, "c", sets)
     # Sorted, the sets are {EXTRA, WD} (0) and {SA} (1); the empty one runs nothing.
     assert client.calls == [{"agency": 9, "content": "c", "set_ids": [0, 0, 1], "set_services": ["EXTRA", "WD", "SA"]}]
     assert got == {
-        (frozenset({"WD", "EXTRA"}), "R1"): ScheduledHeadways(600.0, 1200.0, 720000.0),
-        (frozenset({"SA"}), "R1"): ScheduledHeadways(300.0, 900.0, 270000.0),
+        (frozenset({"WD", "EXTRA"}), "R1"): ScheduledHeadways(600.0, 1200.0, 720000.0, FrequencyInputs(1200, 1200, 0)),
+        (frozenset({"SA"}), "R1"): ScheduledHeadways(300.0, 900.0, 270000.0, FrequencyInputs(900, 900, 0)),
     }
 
 
