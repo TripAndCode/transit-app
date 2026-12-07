@@ -100,8 +100,8 @@ After ingest, `analyze` turns the raw readings into summary tables:
    gap time or more, all stops added together, and the median over the stops of each
    one's longest run of consecutive service-day hours with five distinct departures or
    more is three hours or more. Either engine's SQL yields only its inputs (each stop's
-   departures); the thresholds live in Python. A route with no gap is not high-frequency,
-   and a route with no schedule is unjudged. The route is classed as a whole, so a
+   departures); the thresholds live in Python. A route with no gap that day, one the
+   timetable does not run included, is not high-frequency. The route is classed as a whole, so a
    frequent trunk with sparse branch stops is not high-frequency (docs/methodology.md,
    "Headway metrics"). Their median sets the long-gap and bunching thresholds, and their
    sum and sum of squares give the scheduled mean wait.
