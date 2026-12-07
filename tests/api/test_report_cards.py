@@ -402,6 +402,13 @@ async def test_an_issued_month_reads_as_issued_after_a_rebuild(card_client):
     may, may_cards = await _cards(client, aid, "month=2026-05")
     assert may["issued"] is None and "LF" in may_cards
     assert may["definition"]["built_at"] is not None
+    # A later month's card shows June among its earlier months as issued.
+    july = await _route_card(client, aid, "LF", "2026-07")
+    assert july["history"][1] == {
+        "month": MONTH,
+        "grade": cards["LF"]["grade"],
+        "not_graded": cards["LF"]["not_graded"],
+    }
 
 
 async def test_a_month_is_issued_once_until_its_issue_is_withdrawn(card_client):
@@ -491,5 +498,10 @@ async def test_an_issue_that_no_longer_reads_as_a_card_is_refused_not_served(car
     created = (await _issue(client, aid)).json()
     await pool.execute("UPDATE route_report_cards SET card = '{\"route_code\": \"HF\"}' WHERE route_code = 'HF'")
     r = await client.get(f"/api/{aid}/report-cards?month={MONTH}")
+    assert r.status_code == 422
+    assert r.json()["detail"] == {"code": "issue_unreadable", "issue_id": created["issue_id"]}
+    # A later month's card reads June among its earlier months from the same issue,
+    # and refuses rather than show June's letter as missing.
+    r = await client.get(f"/api/{aid}/routes/HF/report-card?month=2026-07")
     assert r.status_code == 422
     assert r.json()["detail"] == {"code": "issue_unreadable", "issue_id": created["issue_id"]}

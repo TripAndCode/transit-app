@@ -54,6 +54,7 @@ from pipeline.reports.report_card_issue import (
     aggregates_built_through,
     card_out,
     current_issue,
+    earlier_month_cards,
     grade_counts,
     issue_state,
     live_sourced_days,
@@ -129,13 +130,24 @@ def _resolve_month(month: str | None) -> tuple[date, date]:
     return asked, latest
 
 
+def _unreadable(exc: IssueUnreadable) -> HTTPException:
+    return HTTPException(status_code=422, detail={"code": "issue_unreadable", "issue_id": exc.issue_id})
+
+
 async def _month_cards(
     conn: asyncpg.Connection, ch: AsyncClient, agency_id: int, month: date, *, route: str | None = None
 ) -> MonthCards:
     try:
         return await month_cards(conn, ch, agency_id, month, route=route)
     except IssueUnreadable as exc:
-        raise HTTPException(status_code=422, detail={"code": "issue_unreadable", "issue_id": exc.issue_id}) from exc
+        raise _unreadable(exc) from exc
+
+
+async def _earlier_cards(conn: asyncpg.Connection, agency_id: int, month: date, route: str) -> dict[str, RouteCardOut]:
+    try:
+        return await earlier_month_cards(conn, agency_id, month, route=route)
+    except IssueUnreadable as exc:
+        raise _unreadable(exc) from exc
 
 
 @router.get("/routes/{route}/report-card", response_model=RouteReportCardResponse)
@@ -152,11 +164,11 @@ async def route_report_card(
     """One route's card for a closed calendar month, with its letter over the
     months before it."""
     asked, latest = _resolve_month(month)
+    shown = await _month_cards(conn, ch, agency_id, asked, route=route)
     history = []
-    shown: MonthCards | None = None
     for each in history_months(asked):
-        read = await _month_cards(conn, ch, agency_id, each, route=route)
-        found = read.cards.get(route)
+        cards = shown.cards if each == asked else await _earlier_cards(conn, agency_id, each, route)
+        found = cards.get(route)
         history.append(
             MonthGradeOut(
                 month=month_label(each),
@@ -164,9 +176,6 @@ async def route_report_card(
                 not_graded="no_data" if found is None else found.not_graded,
             )
         )
-        if each == asked:
-            shown = read
-    assert shown is not None
     return RouteReportCardResponse(
         month=month_label(asked),
         latest_month=month_label(latest),

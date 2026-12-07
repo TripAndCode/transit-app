@@ -1,0 +1,187 @@
+{
+  "cards": [
+    {
+      "route_code": "R1",
+      "month": "2026-10",
+      "frequency": "low",
+      "grade": "B",
+      "not_graded": null,
+      "observations": 1240,
+      "floor": 200,
+      "trips_observed": 310,
+      "planned_trips": 320,
+      "coverage_pct": 96.9,
+      "on_time_ci_low": 81.2,
+      "on_time_ci_high": 85.6,
+      "missing": [],
+      "subscores": [
+        {
+          "metric": "on_time_pct",
+          "value": 83.5,
+          "ci_low": 81.2,
+          "ci_high": 85.6,
+          "letter": "B",
+          "graded": true,
+          "missing": null
+        },
+        {
+          "metric": "early_pct",
+          "value": 1.2,
+          "ci_low": 0.7,
+          "ci_high": 1.9,
+          "letter": "A",
+          "graded": true,
+          "missing": null
+        },
+        {
+          "metric": "ewt_min",
+          "value": null,
+          "ci_low": null,
+          "ci_high": null,
+          "letter": null,
+          "graded": false,
+          "missing": "not_measured"
+        },
+        {
+          "metric": "bunching_pct",
+          "value": null,
+          "ci_low": null,
+          "ci_high": null,
+          "letter": null,
+          "graded": false,
+          "missing": "not_measured"
+        },
+        {
+          "metric": "service_delivered_pct",
+          "value": 98.4,
+          "ci_low": null,
+          "ci_high": null,
+          "letter": "A",
+          "graded": true,
+          "missing": null
+        }
+      ],
+      "raise_to": [
+        {
+          "metric": "on_time_pct",
+          "value": 83.5,
+          "target": 85.0
+        }
+      ]
+    },
+    {
+      "route_code": "R2",
+      "month": "2026-10",
+      "frequency": "high",
+      "grade": null,
+      "not_graded": "not_judged",
+      "observations": 640,
+      "floor": 200,
+      "trips_observed": null,
+      "planned_trips": null,
+      "coverage_pct": null,
+      "on_time_ci_low": null,
+      "on_time_ci_high": null,
+      "missing": [
+        {
+          "metric": "bunching_pct",
+          "reason": "not_measured"
+        }
+      ],
+      "subscores": [],
+      "raise_to": []
+    }
+  ],
+  "definition": {
+    "preset": "industry",
+    "early_tolerance_sec": 60,
+    "late_tolerance_sec": 300,
+    "early_departure_sec": 60,
+    "exclusion_threshold_sec": 7200,
+    "measurement_point": "all_stops_all_observations",
+    "dedup_rule": "latest_observation_per_stop_event",
+    "method_version": "2026.11.22",
+    "source": "aggregates",
+    "built_at": "2026-11-02T03:15:00Z",
+    "value_basis": "feed_prediction",
+    "timetable_versions": [
+      {
+        "agency_id": 1,
+        "name": "2026-04",
+        "fetched_on": "2026-04-01",
+        "days": 31,
+        "content_hash": "ab12"
+      }
+    ],
+    "source_mix": [
+      {
+        "agency_id": 1,
+        "archive_days": 28,
+        "live_days": 3,
+        "none_days": 0
+      }
+    ],
+    "feed_quality": [
+      {
+        "agency_id": 1,
+        "coverage_pct": 96.9,
+        "observed_trips": 9610,
+        "coverage_planned_trips": 9920,
+        "coverage_missing": null,
+        "coverage_low": false,
+        "clamp_pct": 0.4,
+        "clamp_missing": null,
+        "clamp_high": false,
+        "min_coverage_pct": 80.0,
+        "max_clamp_pct": 5.0
+      }
+    ],
+    "pre_floor_methods": [
+      {
+        "agency_id": 1,
+        "from_date": "2026-10-01",
+        "to_date": "2026-10-03",
+        "method_version": "2026.09.30"
+      }
+    ],
+    "prediction_validations": [
+      {
+        "agency_id": 1,
+        "from_date": "2026-09-01",
+        "to_date": "2026-09-07",
+        "early_tolerance_sec": 60,
+        "late_tolerance_sec": 300,
+        "on_time_offset_pt": -1.3
+      }
+    ]
+  },
+  "rules": {
+    "ewt_min_edges": [
+      0.5,
+      1.0,
+      1.5,
+      2.0
+    ],
+    "bunching_pct_edges": [
+      5.0,
+      10.0,
+      15.0,
+      20.0
+    ],
+    "on_time_pct_edges": [
+      90.0,
+      80.0,
+      70.0,
+      60.0
+    ],
+    "early_pct_edges": [
+      1.0,
+      2.0,
+      5.0,
+      10.0
+    ],
+    "truancy_cap_pct": 95.0,
+    "truancy_fail_pct": 90.0,
+    "min_observations": 100
+  }
+}

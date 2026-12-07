@@ -3,9 +3,10 @@ their issue: an admin's record of the month's cards, stored so its grades read
 the same after any later re-analyze.
 
 :func:`month_cards` is the one reader every surface showing a month's cards
-goes through. A month with a current issue is served from it: its cards, the
-method stamp and the grading rules as they stood when it was issued. Any other
-month is computed from the current aggregates.
+goes through, and :func:`earlier_month_cards` the same read without the stamp,
+for the months a card shows before its own. A month with a current issue is
+served from it: its cards, the method stamp and the grading rules as they stood
+when it was issued. Any other month is computed from the current aggregates.
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from pydantic import AwareDatetime, BaseModel, ValidationError
 from api.range import RangeCtx
 from pipeline.clickhouse import majority_source
 from pipeline.recorded_floor import retention_floor_async
-from pipeline.reports.definition import DefinitionMeta
+from pipeline.reports.definition import DefinitionMeta, forget_stale_builds
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC
 from pipeline.reports.report_card import (
     MIN_OBSERVATIONS,
@@ -200,10 +201,7 @@ _ISSUED_COLUMNS = "issue_id, issued_at, method_version, live_sourced_days, note"
 
 # Read on every request, never cached: an issue or a withdrawal takes effect
 # on the next read in every process.
-_CURRENT_SQL = (
-    f"SELECT {_ISSUED_COLUMNS}, definition, rules FROM report_card_issues "
-    "WHERE agency_id = $1 AND month = $2 AND withdrawn_at IS NULL"
-)
+_CURRENT = "FROM report_card_issues WHERE agency_id = $1 AND month = $2 AND withdrawn_at IS NULL"
 
 
 def _issued(row: asyncpg.Record) -> IssuedOut:
@@ -211,36 +209,55 @@ def _issued(row: asyncpg.Record) -> IssuedOut:
 
 
 async def current_issue(conn, agency_id: int, month: date) -> IssuedOut | None:
-    row = await conn.fetchrow(_CURRENT_SQL, agency_id, month)
+    row = await conn.fetchrow(f"SELECT {_ISSUED_COLUMNS} {_CURRENT}", agency_id, month)
     return None if row is None else _issued(row)
+
+
+def _cards_out(computed: dict[str, RouteCard], route: str | None) -> dict[str, RouteCardOut]:
+    return {code: card_out(card) for code, card in computed.items() if route is None or code == route}
+
+
+async def _stored_cards(conn, issue_id: int, route: str | None) -> dict[str, RouteCardOut]:
+    stored = await conn.fetch(
+        "SELECT route_code, card FROM route_report_cards WHERE issue_id = $1 AND ($2::text IS NULL OR route_code = $2)",
+        issue_id,
+        route,
+    )
+    try:
+        cards = {r["route_code"]: RouteCardOut.model_validate_json(r["card"]) for r in stored}
+    except ValidationError as exc:
+        raise IssueUnreadable(issue_id) from exc
+    return dict(sorted(cards.items()))
 
 
 async def month_cards(conn, ch, agency_id: int, month: date, *, route: str | None = None) -> MonthCards:
     """*month*'s cards, every route's or *route*'s alone. Raises
     :class:`IssueUnreadable` when the month's current issue does not validate."""
-    row = await conn.fetchrow(_CURRENT_SQL, agency_id, month)
+    row = await conn.fetchrow(f"SELECT {_ISSUED_COLUMNS}, definition, rules {_CURRENT}", agency_id, month)
     if row is None:
         definition = await month_definition(conn, ch, agency_id, month)
         computed = await compute_report_cards(agency_id, month, conn)
-        cards = {code: card_out(card) for code, card in computed.items() if route is None or code == route}
-        return MonthCards(cards=cards, definition=definition, rules=RULES, issued=None)
-    stored = await conn.fetch(
-        "SELECT route_code, card FROM route_report_cards WHERE issue_id = $1 AND ($2::text IS NULL OR route_code = $2)",
-        row["issue_id"],
-        route,
-    )
+        return MonthCards(cards=_cards_out(computed, route), definition=definition, rules=RULES, issued=None)
+    cards = await _stored_cards(conn, row["issue_id"], route)
     try:
-        cards = {r["route_code"]: RouteCardOut.model_validate_json(r["card"]) for r in stored}
         definition = DefinitionMeta.model_validate_json(row["definition"])
         rules = GradingRules.model_validate_json(row["rules"])
     except ValidationError as exc:
         raise IssueUnreadable(row["issue_id"]) from exc
-    return MonthCards(
-        cards=dict(sorted(cards.items())),
-        definition=definition,
-        rules=rules,
-        issued=_issued(row),
-    )
+    return MonthCards(cards=cards, definition=definition, rules=rules, issued=_issued(row))
+
+
+async def earlier_month_cards(
+    conn, agency_id: int, month: date, *, route: str | None = None
+) -> dict[str, RouteCardOut]:
+    """*month*'s cards as :func:`month_cards` reads them, without the stamp a
+    card shows only for its own month. A computed month first forgets the
+    caches a rebuild can have made stale, as the stamp would have."""
+    issue_id = await conn.fetchval(f"SELECT issue_id {_CURRENT}", agency_id, month)
+    if issue_id is not None:
+        return await _stored_cards(conn, issue_id, route)
+    await forget_stale_builds(conn)
+    return _cards_out(await compute_report_cards(agency_id, month, conn), route)
 
 
 def grade_counts(cards: Iterable[RouteCardOut]) -> dict[str, int]:

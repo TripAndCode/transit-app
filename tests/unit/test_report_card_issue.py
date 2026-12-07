@@ -1,7 +1,16 @@
+import json
 from datetime import UTC, date, datetime
+from pathlib import Path
 
 from api.routers.report_cards import _issue_line
-from pipeline.reports.report_card_issue import IssuedOut, RouteCardOut, count_live_sourced, grade_counts
+from pipeline.reports.definition import DefinitionMeta
+from pipeline.reports.report_card_issue import (
+    GradingRules,
+    IssuedOut,
+    RouteCardOut,
+    count_live_sourced,
+    grade_counts,
+)
 
 
 def test_a_day_counts_as_live_sourced_when_live_rows_are_at_least_half():
@@ -58,3 +67,18 @@ def test_the_csv_line_dates_an_issue_in_japan_time_and_counts_its_live_days():
     assert _issue_line(issued) == "発行日: 2026-07-02（算出方法 v9）。発行時点で観測の大半がライブの経路だった日 3日間"
     assert _issue_line(issued.model_copy(update={"live_sourced_days": 0})) == "発行日: 2026-07-02（算出方法 v9）"
     assert _issue_line(None) == "未発行: 現在の集計から計算した評価"
+
+
+def test_an_issue_stored_under_todays_models_still_reads():
+    """An issued month is served from its stored cards, stamp and rules, so a
+    model change that stops them validating turns every issued month into a
+    refusal. A field added to one of these models needs a default; one
+    removed, or a value dropped from a literal, needs the stored issues
+    migrated in the same change."""
+    stored = json.loads((Path(__file__).parents[1] / "fixtures" / "report_card_issue_stored.json").read_text())
+    cards = [RouteCardOut.model_validate_json(json.dumps(card)) for card in stored["cards"]]
+    definition = DefinitionMeta.model_validate_json(json.dumps(stored["definition"]))
+    rules = GradingRules.model_validate_json(json.dumps(stored["rules"]))
+    assert [card.grade for card in cards] == ["B", None]
+    assert definition.source_mix is not None and definition.source_mix[0].live_days == 3
+    assert rules.on_time_pct_edges == stored["rules"]["on_time_pct_edges"]

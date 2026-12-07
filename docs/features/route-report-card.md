@@ -63,8 +63,8 @@ timetable or a new method version changes none of them.
   cards are computed, so the stamp never names a build newer than the cards.
 - An issue records `live_sourced_days`: the month's days whose observations
   came mostly from the live path rather than the archive, not counting days
-  on or before the retention floor, whose source is no longer recorded. It is
-  shown beside the issue date and never refuses an issue.
+  on or before the retention floor: those are final, and no archive ingest can
+  replace them. It is shown beside the issue date and never refuses an issue.
 - An issue is never changed in place. Withdrawing it needs a reason and keeps
   the row and its cards; the month then reads as computed again and can be
   issued anew, with the withdrawn issue kept beside the new one.
