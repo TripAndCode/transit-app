@@ -23,7 +23,7 @@ from pipeline.db import (
     trip_report_filter_ch,
 )
 from pipeline.dwell_run import DWELL_HI, DWELL_LO, DWELL_WIDTH, RUN_HI, RUN_LO, RUN_WIDTH
-from pipeline.headways import HIGH_FREQUENCY_HEADWAY_SEC, dominant_service_ctes
+from pipeline.headways import dominant_service_ctes
 from pipeline.histogram import bucket_case_sql, hist_array_sql
 from pipeline.service_day import service_date_ch, service_day_offset_ch, service_day_seconds_sql
 from pipeline.static_archive import FILED_DATE_SQL, Stamp, filed_date_sql, observation_rows
@@ -328,27 +328,29 @@ def route_headway_daily_ch_sql(date_where: str, stamp: Stamp = Stamp.REFIT) -> s
 # otherwise sort it before the morning's first departure, where
 # GTFS's "24:10:00" sorts after 23:50.
 def route_headway_sql(all_routes: bool = False) -> str:
-    """Per route, the scheduled headway median, sample count and high-frequency
-    flag of the loaded timetable's trips of the route's dominant service, at
-    every stop but each trip's last.
+    """Per route, the scheduled headway median and sample count of the loaded
+    timetable's trips of the route's dominant service, at every stop but each
+    trip's last, then each stop's distinct departures: what
+    headways.with_frequency_class turns into the route's high-frequency class,
+    so the test's thresholds stay in Python.
 
     *all_routes* selects instead every route of a dominant service with its
-    median, sum and sum of squares, NULL where the timetable gives none: what
-    pipeline.static_headways keeps per timetable.
+    median, sum and sum of squares, NULL where the timetable gives none, and
+    its stops' departures: what pipeline.static_headways keeps per timetable.
     """
-    hf_thr = HIGH_FREQUENCY_HEADWAY_SEC
     if all_routes:
         selected = """
                 SELECT ds.route_code, m.scheduled_headway_median_sec,
-                       m.scheduled_headway_sum_sec, m.scheduled_headway_sumsq_sec2
-                FROM dominant_service ds LEFT JOIN medians m USING (route_code)
+                       m.scheduled_headway_sum_sec, m.scheduled_headway_sumsq_sec2, d.stop_departures
+                FROM dominant_service ds
+                LEFT JOIN medians m USING (route_code)
+                LEFT JOIN route_departures d USING (route_code)
             """
     else:
-        selected = f"""
+        selected = """
                 SELECT %(agency_id)s AS agency_id, route_code,
-                       scheduled_headway_median_sec, scheduled_samples,
-                       scheduled_headway_median_sec <= {hf_thr} AS is_high_frequency
-                FROM medians
+                       m.scheduled_headway_median_sec, m.scheduled_samples, d.stop_departures
+                FROM medians m JOIN route_departures d USING (route_code)
             """
     return f"""
                 WITH {dominant_service_ctes("%(agency_id)s")},
@@ -384,6 +386,20 @@ def route_headway_sql(all_routes: bool = False) -> str:
                            SUM(headway_sec::float8 * headway_sec::float8) AS scheduled_headway_sumsq_sec2
                     FROM gaps
                     WHERE headway_sec IS NOT NULL AND headway_sec > 0
+                    GROUP BY route_code
+                ),
+                -- Each stop's departures, two trips leaving at the same second
+                -- one departure; a route's stops as one JSON array of arrays,
+                -- as Postgres keeps no array of arrays of unequal length.
+                stop_departures AS (
+                    SELECT route_code, stop_id, array_agg(DISTINCT dep_sec ORDER BY dep_sec) AS departures
+                    FROM scheduled_departures
+                    WHERE dep_sec IS NOT NULL
+                    GROUP BY route_code, stop_id
+                ),
+                route_departures AS (
+                    SELECT route_code, jsonb_agg(departures ORDER BY stop_id) AS stop_departures
+                    FROM stop_departures
                     GROUP BY route_code
                 ){selected}"""
 

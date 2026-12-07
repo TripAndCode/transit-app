@@ -118,7 +118,7 @@ from pipeline import (
 from pipeline.agg_registry import ArchivedInput, Kind, Timetable
 from pipeline.clickhouse import max_captured_at as ch_max_captured_at
 from pipeline.db import MAX_PLAUSIBLE_DELAY_SEC, _static_loaded, build_stop_visits_ch_sql
-from pipeline.headways import daily_headway_rows, pool_daily_gaps
+from pipeline.headways import daily_headway_rows, pool_daily_gaps, with_frequency_class
 from pipeline.locks import agency_ingest_lock
 from pipeline.planned_trips import capture_planned_trips
 from pipeline.scheduled_headways import scheduled_headways
@@ -257,9 +257,9 @@ _INCREMENTAL_AGG_TABLES = frozenset(
 
 # Aggregates built from the static schedule alone. agg_route_headway reads
 # only columns in pipeline.static_content.STATIC_DEPENDENCY_COLUMNS, plus
-# constants its registry version covers (e.g. its HIGH_FREQUENCY_HEADWAY_SEC
-# threshold) -- so while its fingerprint matches, a rebuild would produce what
-# already stands. The stop supply tables keep rows per archived version, and
+# constants its registry version covers (e.g. its high-frequency thresholds)
+# -- so while its fingerprint matches, a rebuild would produce what already
+# stands. The stop supply tables keep rows per archived version, and
 # stop_supply.rebuild adds and drops versions on a run that leaves them standing.
 _STATIC_ONLY_AGG_TABLES = frozenset({"agg_route_headway", stop_supply.DAYS_TABLE, stop_supply.TABLE})
 
@@ -400,11 +400,20 @@ def _insert_agg(table: str, col_names: list, rows: list, conn) -> None:
         psycopg2.extras.execute_batch(cur, sql, rows)
 
 
-def _build_and_insert(sql: str, table: str, col_names: list, p: dict, conn, rebuild_dates: list | None = None) -> None:
+def _build_and_insert(
+    sql: str,
+    table: str,
+    col_names: list,
+    p: dict,
+    conn,
+    rebuild_dates: list | None = None,
+    finish: Callable[[list], list] | None = None,
+) -> None:
     """Run *sql*, insert the result into *table*, and log the row count.
 
     Shared by the query/dedup/rank-style aggregate builders below, which all
-    follow the same run-then-insert-then-log shape.
+    follow the same run-then-insert-then-log shape. *finish*, when given,
+    turns the query's rows into the table's.
 
     A caller passing *rebuild_dates* gets :func:`_nothing_to_rebuild`'s skip,
     the same one :func:`_ch_build_and_insert` applies. A caller omitting it
@@ -415,6 +424,8 @@ def _build_and_insert(sql: str, table: str, col_names: list, p: dict, conn, rebu
         return
     with _step(f"{table}: build"):
         rows = _run_query(sql, p, conn)
+        if finish is not None:
+            rows = finish(rows)
     _insert_agg(table, col_names, rows, conn)  # times itself
     logger.info(f"  {table}: {len(rows)} rows")
 
@@ -1747,6 +1758,7 @@ def _analyze_locked(agency_id: int, conn, ch_client, db_url: str | None) -> dict
                 p,
                 conn,
                 scopes["agg_route_headway"],
+                finish=with_frequency_class,
             )
 
         # ── agg_service_delivered_daily (per-day, per-route non-executed trip count) ──

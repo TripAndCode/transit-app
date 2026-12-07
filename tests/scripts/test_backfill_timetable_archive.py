@@ -541,7 +541,7 @@ def test_the_headways_apply_refuses_a_database_without_the_sums(
 ):
     static_dir, _, _ = _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client)
     kept = _kept_rows(pg_conn, agency_id)
-    monkeypatch.setattr(backfill, "_SUM_COLUMNS", (*backfill._SUM_COLUMNS, "scheduled_headway_absent"))
+    monkeypatch.setattr(backfill, "_RECORDED_COLUMNS", (*backfill._RECORDED_COLUMNS, "scheduled_headway_absent"))
     assert _run_headways(scratch_url, static_dir, "--apply", agency=agency_id) == 1
     assert "make migrate" in capsys.readouterr().err
     assert _kept_rows(pg_conn, agency_id) == kept

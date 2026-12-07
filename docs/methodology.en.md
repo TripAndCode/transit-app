@@ -569,10 +569,11 @@ What each version changed is described in [DELAY_ANALYSIS.md's "Method versions"
 <!-- method-changelog:start -->
 <!-- Written by poetry run python scripts/render_method_changelog.py from METHOD_VERSIONS. Do not edit by hand. -->
 
-The current method is `2026.12.0`. Newest first, each version with the inputs it set.
+The current method is `2026.12.1`. Newest first, each version with the inputs it set.
 
 | Version | Inputs set |
 |---|---|
+| `2026.12.1` | `agg_route_headway` 4 → 5, `agg_route_headway_daily` 8 → 9 |
 | `2026.12.0` | `agg_route_headway` 3 → 4, `agg_route_headway_daily` 7 → 8 |
 | `2026.11.22` | `agg_stop_departures_daily` = 1 |
 | `2026.11.21` | `agg_stop_hour_daily` = 1 |
