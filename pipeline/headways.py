@@ -162,11 +162,6 @@ class FrequencyInputs(NamedTuple):
     # The median over the route's stops of each one's longest_frequent_run.
     median_run_hours: float
 
-    @property
-    def coverage(self) -> float | None:
-        """The share of gap time in frequent gaps; None where there is no gap."""
-        return self.covered_sec / self.total_sec if self.total_sec else None
-
 
 def longest_frequent_run(departures: Iterable[int]) -> int:
     """The longest run of consecutive service-day hours in each of which a

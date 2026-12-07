@@ -46,7 +46,6 @@ def test_frequent_gaps_covering_exactly_half_the_gap_time_pass():
     gaps cover 10,080 of 20,160 s, exactly half. A second later, less."""
     at_half = frequency_inputs([[*_frequent(7, 3), _at(12, 36)]])
     assert at_half == FrequencyInputs(10_080, 20_160, 3)
-    assert at_half.coverage == 0.5
     assert is_high_frequency(at_half) is True
 
     under_half = frequency_inputs([[*_frequent(7, 3), _at(12, 36, 1)]])
@@ -114,7 +113,6 @@ def test_a_morning_burst_is_not_high_frequency_though_its_median_gap_is_twelve_m
 def test_no_departure_or_no_gap_is_never_high_frequency():
     assert frequency_inputs([]) == FrequencyInputs(0, 0, 0)
     assert frequency_inputs([[_at(8)]]) == FrequencyInputs(0, 0, 0)
-    assert frequency_inputs([[_at(8)]]).coverage is None
     assert is_high_frequency(FrequencyInputs(0, 0, 0)) is False
     assert is_high_frequency(None) is False
 

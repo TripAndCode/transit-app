@@ -36,14 +36,11 @@ from pipeline.timetable_sampling import service_calendar
 
 _NO_GAP = ScheduledHeadways(None, None, None)
 
-# Per (service set, route): the median, sum and sum of squares of each stop's
-# departure gaps over the trips run under any of the set's services, and each
-# stop's distinct departures. Each trip's last stop is left out by
-# stop_sequence, so a loop's terminus still counts where other visits depart
-# from it. Two trips leaving at the same second are one departure: a zero gap
-# is no headway. arrayDifference's leading 0 is dropped with it. The median
-# matches statistics.median on the actual side. A route with no gap under a
-# set is absent: it has no headway, and no gap is never high-frequency.
+# Per (service set, route), over the trips of any of the set's services: each
+# stop's gaps (median, sum, sum of squares) and distinct departures. Each trip's
+# last stop is left out by stop_sequence, so a loop's terminus still counts where
+# other visits depart from it. A zero gap (two trips at one second, or
+# arrayDifference's leading 0) is no headway; a route with no gap is absent.
 SCHEDULED_HEADWAYS_SQL = f"""
     SELECT set_id, route_code,
            quantileExactInclusiveArray(0.5)(gaps) AS median_sec,

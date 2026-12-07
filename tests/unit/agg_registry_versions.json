@@ -28,11 +28,11 @@
     "version": 6
   },
   "agg_route_headway": {
-    "hash": "87c25852c58c064bd27a32198fd9565270a2d247a9ea86efd875b1f236b15ccc",
+    "hash": "30fde5bdc77728d4e516ea30dc5d8667dbdb8455ccf557136dd40dbd88b0268c",
     "version": 5
   },
   "agg_route_headway_daily": {
-    "hash": "1087e8cbd247fa830ae53f8a62cac27a063f277e2d7fec55a3a8f0a42263dacd",
+    "hash": "b9095cc43ddeca9bc855d49765bcea2d08e15365c1feeb96f621262137dd9856",
     "version": 9
   },
   "agg_route_hour": {
