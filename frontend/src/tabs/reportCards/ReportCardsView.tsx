@@ -9,7 +9,7 @@ import { useRouteNames } from "../../api/useRouteNames";
 import { useUrlState } from "../../api/useUrlState";
 import { CsvLink } from "../../components/analysis/CsvLink";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
-import { ErrorBanner } from "../../components/ErrorBanner";
+import { ReportCardError } from "../../components/reportCard/ReportCardError";
 import { EmptyState } from "../../components/EmptyState";
 import { RouteLabel } from "../../components/RouteLabel";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
@@ -66,7 +66,7 @@ export function ReportCardsView() {
           )}
         </div>
       )}
-      {query.error && <ErrorBanner error={query.error} onRetry={() => void query.refetch()} />}
+      {query.error && <ReportCardError error={query.error} onRetry={() => void query.refetch()} />}
       {data && data.cards.length === 0 && <EmptyState title={t("report_card.list_empty", { month: formatMonth(data.month) })} />}
       {data && data.cards.length > 0 && (
         <div style={{ width: "100%", overflowX: "auto", marginTop: 12 }}>

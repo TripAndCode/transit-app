@@ -2,9 +2,9 @@ import { useTranslation } from "react-i18next";
 import { toJstISO } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../DefinitionMetaBlock";
-import { ErrorBanner } from "../ErrorBanner";
 import { InlineSparkline } from "../InlineSparkline";
 import { SHARED_TABLE, td, th } from "../tableStyles";
+import { ReportCardError } from "./ReportCardError";
 import { useRouteReportCard, type Grade, type ReportCardIssue, type RouteCard, type RouteReportCardResponse } from "./reportCardApi";
 import {
   METRICS,
@@ -96,7 +96,7 @@ export function RouteReportCardView({
           </button>
         </div>
       </div>
-      {error && <ErrorBanner error={error} onRetry={onRetry} />}
+      {error && <ReportCardError error={error} onRetry={onRetry} />}
       {data && (data.card ? <CardBody data={data} card={data.card} /> : <p className="report-card__muted">{t("report_card.no_card", { month: formatMonth(data.month) })}</p>)}
     </section>
   );

@@ -99,6 +99,23 @@ describe("ReportCardsView", () => {
     expect(post).toHaveBeenCalledWith("/api/admin/agencies/9/report-card-issues", { month: "2026-09", note: null });
   });
 
+  it("names a month's issue that no longer reads instead of offering a retry", async () => {
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(true);
+    const body = JSON.stringify({ detail: { code: "issue_unreadable", issue_id: 7 } });
+    vi.spyOn(api, "useReportCards").mockReturnValue({
+      data: undefined,
+      error: new client.ApiError(422, body),
+      isPlaceholderData: false,
+      refetch: vi.fn(),
+    } as never);
+    const router = createMemoryRouter([{ path: "agencies/:agencyId/routes", element: <ReportCardsView /> }], {
+      initialEntries: ["/agencies/9/routes?by=report_cards"],
+    });
+    renderWithProviders(<RouterProvider router={router} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Issue #7's stored cards no longer read");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
   it("says why the server refused the issue", async () => {
     const body = JSON.stringify({ detail: { code: "aggregates_behind", built_through: "2026-09-28", month_end: "2026-09-30" } });
     vi.spyOn(client, "apiPost").mockRejectedValue(new client.ApiError(409, body));

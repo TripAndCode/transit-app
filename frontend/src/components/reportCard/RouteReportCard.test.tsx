@@ -171,6 +171,20 @@ describe("RouteReportCardView", () => {
     renderWithProviders(<RouteReportCardView data={response()} error={null} onRetry={() => {}} month="2026-08" onMonth={vi.fn()} />);
     expect(screen.getByRole("combobox")).toHaveValue("2026-08");
   });
+
+  it("names an issue that no longer reads instead of offering a retry", () => {
+    const body = JSON.stringify({ detail: { code: "issue_unreadable", issue_id: 7 } });
+    renderWithProviders(<RouteReportCardView data={undefined} error={new client.ApiError(422, body)} onRetry={() => {}} month="" onMonth={vi.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Issue #7's stored cards no longer read");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("offers a retry for any other failure", async () => {
+    const onRetry = vi.fn();
+    renderWithProviders(<RouteReportCardView data={undefined} error={new client.ApiError(500, "boom")} onRetry={onRetry} month="" onMonth={vi.fn()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(onRetry).toHaveBeenCalled();
+  });
 });
 
 describe("RouteReportCard", () => {

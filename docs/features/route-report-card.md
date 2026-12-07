@@ -56,6 +56,10 @@ timetable or a new method version changes none of them.
   cards, definition and rules re-validated against the response models; a
   month without one is computed on read and says so. The card's three-month
   history follows the same rule month by month.
+- A stored issue that no longer validates is refused rather than served:
+  both reads answer 422 `issue_unreadable` with its `issue_id`, and the
+  screens name that issue without offering a retry. Withdrawing it lets the
+  month read as computed again.
 - Issuing is refused for an open month (422 `month_not_closed`), while
   `agg_route_daily` is not yet built through the month's last day (409
   `aggregates_behind`), and for a month that already has a current issue (409

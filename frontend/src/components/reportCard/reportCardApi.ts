@@ -179,15 +179,20 @@ export function useWithdrawReportCardIssue(agencyId: number) {
   });
 }
 
-/** The `code` an issue or withdrawal refusal names, with the date the
- *  aggregates reach for `aggregates_behind`; null for any other failure. */
-export function issueRefusal(err: unknown): { code: string; builtThrough: string | null } | null {
+/** The `code` a report-card refusal names, with the date the aggregates
+ *  reach for `aggregates_behind` and the issue for `issue_unreadable`; null
+ *  for any other failure. */
+export function issueRefusal(err: unknown): { code: string; builtThrough: string | null; issueId: number | null } | null {
   if (!(err instanceof ApiError)) return null;
   try {
     const detail: unknown = JSON.parse(err.body)?.detail;
     if (!detail || typeof detail !== "object" || typeof (detail as { code?: unknown }).code !== "string") return null;
-    const { code, built_through } = detail as { code: string; built_through?: unknown };
-    return { code, builtThrough: typeof built_through === "string" ? built_through : null };
+    const { code, built_through, issue_id } = detail as { code: string; built_through?: unknown; issue_id?: unknown };
+    return {
+      code,
+      builtThrough: typeof built_through === "string" ? built_through : null,
+      issueId: typeof issue_id === "number" ? issue_id : null,
+    };
   } catch {
     return null;
   }

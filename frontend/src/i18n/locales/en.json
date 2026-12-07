@@ -3090,7 +3090,8 @@
         "issue_not_found": "This issue no longer exists. Reload the list.",
         "failed": "Could not save. Try again."
       }
-    }
+    },
+    "issue_unreadable": "Issue #{{id}}'s stored cards no longer read under the current card format, so they are not shown. Once an admin withdraws that issue, its month is computed from the aggregates."
   },
   "timetable_fit": {
     "estimate_note": "These are estimates from the delays the operator's feed predicted, not observed passages. Until the predictions are validated, no timetable change is recommended from them.",
