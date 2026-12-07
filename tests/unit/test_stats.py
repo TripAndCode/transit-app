@@ -5,10 +5,17 @@ import math
 import pytest
 
 from pipeline.stats import (
+    _outward_tenths,
     annotate_on_time_pct_confidence,
+    bunching_interval_pct,
+    ewt_interval_min,
+    ewt_sec_of_days,
+    jackknife_variance,
     on_time_pct_margin_pp,
     pct_is_uncertain,
+    t_quantile_95,
     wilson_interval,
+    wilson_interval_of_size,
 )
 
 
@@ -140,3 +147,119 @@ def test_the_low_confidence_flag_is_the_one_the_annotation_appends(pct, samples)
 
     [annotated] = annotate_on_time_pct_confidence([("R", None, pct, 0.5, samples)])
     assert on_time_pct_low_confidence(pct, samples) is annotated[5]
+
+
+def test_t_quantile_reads_the_table_then_the_expansion():
+    assert t_quantile_95(1) == 12.7062
+    assert t_quantile_95(4) == 2.7764
+    assert t_quantile_95(30) == 2.0423
+    # df 40, past the table: the published two-sided 95% value is 2.0211, df 120 is 1.9799.
+    assert t_quantile_95(40) == pytest.approx(2.0211, abs=5e-4)
+    assert t_quantile_95(120) == pytest.approx(1.9799, abs=5e-4)
+    assert t_quantile_95(10_000) == pytest.approx(1.9602, abs=5e-4)
+    with pytest.raises(ValueError):
+        t_quantile_95(0)
+
+
+def test_wilson_of_a_real_size_matches_the_integer_form():
+    assert wilson_interval_of_size(0.5, 100) == wilson_interval(50, 100)
+    assert wilson_interval_of_size(0.1, 0) == (0.0, 1.0)
+
+
+def test_jackknife_variance():
+    # Leave-one-out values 25, 22.5, 20, 17.5, 15: mean 20, squared deviations
+    # 25 + 6.25 + 0 + 6.25 + 25 = 62.5, times (k-1)/k = 4/5 -> 50.
+    assert jackknife_variance([25, 22.5, 20, 17.5, 15]) == pytest.approx(50.0)
+
+
+def test_outward_rounding_keeps_an_exact_tenth_and_widens_anything_else():
+    assert _outward_tenths(0.3, 0.7000000000000001) == (0.3, 0.7)
+    assert _outward_tenths(0.31, 0.71) == (0.3, 0.8)
+    assert _outward_tenths(-0.31, 0.2) == (-0.4, 0.2)
+
+
+def _day(actual_q, sched=(4800.0, 2304000.0), n=10, actual_s=4800.0):
+    return {
+        "actual_samples": n,
+        "actual_headway_sum_sec": actual_s,
+        "actual_headway_sumsq_sec2": actual_q,
+        "scheduled_headway_sum_sec": sched[0],
+        "scheduled_headway_sumsq_sec2": sched[1],
+    }
+
+
+# Every day: ten gaps summing 4800 s against a scheduled mean wait of 240 s
+# (2304000 / (2 * 4800)). The actual mean wait is sum(Q) / (2 * sum(S)).
+_EWT_DAYS = [_day(q) for q in (2304000.0, 2400000.0, 2496000.0, 2592000.0, 2688000.0)]
+
+
+def test_ewt_interval_is_a_day_jackknife_in_minutes():
+    # sum(Q) = 12,480,000 over 2 * 24,000 = 260 s, so EWT = 260 - 240 = 20 s.
+    assert ewt_sec_of_days(_EWT_DAYS) == pytest.approx(20.0)
+    # Leaving out a day: (12.48M - Q_i) / (2 * 19,200) - 240 = 25, 22.5, 20, 17.5, 15 s.
+    # Jackknife variance 50 s^2 (see the variance test), sd 7.0711 s; t(4) = 2.7764,
+    # so 20 +/- 19.6327 s = 0.3673 to 39.6327 s = 0.006122 to 0.660545 min,
+    # outward to a tenth: 0.0 to 0.7.
+    assert ewt_interval_min(_EWT_DAYS) == (0.0, 0.7)
+
+
+def test_ewt_interval_may_be_negative_and_is_not_clamped():
+    # Each Q down by 384,000 (1,920,000 over 2 * 24,000 = 40 s): EWT = -20 s, and the same 19.6327 s half width
+    # gives -39.6327 to -0.3673 s = -0.660545 to -0.006122 min -> -0.7 to -0.0.
+    days = [_day(d["actual_headway_sumsq_sec2"] - 384000.0) for d in _EWT_DAYS]
+    low, high = ewt_interval_min(days)
+    assert (low, high) == (-0.7, 0.0)
+    assert not math.copysign(1, high) < 0
+
+
+def test_ewt_interval_needs_five_days_and_every_leave_one_out_figure():
+    assert ewt_interval_min(_EWT_DAYS[:4]) is None
+    # A day with no scheduled sums leaves the figure itself unknown.
+    assert ewt_interval_min([*_EWT_DAYS[:4], _day(2304000.0, sched=(None, None))]) is None
+    # Four days keep no scheduled wait; the fifth alone holds it, so leaving the fifth out
+    # leaves a scheduled sum of 0 and no wait to compare against.
+    zeros = [_day(2304000.0, sched=(0.0, 0.0)) for _ in range(4)]
+    assert ewt_sec_of_days([*zeros, _day(2304000.0)]) is not None
+    assert ewt_interval_min([*zeros, _day(2304000.0)]) is None
+
+
+def test_bunching_interval_widens_for_a_design_effect_above_one():
+    # Five days of 100 gaps, 50 bunched on one: p = 50/500 = 10%. Leave-one-out rates:
+    # 50/400 = 0.125 four times and 0/400 = 0; mean 0.1, squared deviations
+    # 4 * 0.000625 + 0.01 = 0.0125, variance 4/5 * 0.0125 = 0.01. Binomial variance
+    # 0.1 * 0.9 / 500 = 0.00018, so deff = 55.56 and n_eff = 500 / 55.56 = 9.0.
+    # Wilson at p = 0.1, n = 9, z = t(4) = 2.7764: 0.009626 to 0.559453,
+    # i.e. 0.9626% to 55.9453%, outward 0.9 to 56.0.
+    days = [(0, 100)] * 4 + [(50, 100)]
+    assert bunching_interval_pct(days) == (0.9, 56.0)
+    # Never narrower than the gap-count Wilson at the same z.
+    plain_low, plain_high = wilson_interval(50, 500, t_quantile_95(4))
+    low, high = bunching_interval_pct(days)
+    assert low <= plain_low * 100 and high >= plain_high * 100
+
+
+def test_bunching_with_no_bunched_gap_falls_back_to_the_gap_count_wilson():
+    # p = 0, every leave-one-out rate 0: variance 0, deff 1, n_eff 500. Wilson(0, 500)
+    # at z = 2.7764 is 0 to 0.015183 -> 0.0% to 1.5183%, outward 0.0 to 1.6.
+    days = [(0, 100)] * 5
+    assert bunching_interval_pct(days) == (0.0, 1.6)
+    _, high = wilson_interval(0, 500, t_quantile_95(4))
+    assert high * 100 == pytest.approx(1.5183, abs=1e-3)
+
+
+def test_bunching_interval_contains_the_rate_and_stays_in_range():
+    days = [(10, 100), (12, 100), (8, 100), (11, 100), (9, 100)]
+    low, high = bunching_interval_pct(days)
+    assert 0.0 <= low <= 10.0 <= high <= 100.0
+    # Every gap bunched: the binomial variance is 0, so deff is 1 and the top is capped at 100.
+    low, high = bunching_interval_pct([(100, 100)] * 5)
+    assert 0.0 < low < 100.0 and high == 100.0
+
+
+def test_bunching_interval_needs_five_judged_days_and_every_day_counted():
+    assert bunching_interval_pct([(1, 100)] * 4) is None
+    # A day that judged no gaps is not a cluster.
+    assert bunching_interval_pct([(1, 100)] * 4 + [(0, 0)]) is None
+    # A day built without counts leaves the rate, and so the interval, unknown.
+    assert bunching_interval_pct([(1, 100)] * 4 + [(None, None)]) is None
+    assert bunching_interval_pct([]) is None
