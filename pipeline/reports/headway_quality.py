@@ -30,7 +30,7 @@ from pipeline.headways import (
     HIGH_FREQUENCY_HEADWAY_SEC,
     coefficient_of_variation_from_pooled,
 )
-from pipeline.stats import bunching_interval_pct, ewt_interval_min, ewt_sec_of_days
+from pipeline.stats import bunching_interval_pct, ewt_interval_min, ewt_sec_of_days, sum_present
 from pipeline.strategies.static_join import rt_field_coverage_gap
 
 
@@ -64,12 +64,6 @@ def _daily_filter(ctx: RangeCtx, next_param: int) -> tuple[str, list, int]:
         n += 1
 
     return " AND ".join(parts), params, n
-
-
-def _sum(values: list) -> float | None:
-    """SQL SUM's NULL handling: the sum of the non-NULL values, NULL when there are none."""
-    present = [v for v in values if v is not None]
-    return sum(present) if present else None
 
 
 def _sum_of_all(values: list) -> float | None:
@@ -281,11 +275,11 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
     intervals: dict[str, dict[str, tuple[float, float] | None]] = {}
     for route_code, days in by_route.items():
         n = sum(d["actual_samples"] for d in days)
-        sum_sec = _sum([d["actual_headway_sum_sec"] for d in days])
-        sumsq_sec2 = _sum([d["actual_headway_sumsq_sec2"] for d in days])
+        sum_sec = sum_present([d["actual_headway_sum_sec"] for d in days])
+        sumsq_sec2 = sum_present([d["actual_headway_sumsq_sec2"] for d in days])
         ewt_sec = ewt_sec_of_days(days)
         cov = coefficient_of_variation_from_pooled(n, sum_sec, sumsq_sec2)
-        long_gap_count = _sum([d["long_gap_count"] for d in days])
+        long_gap_count = sum_present([d["long_gap_count"] for d in days])
         long_gap_rate = None if not n or long_gap_count is None else long_gap_count / n
         bunched = _sum_of_all([d["bunched_count"] for d in days])
         bunching_judged = _sum_of_all([d["bunching_judged"] for d in days])

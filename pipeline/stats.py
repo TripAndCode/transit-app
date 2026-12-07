@@ -94,7 +94,8 @@ def _outward_tenths(low: float, high: float) -> tuple[float, float]:
     return (math.floor(round(low * 10, 9)) / 10, math.ceil(round(high * 10, 9)) / 10)
 
 
-def _sum_present(values: Sequence[float | None]) -> float | None:
+def sum_present(values: Sequence[float | None]) -> float | None:
+    """SQL SUM's NULL handling: the sum of the non-NULL values, NULL when there are none."""
     present = [v for v in values if v is not None]
     return sum(present) if present else None
 
@@ -130,8 +131,8 @@ def ewt_sec_of_days(days: Sequence[Mapping]) -> float | None:
         return None
     return _ewt_sec(
         sum(d["actual_samples"] for d in days),
-        _sum_present([d["actual_headway_sum_sec"] for d in days]),
-        _sum_present([d["actual_headway_sumsq_sec2"] for d in days]),
+        sum_present([d["actual_headway_sum_sec"] for d in days]),
+        sum_present([d["actual_headway_sumsq_sec2"] for d in days]),
         sum(sched),
         sum(sched_sq),
     )
@@ -156,8 +157,8 @@ def ewt_interval_min(days: Sequence[Mapping]) -> tuple[float, float] | None:
     n_all = sum(d["actual_samples"] for d in days)
     s_vals = [d["actual_headway_sum_sec"] for d in days]
     q_vals = [d["actual_headway_sumsq_sec2"] for d in days]
-    s_total, s_present = _sum_present(s_vals), sum(v is not None for v in s_vals)
-    q_total, q_present = _sum_present(q_vals), sum(v is not None for v in q_vals)
+    s_total, s_present = sum_present(s_vals), sum(v is not None for v in s_vals)
+    q_total, q_present = sum_present(q_vals), sum(v is not None for v in q_vals)
     sched_s = sum(d["scheduled_headway_sum_sec"] for d in days)
     sched_q = sum(d["scheduled_headway_sumsq_sec2"] for d in days)
     loo: list[float] = []
@@ -185,10 +186,11 @@ def bunching_interval_pct(days: Sequence[tuple[int | None, int | None]]) -> tupl
 
     The days with gaps judged are the resampling unit. A delete-one-day
     jackknife gives the rate's variance with gaps clustered by day; its ratio
-    to the binomial variance ``p(1-p)/J`` is the design effect (at least 1), and
-    a Wilson interval at the effective size ``J / deff`` and the t quantile on
-    ``k - 1`` degrees of freedom keeps the bounds in [0, 100] and never reads
-    narrower than the gap-count Wilson. None when any day lacks counts, the
+    to the binomial variance ``p(1-p)/J`` is the design effect. The interval
+    is a Wilson interval at the effective size ``J / deff``, read at the t
+    quantile on ``k - 1`` degrees of freedom, so its bounds stay in [0, 100].
+    The design effect is held at 1 or more, so the interval is never narrower
+    than the gap-count Wilson interval. None when any day lacks counts, the
     rate is undefined, under :data:`MIN_INTERVAL_DAYS` days judged, or a day
     holds all the gaps judged.
     """
@@ -205,8 +207,7 @@ def bunching_interval_pct(days: Sequence[tuple[int | None, int | None]]) -> tupl
     var_binom = p * (1 - p) / judged
     deff = 1.0 if var_binom == 0 else max(1.0, var_cluster / var_binom)
     low, high = wilson_interval_of_size(p, judged / deff, t_quantile_95(k - 1))
-    low, high = _outward_tenths(low * 100, high * 100)
-    return (max(0.0, low), min(100.0, high))
+    return _outward_tenths(low * 100, high * 100)
 
 
 def pct_is_uncertain(successes: int, n: int, max_half_width_pp: float = 5.0) -> bool:
