@@ -26,6 +26,10 @@ def test_the_medians_table_is_keyed_by_content_route_and_version(pg_conn):
 
 
 _YEAR = (date(2026, 1, 1), date(2026, 12, 31))
+# Every 10 minutes for three hours from 08:00, six departures an hour: high-frequency.
+_EVERY_10_MIN = [f"{8 + k // 6:02d}:{k % 6 * 10:02d}:00" for k in range(18)]
+# Every 20 minutes over the same hours, three an hour: not.
+_EVERY_20_MIN = [f"{8 + k // 3:02d}:{k % 3 * 20:02d}:00" for k in range(9)]
 
 
 def _seed(pg_conn, agency_id, departures, stem="timetable_a", runs=_YEAR):
@@ -90,6 +94,33 @@ def test_a_content_kept_before_its_sums_were_reads_with_none(pg_conn, agency_id)
     assert static_headways.route_headways(pg_conn, agency_id, ["old"]) == {
         ("old", "R1"): ScheduledHeadways(600.0, None, None)
     }
+
+
+def _classes(pg_conn, agency_id):
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "SELECT content_hash, route_code, is_high_frequency FROM route_headway_by_content WHERE agency_id = %s",
+            (agency_id,),
+        )
+        return cur.fetchall()
+
+
+@pytest.mark.parametrize(
+    ("departures", "high_frequency"),
+    [
+        (_EVERY_10_MIN, True),
+        (_EVERY_20_MIN, False),
+        (["08:00:00", "08:10:00", "08:20:00"], False),
+        (["08:00:00"], False),
+    ],
+)
+def test_recording_keeps_each_routes_high_frequency_class(pg_conn, agency_id, departures, high_frequency):
+    """Three departures 10 minutes apart are frequent gaps but never five an
+    hour; one departure has no gap. Neither is high-frequency, and neither is
+    left unclassed."""
+    key, parts = _seed(pg_conn, agency_id, departures)
+    static_headways.record_route_headways(pg_conn, agency_id, key, parts)
+    assert _classes(pg_conn, agency_id) == [(key, "R1", high_frequency)]
 
 
 def test_recording_keeps_the_loaded_timetables_medians(pg_conn, agency_id):
@@ -201,13 +232,14 @@ def _long_gaps(pg_conn, agency_id):
 
 
 def _two_timetables(pg_conn, agency_id, ch_client, *, a_keeps_its_calendar=True):
-    """Timetable A (every 10 min) runs through 6/1 and B (every 20 min) from
-    6/2, each day's rows named by its own; A is analyzed, then B loaded."""
+    """Timetable A (every 10 min for three hours) runs through 6/1 and B
+    (every 20 min) from 6/2, each day's rows named by its own; A is
+    analyzed, then B loaded."""
     from tests.pipeline.test_analyze import _set_ingest_strategy
 
     _set_ingest_strategy(pg_conn, agency_id, "static_join")
     a_runs = (date(2026, 1, 1), date(2026, 6, 1))
-    key_a, _ = _seed(pg_conn, agency_id, ["08:00:00", "08:10:00", "08:20:00"], "timetable_a", a_runs)
+    key_a, _ = _seed(pg_conn, agency_id, _EVERY_10_MIN, "timetable_a", a_runs)
     if not a_keeps_its_calendar:
         with pg_conn.cursor() as cur:
             cur.execute("DELETE FROM static_calendar WHERE agency_id = %s", (agency_id,))
@@ -215,7 +247,7 @@ def _two_timetables(pg_conn, agency_id, ch_client, *, a_keeps_its_calendar=True)
     insert_updates(ch_client, agency_id, _a_long_gap("2026-06-01", "timetable_a"))
     analyze(agency_id, pg_conn, ch_client)
     b_runs = (date(2026, 6, 2), date(2026, 12, 31))
-    key_b, _ = _replace_timetable(pg_conn, agency_id, ["08:00:00", "08:20:00", "08:40:00"], "timetable_b", b_runs)
+    key_b, _ = _replace_timetable(pg_conn, agency_id, _EVERY_20_MIN, "timetable_b", b_runs)
     insert_updates(ch_client, agency_id, _a_long_gap("2026-06-02", "timetable_b"))
     return key_a, key_b
 
@@ -243,13 +275,14 @@ def test_each_dates_long_gaps_follow_its_own_timetable(pg_conn, agency_id, ch_cl
 
 
 def test_each_dates_high_frequency_test_and_scheduled_sums_follow_its_own_timetable(pg_conn, agency_id, ch_client):
-    """6/1 ran timetable A (every 10 min) and 6/2 timetable B (every 20 min),
-    loaded now: 6/1 is high-frequency by A, not by the loaded B."""
+    """6/1 ran timetable A (every 10 min for three hours: 17 gaps of 600 s)
+    and 6/2 timetable B (every 20 min: 8 of 1200 s), loaded now: 6/1 is
+    high-frequency by A, not by the loaded B."""
     _two_timetables(pg_conn, agency_id, ch_client)
     analyze(agency_id, pg_conn, ch_client)
     assert _scheduled(pg_conn, agency_id) == [
-        (date(2026, 6, 1), 600.0, True, 1200.0, 720000.0),
-        (date(2026, 6, 2), 1200.0, False, 2400.0, 2880000.0),
+        (date(2026, 6, 1), 600.0, True, 10200.0, 6120000.0),
+        (date(2026, 6, 2), 1200.0, False, 9600.0, 11520000.0),
     ]
 
 
@@ -267,7 +300,7 @@ def test_a_day_whose_timetable_kept_no_calendar_is_not_judged_by_the_loaded_one(
     assert _long_gaps(pg_conn, agency_id) == [(date(2026, 6, 1), None), (date(2026, 6, 2), 0)]
     assert _scheduled(pg_conn, agency_id) == [
         (date(2026, 6, 1), None, None, None, None),
-        (date(2026, 6, 2), 1200.0, False, 2400.0, 2880000.0),
+        (date(2026, 6, 2), 1200.0, False, 9600.0, 11520000.0),
     ]
 
 

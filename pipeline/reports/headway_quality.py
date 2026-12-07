@@ -25,8 +25,8 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from api.range import RangeCtx, dow_clause
-from pipeline.day_types import agrees, load_day_types, load_dominant_day_types
 from pipeline import static_headways
+from pipeline.day_types import agrees, load_day_types, load_dominant_day_types
 from pipeline.headways import coefficient_of_variation_from_pooled
 from pipeline.stats import bunching_interval_pct, ewt_interval_min, ewt_sec_of_days, sum_present
 from pipeline.strategies.static_join import rt_field_coverage_gap

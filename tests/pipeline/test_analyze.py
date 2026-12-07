@@ -1506,13 +1506,17 @@ def _kept_wait(pg_conn, agency_id, route_code):
 
     with pg_conn.cursor() as cur:
         cur.execute(agg_sql.route_headway_sql(all_routes=True), {"agency_id": agency_id})
-        kept = {route: (total, squares) for route, _median, total, squares in cur.fetchall()}
+        kept = {route: (total, squares) for route, _median, total, squares, _departures in cur.fetchall()}
     return mean_wait_from_sums(*kept[route_code])
 
 
 def test_analyze_classifies_high_frequency_route_from_static_schedule(pg_conn, agency_id, ch_client):
-    """An ~8-minute scheduled-headway route is classified high-frequency; a
-    30-minute one is not. Purely static-schedule-derived -- no RT `updates`
+    """A route every 8 minutes from 08:00 to 10:56 is classified
+    high-frequency: every gap frequent, and three hours of five departures
+    or more. A 30-minute one is not, nor a morning burst every 12 minutes
+    from 05:30 to 06:30 with one more trip at 17:40, though its median gap
+    is 12 minutes: its frequent gaps cover 3,600 of 43,800 s, and no hour
+    has five departures. Purely static-schedule-derived -- no RT `updates`
     data is seeded at all, confirming agg_route_headway doesn't depend on
     ClickHouse history."""
     _seed_route_headway_schedule(
@@ -1521,7 +1525,15 @@ def test_analyze_classifies_high_frequency_route_from_static_schedule(pg_conn, a
         "R_FREQ",
         "WD",
         "s1",
-        ["08:00:00", "08:08:00", "08:16:00", "08:24:00", "08:32:00"],
+        [f"{8 + k * 8 // 60:02d}:{k * 8 % 60:02d}:00" for k in range(23)],
+    )
+    _seed_route_headway_schedule(
+        pg_conn,
+        agency_id,
+        "R_BURST",
+        "WD",
+        "s2",
+        ["05:30:00", "05:42:00", "05:54:00", "06:06:00", "06:18:00", "06:30:00", "17:40:00"],
     )
     _seed_route_headway_schedule(
         pg_conn,
@@ -1552,6 +1564,10 @@ def test_analyze_classifies_high_frequency_route_from_static_schedule(pg_conn, a
     assert abs(slow_median - 1800) < 1  # hand-computed: 1800s (30 min) between every pair
     assert slow_hf is False
     assert abs(slow_wait - 900) < 1
+
+    burst_median, burst_hf, _burst_wait = by_route["R_BURST"]
+    assert burst_median == 720
+    assert burst_hf is False
 
 
 def test_agg_route_headway_parses_departure_times_like_hms_to_sec_sql(pg_conn, agency_id, ch_client):
