@@ -188,6 +188,10 @@ a route on the feed's predicted delays is still graded.
 
 ## Not in this slice
 
-- Per-agency thresholds: every agency is graded on the defaults above.
+- Per-agency thresholds, by design. Every agency is graded on the defaults
+  above, so a letter means the same thing in every agency's report. An
+  agency's own targets belong to the performance standards
+  (`pipeline/reports/performance_standard.py`), which judge a route
+  against them on the route's page.
 - An operator league table built from the cards.
 - A QR code to the live card on the print.
