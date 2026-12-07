@@ -13,7 +13,9 @@ An admin issues a month's cards (``admin_router``): they are stored, and from
 then on both reads serve them as issued, with ``issued`` saying when and under
 which method, until the issue is withdrawn. A month not issued is computed
 from the current aggregates, with ``issued`` None
-(pipeline.reports.report_card_issue).
+(pipeline.reports.report_card_issue). The council report's list
+(``/report-cards/council``) reads issued months only, and says so when the
+month its period reaches is not issued.
 """
 
 import csv
@@ -32,7 +34,7 @@ from api.admin_audit import record_admin_action
 from api.csv_cells import inert
 from api.deps import get_agency, get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
-from api.range import last_closed_jst_day
+from api.range import clamp_range_ctx, last_closed_jst_day
 from api.scope_applied import scope_applied
 from api.security import User, csrf_guard, require_admin
 from pipeline.data_sources import credit_line
@@ -46,6 +48,7 @@ from pipeline.reports.report_card import (
     month_bounds,
 )
 from pipeline.reports.report_card_issue import (
+    CouncilState,
     GradingRules,
     IssuedOut,
     IssueUnreadable,
@@ -53,6 +56,7 @@ from pipeline.reports.report_card_issue import (
     RouteCardOut,
     aggregates_built_through,
     card_out,
+    council_cards,
     current_issue,
     earlier_month_cards,
     grade_counts,
@@ -309,6 +313,54 @@ async def report_cards(
         feed_url = await conn.fetchval("SELECT feed_url FROM agencies WHERE agency_id = $1", agency_id)
         return _csv_response(response, credit_line(feed_url, locale))
     return response
+
+
+class CouncilReportCardsResponse(BaseModel):
+    """The route cards the council report lists beside its period, from one
+    issued month (pipeline.reports.report_card_issue.council_month). ``state``
+    ``issued``: ``month`` is that month, served as issued, with its stored
+    cards, definition and rules. ``not_issued``: no closed month the period
+    reaches has a current issue, and ``month`` is the newest of them.
+    ``no_closed_month``: the period reaches no closed month, and ``month`` is
+    None. ``issued``, ``definition`` and ``rules`` are None, and ``cards``
+    empty, unless the state is ``issued``."""
+
+    state: CouncilState
+    month: str | None
+    issued: IssuedOut | None
+    cards: list[RouteCardOut]
+    definition: DefinitionMeta | None
+    rules: GradingRules | None
+
+
+@router.get("/report-cards/council", response_model=CouncilReportCardsResponse)
+@limiter.limit(DEFAULT_LIMIT)
+async def council_report_cards(
+    request: Request,
+    from_: str | None = Query(default=None, alias="from", description="YYYY-MM-DD, the council report's start."),
+    to: str | None = Query(default=None, description="YYYY-MM-DD, the council report's end."),
+    agency_id: int = Depends(get_agency),
+    conn: asyncpg.Connection = Depends(get_conn),
+    _admin: User = Depends(require_admin),
+) -> CouncilReportCardsResponse:
+    """Every route's card for the council report over ``from`` to ``to``,
+    resolved as the report resolves its period, from the newest closed month
+    the period reaches that is issued. A month not issued is never computed
+    here: the council report lists issued grades only."""
+    period = clamp_range_ctx(from_=from_, to=to)
+    latest = latest_closed_month(last_closed_jst_day())
+    try:
+        picked, read = await council_cards(conn, agency_id, period.from_date, period.to_date, latest)
+    except IssueUnreadable as exc:
+        raise _unreadable(exc) from exc
+    return CouncilReportCardsResponse(
+        state=picked.state,
+        month=None if picked.month is None else month_label(picked.month),
+        issued=None if read is None else read.issued,
+        cards=[] if read is None else list(read.cards.values()),
+        definition=None if read is None else read.definition,
+        rules=None if read is None else read.rules,
+    )
 
 
 admin_router = APIRouter(prefix="/api/admin/agencies/{agency_id}/report-card-issues", tags=["admin"])

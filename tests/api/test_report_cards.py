@@ -1,6 +1,7 @@
 """API tests for the route report card: GET /api/{agency_id}/routes/{route}/report-card
-and GET /api/{agency_id}/report-cards, and issuing and withdrawing a month's
-cards under /api/admin/agencies/{agency_id}/report-card-issues.
+and GET /api/{agency_id}/report-cards, issuing and withdrawing a month's
+cards under /api/admin/agencies/{agency_id}/report-card-issues, and the council
+report's issued list, GET /api/{agency_id}/report-cards/council.
 
 Seeds the Postgres aggregates the card reads directly, one planned day of a
 closed month: the Routes table's ``agg_route_daily_dist``, the trips observed
@@ -18,6 +19,7 @@ import pytest
 from httpx import ASGITransport
 
 from api.middleware.ratelimit import limiter
+from api.range import jst_today
 from pipeline.cache import clear_all
 from tests.conftest import _test_pool, confirm_rt_field_coverage
 from tests.fixtures.route_dist import seed_route_dist_day
@@ -505,3 +507,93 @@ async def test_an_issue_that_no_longer_reads_as_a_card_is_refused_not_served(car
     r = await client.get(f"/api/{aid}/routes/HF/report-card?month=2026-07")
     assert r.status_code == 422
     assert r.json()["detail"] == {"code": "issue_unreadable", "issue_id": created["issue_id"]}
+
+
+def _council(aid, start="2026-05-15", end="2026-06-10"):
+    return f"/api/{aid}/report-cards/council?from={start}&to={end}"
+
+
+async def _council_read(client, aid, **period):
+    r = await client.get(_council(aid, **period))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_only_an_admin_reads_the_council_reports_grades(card_client):
+    from api.main import app
+
+    _client, aid, pool = card_client
+    async with pool.acquire() as conn:
+        user = await seed_session(conn, role="user")
+    for cookies in ({"sid": user.sid}, {}):
+        async with httpx.AsyncClient(transport=ASGITransport(app=app), base_url="http://test", cookies=cookies) as c:
+            assert (await c.get(_council(aid))).status_code in (401, 403)
+
+
+async def test_a_period_inside_the_open_month_has_no_council_grades(card_client):
+    client, aid, _pool = card_client
+    today = jst_today()
+    body = await _council_read(client, aid, start=today.replace(day=1).isoformat(), end=today.isoformat())
+    assert body == {
+        "state": "no_closed_month",
+        "month": None,
+        "issued": None,
+        "cards": [],
+        "definition": None,
+        "rules": None,
+    }
+
+
+async def test_with_no_month_issued_the_council_report_names_the_newest_it_reaches(card_client):
+    client, aid, pool = card_client
+    await _aggregates_through(pool, aid, date(2026, 7, 1))
+    body = await _council_read(client, aid)
+    assert body == {
+        "state": "not_issued",
+        "month": MONTH,
+        "issued": None,
+        "cards": [],
+        "definition": None,
+        "rules": None,
+    }
+    # Nothing is computed for it.
+    assert await pool.fetchval("SELECT count(*) FROM report_card_issues") == 0
+
+
+async def test_the_council_report_lists_the_newest_current_issue_as_stored(card_client):
+    client, aid, pool = card_client
+    await _aggregates_through(pool, aid, date(2026, 7, 1))
+    may = (await _issue(client, aid, month="2026-05")).json()
+    june = (await _issue(client, aid)).json()
+    listed, _ = await _cards(client, aid)
+
+    body = await _council_read(client, aid)
+    assert (body["state"], body["month"]) == ("issued", MONTH)
+    assert body["issued"] == listed["issued"] and body["issued"]["issue_id"] == june["issue_id"]
+    assert body["cards"] == listed["cards"]
+    assert (body["definition"], body["rules"]) == (listed["definition"], listed["rules"])
+
+    # The stored cards are served even once the aggregates move.
+    await pool.execute("DELETE FROM agg_service_delivered_daily WHERE agency_id = $1", aid)
+    await _rebuilt(pool, aid)
+    assert (await _council_read(client, aid))["cards"] == listed["cards"]
+
+    r = await client.post(f"{_issues(aid)}/{june['issue_id']}/withdraw", json={"reason": "r"}, headers=ORIGIN)
+    assert r.status_code == 200, r.text
+    body = await _council_read(client, aid)
+    assert (body["state"], body["month"], body["issued"]["issue_id"]) == ("issued", "2026-05", may["issue_id"])
+
+
+async def test_a_council_issue_that_no_longer_reads_as_a_card_is_refused(card_client):
+    client, aid, pool = card_client
+    await _aggregates_through(pool, aid, date(2026, 7, 1))
+    created = (await _issue(client, aid)).json()
+    await pool.execute("UPDATE route_report_cards SET card = '{\"route_code\": \"HF\"}' WHERE route_code = 'HF'")
+    r = await client.get(_council(aid))
+    assert r.status_code == 422
+    assert r.json()["detail"] == {"code": "issue_unreadable", "issue_id": created["issue_id"]}
+
+
+async def test_a_malformed_council_period_is_refused(card_client):
+    client, aid, _pool = card_client
+    assert (await client.get(_council(aid, start="2026-13-01"))).status_code == 422
