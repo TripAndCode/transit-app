@@ -28,6 +28,11 @@ describe("reportCardModel", () => {
     expect(formatInterval(null, 80.4)).toBeNull();
   });
 
+  it("prints an excess wait interval that crosses zero with its sign, and a bound that rounds to zero unsigned", () => {
+    expect(formatInterval(-0.3, 1.2)).toBe("-0.3–1.2");
+    expect(formatInterval(-0.04, 0.5)).toBe("0.0–0.5");
+  });
+
   it("lists a year of months back from the newest closed one, across a year end", () => {
     const months = recentMonths("2026-02", 4);
     expect(months).toEqual(["2026-02", "2026-01", "2025-12", "2025-11"]);

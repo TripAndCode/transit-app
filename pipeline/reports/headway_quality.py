@@ -29,9 +29,8 @@ from pipeline.day_types import agrees, load_day_types, load_dominant_day_types
 from pipeline.headways import (
     HIGH_FREQUENCY_HEADWAY_SEC,
     coefficient_of_variation_from_pooled,
-    mean_wait_from_pooled,
-    mean_wait_from_sums,
 )
+from pipeline.stats import bunching_interval_pct, ewt_interval_min, ewt_sec_of_days
 from pipeline.strategies.static_join import rt_field_coverage_gap
 
 
@@ -127,6 +126,10 @@ class HeadwayQualityReport(NamedTuple):
     days_scheduled_wait_not_kept: int
     # {"unavailable_reason", "last_checked"}
     unavailable: dict
+    # route_code -> {"ewt_min": (low, high) | None, "bunching_pct": (low, high) | None}:
+    # 95% intervals clustered by pooled day, kept apart from `rows` so their
+    # shape (the endpoint's response) does not change.
+    intervals: dict[str, dict[str, tuple[float, float] | None]]
 
 
 def _covers(segments: list, first: date, last: date) -> bool:
@@ -240,8 +243,8 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
     gap = await rt_field_coverage_gap(agency_id, conn)
     if gap is not None:
         if await _no_high_frequency_route(agency_id, ctx, conn):
-            return HeadwayQualityReport([], 0, 0, 0, dict(_NO_HIGH_FREQUENCY))
-        return HeadwayQualityReport([], 0, 0, 0, gap.payload())
+            return HeadwayQualityReport([], 0, 0, 0, dict(_NO_HIGH_FREQUENCY), {})
+        return HeadwayQualityReport([], 0, 0, 0, gap.payload(), {})
 
     frag, params, _ = _daily_filter(ctx, 2)
     # One scan for the days pooled (high-frequency) and the days not judged
@@ -261,7 +264,7 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
     rows = [r for r in judged if r["is_high_frequency"]]
     days_not_kept = len({r["date"] for r in judged if r["is_high_frequency"] is None})
     if not rows and not days_not_kept and await _no_high_frequency_route(agency_id, ctx, conn):
-        return HeadwayQualityReport([], 0, 0, 0, dict(_NO_HIGH_FREQUENCY))
+        return HeadwayQualityReport([], 0, 0, 0, dict(_NO_HIGH_FREQUENCY), {})
     classes = await load_dominant_day_types(conn, agency_id) if rows else {}
     day_types = (
         await load_day_types(conn, agency_id, ctx.from_date, ctx.to_date)
@@ -276,26 +279,22 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
             by_route.setdefault(r["route_code"], []).append(r)
 
     out: list[dict] = []
+    intervals: dict[str, dict[str, tuple[float, float] | None]] = {}
     for route_code, days in by_route.items():
         n = sum(d["actual_samples"] for d in days)
         sum_sec = _sum([d["actual_headway_sum_sec"] for d in days])
         sumsq_sec2 = _sum([d["actual_headway_sumsq_sec2"] for d in days])
-        actual_wait_mean_sec = mean_wait_from_pooled(n, sum_sec, sumsq_sec2)
-        scheduled_wait_mean_sec = mean_wait_from_sums(
-            _sum_of_all([d["scheduled_headway_sum_sec"] for d in days]),
-            _sum_of_all([d["scheduled_headway_sumsq_sec2"] for d in days]),
-        )
-        ewt_sec = (
-            None
-            if actual_wait_mean_sec is None or scheduled_wait_mean_sec is None
-            else actual_wait_mean_sec - scheduled_wait_mean_sec
-        )
+        ewt_sec = ewt_sec_of_days(days)
         cov = coefficient_of_variation_from_pooled(n, sum_sec, sumsq_sec2)
         long_gap_count = _sum([d["long_gap_count"] for d in days])
         long_gap_rate = None if not n or long_gap_count is None else long_gap_count / n
         bunched = _sum_of_all([d["bunched_count"] for d in days])
         bunching_judged = _sum_of_all([d["bunching_judged"] for d in days])
         bunching_rate = None if bunched is None or not bunching_judged else bunched / bunching_judged
+        intervals[route_code] = {
+            "ewt_min": ewt_interval_min(days),
+            "bunching_pct": bunching_interval_pct([(d["bunched_count"], d["bunching_judged"]) for d in days]),
+        }
         out.append(
             {
                 "route_code": route_code,
@@ -316,4 +315,4 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
         for d in days
         if d["scheduled_headway_sum_sec"] is None or d["scheduled_headway_sumsq_sec2"] is None
     }
-    return HeadwayQualityReport(out, off_timetable, days_not_kept, len(wait_not_kept), dict(_AVAILABLE))
+    return HeadwayQualityReport(out, off_timetable, days_not_kept, len(wait_not_kept), dict(_AVAILABLE), intervals)

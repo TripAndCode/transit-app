@@ -153,13 +153,55 @@ async def test_a_high_frequency_route_is_graded_on_its_wait_and_bunching(card_cl
     hf = cards["HF"]
     assert hf["frequency"] == "high"
     assert _figure(hf, "ewt_min")["value"] == pytest.approx(0.4)
-    assert _figure(hf, "ewt_min")["ci_low"] is None
-    # Bunching pools fewer days than the month's trips cover, so it claims no interval.
+    # One pooled day is under the five a day-clustered interval needs.
+    assert (_figure(hf, "ewt_min")["ci_low"], _figure(hf, "ewt_min")["ci_high"]) == (None, None)
     assert (_figure(hf, "bunching_pct")["ci_low"], _figure(hf, "bunching_pct")["ci_high"]) == (None, None)
     assert (_figure(hf, "bunching_pct")["value"], _figure(hf, "bunching_pct")["letter"]) == (10.0, "B")
     assert hf["grade"] == "B"
     assert hf["raise_to"] == [{"metric": "bunching_pct", "value": 10.0, "target": 5.0}]
     assert _figure(hf, "on_time_pct")["graded"] is False
+
+
+async def test_a_route_pooling_five_days_gets_an_interval_for_its_wait_and_bunching(card_client):
+    client, aid, pool = card_client
+    days = [date(2026, 6, d) for d in range(1, 6)]
+    await seed_route_dist_day(pool, aid, "HF5", DAY, _delays(1900, 10, 90))
+    await pool.execute(
+        "INSERT INTO agg_route_daily (agency_id, date, route_code, service_type, avg_delay_sec, worst_delay_sec, "
+        "trips_observed, samples, last_seen_at) VALUES ($1, $2, 'HF5', '', 30, 30, $3, 2000, NOW())",
+        aid,
+        DAY,
+        TRIPS,
+    )
+    # Ten gaps summing 4800 s a day, so five days sum 24000 s. Sums of squares
+    # 2304000 + 96000 * m for m = 0, 2, 3, 3, 4 total 11520000 + 1152000 = 12672000,
+    # a pooled wait of 12672000 / (2 * 24000) = 264 s against 240 s scheduled:
+    # EWT 24 s, 0.4 min.
+    # Bunched 0, 1, 2, 1, 1 of 10 gaps: 5 of 50, 10.0%.
+    await pool.executemany(
+        "INSERT INTO agg_route_headway_daily (agency_id, route_code, date, actual_headway_median_sec, "
+        " actual_samples, actual_headway_sum_sec, actual_headway_sumsq_sec2, long_gap_count, "
+        " scheduled_headway_median_sec, is_high_frequency, scheduled_headway_sum_sec, "
+        " scheduled_headway_sumsq_sec2, bunched_count, bunching_judged) "
+        "VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
+        [
+            (aid, "HF5", day, 480.0, 10, 4800.0, 2304000.0 + 96000.0 * m, 0, *_EVERY_8_MIN, b, 10)
+            for day, m, b in zip(days, [0, 2, 3, 3, 4], [0, 1, 2, 1, 1], strict=True)
+        ],
+    )
+    clear_all()
+    _body, cards = await _cards(client, aid)
+    hf5, hf = cards["HF5"], cards["HF"]
+    for metric, value in (("ewt_min", 0.4), ("bunching_pct", 10.0)):
+        figure = _figure(hf5, metric)
+        assert figure["value"] == pytest.approx(value)
+        assert figure["ci_low"] is not None and figure["ci_high"] is not None
+        assert figure["ci_low"] <= figure["value"] <= figure["ci_high"]
+        # A tenth, printed as the card prints it.
+        assert round(figure["ci_low"], 1) == figure["ci_low"] and round(figure["ci_high"], 1) == figure["ci_high"]
+    # HF's single pooled day has none, and its figures and grade are as before.
+    assert _figure(hf, "ewt_min")["ci_low"] is None and _figure(hf, "bunching_pct")["ci_high"] is None
+    assert hf["grade"] == "B"
 
 
 async def test_truancy_caps_an_otherwise_a_route_at_d(card_client):

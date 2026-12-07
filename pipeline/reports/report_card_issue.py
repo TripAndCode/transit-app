@@ -53,7 +53,8 @@ class SubScoreOut(BaseModel):
     """One figure on a card: rates in percent, excess wait in minutes, each to
     a tenth as judged. ``value`` is None exactly when ``missing`` says why.
     The interval is a 95% Wilson interval over the route's trips; excess wait
-    and bunching have none. ``letter`` is the figure's band, or for the service-delivered
+    and bunching take their pooled days as the unit and have none under five
+    days, as does a card issued before they had one. ``letter`` is the figure's band, or for the service-delivered
     rate the best letter it allows, and None on every figure of a route a gate
     stops; ``graded`` whether the route's class is graded on it."""
 
