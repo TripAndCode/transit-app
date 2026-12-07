@@ -19,11 +19,12 @@ the same stop on the same route. This module has three independent pieces:
   reading these rows -- see that module's docstring for why sharing the
   wire shape doesn't by itself confirm a given agency's feed populates
   `stop_id`.
-- Deriving the SCHEDULED headway median from the static GTFS `stop_times`
-  table (`static_stop_times` in Postgres), independent of any RT data, used
-  to classify a route as "high-frequency". Each timetable's is kept
-  (`pipeline.static_headways`), so a day is classified by the timetable in
-  force on it.
+- Deriving the SCHEDULED headways from the static GTFS `stop_times`,
+  independent of any RT data, used to classify a route as "high-frequency".
+  A day is classified by its own archived timetable, from every service it
+  runs that day, leaving out each trip's last stop
+  (`pipeline.scheduled_headways`); `agg_route_headway` classifies the loaded
+  timetable by each route's dominant service (`dominant_service_ctes`).
 - Quality metrics computed FROM a headway distribution (actual or
   scheduled) -- mean wait time, coefficient of variation, long-gap rate
   and bunching rate -- restricted to the days the second piece classifies a route
@@ -46,7 +47,7 @@ classified high-frequency.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from itertools import pairwise
 from statistics import median as _median
 from typing import NamedTuple, Sequence
@@ -76,8 +77,8 @@ def dominant_service_ctes(agency: str) -> str:
     """CTEs naming each route's dominant service: the static service_id running
     the most of its trips, the lowest service_id on a tie.
 
-    The scheduled headway is read from that service alone, so a comparison of
-    actual days with it must know which service it is. *agency* is the query's
+    agg_route_headway classes the loaded timetable's routes by that service
+    alone, and the headway report names its day type. *agency* is the query's
     own placeholder for the agency id. Defines route_map, trips_with_route,
     service_trip_counts and dominant_service, each keyed by route_code.
     """
@@ -314,74 +315,34 @@ def dominant_contents(ch_rows: Iterable[tuple], content_of: Callable[[str], str]
 
 
 class ScheduledHeadways(NamedTuple):
-    """A route's scheduled headways under one timetable, as pipeline.static_headways
-    keeps them: their median, sum and sum of squares. Each is None where the
-    timetable gives the route no gap; the sums are also None for a timetable kept
-    before they were."""
+    """A route's scheduled headways under one timetable: their median, sum and
+    sum of squares. Each is None where the timetable gives the route no gap;
+    pipeline.static_headways reads the sums as None for a timetable kept before
+    they were."""
 
     median_sec: float | None
     sum_sec: float | None
     sumsq_sec2: float | None
 
 
-_NO_GAP = ScheduledHeadways(None, None, None)
-
-
-def thresholds(
-    dominant: dict[tuple[object, object], str], kept: dict[tuple[str, str], ScheduledHeadways], loaded: str
-) -> Callable[[object, object], float | None]:
-    """Each (route, date)'s long-gap threshold: its dominant timetable's median,
-    or the loaded timetable's when its own timetable has no medians kept.
-    *kept* is keyed (content, route); *loaded* is the loaded timetable's content."""
-    contents = {content for content, _route in kept}
-
-    def median_of(route_code, svc_date) -> float | None:
-        content = dominant.get((route_code, svc_date), loaded)
-        headways = kept.get((content if content in contents else loaded, route_code))
-        return None if headways is None else headways.median_sec
-
-    return median_of
-
-
-def schedules(
-    dominant: dict[tuple[object, object], str], kept: dict[tuple[str, str], ScheduledHeadways]
-) -> Callable[[object, object], ScheduledHeadways | None]:
-    """Each (route, date)'s scheduled headways under its dominant timetable, the
-    one that judges its high-frequency test and scheduled wait. None when that
-    timetable keeps none: no other timetable stands in, so the date is not
-    judged. A route the timetable keeps nothing for has no gap in it."""
-    contents = {content for content, _route in kept}
-
-    def schedule_of(route_code, svc_date) -> ScheduledHeadways | None:
-        content = dominant.get((route_code, svc_date))
-        if content not in contents:
-            return None
-        return kept.get((content, route_code), _NO_GAP)
-
-    return schedule_of
-
-
 def daily_headway_rows(
     agency_id: int,
     pooled: dict[tuple[object, object], list[float]],
-    median_of: Callable[[object, object], float | None],
-    schedule_of: Callable[[object, object], ScheduledHeadways | None],
+    schedules: Mapping[tuple[object, object], ScheduledHeadways | None],
 ) -> list[tuple]:
-    """agg_route_headway_daily rows: per (route, date), the actual median, count, sum
-    and sum of squares, the long gaps measured against *median_of(route, date)*,
-    then the date's own timetable's scheduled median, high-frequency test, sum
-    and sum of squares (*schedule_of*), then the gaps bunched against that same
-    median and how many gaps were judged for bunching. A route the schedule
-    gives no median counts no long gaps and is not high-frequency; a date whose
-    timetable keeps no scheduled headways has all four None, high-frequency
-    included, as not judged, even where its long gaps fell back to the loaded
-    timetable's median. Bunching never falls back: without its own
-    timetable's median a date's two bunching counts are None."""
+    """agg_route_headway_daily rows: per (route, date), the actual median, count,
+    sum and sum of squares, the long gaps, then the date's own scheduled median,
+    high-frequency test, sum and sum of squares (*schedules*,
+    pipeline.scheduled_headways), then the gaps bunched against that median and
+    how many gaps were judged for bunching. A route the schedule gives no median
+    counts no long gaps and is not high-frequency. A date not judged (None, or
+    absent) has its long gaps, its four scheduled figures and its two bunching
+    counts None: no other timetable's median stands in."""
     rows = []
     for (route_code, svc_date), gaps in pooled.items():
         if not gaps:
             continue
-        schedule = schedule_of(route_code, svc_date)
+        schedule = schedules.get((route_code, svc_date))
         bunched = count_bunched(gaps, None if schedule is None else schedule.median_sec)
         rows.append(
             (
@@ -392,7 +353,7 @@ def daily_headway_rows(
                 len(gaps),
                 sum(gaps),
                 sum(g * g for g in gaps),
-                count_long_gaps(gaps, median_of(route_code, svc_date)),
+                None if schedule is None else count_long_gaps(gaps, schedule.median_sec),
                 *(
                     (None, None, None, None)
                     if schedule is None

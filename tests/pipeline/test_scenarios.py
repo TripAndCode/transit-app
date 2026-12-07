@@ -43,7 +43,8 @@ from __future__ import annotations
 import contextlib
 import itertools
 import os
-from collections.abc import Callable, Hashable, Mapping
+from collections import defaultdict
+from collections.abc import Callable, Hashable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import date, datetime, time, timedelta, timezone
 from fractions import Fraction
@@ -892,6 +893,53 @@ def relisted(day: date) -> Scenario:
     )
 
 
+# The turnback line: its 07:00 weekday trip turns back at the third stop, and
+# a service the timetable adds on the first day alone fills the weekday's
+# 09:10-09:30 gap. Each trip's id, service, first departure and stops served.
+_TURNBACK_STOP_SEC = 300
+_TURNBACK_TRIPS = (
+    ("T1_0700", "平日", "07:00:00", 3),
+    ("T1_0900", "平日", "09:00:00", 4),
+    ("T1_0910", "平日", "09:10:00", 4),
+    ("T1_0920", "臨時", "09:20:00", 4),
+    ("T1_0930", "平日", "09:30:00", 4),
+)
+_TURNBACK_LATE = {"T1_0910": 500}
+
+
+def turnback(day: date) -> Scenario:
+    """A line on two weekdays whose timetable adds a one-trip service on the
+    first alone, and whose early trip ends at a stop the later trips leave
+    mid-route. The feed reports arrivals, so no trip's last stop reports a
+    departure, and no run dwells."""
+    route = _route("T1", "Turnback line", 4, 34.73)
+    trips = tuple(
+        ScheduledTrip(
+            trip_id,
+            route.route_id,
+            service,
+            tuple(gtfs_clock(gtfs_seconds(first) + i * _TURNBACK_STOP_SEC) for i in range(stops)),
+        )
+        for trip_id, service, first, stops in _TURNBACK_TRIPS
+    )
+    days = (ServiceDay(day, "平日", extra=("臨時",)), ServiceDay(day + timedelta(days=1), "平日"))
+    runs = []
+    for service_day in days:
+        for trip in trips:
+            if trip.day_type in service_day.services:
+                late = _TURNBACK_LATE.get(trip.trip_id, 0) if service_day.date == day else 0
+                left = tuple(sec + late for sec in trip.scheduled_sec)
+                runs.append(TripRun(trip.trip_id, service_day.date, left, arrival_sec=left))
+    return Scenario(
+        name="turnback",
+        routes=(route,),
+        timetable=trips,
+        days=days,
+        runs=tuple(runs),
+        feed=FeedModel(poll_interval_sec=60, lead_sec=300, arrivals=True),
+    )
+
+
 @dataclass(frozen=True, repr=False)
 class Rounded:
     """An exact figure a column or report holds rounded to *places* decimals.
@@ -962,7 +1010,8 @@ _TABLE_COLUMNS = {
     "agg_service_delivered_daily": "date, route_code, non_executed_trips",
     "agg_route_headway_daily": (
         "route_code, date, actual_headway_median_sec, actual_samples, actual_headway_sum_sec, "
-        "actual_headway_sumsq_sec2, long_gap_count, bunched_count, bunching_judged"
+        "actual_headway_sumsq_sec2, long_gap_count, bunched_count, bunching_judged, "
+        "scheduled_headway_median_sec, is_high_frequency, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2"
     ),
     "agg_feed_health": "date, raw_samples, clamp_count, total_rows, archive_rows, live_rows",
     "feed_quality_monthly": (
@@ -1373,10 +1422,26 @@ def _service_actual(observed: Observed) -> Cells:
     )
 
 
+def _scheduled_cells(plan: oracle.Plan | None) -> dict:
+    """A day's plan as its headway row holds it: the scheduled median,
+    whether it is high-frequency, and the gaps' sum and sum of squares. A
+    route the day schedules no gap for, or no trip at all (no plan), has no
+    median or sums and is not high-frequency; every scenario keeps each
+    day's timetable and calendar, so no day goes unjudged."""
+    gaps = () if plan is None else plan.gaps
+    headway = None if plan is None else plan.headway_sec
+    return {
+        "scheduled_headway_median_sec": None if headway is None else Single(headway),
+        "is_high_frequency": plan is not None and plan.high_frequency,
+        "scheduled_headway_sum_sec": sum(gaps) if gaps else None,
+        "scheduled_headway_sumsq_sec2": sum(g * g for g in gaps) if gaps else None,
+    }
+
+
 def _headway_daily_expected(observed: Observed, found: oracle.Outcome) -> Cells:
     """Each route's actual headways on each service day: their median,
     count, sum and sum of squares, how many are long, and how many are
-    bunched of how many judged."""
+    bunched of how many judged; then the plan that judges the day."""
     return _cells(
         "agg_route_headway_daily",
         {
@@ -1388,6 +1453,7 @@ def _headway_daily_expected(observed: Observed, found: oracle.Outcome) -> Cells:
                 "long_gap_count": day.long_gaps,
                 "bunched_count": day.bunched,
                 "bunching_judged": day.judged,
+                **_scheduled_cells(found.wait_plans.get(key)),
             }
             for key, day in oracle.headway_days(found).items()
         },
@@ -1739,6 +1805,47 @@ def _the_loaded_timetable_stands_for_every_day(observed: Observed, found: oracle
     return replace(found, wait_plans=wait_plans)
 
 
+def _plans_of(
+    scenario: Scenario, trips_of: Callable[[ServiceDay], Iterable[ScheduledTrip]], *, last_stop: bool
+) -> dict[tuple[str, date], oracle.Plan]:
+    """Per (route, service date), the plan of the trips *trips_of* gives the
+    day, at every stop each serves, its last only when *last_stop*."""
+    out = {}
+    for day in scenario.days:
+        times: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
+        for trip in trips_of(day):
+            visits = list(zip(scenario.stops_of(trip), trip.scheduled_sec, strict=True))
+            for stop, sec in visits if last_stop else visits[:-1]:
+                times[trip.route_id][stop.stop_id].append(sec)
+        for route_id, by_stop in times.items():
+            gaps = tuple(sorted(b - a for secs in by_stop.values() for a, b in itertools.pairwise(sorted(secs))))
+            out[(route_id, day.date)] = oracle.Plan(gaps, oracle.median(gaps))
+    return out
+
+
+def _the_dominant_service_stands_for_every_service(observed: Observed, found: oracle.Outcome) -> oracle.Outcome:
+    """Each day planned from the trips of its day type alone, the service
+    most of its trips run under: what reading a day's scheduled gaps from
+    its timetable's dominant service gives. Every other part of the outcome
+    stays the truth's."""
+    scenario = observed.scenario
+    plans = _plans_of(
+        scenario,
+        lambda day: [t for t in scenario.scheduled(day.date) if t.day_type == day.day_type],
+        last_stop=False,
+    )
+    return replace(found, plans=plans, wait_plans=plans)
+
+
+def _each_trips_last_stop_is_planned(observed: Observed, found: oracle.Outcome) -> oracle.Outcome:
+    """Each day planned at every stop of every trip it runs, each trip's last
+    included: what taking a trip's arrival at its last stop for a departure
+    gives. Every other part of the outcome stays the truth's."""
+    scenario = observed.scenario
+    plans = _plans_of(scenario, lambda day: scenario.scheduled(day.date), last_stop=True)
+    return replace(found, plans=plans, wait_plans=plans)
+
+
 def _each_capture_day_files_its_own_departure(observed: Observed, found: oracle.Outcome) -> oracle.Outcome:
     """Each departure once for every service day its plausible readings were
     captured on, at the last of them captured that day, under its trip's day
@@ -1832,6 +1939,24 @@ _LATE_READING_DIVERGENCE = Divergence(
         "that listing's delay"
     ),
     view=_each_departure_keeps_its_days_last_reading,
+)
+_DOMINANT_SERVICE_DIVERGENCE = Divergence(
+    name="a day is planned under its dominant service alone",
+    reason=(
+        "Planning each day from its timetable's dominant service alone, rather than every service its calendar "
+        "runs that date, leaves out the trips another service adds, so a gap they fill reads open and a "
+        "high-frequency day can be classed as not"
+    ),
+    view=_the_dominant_service_stands_for_every_service,
+)
+_LAST_STOP_DIVERGENCE = Divergence(
+    name="each trip's last stop is planned",
+    reason=(
+        "Planning each trip's last stop, which no one leaves from, adds a gap at every terminus, and one of "
+        "hours at a stop one trip ends at and others leave mid-route hours later, which inflates the scheduled "
+        "wait the excess wait is measured against"
+    ),
+    view=_each_trips_last_stop_is_planned,
 )
 # The divergences each scenario is known to meet, by scenario name.
 _KNOWN: dict[str, tuple[Divergence, ...]] = {}
@@ -2287,6 +2412,7 @@ _ALL = [
     _IMPERFECT := pytest.param(imperfect_feed, id="imperfect_feed"),
     _CUTOVER := pytest.param(cutover, id="cutover"),
     _RELISTED := pytest.param(relisted, id="relisted"),
+    _TURNBACK := pytest.param(turnback, id="turnback"),
 ]
 
 
@@ -2386,6 +2512,102 @@ def test_each_departure_is_filed_under_its_trips_service_day(observed):
 @pytest.mark.parametrize("observed", [_RELISTED], indirect=True)
 def test_a_trip_listed_again_while_out_of_the_feed_leaves_each_departure_its_last_timely_reading(observed):
     _assert_clean(_divergence_mismatches(observed, _LATE_READING_DIVERGENCE))
+
+
+@pytest.mark.parametrize("observed", [_TURNBACK], indirect=True)
+def test_a_day_is_planned_under_every_service_its_calendar_runs_that_date(observed):
+    _assert_clean(_divergence_mismatches(observed, _DOMINANT_SERVICE_DIVERGENCE))
+
+
+@pytest.mark.parametrize("observed", [_TURNBACK], indirect=True)
+def test_no_trips_last_stop_is_planned_though_another_trip_leaves_it_mid_route(observed):
+    _assert_clean(_divergence_mismatches(observed, _LAST_STOP_DIVERGENCE))
+
+
+@pytest.mark.parametrize("observed", [_TURNBACK], indirect=True)
+def test_a_days_scheduled_headways_class_and_excess_wait_are_worked_by_hand(observed):
+    """The first day plans every trip of both services it runs, the second
+    the weekday service's alone, and neither plans a trip's last stop: not
+    the 07:00 trip's 07:10 at the third stop, nor the fourth, every other
+    trip's last. No run reports a departure from its last stop either.
+
+    First day, planned (gaps in seconds):
+      stop 1: 07:00 09:00 09:10 09:20 09:30 -> 7200 600 600 600
+      stop 2: 07:05 09:05 09:15 09:25 09:35 -> 7200 600 600 600
+      stop 3: 09:10 09:20 09:30 09:40       -> 600 600 600
+      eleven gaps, median 600 <= 720 s: high-frequency;
+      sum 2 x 7200 + 9 x 600 = 19800;
+      squares 2 x 51,840,000 + 9 x 360,000 = 106,920,000;
+      scheduled wait 106,920,000 / (2 x 19800) = 2700.
+    First day, run, the 09:10 run 500 s late:
+      stop 1: 07:00 09:00 09:18:20 09:20 09:30 -> 7200 1100 100 600
+      stop 2: 07:05 09:05 09:23:20 09:25 09:35 -> 7200 1100 100 600
+      stop 3: 09:10 09:28:20 09:30 09:40       -> 1100 100 600
+      eleven gaps, sum 19800;
+      squares 2 x 51,840,000 + 3 x 1,210,000 + 3 x 360,000 + 3 x 10,000 = 108,420,000;
+      excess wait (108,420,000 - 106,920,000) / (2 x 19800) = 1250/33, about 37.88 s;
+      long, over 1.75 x 600 = 1050: the two of 7200 and three of 1100;
+      bunched, under 600 / 4 = 150: the three of 100.
+    Second day, planned and run alike, every run on time:
+      stop 1: 07:00 09:00 09:10 09:30 -> 7200 600 1200
+      stop 2: 07:05 09:05 09:15 09:35 -> 7200 600 1200
+      stop 3: 09:10 09:20 09:40       -> 600 1200
+      eight gaps, median (1200 + 1200) / 2 = 1200 > 720 s: not high-frequency,
+      so no window pools it, and a window of it alone has no such route;
+      sum 3 x 600 + 3 x 1200 + 2 x 7200 = 19800;
+      squares 3 x 360,000 + 3 x 1,440,000 + 2 x 51,840,000 = 109,080,000;
+      long, over 1.75 x 1200 = 2100: the two of 7200; bunched, under 300: none.
+
+    Planned under the weekday service alone, the first day would read the
+    second's 1200 and not be high-frequency; planned at each trip's last
+    stop as well, it would add 7200 at the third stop and three of 600 at
+    the fourth: a scheduled wait of 159,840,000 / (2 x 28,800) = 2775.
+    """
+    first, second = (d.date for d in observed.scenario.days)
+    wanted = {
+        first: {
+            "scheduled_headway_median_sec": 600,
+            "is_high_frequency": True,
+            "scheduled_headway_sum_sec": 19800,
+            "scheduled_headway_sumsq_sec2": 106_920_000,
+            "actual_samples": 11,
+            "actual_headway_sum_sec": 19800,
+            "actual_headway_sumsq_sec2": 108_420_000,
+            "long_gap_count": 5,
+            "bunched_count": 3,
+            "bunching_judged": 11,
+        },
+        second: {
+            "scheduled_headway_median_sec": 1200,
+            "is_high_frequency": False,
+            "scheduled_headway_sum_sec": 19800,
+            "scheduled_headway_sumsq_sec2": 109_080_000,
+            "actual_samples": 8,
+            "actual_headway_sum_sec": 19800,
+            "actual_headway_sumsq_sec2": 109_080_000,
+            "long_gap_count": 2,
+            "bunched_count": 0,
+            "bunching_judged": 8,
+        },
+    }
+    rows = {r["date"]: r for r in observed.tables["agg_route_headway_daily"] if r["route_code"] == "T1"}
+    assert {day: {column: row[column] for column in wanted[day]} for day, row in rows.items()} == wanted
+
+    truth = observed.truth
+    assert truth.plans[("T1", first)] == oracle.Plan((600,) * 9 + (7200,) * 2, Fraction(600))
+    assert truth.plans[("T1", second)] == oracle.Plan((600,) * 3 + (1200,) * 3 + (7200,) * 2, Fraction(1200))
+    quality = oracle.headway_quality(truth, first, second)["T1"]
+    assert (quality.scheduled_wait_sec, quality.excess_wait_sec) == (2700, Fraction(1250, 33))
+    assert (quality.samples, quality.long_gaps, quality.bunched) == (11, 5, 3)
+
+    for window in ((first, second), (first, first)):
+        (row,) = observed.headways[window]["rows"]
+        assert (row["route_code"], row["samples"]) == ("T1", 11)
+        assert Rounded(Fraction(1250, 33), 2).matches(row["ewt_sec"])
+        assert Rounded(Fraction(5, 11), 4).matches(row["long_gap_rate"])
+        assert Rounded(Fraction(3, 11), 4).matches(row["bunching_rate"])
+    alone = observed.headways[(second, second)]
+    assert (alone["rows"], alone["unavailable_reason"]) == ([], _NO_HIGH_FREQUENCY_ROUTES)
 
 
 def _at_true_delays(found: oracle.Outcome) -> oracle.Outcome:

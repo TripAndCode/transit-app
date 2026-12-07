@@ -508,10 +508,11 @@ def test_the_oracle_takes_each_stops_gaps_in_departure_order_and_pools_them_over
     trip's slot open. Stop 2 sees the second trip at 07:14:00 and the late
     first at 07:14:40, the fourth skipping it: one gap of 40. Stop 3 sees
     07:22:30, 07:22:40 and 07:33:10: gaps 10 and 630. The timetable plans
-    360 s at every stop, the missing trip included, so 630 = 1.75 x 360 is
-    not long and 720 is. A quarter of 360 is 90, so 10 and 40 are bunched."""
+    360 s at the first two stops, the missing trip included, and none at the
+    third, every trip's last, so 630 = 1.75 x 360 is not long and 720 is. A
+    quarter of 360 is 90, so 10 and 40 are bunched."""
     found = oracle.outcome(_bunched())
-    assert found.plans == {("R", DAY): oracle.Plan(gaps=(360,) * 9, headway_sec=Fraction(360))}
+    assert found.plans == {("R", DAY): oracle.Plan(gaps=(360,) * 6, headway_sec=Fraction(360))}
     assert found.wait_plans == found.plans
     day = oracle.headway_days(found)[("R", DAY)]
     assert day == oracle.HeadwayDay(gaps=(10, 40, 360, 630, 720), long_gaps=1, bunched=2)
@@ -519,7 +520,7 @@ def test_the_oracle_takes_each_stops_gaps_in_departure_order_and_pools_them_over
 
     quality = oracle.headway_quality(found, DAY, DAY)
     assert list(quality) == ["R"]
-    # Waits: 1046600 / (2 x 1760) actual, 9 x 360^2 / (2 x 9 x 360) = 180 scheduled.
+    # Waits: 1046600 / (2 x 1760) actual, 6 x 360^2 / (2 x 6 x 360) = 180 scheduled.
     assert quality["R"].actual_wait_sec == Fraction(26165, 88)
     assert quality["R"].scheduled_wait_sec == 180
     assert quality["R"].excess_wait_sec == Fraction(10325, 88)
@@ -555,13 +556,85 @@ def test_each_day_is_judged_by_the_timetable_in_force_that_day():
         TripRun.from_delays(t, NEXT, d) for t, d in zip(revised, ((0, 0, 0), (0, 0, 640), (0, 0, 0)), strict=True)
     )
     found = oracle.outcome(_bunched(next_day=runs, revisions=(revision,)))
-    assert found.plans[("R", NEXT)] == oracle.Plan(gaps=(840,) * 6, headway_sec=Fraction(840))
+    assert found.plans[("R", NEXT)] == oracle.Plan(gaps=(840,) * 4, headway_sec=Fraction(840))
     assert oracle.headway_days(found)[("R", NEXT)] == oracle.HeadwayDay(
         gaps=(200, 840, 840, 840, 840, 1480), long_gaps=1, bunched=1
     )
     assert oracle.headway_quality(found, DAY, NEXT) == oracle.headway_quality(found, DAY, DAY)
     assert oracle.headway_quality(found, NEXT, NEXT) == {}
     assert oracle.no_high_frequency_route(found, NEXT, NEXT)
+
+
+# A 06:00 trip that turns back at the second stop, and a 07:10 trip that runs
+# under a service the timetable adds on DAY alone, between the weekday
+# service's 07:00 and 07:20.
+_SHORT = ScheduledTrip("R_0600", "R", "平日", ("06:00:00", "06:08:00"))
+_EXTRA = ScheduledTrip("R_0710", "R", "臨時", ("07:10:00", "07:18:00", "07:26:00"))
+_LATER = ScheduledTrip("R_0720", "R", "平日", ("07:20:00", "07:28:00", "07:36:00"))
+
+
+def _extra_and_short() -> Scenario:
+    trips = (_SHORT, _MORNING, _EXTRA, _LATER)
+    days = (ServiceDay(DAY, "平日", extra=("臨時",)), ServiceDay(NEXT, "平日"))
+    return Scenario(
+        name="extra",
+        routes=(_ROUTE,),
+        timetable=trips,
+        days=days,
+        runs=tuple(
+            TripRun.from_delays(t, d.date, (0,) * len(t.departures))
+            for d in days
+            for t in trips
+            if t.day_type in d.services
+        ),
+    )
+
+
+def test_a_day_runs_every_service_its_timetable_adds_that_date_and_ships_each_in_calendar_dates():
+    scenario = _extra_and_short()
+    assert [t.trip_id for t in scenario.scheduled(DAY)] == ["R_0600", "R_0700", "R_0710", "R_0720"]
+    assert [t.trip_id for t in scenario.scheduled(NEXT)] == ["R_0600", "R_0700", "R_0720"]
+    assert _zip_rows(static_gtfs_zip(scenario), "calendar_dates.txt") == [
+        {"service_id": "平日", "date": "20260601", "exception_type": "1"},
+        {"service_id": "臨時", "date": "20260601", "exception_type": "1"},
+        {"service_id": "平日", "date": "20260602", "exception_type": "1"},
+    ]
+
+
+def test_a_trip_that_turns_back_short_serves_its_routes_first_stops_alone():
+    scenario = _extra_and_short()
+    assert scenario.stops_of(_SHORT) == _STOPS[:2]
+    rows = [r for r in _zip_rows(static_gtfs_zip(scenario), "stop_times.txt") if r["trip_id"] == "R_0600"]
+    assert [(r["stop_id"], r["stop_sequence"], r["departure_time"]) for r in rows] == [
+        ("S1", "1", "06:00:00"),
+        ("S2", "2", "06:08:00"),
+    ]
+    found = oracle.outcome(scenario)
+    assert {(d.service_date, d.stop_id, d.stop_sequence) for d in found.departures if d.trip_id == "R_0600"} == {
+        (DAY, "S1", 1),
+        (DAY, "S2", 2),
+        (NEXT, "S1", 1),
+        (NEXT, "S2", 2),
+    }
+
+
+def test_each_day_plans_every_service_it_runs_and_no_trips_last_stop():
+    """DAY plans 06:00, 07:00, 07:10 and 07:20 at the first stop: 3600, 600,
+    600; and 07:08, 07:18 and 07:28 at the second, where the 06:00 trip's
+    06:08 is its last stop: 600, 600. NEXT runs no 07:10: 3600 and 1200 at
+    the first stop, 1200 at the second. No trip leaves anyone at the third,
+    every trip's last."""
+    found = oracle.outcome(_extra_and_short())
+    assert found.plans == {
+        ("R", DAY): oracle.Plan(gaps=(600, 600, 600, 600, 3600), headway_sec=Fraction(600)),
+        ("R", NEXT): oracle.Plan(gaps=(1200, 1200, 3600), headway_sec=Fraction(1200)),
+    }
+
+
+def test_a_run_on_a_day_that_runs_none_of_its_service_is_refused():
+    scenario = _extra_and_short()
+    with pytest.raises(ValueError, match="runs no 臨時 service"):
+        replace(scenario, runs=(*scenario.runs, TripRun.from_delays(_EXTRA, NEXT, (0, 0, 0))))
 
 
 def test_the_median_of_an_even_count_is_the_mean_of_its_middle_two():

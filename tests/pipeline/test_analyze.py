@@ -1447,12 +1447,19 @@ def test_service_delivered_rebuilds_only_the_changed_day(pg_conn, agency_id, ch_
         assert {str(d): n for d, n in cur.fetchall()} == {"2026-04-01": 99, "2026-04-02": 2}
 
 
-def _seed_route_headway_schedule(pg_conn, agency_id, route_id, service_id, stop_id, departure_times):
+def _seed_route_headway_schedule(
+    pg_conn, agency_id, route_id, service_id, stop_id, departure_times, *, terminus=True, stem=None
+):
     """Seed one route's static schedule: one trip per entry in
     *departure_times* (GTFS "HH:MM:SS" text), all under *service_id*, all
-    calling at *stop_id* -- gives pipeline.analyze's agg_route_headway
-    builder consecutive departures to diff. Also seeds a matching
-    static_stops row so `_static_loaded` (has_static) sees this agency."""
+    calling at *stop_id* -- gives the headway builders consecutive departures
+    to diff. Also seeds a matching static_stops row so `_static_loaded`
+    (has_static) sees this agency.
+
+    With *terminus*, each trip then ends at its own terminus stop, which no
+    headway reads, so *stop_id* is not every trip's last. With *stem*, the
+    trips carry that version name and a calendar runs *service_id* every day
+    of 2026: what a day's own timetable needs to judge its scheduled headways."""
     with pg_conn.cursor() as cur:
         cur.execute(
             "INSERT INTO static_stops (agency_id, stop_id, stop_name) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
@@ -1466,13 +1473,27 @@ def _seed_route_headway_schedule(pg_conn, agency_id, route_id, service_id, stop_
         for i, dep in enumerate(departure_times):
             trip_id = f"{route_id}_T{i}"
             cur.execute(
-                "INSERT INTO static_trips (agency_id, trip_id, route_id, service_id) VALUES (%s, %s, %s, %s)",
-                (agency_id, trip_id, route_id, service_id),
+                "INSERT INTO static_trips (agency_id, trip_id, route_id, service_id, static_version_id) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                (agency_id, trip_id, route_id, service_id, stem),
             )
             cur.execute(
                 "INSERT INTO static_stop_times (agency_id, trip_id, stop_sequence, stop_id, departure_time) "
                 "VALUES (%s, %s, 1, %s, %s)",
                 (agency_id, trip_id, stop_id, dep),
+            )
+            if terminus:
+                cur.execute(
+                    "INSERT INTO static_stop_times (agency_id, trip_id, stop_sequence, stop_id, departure_time) "
+                    "VALUES (%s, %s, 2, %s, %s)",
+                    (agency_id, trip_id, f"{stop_id}_end", dep),
+                )
+        if stem is not None:
+            cur.execute(
+                "INSERT INTO static_calendar (agency_id, service_id, monday, tuesday, wednesday, thursday, friday, "
+                "saturday, sunday, start_date, end_date) VALUES (%s, %s, true, true, true, true, true, true, true, "
+                "'2026-01-01', '2026-12-31') ON CONFLICT DO NOTHING",
+                (agency_id, service_id),
             )
     pg_conn.commit()
 
@@ -1735,9 +1756,9 @@ def test_analyze_reconstructs_actual_headway_for_static_join_agency(pg_conn, age
     # pipeline.headways module docstring).
     assert abs(sum_sec - 960) <= 6
     assert abs(sumsq_sec2 - 460800) <= 6000
-    # No static schedule seeded for R1 in this fixture -> no scheduled
-    # median to compare against -> nothing is countable as "long" yet.
-    assert long_gap_count == 0
+    # No timetable is loaded, so the day has no scheduled headways to judge
+    # it by: its long gaps are not counted, which is not a count of none.
+    assert long_gap_count is None
 
 
 def test_analyze_leaves_a_cancelled_departure_out_of_the_actual_headway(pg_conn, agency_id, ch_client):
@@ -1945,8 +1966,9 @@ def test_analyze_reconstructs_actual_headway_long_gap_count_against_scheduled_me
     480s scheduled headway) whose RT-reconstructed gaps for one day show a
     bunched pair (30s) followed by a compensating long gap (900s, over
     1.75 * 480s = 840s) -- long_gap_count must count only the 900s gap,
-    read back from agg_route_headway (inserted earlier in the SAME
-    analyze() transaction) as the scheduled reference."""
+    measured against the day's own timetable: the one in force, under the
+    service its calendar runs that day. R1_T0 leaves 450s late at 08:07:30,
+    R1_T1 on time at 08:08:00, R1_T2 420s late at 08:23:00."""
     _set_ingest_strategy(pg_conn, agency_id, "static_join")
     _seed_route_headway_schedule(
         pg_conn,
@@ -1955,12 +1977,13 @@ def test_analyze_reconstructs_actual_headway_long_gap_count_against_scheduled_me
         "WD",
         "s1",
         ["08:00:00", "08:08:00", "08:16:00", "08:24:00", "08:32:00"],
+        stem="gtfs_static_20260301",
     )
     day = datetime(2026, 3, 31, 23, 0, tzinfo=timezone.utc)  # 2026-04-01 08:00 JST, before its departures
     rows = [
-        _ch_headway_row("T1", day, stop_id="s1", scheduled_time="08:00:00", dep_delay=0, file_name="a.pb"),
-        _ch_headway_row("T2", day, stop_id="s1", scheduled_time="08:00:30", dep_delay=0, file_name="b.pb"),
-        _ch_headway_row("T3", day, stop_id="s1", scheduled_time="08:15:30", dep_delay=0, file_name="c.pb"),
+        _ch_headway_row("R1_T0", day, stop_id="s1", scheduled_time="08:00:00", dep_delay=450, file_name="a.pb"),
+        _ch_headway_row("R1_T1", day, stop_id="s1", scheduled_time="08:08:00", dep_delay=0, file_name="b.pb"),
+        _ch_headway_row("R1_T2", day, stop_id="s1", scheduled_time="08:16:00", dep_delay=420, file_name="c.pb"),
     ]
     insert_updates(ch_client, agency_id, rows)
     analyze(agency_id, pg_conn, ch_client)

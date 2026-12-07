@@ -284,10 +284,17 @@ def route_headway_daily_ch_sql(date_where: str, stamp: Stamp = Stamp.REFIT) -> s
 # headways; mixing both into one sorted sequence of departure
 # times would interleave two independent schedules and produce a
 # spuriously DENSER (smaller-gap) blend than either calendar
-# alone. Instead, for each route this picks the single
-# service_id with the most distinct trips (its dominant,
-# most-typical calendar) and derives the median from that
-# calendar's departures only.
+# alone. With no date to run the calendar on, for each route this
+# picks the single service_id with the most distinct trips (its
+# dominant, most-typical calendar) and derives the median from that
+# calendar's departures only. A dated row (agg_route_headway_daily)
+# is judged instead by every service its date runs
+# (pipeline.scheduled_headways).
+#
+# A trip's last stop is left out: no one boards there, and the
+# actual side, reading departures, sees none at a terminus. It is
+# found by stop_sequence, not stop_id, so a loop's terminus is still
+# a stop its other visits depart from.
 #
 # Headway gaps are pooled across every stop_id the route calls
 # at (not just one "representative" stop) before taking the
@@ -321,7 +328,9 @@ def route_headway_daily_ch_sql(date_where: str, stamp: Stamp = Stamp.REFIT) -> s
 # otherwise sort it before the morning's first departure, where
 # GTFS's "24:10:00" sorts after 23:50.
 def route_headway_sql(all_routes: bool = False) -> str:
-    """Per route, the scheduled headway median, sample count and high-frequency flag.
+    """Per route, the scheduled headway median, sample count and high-frequency
+    flag of the loaded timetable's trips of the route's dominant service, at
+    every stop but each trip's last.
 
     *all_routes* selects instead every route of a dominant service with its
     median, sum and sum of squares, NULL where the timetable gives none: what
@@ -344,13 +353,18 @@ def route_headway_sql(all_routes: bool = False) -> str:
     return f"""
                 WITH {dominant_service_ctes("%(agency_id)s")},
                 scheduled_departures AS (
-                    SELECT twr.route_code, sst.stop_id,
-                        {service_day_seconds_sql(hms_to_sec_sql("sst.departure_time"))} AS dep_sec
-                    FROM trips_with_route twr
-                    JOIN dominant_service ds
-                      ON ds.route_code = twr.route_code AND ds.service_id = twr.service_id
-                    JOIN static_stop_times sst
-                      ON sst.agency_id = %(agency_id)s AND sst.trip_id = twr.trip_id
+                    SELECT route_code, stop_id, dep_sec
+                    FROM (
+                        SELECT twr.route_code, sst.stop_id, sst.stop_sequence,
+                            MAX(sst.stop_sequence) OVER (PARTITION BY sst.trip_id) AS last_sequence,
+                            {service_day_seconds_sql(hms_to_sec_sql("sst.departure_time"))} AS dep_sec
+                        FROM trips_with_route twr
+                        JOIN dominant_service ds
+                          ON ds.route_code = twr.route_code AND ds.service_id = twr.service_id
+                        JOIN static_stop_times sst
+                          ON sst.agency_id = %(agency_id)s AND sst.trip_id = twr.trip_id
+                    ) visits
+                    WHERE stop_sequence < last_sequence
                 ),
                 gaps AS (
                     SELECT route_code,
@@ -363,9 +377,7 @@ def route_headway_sql(all_routes: bool = False) -> str:
                     SELECT route_code,
                            PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY headway_sec) AS scheduled_headway_median_sec,
                            COUNT(*) AS scheduled_samples,
-                           -- The distribution's sum and sum of squares, which
-                           -- add across the days a report pools, each under its
-                           -- own timetable (pipeline.static_headways): the
+                           -- The distribution's sum and sum of squares: the
                            -- scheduled mean wait is their E[H^2] / (2*E[H])
                            -- (pipeline.headways.mean_wait_from_sums).
                            SUM(headway_sec::float8) AS scheduled_headway_sum_sec,

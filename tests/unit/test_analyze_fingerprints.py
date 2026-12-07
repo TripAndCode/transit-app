@@ -34,21 +34,14 @@ def test_gaining_a_timetable_moves_the_archive_joined_tables_too():
     assert moved == _of(Timetable.LOADED) | _of(Timetable.ARCHIVED)
 
 
-def test_the_daily_headways_carry_agg_route_headways_version(monkeypatch):
+def test_agg_route_headways_version_moves_only_itself(monkeypatch):
+    """The daily headways judge each day by its own archived timetable, not by
+    the headways agg_route_headway's rule keeps."""
     before = table_fingerprints("static_join", True, ONE)
     table = agg_registry.TABLES["agg_route_headway"]
     monkeypatch.setitem(agg_registry.TABLES, "agg_route_headway", dataclasses.replace(table, version=table.version + 1))
     after = table_fingerprints("static_join", True, ONE)
-    assert _moved(before, after) == {"agg_route_headway", "agg_route_headway_daily"}
-
-
-def test_given_versions_fold_their_own_source_version():
-    versions = dict.fromkeys(agg_registry.TABLES, 1)
-    bumped = {**versions, "agg_route_headway": 2}
-    moved = _moved(
-        table_fingerprints("static_join", True, ONE, versions), table_fingerprints("static_join", True, ONE, bumped)
-    )
-    assert moved == {"agg_route_headway", "agg_route_headway_daily"}
+    assert _moved(before, after) == {"agg_route_headway"}
 
 
 def test_a_new_loaded_timetable_does_not_cascade_to_the_daily_headways():

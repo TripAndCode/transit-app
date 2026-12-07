@@ -12,7 +12,7 @@ import pytest
 from psycopg2 import sql
 
 from db.migrate import migrate_up
-from pipeline import agg_registry, static_archive, static_headways
+from pipeline import agg_registry, scheduled_headways, static_archive, static_headways
 from pipeline.agg_registry import Timetable
 from pipeline.analyze import analyze
 from pipeline.clickhouse import insert_updates
@@ -295,15 +295,16 @@ def test_a_failed_median_copy_leaves_the_name_for_a_rerun(
 def _headway_timetable(
     folder, name: str, departures: list[str], first: str, last: str, stop_sequence: str = "1"
 ) -> str:
-    """A timetable zip named *name* in *folder*, covering *first* to *last*: route R1 at stop s1, trip Tn
-    leaving at the nth of *departures*, all under service WD, each its stop *stop_sequence*."""
+    """A timetable zip named *name* in *folder*, covering *first* to *last*: route R1 from stop s1 to its
+    terminus s2, trip Tn leaving s1, its stop *stop_sequence*, at the nth of *departures*, all under service
+    WD running every day."""
     folder.mkdir(parents=True, exist_ok=True)
     files = {
-        "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\ns1,Stop 1,34.39,132.45\n",
+        "stops.txt": "stop_id,stop_name,stop_lat,stop_lon\ns1,Stop 1,34.39,132.45\ns2,Stop 2,34.40,132.46\n",
         "routes.txt": "route_id,route_short_name\nR1,1\n",
         "trips.txt": "trip_id,route_id,service_id\n" + "".join(f"T{n},R1,WD\n" for n in range(len(departures))),
         "stop_times.txt": "trip_id,stop_sequence,stop_id,arrival_time,departure_time\n"
-        + "".join(f"T{n},{stop_sequence},s1,{at},{at}\n" for n, at in enumerate(departures)),
+        + "".join(f"T{n},{stop_sequence},s1,{at},{at}\nT{n},99,s2,{at},{at}\n" for n, at in enumerate(departures)),
         "calendar.txt": "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\n"
         f"WD,1,1,1,1,1,1,1,{first},{last}\n",
     }
@@ -314,7 +315,7 @@ def _headway_timetable(
     return str(path)
 
 
-# timetable_old's gaps are 600 s and 1200 s: its median is their mean.
+# timetable_old's gaps at s1 are 600 s and 1200 s, its median their mean; s2, the terminus, has none.
 _OLD_HEADWAYS = ScheduledHeadways(900.0, 1800.0, 600.0**2 + 1200.0**2)
 
 
@@ -323,9 +324,10 @@ def _old_timetable(folder, departures=("08:00:00", "08:10:00", "08:30:00"), stop
 
 
 def _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client):
-    """timetable_old, replaced by the loaded timetable_new from 2026-06-02, kept as a timetable kept before
-    the sums were: version 1 rows, a lower-middle median and no sums. Each has a long-gap day, and both
-    zips are kept in the returned static dir, with old's content and new's."""
+    """timetable_old, replaced by the loaded timetable_new from 2026-06-02, its headways kept as before the
+    sums were: version 1 rows, a lower-middle median and no sums. Each has a long-gap day, and both zips are
+    kept in the returned static dir, with old's content and new's. A day's scheduled side reads the archived
+    timetable, not those kept headways, so 2026-06-01's is old's own."""
     from tests.pipeline.test_analyze import _set_ingest_strategy
     from tests.pipeline.test_static_headways import _a_long_gap
 
@@ -350,7 +352,7 @@ def _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client):
     )
     analyze(agency_id, pg_conn, ch_client)
     new_content = _mapped_contents(ch_client, agency_id)["timetable_new"]
-    assert _scheduled_on(pg_conn, agency_id, date(2026, 6, 1)) == (600.0, None, None)
+    assert _scheduled_on(pg_conn, agency_id, date(2026, 6, 1)) == tuple(_OLD_HEADWAYS)
     return static_dir, old, new_content
 
 
@@ -402,7 +404,6 @@ def _run_headways(scratch, static_dir, *extra, agency=None) -> int:
 
 
 _CURRENT_VERSION = agg_registry.TABLES["agg_route_headway"].version
-_KEPT_HEADWAY_READERS = set(static_headways.kept_headway_readers())
 
 
 def test_the_headways_dry_run_lists_every_agencys_timetables_and_writes_nothing(
@@ -429,7 +430,7 @@ def test_the_headways_dry_run_lists_every_agencys_timetables_and_writes_nothing(
     assert _archive_rows(ch_client, agency_id) == archive
 
 
-def test_the_headways_apply_re_records_the_timetable_so_its_days_are_judged_by_its_sums(
+def test_the_headways_apply_re_records_the_timetables_headways_with_their_sums(
     tmp_path, pg_conn, agency_id, ch_client, scratch_url, capsys
 ):
     static_dir, old, new = _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client)
@@ -438,22 +439,17 @@ def test_the_headways_apply_re_records_the_timetable_so_its_days_are_judged_by_i
     assert static_headways.current_contents(pg_conn, agency_id) == {old, new}
     assert static_headways.route_headways(pg_conn, agency_id, [old]) == {(old, "R1"): _OLD_HEADWAYS}
     assert (old, "R1", _CURRENT_VERSION, *_OLD_HEADWAYS) in _kept_rows(pg_conn, agency_id)
-    analyze(agency_id, pg_conn, ch_client)
-    assert _scheduled_on(pg_conn, agency_id, date(2026, 6, 1)) == tuple(_OLD_HEADWAYS)
 
 
-def test_the_headways_apply_clears_only_the_states_of_the_tables_built_from_the_kept_headways(
-    tmp_path, pg_conn, agency_id, ch_client, scratch_url
-):
-    """The other archive-joined tables read nothing the re-record changed, so they stand."""
+def test_the_headways_apply_clears_no_state(tmp_path, pg_conn, agency_id, ch_client, scratch_url):
+    """No table is built from the kept headways: each day's scheduled side reads the archived timetable."""
     static_dir, _, _ = _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client)
     states = _states(pg_conn, agency_id)
-    assert "agg_route_headway_daily" in _KEPT_HEADWAY_READERS
-    assert _KEPT_HEADWAY_READERS < set(static_archive.archive_joined_tables()) & set(states)
+    assert "agg_route_headway_daily" in states
     assert _run_headways(scratch_url, static_dir, "--apply", agency=agency_id) == 0
-    assert _states(pg_conn, agency_id) == {
-        name: state for name, state in states.items() if name not in _KEPT_HEADWAY_READERS
-    }
+    assert _states(pg_conn, agency_id) == states
+    analyze(agency_id, pg_conn, ch_client)
+    assert _scheduled_on(pg_conn, agency_id, date(2026, 6, 1)) == tuple(_OLD_HEADWAYS)
 
 
 def test_the_headways_apply_leaves_the_archive_the_map_and_its_mirror_as_they_were(
@@ -571,12 +567,6 @@ def _two_agencies_kept_before_their_sums(tmp_path, pg_conn, agency_id, ch_client
     return static_dir, old, other
 
 
-def _readers_cleared(pg_conn, agency_id, states) -> bool:
-    return _states(pg_conn, agency_id) == {
-        name: state for name, state in states.items() if name not in _KEPT_HEADWAY_READERS
-    }
-
-
 def test_a_zip_that_will_not_load_is_reported_and_the_next_agency_is_still_re_recorded(
     tmp_path, pg_conn, agency_id, ch_client, scratch_url, capsys
 ):
@@ -589,12 +579,12 @@ def test_a_zip_that_will_not_load_is_reported_and_the_next_agency_is_still_re_re
     captured = capsys.readouterr()
     assert f"could not load {static_dir / str(agency_id) / 'timetable_old.zip'}:" in captured.out
     assert f"{old}: not re-recorded" in captured.out
-    assert f"next: analyze agencies {other};" in captured.out
+    assert f"re-recorded {old} from timetable_old: 1 route(s)" in captured.out
     assert "1 timetable(s) not re-recorded" in captured.err
     assert old not in static_headways.current_contents(pg_conn, agency_id)
     assert _states(pg_conn, agency_id) == states
     assert old in static_headways.current_contents(pg_conn, other)
-    assert _readers_cleared(pg_conn, other, other_states)
+    assert _states(pg_conn, other) == other_states
 
 
 def test_an_unreadable_zip_is_listed_as_not_loaded_and_left(
@@ -615,7 +605,7 @@ def test_an_unreadable_zip_is_listed_as_not_loaded_and_left(
 def test_an_agency_that_fails_outside_its_zips_is_reported_and_the_next_still_re_recorded(
     tmp_path, pg_conn, agency_id, ch_client, scratch_url, capsys, monkeypatch
 ):
-    static_dir, _, other = _two_agencies_kept_before_their_sums(tmp_path, pg_conn, agency_id, ch_client)
+    static_dir, old, other = _two_agencies_kept_before_their_sums(tmp_path, pg_conn, agency_id, ch_client)
     real = backfill.copy_medians
 
     def the_first_agency_cannot_be_written(scratch_conn, target_conn, agency, key):
@@ -624,13 +614,11 @@ def test_an_agency_that_fails_outside_its_zips_is_reported_and_the_next_still_re
         return real(scratch_conn, target_conn, agency, key)
 
     monkeypatch.setattr(backfill, "copy_medians", the_first_agency_cannot_be_written)
-    other_states = _states(pg_conn, other)
     capsys.readouterr()
     assert _run_headways(scratch_url, static_dir, "--apply") == 1
-    captured = capsys.readouterr()
-    assert f"agency {agency_id}: stopped, the target refused the write" in captured.err
-    assert f"next: analyze agencies {other};" in captured.out
-    assert _readers_cleared(pg_conn, other, other_states)
+    assert f"agency {agency_id}: stopped, the target refused the write" in capsys.readouterr().err
+    assert old not in static_headways.current_contents(pg_conn, agency_id)
+    assert old in static_headways.current_contents(pg_conn, other)
 
 
 def test_an_agency_the_target_does_not_hold_is_reported_and_skipped(
@@ -656,10 +644,9 @@ def test_an_agency_the_target_does_not_hold_is_reported_and_skipped(
     assert f"refused: agency {absent} is not in the target database" in capsys.readouterr().err
 
 
-def test_a_copy_failing_in_the_target_reports_its_own_error_and_the_states_are_still_cleared(
+def test_a_copy_failing_in_the_target_reports_its_own_error_and_keeps_the_copies_before_it(
     tmp_path, pg_conn, agency_id, ch_client, scratch_url, capsys, monkeypatch
 ):
-    """The failed statement leaves the target's transaction aborted; the clear at the end still runs."""
     static_dir, old, new = _a_timetable_kept_before_its_sums(tmp_path, pg_conn, agency_id, ch_client)
     with pg_conn.cursor() as cur:
         cur.execute("DELETE FROM route_headway_by_content WHERE agency_id = %s AND content_hash = %s", (agency_id, new))
@@ -681,7 +668,7 @@ def test_a_copy_failing_in_the_target_reports_its_own_error_and_the_states_are_s
     assert copies == [new, old]
     assert f"agency {agency_id}: stopped, division by zero" in capsys.readouterr().err
     assert static_headways.current_contents(pg_conn, agency_id) == {new}
-    assert _readers_cleared(pg_conn, agency_id, states)
+    assert _states(pg_conn, agency_id) == states
 
 
 def _calendar_zip(folder, name: str, stop: str = "SA", removal: str = "20260504") -> str:
@@ -733,6 +720,40 @@ def test_the_calendars_apply_archives_each_mapped_names_calendar_from_its_kept_z
     out = capsys.readouterr().out
     assert f"agency {agency_id}: 1 mapped name(s): 0 to archive, 1 kept" in out
     assert "nothing to archive" in out
+
+
+def _long_gaps_on(pg_conn, agency_id, day):
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "SELECT long_gap_count FROM agg_route_headway_daily WHERE agency_id = %s AND date = %s", (agency_id, day)
+        )
+        (count,) = cur.fetchone()
+    pg_conn.rollback()
+    return count
+
+
+def test_the_calendars_apply_clears_the_states_of_the_tables_a_kept_calendar_judges(
+    tmp_path, pg_conn, agency_id, ch_client, scratch_url, capsys
+):
+    """A day left not judged, its timetable's calendar not kept, is judged once the agency's next analyze
+    rebuilds them; the other tables stand."""
+    from tests.pipeline.test_analyze import _set_ingest_strategy
+    from tests.pipeline.test_static_headways import _a_long_gap
+
+    _set_ingest_strategy(pg_conn, agency_id, "static_join")
+    static_dir, _content, _kept = _archived_before_calendars(tmp_path, pg_conn, agency_id, ch_client)
+    insert_updates(ch_client, agency_id, _a_long_gap("2026-06-01", "timetable_old"))
+    analyze(agency_id, pg_conn, ch_client)
+    assert _long_gaps_on(pg_conn, agency_id, date(2026, 6, 1)) is None
+    states = _states(pg_conn, agency_id)
+    readers = scheduled_headways.readers()
+    assert set(readers) < set(states)
+    assert _run_calendars(scratch_url, static_dir, "--apply", agency=agency_id) == 0
+    assert f"next: analyze agencies {agency_id}; agg_route_headway_daily rebuild in full" in capsys.readouterr().out
+    assert _states(pg_conn, agency_id) == {name: state for name, state in states.items() if name not in readers}
+    analyze(agency_id, pg_conn, ch_client)
+    # Judged: timetable_old runs one trip, whose only stop is its last, so it has no scheduled gap to call long.
+    assert _long_gaps_on(pg_conn, agency_id, date(2026, 6, 1)) == 0
 
 
 def test_the_calendars_dry_run_lists_the_names_and_writes_nothing(

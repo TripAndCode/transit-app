@@ -104,6 +104,8 @@ def test_route_headway_reads_the_dominant_service_and_the_high_frequency_bound()
     assert dominant_service_ctes("%(agency_id)s") in sql
     assert service_day_seconds_sql(hms_to_sec_sql("sst.departure_time")) in sql
     assert f"scheduled_headway_median_sec <= {HIGH_FREQUENCY_HEADWAY_SEC} AS is_high_frequency" in sql
+    assert "MAX(sst.stop_sequence) OVER (PARTITION BY sst.trip_id) AS last_sequence" in sql
+    assert "stop_sequence < last_sequence" in sql
 
 
 def test_dwell_run_buckets_with_the_shared_histogram_bounds():
