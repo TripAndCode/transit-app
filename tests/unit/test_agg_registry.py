@@ -64,10 +64,8 @@ def test_the_archive_joined_tables_are_the_stop_tables_dwell_and_the_daily_headw
     assert {n for n, t in agg_registry.TABLES.items() if t.timetable is Timetable.ARCHIVED} == ARCHIVE_JOINED
 
 
-def test_the_daily_headways_take_agg_route_headways_version_not_its_rows():
-    table = agg_registry.TABLES["agg_route_headway_daily"]
-    assert table.depends_on == ()
-    assert table.versions_from == ("agg_route_headway",)
+def test_the_daily_headways_read_nothing_agg_route_headway_builds():
+    assert agg_registry.TABLES["agg_route_headway_daily"].depends_on == ()
 
 
 def test_dependencies_name_registered_tables():
@@ -162,7 +160,7 @@ def test_each_archive_joined_table_names_what_it_reads_of_its_timetable():
         **dict.fromkeys(ch_aggregates.STATIC_JOINED_TABLES, ArchivedInput.STOP_TIMES),
         "agg_route_daily_dwell_run": ArchivedInput.STOP_TIMES,
         "agg_route_segment_runtime": ArchivedInput.STOP_TIMES,
-        "agg_route_headway_daily": ArchivedInput.MEDIANS,
+        "agg_route_headway_daily": ArchivedInput.TIMETABLE,
     }
     assert all(t.archived_input is None for t in agg_registry.TABLES.values() if t.timetable is not Timetable.ARCHIVED)
 

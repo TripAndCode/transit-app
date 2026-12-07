@@ -207,7 +207,9 @@ A route's service delivered is the same ratio on the route's own trips. A trip n
 
 A headway median is taken the same way for scheduled and actual gaps: for an even count of gaps, it is the mean of the two middle gaps (from method `2026.11.9`).
 
-Each day is judged by the timetable in force that day, not by the one loaded now (from method `2026.11.10`). A day whose timetable's scheduled headways were not kept is not judged by another timetable instead: it is left out, and the panel says how many days were. For a timetable kept before `2026.11.10`, only its median was kept, so its days are still classified and their gaps count, but EWT is not shown for a route whose period includes them, and the panel says how many such days there are.
+Each day is judged by the timetable in force that day, not by the one loaded now (from method `2026.11.10`). A day whose timetable's scheduled headways were not kept is not judged by another timetable instead: it is left out, and the panel says how many days were. A day before the retention floor, which is never rebuilt, built under a timetable kept before `2026.11.10` has no scheduled gap sums: it is still classified and its gaps count, but EWT is not shown for a route whose period includes it, and the panel says how many such days there are.
+
+That timetable's scheduled headways are taken, stop by stop, from every trip of every service its calendar (`calendar` and `calendar_dates`) runs that day, leaving out each trip's last stop, where no one boards and the feed reports no departure. A last stop is found by its place in the trip, so a stop that ends one trip and lies mid-route on another still counts the other trip's departure (from method `2026.12.0`). Before, they came only from the trips of the route's service (`service_id`) with the most trips, last stops included, so on a day that service ran for only part of, or on a route with a stop that both ends some trips and lies mid-route on others, the scheduled gaps read too long and the excess wait too low. A day whose timetable's calendar is not kept is not judged either, and is counted with the days left out.
 
 **Dwell and running time**: each stop's actual arrival and departure are its scheduled times plus the reported delays. Dwell time is the actual departure minus the actual arrival at the same stop, counted only for a departure reported after the arrival, and running time is the actual arrival minus the previous stop's actual departure. Some feeds send the same value for arrival and departure delay, so how far this split can be trusted differs by operator.
 
@@ -567,10 +569,11 @@ What each version changed is described in [DELAY_ANALYSIS.md's "Method versions"
 <!-- method-changelog:start -->
 <!-- Written by poetry run python scripts/render_method_changelog.py from METHOD_VERSIONS. Do not edit by hand. -->
 
-The current method is `2026.11.22`. Newest first, each version with the inputs it set.
+The current method is `2026.12.0`. Newest first, each version with the inputs it set.
 
 | Version | Inputs set |
 |---|---|
+| `2026.12.0` | `agg_route_headway` 3 → 4, `agg_route_headway_daily` 7 → 8 |
 | `2026.11.22` | `agg_stop_departures_daily` = 1 |
 | `2026.11.21` | `agg_stop_hour_daily` = 1 |
 | `2026.11.20` | `agg_route_headway_daily` 6 → 7 |

@@ -77,8 +77,9 @@ After ingest, `analyze` turns the raw readings into summary tables:
    - `agg_route_daily` — route × day → average delay
    - `agg_route_stats` — route overall (avg, p50, p90, on-time %)
    - `agg_route_headway` — route → scheduled headway median of the timetable loaded now,
-     over the gaps between consecutive departures at each stop of the timetable's dominant
-     service; a median of 12 minutes or less makes the route high-frequency
+     over the gaps between consecutive departures at each stop but each trip's last of the
+     timetable's dominant service; a median of 12 minutes or less makes the route
+     high-frequency
    - `agg_route_headway_daily` — route × day → actual headway median, the gaps longer
      than 1.75 times the scheduled median, and that day's own scheduled median,
      high-frequency test and scheduled gap sums
@@ -89,23 +90,27 @@ After ingest, `analyze` turns the raw readings into summary tables:
    `statistics.median` on the actual one).
 
    A day's headways are judged by the timetable in force that day: the one most of the
-   route's readings that day are filed under. That timetable's scheduled median makes
-   the route high-frequency or not that day and sets the long-gap threshold, and the sum
-   and sum of squares of its scheduled gaps give the scheduled mean wait. Each timetable's
-   figures are kept per route while it is loaded and before it is replaced
-   (`pipeline/static_headways.py`). Headway quality pools, per route, the days it is
-   high-frequency on; its excess wait is the pooled actual mean wait minus the same days'
-   scheduled mean wait, the sum of their timetables' squared gaps over twice the sum of
-   their gaps. A day whose timetable's figures were not kept is judged by no other
-   timetable: headway quality leaves it out and counts it. A timetable kept before method
-   `2026.11.10` has its median but not its sums, so its days are classified and their gaps
-   count, but a route that pools one of them shows no excess wait, and headway quality
-   counts those days too, until the timetable is recorded again from its kept zip
-   (`scripts/backfill_timetable_archive.py --headways`). Whether the agency has a
-   high-frequency route at all, which an empty panel says, is judged by the timetables in
-   force over the period, for every route they plan: the loaded timetable stands in only
-   for a day no recorded timetable covers, or whose timetable kept no figures. The day type
-   a route's days are pooled by still comes from the timetable loaded now.
+   route's readings that day are filed under, with the calendar archived for it. Its
+   scheduled gaps are those of every trip of every service that calendar runs that day
+   (`calendar.txt` and `calendar_dates.txt`), at every stop but each trip's last one, per
+   stop (`pipeline/scheduled_headways.py`); a terminus is found by stop_sequence, so a
+   stop that ends one trip and lies mid-route on another keeps the other's departures.
+   Their median makes the route high-frequency or not that day and sets the long-gap and
+   bunching thresholds, and their sum and sum of squares give the scheduled mean wait.
+   Headway quality pools, per route, the days it is high-frequency on; its excess wait is
+   the pooled actual mean wait minus the same days' scheduled mean wait, the sum of their
+   squared scheduled gaps over twice the sum of those gaps. A day whose timetable,
+   calendar or schedule the archive does not keep is judged by no other timetable:
+   headway quality leaves it out and counts it. A calendar archived later
+   (`scripts/backfill_timetable_archive.py --calendars`) reaches its days at the next
+   analyze. Whether the agency has a high-frequency route at all, which an empty panel
+   says, is judged by each timetable's kept headways (`pipeline/static_headways.py`,
+   each route's dominant service) over the period, for every route they plan: the loaded
+   timetable stands in only for a day no recorded timetable covers, or whose timetable
+   kept no figures; a timetable kept before method `2026.12.0` keeps its last stops in
+   those figures until it is recorded again from its kept zip
+   (`scripts/backfill_timetable_archive.py --headways`). The day type a route's days are
+   pooled by still comes from the timetable loaded now.
 
 ## Method versions
 
@@ -187,6 +192,7 @@ Stating them changes no aggregate, so it is not a method version.
 | `2026.11.20` | Each route's headways per service day also count the gaps shorter than a quarter of the day's own scheduled headway, the bunched gaps, and how many gaps were judged for them (see "Bunching" in docs/methodology.md). A day whose timetable in force keeps no scheduled headway is not judged, and its counts stay empty, never zero; so do a day built before them and a day before the retention floor. No delay, on-time or excess-wait figure changes. | `agg_route_headway_daily` |
 | `2026.11.21` | Each stop's observed departures per day and per hour of the service day, counted in the hour of their scheduled time on the timetable in force that day, with their delay sum and on-time, late and early counts. The planned departures at stops set them beside each hour's planned departures for an opened stop (see docs/methodology.md, 停留所の運行本数). No existing delay or on-time figure changes. | `agg_stop_hour_daily` |
 | `2026.11.22` | Each stop's observed departures per service day, as their scheduled times on the service day's clock and their delays, in time order. The planned departures at stops read them for an opened stop's waits in each hour: how long a rider arriving at a random moment waits for the next departure of any route there, as run and as the same departures were timetabled (see docs/methodology.md, 停留所の運行本数). No existing delay or on-time figure changes. | `agg_stop_departures_daily` |
+| `2026.12.0` | A day's scheduled headways come from every trip of every service its own timetable's calendar runs that day, where they came from the route's dominant service alone, and leave out each trip's last stop, where no one boards and the feed reports no departure. A route whose dominant service ran only part of the day, or a stop that ends some trips and lies mid-route on others, had its scheduled gaps read too long, which made it look less frequent and its excess wait too low. The day's high-frequency test, long-gap and bunching thresholds and scheduled mean wait all move with them. A day whose timetable's calendar is not archived is not judged, and headway quality counts it. The loaded timetable's headway median also leaves out each trip's last stop. No delay or on-time figure changes. | `agg_route_headway`, `agg_route_headway_daily` |
 
 ## What counts as on time
 

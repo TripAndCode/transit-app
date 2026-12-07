@@ -21,7 +21,17 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import NamedTuple
 
-from pipeline import agg_sql, ch_aggregates, db, headways, static_archive, static_headways, stop_supply
+from pipeline import (
+    agg_sql,
+    ch_aggregates,
+    day_types,
+    db,
+    headways,
+    scheduled_headways,
+    static_archive,
+    stop_supply,
+    timetable_sampling,
+)
 from pipeline.db import build_stop_visits_ch_sql
 from pipeline.static_archive import Stamp
 
@@ -76,7 +86,8 @@ class ArchivedInput(str, Enum):
     (pipeline.analyze._dates_the_move_reaches)."""
 
     STOP_TIMES = "stop_times"  # its trip's archived stop times
-    MEDIANS = "medians"  # its route's kept scheduled headways, median and sums (pipeline.static_headways)
+    # Its route's every trip its date's kept calendar runs (pipeline.scheduled_headways)
+    TIMETABLE = "timetable"
 
 
 @dataclass(frozen=True)
@@ -87,10 +98,6 @@ class AggTable:
     timetable: Timetable
     render: Callable[[], list[str]]
     depends_on: tuple[str, ...] = ()
-    # Tables whose logic version this one's rows depend on without being
-    # computed from their rows: folded into its fingerprint, so their bump
-    # rebuilds it, and nothing else of theirs does.
-    versions_from: tuple[str, ...] = ()
     archived_input: ArchivedInput | None = None
     # Its rows are read filed under the timetable in force on their service
     # date (static_archive.Stamp), so a date whose version in force moved is
@@ -135,10 +142,21 @@ def _headway_daily() -> list[str]:
         inspect.getsource(headways.reconstruct_headways),
         inspect.getsource(headways.pool_daily_gaps),
         inspect.getsource(headways.dominant_contents),
-        inspect.getsource(static_archive.ScheduleJoin.content_of),
-        inspect.getsource(headways.thresholds),
-        inspect.getsource(headways.schedules),
-        inspect.getsource(static_headways.route_headways),
+        scheduled_headways.SCHEDULED_HEADWAYS_SQL,
+        inspect.getsource(scheduled_headways.day_timetables),
+        inspect.getsource(scheduled_headways.day_services),
+        inspect.getsource(scheduled_headways.day_schedules),
+        inspect.getsource(scheduled_headways.read_headways),
+        inspect.getsource(scheduled_headways._calendar),
+        inspect.getsource(scheduled_headways.scheduled_headways),
+        inspect.getsource(timetable_sampling.service_calendar),
+        static_archive._ARCHIVED_CALENDAR_SQL,
+        inspect.getsource(static_archive.archived_calendar),
+        inspect.getsource(static_archive._archived_calendar),
+        static_archive._SCHEDULED_SQL,
+        inspect.getsource(static_archive.scheduled_contents),
+        inspect.getsource(day_types.ServiceCalendar.running),
+        inspect.getsource(day_types.ServiceCalendar.covers),
         inspect.getsource(headways.daily_headway_rows),
         inspect.getsource(headways.count_long_gaps),
         inspect.getsource(headways.count_bunched),
@@ -193,7 +211,7 @@ def _entries() -> list[AggTable]:
         ),
         AggTable(
             "agg_route_headway",
-            3,
+            4,
             Kind.STATIC_ONLY,
             Timetable.LOADED,
             # pipeline.static_headways keeps each timetable's headways (median,
@@ -203,15 +221,11 @@ def _entries() -> list[AggTable]:
         ),
         AggTable(
             "agg_route_headway_daily",
-            7,
+            8,
             Kind.DATED,
             Timetable.ARCHIVED,
             _headway_daily,
-            # Its thresholds, high-frequency test and scheduled sums are the
-            # headways agg_route_headway's SQL keeps per timetable, keyed by
-            # that table's version, not its rows.
-            versions_from=("agg_route_headway",),
-            archived_input=ArchivedInput.MEDIANS,
+            archived_input=ArchivedInput.TIMETABLE,
             in_force=True,
         ),
         AggTable(
@@ -451,6 +465,7 @@ METHOD_VERSIONS: tuple[MethodVersion, ...] = (
     MethodVersion("2026.11.20", {"agg_route_headway_daily": 7}),
     MethodVersion("2026.11.21", {"agg_stop_hour_daily": 1}),
     MethodVersion("2026.11.22", {"agg_stop_departures_daily": 1}),
+    MethodVersion("2026.12.0", {"agg_route_headway": 4, "agg_route_headway_daily": 8}),
 )
 
 # The method every report, CSV and council document names beside its figures

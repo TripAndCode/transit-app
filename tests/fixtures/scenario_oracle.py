@@ -412,8 +412,9 @@ class Service:
 @dataclass(frozen=True)
 class Plan:
     """A route's scheduled headways on one service day: every scheduled
-    gap, pooled over its stops in ascending order, and the day's scheduled
-    headway, None when there is no gap."""
+    gap at every stop but each trip's last, pooled over its stops in
+    ascending order, and the day's scheduled headway, None when there is no
+    gap."""
 
     gaps: tuple[int, ...]
     headway_sec: Fraction | None
@@ -649,7 +650,7 @@ def departures(scenario: Scenario, sent: Sequence[Poll], captured: Sequence[Poll
     out = []
     for run in scenario.runs:
         trip = scenario.trip(run.trip_id, run.service_date)
-        stops = scenario.route(trip.route_id).stops
+        stops = scenario.stops_of(trip)
         for seq, (stop, scheduled, actual) in enumerate(
             zip(stops, trip.scheduled_sec, run.actual_sec, strict=True), start=1
         ):
@@ -827,13 +828,17 @@ def _gaps(times_by_stop: Mapping[str, list[int]], label: str) -> tuple[int, ...]
 
 
 def plans(scenario: Scenario) -> dict[tuple[str, date], Plan]:
-    """Per (route, service date), the scheduled headways of the timetable in
-    force that day, for every route it schedules a trip on."""
+    """Per (route, service date), the scheduled headways of the trips the
+    timetable in force runs that day, under every service it runs, for every
+    route it schedules a trip on. A trip leaves no one from its last stop, so
+    that stop's visit is no departure to wait for, though another trip may
+    leave the same stop mid-route."""
     out = {}
     for day in scenario.days:
         times: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
         for trip in scenario.scheduled(day.date):
-            for stop, sec in zip(scenario.route(trip.route_id).stops, trip.scheduled_sec, strict=True):
+            visits = list(zip(scenario.stops_of(trip), trip.scheduled_sec, strict=True))
+            for stop, sec in visits[:-1]:
                 times[trip.route_id][stop.stop_id].append(sec)
         for route_id, by_stop in times.items():
             gaps = _gaps(by_stop, f"{route_id} {day.date} timetable")
