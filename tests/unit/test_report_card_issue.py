@@ -4,10 +4,13 @@ from pathlib import Path
 
 from api.routers.report_cards import _issue_line
 from pipeline.reports.definition import DefinitionMeta
+from pipeline.reports.report_card import latest_closed_month
 from pipeline.reports.report_card_issue import (
+    CouncilMonth,
     GradingRules,
     IssuedOut,
     RouteCardOut,
+    council_month,
     count_live_sourced,
     grade_counts,
 )
@@ -82,3 +85,46 @@ def test_an_issue_stored_under_todays_models_still_reads():
     assert [card.grade for card in cards] == ["B", None]
     assert definition.source_mix is not None and definition.source_mix[0].live_days == 3
     assert rules.on_time_pct_edges == stored["rules"]["on_time_pct_edges"]
+
+
+# The last closed day is 7 December, so the newest closed month is November.
+LAST_CLOSED = date(2026, 12, 7)
+LATEST = latest_closed_month(LAST_CLOSED)
+OCT, NOV, DEC = date(2026, 10, 1), date(2026, 11, 1), date(2026, 12, 1)
+
+
+def test_the_default_period_lists_the_closed_month_it_overlaps():
+    """Thirty days to the last closed day hold no whole month, yet reach
+    November, which is shown once issued."""
+    period = (date(2026, 11, 8), LAST_CLOSED)
+    assert council_month(*period, LATEST, {NOV}) == CouncilMonth("issued", NOV)
+    assert council_month(*period, LATEST, set()) == CouncilMonth("not_issued", NOV)
+
+
+def test_the_newest_issued_month_the_period_reaches_is_shown():
+    period = (date(2026, 9, 20), date(2026, 11, 1))
+    assert council_month(*period, LATEST, {date(2026, 9, 1), OCT, NOV}) == CouncilMonth("issued", NOV)
+    assert council_month(*period, LATEST, {date(2026, 9, 1), OCT}) == CouncilMonth("issued", OCT)
+
+
+def test_with_none_issued_the_newest_closed_month_awaits_its_issue():
+    period = (date(2026, 9, 20), date(2026, 11, 15))
+    assert council_month(*period, LATEST, set()) == CouncilMonth("not_issued", NOV)
+
+
+def test_an_issued_month_outside_the_period_or_still_open_is_not_shown():
+    period = (date(2026, 11, 8), LAST_CLOSED)
+    assert council_month(*period, LATEST, {OCT, DEC}) == CouncilMonth("not_issued", NOV)
+
+
+def test_a_period_inside_the_open_month_reaches_no_closed_month():
+    assert council_month(DEC, LAST_CLOSED, LATEST, {NOV}) == CouncilMonth("no_closed_month", None)
+
+
+def test_a_period_ending_on_a_months_last_day_reaches_that_month_once_it_closes():
+    end = date(2026, 11, 30)
+    assert council_month(date(2026, 11, 1), end, latest_closed_month(end), {NOV}) == CouncilMonth("issued", NOV)
+    before = date(2026, 11, 29)
+    assert council_month(date(2026, 11, 1), before, latest_closed_month(before), {NOV}) == CouncilMonth(
+        "no_closed_month", None
+    )

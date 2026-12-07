@@ -7,14 +7,17 @@ goes through, and :func:`earlier_month_cards` the same read without the stamp,
 for the months a card shows before its own. A month with a current issue is
 served from it: its cards, the method stamp and the grading rules as they stood
 when it was issued. Any other month is computed from the current aggregates.
+The council report's list (:func:`council_cards`) is the exception: it serves
+an issued month only and never computes one.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
+from typing import Literal
 
 import asyncpg
 from pydantic import AwareDatetime, BaseModel, ValidationError
@@ -230,6 +233,18 @@ async def _stored_cards(conn, issue_id: int, route: str | None) -> dict[str, Rou
     return dict(sorted(cards.items()))
 
 
+async def _issued_cards(conn, row: asyncpg.Record, route: str | None) -> MonthCards:
+    """The issue *row* (its issued columns, ``definition`` and ``rules``) as
+    served: its stored cards, stamp and rules, each re-validated."""
+    cards = await _stored_cards(conn, row["issue_id"], route)
+    try:
+        definition = DefinitionMeta.model_validate_json(row["definition"])
+        rules = GradingRules.model_validate_json(row["rules"])
+    except ValidationError as exc:
+        raise IssueUnreadable(row["issue_id"]) from exc
+    return MonthCards(cards=cards, definition=definition, rules=rules, issued=_issued(row))
+
+
 async def month_cards(conn, ch, agency_id: int, month: date, *, route: str | None = None) -> MonthCards:
     """*month*'s cards, every route's or *route*'s alone. Raises
     :class:`IssueUnreadable` when the month's current issue does not validate."""
@@ -238,13 +253,59 @@ async def month_cards(conn, ch, agency_id: int, month: date, *, route: str | Non
         definition = await month_definition(conn, ch, agency_id, month)
         computed = await compute_report_cards(agency_id, month, conn)
         return MonthCards(cards=_cards_out(computed, route), definition=definition, rules=RULES, issued=None)
-    cards = await _stored_cards(conn, row["issue_id"], route)
-    try:
-        definition = DefinitionMeta.model_validate_json(row["definition"])
-        rules = GradingRules.model_validate_json(row["rules"])
-    except ValidationError as exc:
-        raise IssueUnreadable(row["issue_id"]) from exc
-    return MonthCards(cards=cards, definition=definition, rules=rules, issued=_issued(row))
+    return await _issued_cards(conn, row, route)
+
+
+CouncilState = Literal["issued", "not_issued", "no_closed_month"]
+
+
+@dataclass(frozen=True)
+class CouncilMonth:
+    """The month whose cards the council report lists: the month shown when
+    ``state`` is ``issued``, the month awaiting its issue when ``not_issued``,
+    and None when ``no_closed_month``."""
+
+    state: CouncilState
+    month: date | None
+
+
+def council_month(period_from: date, period_to: date, latest_closed: date, issued: Collection[date]) -> CouncilMonth:
+    """The month whose issued cards the council report over [*period_from*,
+    *period_to*] lists.
+
+    The candidates are the calendar months, up to *latest_closed*, the newest
+    closed one, that share a day with the period. A month counts once it
+    overlaps, not only when the period holds it whole: the default period is
+    the thirty days to the last closed day, which seldom holds a whole month.
+    Of the candidates, the newest in *issued*, the months with a current issue,
+    is shown; with none issued, the newest candidate awaits its issue."""
+    oldest = period_from.replace(day=1)
+    newest = min(period_to.replace(day=1), latest_closed)
+    if newest < oldest:
+        return CouncilMonth("no_closed_month", None)
+    shown = max((month for month in issued if oldest <= month <= newest), default=None)
+    return CouncilMonth("not_issued", newest) if shown is None else CouncilMonth("issued", shown)
+
+
+async def council_cards(
+    conn, agency_id: int, period_from: date, period_to: date, latest_closed: date
+) -> tuple[CouncilMonth, MonthCards | None]:
+    """The month :func:`council_month` picks for the period, and its issue as
+    served when it is issued. Never computes a month: the council report lists
+    issued grades only. Raises :class:`IssueUnreadable` when that issue does
+    not validate."""
+    rows = await conn.fetch(
+        f"SELECT month, {_ISSUED_COLUMNS}, definition, rules FROM report_card_issues "
+        "WHERE agency_id = $1 AND month BETWEEN $2 AND $3 AND withdrawn_at IS NULL",
+        agency_id,
+        period_from.replace(day=1),
+        period_to.replace(day=1),
+    )
+    current = {row["month"]: row for row in rows}
+    picked = council_month(period_from, period_to, latest_closed, current)
+    if picked.state != "issued" or picked.month is None:
+        return picked, None
+    return picked, await _issued_cards(conn, current[picked.month], None)
 
 
 async def earlier_month_cards(

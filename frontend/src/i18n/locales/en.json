@@ -3095,7 +3095,18 @@
         "failed": "Could not save. Try again."
       }
     },
-    "issue_unreadable": "Issue #{{id}}'s stored cards no longer read under the current card format, so they are not shown. Once an admin withdraws that issue, its month is computed from the aggregates."
+    "issue_unreadable": "Issue #{{id}}'s stored cards no longer read under the current card format, so they are not shown. Once an admin withdraws that issue, its month is computed from the aggregates.",
+    "council": {
+      "title": "Route grades",
+      "title_month": "Route grades, {{month}}",
+      "admin_only": "Shown to admins only until the grades are published. Left out of the print, snapshots and the Excel and PowerPoint files.",
+      "basis": "Grades are for the calendar month {{month}} as issued, not for the report's period.",
+      "not_issued": "{{month}} is not issued yet. The table appears here once that month's cards are issued.",
+      "open_list": "Open {{month}} in {{screen}} → {{view}}",
+      "no_closed_month": "The report's period reaches no closed month yet, so there are no grades to show.",
+      "routes_only": "Lists only the routes the report is narrowed to.",
+      "routes_none": "None of the routes the report is narrowed to has a card in {{month}}."
+    }
   },
   "timetable_fit": {
     "estimate_note": "These are estimates from the delays the operator's feed predicted, not observed passages. Until the predictions are validated, no timetable change is recommended from them.",
