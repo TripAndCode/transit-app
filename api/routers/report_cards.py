@@ -244,7 +244,7 @@ def _issue_line(issued: IssuedOut | None) -> str:
         return "未発行: 現在の集計から計算した評価"
     line = f"発行日: {issued.issued_at.astimezone(_JST).date().isoformat()}（算出方法 {issued.method_version}）"
     if issued.live_sourced_days > 0:
-        line += f"。発行時点でライブのデータのみの日 {issued.live_sourced_days}日間"
+        line += f"。発行時点で観測の大半がライブの経路だった日 {issued.live_sourced_days}日間"
     return line
 
 

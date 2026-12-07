@@ -3070,8 +3070,8 @@
     "missing_figure": "{{metric}} ({{reason}})",
     "issue": {
       "issued": "Issued {{date}} (method {{version}}).",
-      "live_sourced_one": "When issued, {{count}} day of the month rested on live data only.",
-      "live_sourced_other": "When issued, {{count}} days of the month rested on live data only.",
+      "live_sourced_one": "When issued, {{count}} day of the month had most of its observations from the live path rather than the archive.",
+      "live_sourced_other": "When issued, {{count}} days of the month had most of their observations from the live path rather than the archive.",
       "not_issued": "Not issued: computed from the current aggregates.",
       "open": "Issue this month's cards",
       "confirm": "Issuing stores the cards for {{month}} as they are now. This list and each route's card then show them as issued, unchanged by any later re-analysis, until the issue is withdrawn.",

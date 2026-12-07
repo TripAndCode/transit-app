@@ -132,18 +132,18 @@ describe("RouteReportCardView", () => {
     expect(screen.getByText("Not issued: computed from the current aggregates.")).toBeInTheDocument();
   });
 
-  it("says when an issued month was issued and how many of its days rested on live data", () => {
+  it("says when an issued month was issued and how many of its days came mostly from the live path", () => {
     const issued = { issue_id: 4, issued_at: "2026-10-02T16:30:00+00:00", method_version: "2026.11.20", live_sourced_days: 3, note: null };
     render(response({ issued }));
     expect(screen.getByText(/Issued 2026-10-03 \(method 2026.11.20\)\./)).toHaveTextContent(
-      "When issued, 3 days of the month rested on live data only.",
+      "When issued, 3 days of the month had most of their observations from the live path rather than the archive.",
     );
     expect(screen.queryByText(/Not issued/)).not.toBeInTheDocument();
   });
 
   it("leaves out the live-data note when every day came from the archive", () => {
     render(response({ issued: { issue_id: 4, issued_at: "2026-10-03T00:00:00+09:00", method_version: "v", live_sourced_days: 0, note: null } }));
-    expect(screen.getByText(/Issued 2026-10-03/)).not.toHaveTextContent(/live data/);
+    expect(screen.getByText(/Issued 2026-10-03/)).not.toHaveTextContent(/live path/);
   });
 
   it("says when the route has no card that month", () => {
