@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import * as client from "../../api/client";
 import * as adminHook from "../../api/useIsAdmin";
@@ -139,9 +139,12 @@ describe("CouncilReportCards", () => {
 
   it("shows a reader who is not an admin nothing, and asks the server nothing", async () => {
     const get = answer(ISSUED);
-    // The table's module is loaded, so only the admin check stands between
-    // this reader and the read.
-    await import("./CouncilReportCardsTable");
+    // An admin's view loads the table first, so only the admin check stands
+    // between the next reader and the read.
+    show();
+    await screen.findByRole("region", { name: "Route grades, June 2026" });
+    cleanup();
+    get.mockClear();
     const { container } = show({ admin: false });
     await act(async () => {
       await Promise.resolve();

@@ -7,6 +7,7 @@ import { renderWithProviders } from "../test/renderWithProviders";
 import type { DefinitionMeta, ReportFigures, ReportResponse, Route } from "../api/types";
 import type { Snapshot, SnapshotToday } from "../api/snapshots";
 import * as adminHook from "../api/useIsAdmin";
+import * as councilGrades from "../components/reportCard/CouncilReportCards";
 import { SnapshotPage } from "./SnapshotPage";
 import { resetShowStatisticsForTests } from "../api/statisticsPref";
 
@@ -233,9 +234,10 @@ describe("SnapshotPage", () => {
   it("shows no route grades under a stored council report, even for an admin", async () => {
     vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(true);
     const fetchMock = stubFetch(200, snapshot({ screen: "council_report", payloads: { report: { ja: council("報告"), en: council("Report") }, routes: [], credit: { ja: null, en: null } } })); // i18n-ignore: fixture prose
-    await import("../components/reportCard/CouncilReportCardsTable");
+    const grades = vi.spyOn(councilGrades, "CouncilReportCards");
     renderPage();
     expect(await screen.findByRole("list", { name: "Headline figures" })).toBeInTheDocument();
+    expect(grades).not.toHaveBeenCalled();
     expect(screen.queryByRole("heading", { name: /Route grades/ })).toBeNull();
     expect(fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/report-cards"))).toEqual([]);
   });

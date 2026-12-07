@@ -1133,8 +1133,8 @@ describe("AnalysisTab council report", () => {
     expect(print).toHaveBeenCalledOnce();
   });
 
-  /** apiGet answering the council report's route grades with one issued
-   *  month; every other read stays pending. */
+  /** apiGet answering the council report's route grades with a month not
+   *  yet issued; every other read stays pending. */
   function answerRouteGrades() {
     return vi.spyOn(client, "apiGet").mockImplementation(((path: string) =>
       path.includes("/report-cards/council")
@@ -1152,9 +1152,14 @@ describe("AnalysisTab council report", () => {
   });
 
   it("shows a reader who is not an admin no route grades, and asks the server for none", async () => {
-    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
     const get = answerRouteGrades();
-    await import("../components/reportCard/CouncilReportCardsTable");
+    // An admin's view loads the table first, so only the admin check stands
+    // between the next reader and the read.
+    showCouncil();
+    await screen.findByText(/August 2026 is not issued yet/);
+    cleanup();
+    get.mockClear();
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
     showCouncil();
     await act(async () => {
       await Promise.resolve();
