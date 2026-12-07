@@ -444,6 +444,24 @@ Tables: reads and writes `snapshots`. A create records `snapshot.create` and a
 delete `snapshot.delete` in `admin_audit`, each with the screen, agency,
 scope and method version, never the stored figures.
 
+## Report card issues
+
+No page of its own: an admin issues or withdraws a month's route report cards
+from **Routes** → "Report cards" ([route-report-card.md](route-report-card.md)).
+
+Endpoints (under `/api/admin/agencies/{agency_id}/report-card-issues`):
+- `POST` with `month` and an optional `note` — store the closed month's cards,
+  definition and grading rules as they stand. Refuses an open month (422),
+  aggregates not yet built through the month's last day (409
+  `aggregates_behind`), and a month already issued (409 `already_issued`).
+- `POST /{issue_id}/withdraw` with a required `reason` — mark the issue
+  withdrawn; the month can then be issued again.
+
+Tables: writes `report_card_issues` and `route_report_cards`, never updating
+an issue's cards or deleting a row. An issue records `report_card.issue` in
+`admin_audit` with the month, route count and grade counts; a withdrawal
+records `report_card.withdraw` with its reason.
+
 ## Ask ops
 
 Route: `/admin/ask`, backed by `AdminAskOpsPage`.

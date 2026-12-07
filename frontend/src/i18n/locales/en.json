@@ -3067,7 +3067,30 @@
       "never_probed": "feed not yet checked",
       "no_high_frequency_routes": "no high-frequency timetable"
     },
-    "missing_figure": "{{metric}} ({{reason}})"
+    "missing_figure": "{{metric}} ({{reason}})",
+    "issue": {
+      "issued": "Issued {{date}} (method {{version}}).",
+      "live_sourced_one": "When issued, {{count}} day of the month rested on live data only.",
+      "live_sourced_other": "When issued, {{count}} days of the month rested on live data only.",
+      "not_issued": "Not issued: computed from the current aggregates.",
+      "open": "Issue this month's cards",
+      "confirm": "Issuing stores the cards for {{month}} as they are now. This list and each route's card then show them as issued, unchanged by any later re-analysis, until the issue is withdrawn.",
+      "note": "Note (optional)",
+      "submit": "Issue",
+      "withdraw_open": "Withdraw",
+      "withdraw_confirm": "Withdrawing keeps the issued cards on record, and {{month}} is computed from the current aggregates again. The month can then be issued anew.",
+      "reason": "Reason (required)",
+      "withdraw_submit": "Withdraw the issue",
+      "error": {
+        "month_not_closed": "This month has not closed yet.",
+        "aggregates_behind": "The aggregates reach only {{date}}. The month can be issued once they reach its last day.",
+        "no_aggregates": "No aggregates are built yet, so the month cannot be issued.",
+        "already_issued": "This month is already issued. Reload to see the issued cards.",
+        "already_withdrawn": "This issue is already withdrawn.",
+        "issue_not_found": "This issue no longer exists. Reload the list.",
+        "failed": "Could not save. Try again."
+      }
+    }
   },
   "timetable_fit": {
     "estimate_note": "These are estimates from the delays the operator's feed predicted, not observed passages. Until the predictions are validated, no timetable change is recommended from them.",

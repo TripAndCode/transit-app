@@ -3067,7 +3067,30 @@
       "never_probed": "フィードが未確認です",
       "no_high_frequency_routes": "高頻度の時刻表がありません"
     },
-    "missing_figure": "{{metric}}：{{reason}}"
+    "missing_figure": "{{metric}}：{{reason}}",
+    "issue": {
+      "issued": "{{date}}発行（算出方法 {{version}}）。",
+      "live_sourced_one": "発行時点で、この月のうち{{count}}日間はライブのデータのみでした。",
+      "live_sourced_other": "発行時点で、この月のうち{{count}}日間はライブのデータのみでした。",
+      "not_issued": "未発行：現在の集計から計算しています。",
+      "open": "この月の成績表を発行",
+      "confirm": "{{month}}の成績表を現在の内容で保存します。以後は再集計しても、この一覧と各系統の成績表は発行時の内容のまま表示され、取り下げるまで変わりません。",
+      "note": "メモ（任意）",
+      "submit": "発行する",
+      "withdraw_open": "取り下げ",
+      "withdraw_confirm": "取り下げても発行した成績表は記録に残り、{{month}}は再び現在の集計から計算されます。その後、改めて発行できます。",
+      "reason": "理由（必須）",
+      "withdraw_submit": "取り下げる",
+      "error": {
+        "month_not_closed": "この月はまだ締まっていません。",
+        "aggregates_behind": "集計は{{date}}までです。月末日まで集計されてから発行できます。",
+        "no_aggregates": "集計がまだないため、この月は発行できません。",
+        "already_issued": "この月はすでに発行されています。再読み込みすると発行済みの成績表が表示されます。",
+        "already_withdrawn": "この発行はすでに取り下げられています。",
+        "issue_not_found": "この発行は見つかりません。一覧を再読み込みしてください。",
+        "failed": "保存できませんでした。もう一度お試しください。"
+      }
+    }
   },
   "timetable_fit": {
     "estimate_note": "事業者のフィードが配信した遅延の予測値にもとづく推定で、通過の観測値ではありません。予測値の検証を終えるまで、これをもとにダイヤの見直し案は示しません。",

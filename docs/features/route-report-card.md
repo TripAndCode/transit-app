@@ -6,7 +6,7 @@ The methodology states the rules for readers
 ([en](../methodology.en.md#route-report-card), [ja](../methodology.md#系統の成績表));
 this page holds the thresholds, their sources and where each piece lives.
 
-The card, the list and both endpoints are for admins only (`require_admin`,
+The card, the list and every endpoint are for admins only (`require_admin`,
 and `useIsAdmin` on screen): a grade waits, as the feed-quality grade does, for
 the methodology's publication process, operators' advance notice and right of
 reply. `tests/unit/test_agency_feed_quality.py` holds every response carrying a
@@ -38,6 +38,38 @@ reply. `tests/unit/test_agency_feed_quality.py` holds every response carrying a
   - Every read is of the Postgres aggregates, none of ClickHouse, so a month
     before the retention floor still has a card from the aggregates kept for
     it, with bunching not measured where its days were never rebuilt.
+  - Both answer `issued`: the month's current issue (below), or null for a
+    month computed on read. The CSV preamble states the same in one line.
+  - `POST /api/admin/agencies/{agency_id}/report-card-issues` and
+    `POST .../report-card-issues/{issue_id}/withdraw`: issue a month, or
+    withdraw its issue. The list offers both to an admin.
+
+## Issued months
+
+An admin issues a closed month so its grades stay as they were issued. The
+issue (`pipeline/reports/report_card_issue.py`, migration 0122) stores every
+route's card in `route_report_cards`, and the month's definition stamp and
+grading rules in `report_card_issues`, so a later re-analyze, a rebuilt
+timetable or a new method version changes none of them.
+
+- Both reads serve a month's current issue whenever it has one, its stored
+  cards, definition and rules re-validated against the response models; a
+  month without one is computed on read and says so. The card's three-month
+  history follows the same rule month by month.
+- Issuing is refused for an open month (422 `month_not_closed`), while
+  `agg_route_daily` is not yet built through the month's last day (409
+  `aggregates_behind`), and for a month that already has a current issue (409
+  `already_issued`, with that issue). The definition is stamped before the
+  cards are computed, so the stamp never names a build newer than the cards.
+- An issue records `live_sourced_days`: the month's days whose observations
+  came mostly from the live path rather than the archive, not counting days
+  on or before the retention floor, whose source is no longer recorded. It is
+  shown beside the issue date and never refuses an issue.
+- An issue is never changed in place. Withdrawing it needs a reason and keeps
+  the row and its cards; the month then reads as computed again and can be
+  issued anew, with the withdrawn issue kept beside the new one.
+- Both actions are audited in `admin_audit` (`report_card.issue`,
+  `report_card.withdraw`) and need the admin's session and CSRF origin.
 
 ## How it is computed
 
@@ -116,8 +148,6 @@ a route on the feed's predicted delays is still graded.
 ## Not in this slice
 
 - Per-agency thresholds: every agency is graded on the defaults above.
-- Persisted monthly cards (a `route_report_cards` table): the grade is computed
-  on read, under the current rules.
 - The council report's route table and an operator league table built from
   the cards.
 - A QR code to the live card on the print.

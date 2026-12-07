@@ -74,6 +74,7 @@ function response(over: Partial<RouteReportCardResponse> = {}): RouteReportCardR
       built_at: null,
       value_basis: "feed_prediction",
     } as never,
+    issued: null,
     ...over,
   };
 }
@@ -124,6 +125,25 @@ describe("RouteReportCardView", () => {
     for (const row of rows) expect(row.lastElementChild).toBeEmptyDOMElement();
     expect(screen.queryByText("D at best")).not.toBeInTheDocument();
     expect(screen.queryByText(/For the next grade:/)).not.toBeInTheDocument();
+  });
+
+  it("says a month not issued is computed from the current aggregates", () => {
+    render(response());
+    expect(screen.getByText("Not issued: computed from the current aggregates.")).toBeInTheDocument();
+  });
+
+  it("says when an issued month was issued and how many of its days rested on live data", () => {
+    const issued = { issue_id: 4, issued_at: "2026-10-02T16:30:00+00:00", method_version: "2026.11.20", live_sourced_days: 3, note: null };
+    render(response({ issued }));
+    expect(screen.getByText(/Issued 2026-10-03 \(method 2026.11.20\)\./)).toHaveTextContent(
+      "When issued, 3 days of the month rested on live data only.",
+    );
+    expect(screen.queryByText(/Not issued/)).not.toBeInTheDocument();
+  });
+
+  it("leaves out the live-data note when every day came from the archive", () => {
+    render(response({ issued: { issue_id: 4, issued_at: "2026-10-03T00:00:00+09:00", method_version: "v", live_sourced_days: 0, note: null } }));
+    expect(screen.getByText(/Issued 2026-10-03/)).not.toHaveTextContent(/live data/);
   });
 
   it("says when the route has no card that month", () => {
