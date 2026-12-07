@@ -173,6 +173,10 @@ judged as printed, to a tenth.
 | Early-departure rate (low-frequency) | ≤ 1% | ≤ 2% | ≤ 5% | ≤ 10% | > 10% | this app's own; no public scheme grades it separately |
 | Service delivered (any class) | ≥ 95%: no cap | | | < 95%: D at best | < 90% | adapted from Bus Turnaround's dropped-trips ("truancy") fail |
 
+A route's class is the high-frequency rule, `pipeline.headways.is_high_frequency`
+(the methodology's "Headway metrics" states it, with its trunk-and-branch
+limit), on the timetable in force each day of the month.
+
 The B, C and D edges of excess wait, bunching and on-time split the span
 between the A and F edges evenly. A high-frequency route takes the worse of its
 excess wait and bunching letters, a low-frequency route the worse of its

@@ -8,9 +8,10 @@ figure is judged as it is printed, to a tenth (:func:`judged`), so a reader
 can confirm the letter from the card itself. The rules are this app's
 defaults for every agency; per-agency rules are not configurable.
 
-A route is judged by its frequency class, the existing high-frequency rule
-(:data:`pipeline.headways.HIGH_FREQUENCY_HEADWAY_SEC`, a scheduled headway of
-12 minutes or less):
+A route is judged by its frequency class, the high-frequency rule
+(:func:`pipeline.headways.is_high_frequency`: gaps of 12 minutes or less
+cover half the scheduled gap time, and the median stop runs five departures
+an hour for three hours in a row):
 
 - High-frequency: passengers turn up without a timetable, so what matters is
   the wait. Excess waiting time (:data:`EWT_MIN_EDGES`) and bunching
