@@ -21,7 +21,16 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import NamedTuple
 
-from pipeline import agg_sql, ch_aggregates, day_types, db, headways, scheduled_headways, stop_supply
+from pipeline import (
+    agg_sql,
+    ch_aggregates,
+    day_types,
+    db,
+    headways,
+    scheduled_headways,
+    stop_supply,
+    timetable_sampling,
+)
 from pipeline.db import build_stop_visits_ch_sql
 from pipeline.static_archive import Stamp
 
@@ -136,7 +145,10 @@ def _headway_daily() -> list[str]:
         inspect.getsource(scheduled_headways.day_timetables),
         inspect.getsource(scheduled_headways.day_services),
         inspect.getsource(scheduled_headways.day_schedules),
+        inspect.getsource(scheduled_headways.read_headways),
+        inspect.getsource(scheduled_headways._calendar),
         inspect.getsource(scheduled_headways.scheduled_headways),
+        inspect.getsource(timetable_sampling.service_calendar),
         inspect.getsource(day_types.ServiceCalendar.running),
         inspect.getsource(day_types.ServiceCalendar.covers),
         inspect.getsource(headways.daily_headway_rows),

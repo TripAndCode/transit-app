@@ -893,13 +893,9 @@ def relisted(day: date) -> Scenario:
     )
 
 
-# The turnback line: four stops five minutes apart. Its weekday service runs
-# a trip from 07:00 that turns back at the third stop, which it reaches at
-# 07:10, and trips from 09:00, 09:10 and 09:30, which leave that stop
-# mid-route two hours later. A service the timetable adds on the first day
-# alone runs one trip, from 09:20, into the weekday's 09:10-09:30 gap. Each
-# trip's id, service, first departure and stops served; on the first day the
-# 09:10 run leaves every stop 500 s late, and every other run is on time.
+# The turnback line: its 07:00 weekday trip turns back at the third stop, and
+# a service the timetable adds on the first day alone fills the weekday's
+# 09:10-09:30 gap. Each trip's id, service, first departure and stops served.
 _TURNBACK_STOP_SEC = 300
 _TURNBACK_TRIPS = (
     ("T1_0700", "平日", "07:00:00", 3),
