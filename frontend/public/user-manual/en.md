@@ -233,7 +233,7 @@ A service-delivered or vehicle-km target is judged on the route’s own service 
 
 ![On-time rate](./08-routes-ontime.en.png)
 
-Sorted by **On-time rate**, the table is followed by “Headway quality”, which covers the routes scheduled every 12 minutes or more often. It shows “Excess wait” and “Long-gap rate”; its “Spacing CoV” and “Observations” columns show with **Show statistics** ticked, here and on **Why**. A route observed fewer than 100 times carries “few data” either way.
+Sorted by **On-time rate**, the table is followed by “Headway quality”, which covers the high-frequency routes (section 13-3). It shows “Excess wait” and “Long-gap rate”; its “Spacing CoV” and “Observations” columns show with **Show statistics** ticked, here and on **Why**. A route observed fewer than 100 times carries “few data” either way.
 
 ### 5-6. A route’s own page
 
@@ -256,7 +256,7 @@ The figures are means along the chosen path. They show where delay builds up; th
 
 For admins, a route’s page shows its **Report card**: one grade, A to F, for a calendar month, by default the newest month whose every day has closed. Pick another month above the card. **Routes → Report cards** lists every route’s grade for a month, with **Download CSV**.
 
-- A route scheduled every 12 minutes or more often (high-frequency) is graded on “Excess wait” and “Bunching”, the share of gaps under a quarter of the planned headway, and takes the worse of the two. Any other route is graded on its on-time rate and its early departures, and takes the worse.
+- A high-frequency route (section 13-3) is graded on “Excess wait” and “Bunching”, the share of gaps under a quarter of the planned headway, and takes the worse of the two. Any other route is graded on its on-time rate and its early departures, and takes the worse.
 - “Service delivered” under 95% holds the grade at D at best, and under 90% makes it F.
 - Each figure has its own letter and a 95% interval (excess wait and bunching have none). A figure the route is not graded on is shown in grey.
 - “For the next grade” names each figure that must improve, and to what (such as “Bunching 9.0% → 5.0%”).
@@ -321,7 +321,7 @@ When routes tend to run late, by day of week and time of day. “Day × time of 
   - “Not checked”: whether the feed sends arrival times and related data hasn’t been checked yet.
   - “No observations”: there are no observations in this period from which dwell or running time can be calculated.
   - “Not set up”: no weather station is set up for the agency.
-  - “Not applicable”: the timetable has no route scheduled every 12 minutes or more often.
+  - “Not applicable”: the timetable has no high-frequency route (section 13-3).
 - When dwell/running time can’t be shown, **See when delay happens** (the Time screen) and **Compare weekdays with weekends and holidays** (the comparison in section 8-1) are offered.
 - The split cannot be narrowed to one time band. With a time band chosen, the report says so; choose “All hours” under **Time** in the scope bar to see it.
 
@@ -581,4 +581,4 @@ What the words on the screens and in this manual mean.
 - **Planned trips**: the number of trips the timetable planned to run over the period, counted day by day from the timetables running that day. When a timetable plans only some of the period’s days, the figure says how many were counted, such as “16/30 days a timetable plans”.
 - **Service delivered %**: the share of planned trips not reported as cancelled. Trips the feed reports as cancelled, or as skipping every stop it gives a delay or a status for, are taken off the planned trips; a stop the feed lists with neither counts neither way, a trip that skips only some stops still ran, and a trip that never appears in the feed is not counted as cancelled. It shows “—” for a feed format that cannot report cancellations, or a feed a check has not confirmed reports them. It also shows “—” where the feed reported no cancelled trip in the period or the 90 days up to its end: nothing would come off the planned trips, so it would read 100% whatever ran. It returns once the feed reports one. Compare agencies and the council report give the reason.
 - **Vehicle-km delivered %**: service delivered % applied to the planned vehicle-km, so the share is the same as service delivered %; a cancelled trip’s distance is taken to be an average trip’s. It is left out where service delivered % is, and shows “—” for an agency whose timetable has no route shapes (shapes.txt).
-- **Headway quality**: for routes whose planned headway (the median) is 12 minutes or less, how far the actual spacing strays. “Excess wait” is the average extra wait that the irregular spacing adds over the planned spacing.
+- **Headway quality**: for the high-frequency routes, how far the actual spacing strays. A route is high-frequency on a day when, in that day’s timetable, gaps of 12 minutes or less cover at least half of its scheduled gap time and its median stop sees five departures an hour or more for three hours in a row or more. A route frequent only in a morning burst or one rush is not. “Excess wait” is the average extra wait that the irregular spacing adds over the planned spacing.
