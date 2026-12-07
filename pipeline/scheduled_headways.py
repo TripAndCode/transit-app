@@ -43,8 +43,7 @@ _NO_GAP = ScheduledHeadways(None, None, None)
 # from it. Two trips leaving at the same second are one departure: a zero gap
 # is no headway. arrayDifference's leading 0 is dropped with it. The median
 # matches statistics.median on the actual side. A route with no gap under a
-# set is absent, as it was before the departures were read: no gap is never
-# high-frequency.
+# set is absent: it has no headway, and no gap is never high-frequency.
 SCHEDULED_HEADWAYS_SQL = f"""
     SELECT set_id, route_code,
            quantileExactInclusiveArray(0.5)(gaps) AS median_sec,
