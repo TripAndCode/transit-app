@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { apiUrl } from "../../api/client";
 import { useAgencyId } from "../../api/useAgencyId";
 import { useIsAdmin } from "../../api/useIsAdmin";
@@ -11,9 +11,9 @@ import { CsvLink } from "../../components/analysis/CsvLink";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ReportCardError } from "../../components/reportCard/ReportCardError";
 import { EmptyState } from "../../components/EmptyState";
-import { RouteLabel } from "../../components/RouteLabel";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
-import { GradeBadge, IssueStatus } from "../../components/reportCard/RouteReportCard";
+import { CardLeadHeaders, CardRow } from "../../components/reportCard/CardRow";
+import { IssueStatus } from "../../components/reportCard/RouteReportCard";
 import {
   issueRefusal,
   reportCardListPath,
@@ -22,8 +22,7 @@ import {
   useWithdrawReportCardIssue,
   type ReportCardIssue,
 } from "../../components/reportCard/reportCardApi";
-import { METRICS, formatFigure, formatMonth, notGradedText, recentMonths } from "../../components/reportCard/reportCardModel";
-import { routeHref } from "../../routes/destinations";
+import { METRICS, formatFigure, formatMonth, recentMonths } from "../../components/reportCard/reportCardModel";
 import "../../components/reportCard/reportCard.css";
 
 /** Every route's report card for one closed month: its letter, or why it has
@@ -75,41 +74,25 @@ export function ReportCardsView() {
           <table style={SHARED_TABLE} className={query.isPlaceholderData ? "report-card__stale" : undefined} aria-busy={query.isPlaceholderData}>
             <thead>
               <tr>
-                <th style={th({ align: "left" })}>{t("common.route")}</th>
-                <th style={th({ align: "left" })}>{t("report_card.col.frequency")}</th>
-                <th style={th({ align: "left" })}>{t("report_card.col.grade")}</th>
+                <CardLeadHeaders />
                 {METRICS.map((metric) => (
                   <th key={metric} style={th({ align: "right" })}>{t(`report_card.metric.${metric}`)}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {data.cards.map((card) => {
-                const params = new URLSearchParams(search);
-                params.set("card_month", data.month);
-                return (
-                  <tr key={card.route_code} style={{ borderTop: "1px solid var(--border-soft)" }}>
-                    <td style={td()}>
-                      <Link to={routeHref(id, card.route_code, params.toString())}>
-                        <RouteLabel code={card.route_code} names={names} compact />
-                      </Link>
-                    </td>
-                    <td style={td()}>{t(`report_card.frequency.${card.frequency}`)}</td>
-                    <td style={td()}>
-                      <GradeBadge grade={card.grade} />
-                      {card.grade == null && <span className="report-card__muted"> {notGradedText(t, card)}</span>}
-                    </td>
-                    {METRICS.map((metric) => {
-                      const s = card.subscores.find((x) => x.metric === metric);
-                      return (
-                        <td key={metric} style={td({ align: "right" })} className={s?.graded ? undefined : "report-card__muted"}>
-                          {formatFigure(t, metric, s?.value ?? null)}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                );
-              })}
+              {data.cards.map((card) => (
+                <CardRow key={card.route_code} agencyId={id} month={data.month} card={card} names={names} search={search}>
+                  {METRICS.map((metric) => {
+                    const s = card.subscores.find((x) => x.metric === metric);
+                    return (
+                      <td key={metric} style={td({ align: "right" })} className={s?.graded ? undefined : "report-card__muted"}>
+                        {formatFigure(t, metric, s?.value ?? null)}
+                      </td>
+                    );
+                  })}
+                </CardRow>
+              ))}
             </tbody>
           </table>
         </div>

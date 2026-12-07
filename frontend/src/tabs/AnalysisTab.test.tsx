@@ -1132,6 +1132,41 @@ describe("AnalysisTab council report", () => {
     await userEvent.click(screen.getByRole("button", { name: "Print / Save as PDF" }));
     expect(print).toHaveBeenCalledOnce();
   });
+
+  /** apiGet answering the council report's route grades with a month not
+   *  yet issued; every other read stays pending. */
+  function answerRouteGrades() {
+    return vi.spyOn(client, "apiGet").mockImplementation(((path: string) =>
+      path.includes("/report-cards/council")
+        ? Promise.resolve({ state: "not_issued", month: "2026-08", issued: null, cards: [], definition: null, rules: null })
+        : new Promise(() => {})) as never);
+  }
+  const gradeReads = (get: ReturnType<typeof answerRouteGrades>) =>
+    get.mock.calls.map(([path]) => String(path)).filter((path) => path.includes("/report-cards/council"));
+
+  it("lists an admin the routes' issued grades for the period the report resolved to", async () => {
+    const get = answerRouteGrades();
+    showCouncil();
+    expect(await screen.findByText(/August 2026 is not issued yet/)).toBeInTheDocument();
+    expect(gradeReads(get)).toEqual(["/api/1/report-cards/council?from=2026-09-01&to=2026-09-28"]);
+  });
+
+  it("shows a reader who is not an admin no route grades, and asks the server for none", async () => {
+    const get = answerRouteGrades();
+    // An admin's view loads the table first, so only the admin check stands
+    // between the next reader and the read.
+    showCouncil();
+    await screen.findByText(/August 2026 is not issued yet/);
+    cleanup();
+    get.mockClear();
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
+    showCouncil();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.queryByRole("heading", { name: /Route grades/ })).toBeNull();
+    expect(gradeReads(get)).toEqual([]);
+  });
 });
 
 describe("AnalysisTab council report print", () => {

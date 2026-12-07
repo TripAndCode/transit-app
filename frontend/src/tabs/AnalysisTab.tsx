@@ -296,6 +296,11 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
                 report={detail.data}
                 snapshot={detail.isPlaceholderData ? null : councilSnapshot}
                 tier={tier}
+                routeGrades={
+                  id != null && detail.data.ctx
+                    ? { agencyId: id, from: detail.data.ctx.from, to: detail.data.ctx.to, routes: detail.data.ctx.routes ?? [] }
+                    : null
+                }
               />
             ) : detail.data.report_type === "compare_ranking" && detail.data.rows.length > 0 ? (
               <>

@@ -146,6 +146,7 @@ def test_only_the_admin_api_returns_a_grade():
     assert sorted(route.path for route in graded) == [
         "/api/admin/agencies/{agency_id}/diagnostics",
         "/api/{agency_id}/report-cards",
+        "/api/{agency_id}/report-cards/council",
         "/api/{agency_id}/routes/{route}/report-card",
     ]
     assert all(_requires_admin(route) for route in graded)

@@ -22,10 +22,14 @@ reply. `tests/unit/test_agency_feed_quality.py` holds every response carrying a
 - The list: **Routes** → "Report cards" (`by=report_cards`, the lazy
   `frontend/src/tabs/reportCards/ReportCardsView.tsx`), one row per route with
   its grade or why it has none, and a CSV.
-- Both read their own month and none of the shared scope: the responses'
-  `scope_applied` is false for every field, so the route page's scope bar
-  offers nothing on the card's account, and the list, like the other views with
-  their own controls, shows no scope bar.
+- The council report's route grades: under the live council report's figures
+  on the Analysis tab, the lazy
+  `frontend/src/components/reportCard/CouncilReportCardsTable.tsx` lists each
+  route's grade, or why it has none, for one issued month (below).
+- The card and the list read their own month and none of the shared scope: the
+  responses' `scope_applied` is false for every field, so the route page's
+  scope bar offers nothing on the card's account, and the list, like the other
+  views with their own controls, shows no scope bar.
 - API (`api/routers/report_cards.py`):
   - `GET /api/{agency_id}/routes/{route}/report-card?month=YYYY-MM`: the card
     and its three-month history;
@@ -40,6 +44,8 @@ reply. `tests/unit/test_agency_feed_quality.py` holds every response carrying a
     it, with bunching not measured where its days were never rebuilt.
   - Both answer `issued`: the month's current issue (below), or null for a
     month computed on read. The CSV preamble states the same in one line.
+  - `GET /api/{agency_id}/report-cards/council?from=YYYY-MM-DD&to=YYYY-MM-DD`:
+    the council report's route grades (below);
   - `POST /api/admin/agencies/{agency_id}/report-card-issues` and
     `POST .../report-card-issues/{issue_id}/withdraw`: issue a month, or
     withdraw its issue. The list offers both to an admin.
@@ -74,6 +80,37 @@ timetable or a new method version changes none of them.
   issued anew, with the withdrawn issue kept beside the new one.
 - Both actions are audited in `admin_audit` (`report_card.issue`,
   `report_card.withdraw`) and need the admin's session and CSRF origin.
+
+## The council report's route grades
+
+The council report names a period, which seldom holds a whole calendar month,
+while a grade is a calendar month's. The table under the live council report
+therefore shows one issued month's grades and says which.
+
+- The month (`council_month` in `pipeline/reports/report_card_issue.py`): the
+  period resolves as the council report's does (`clamp_range_ctx`). Every
+  closed month it overlaps is a candidate, and the newest candidate with a
+  current issue is shown. With none issued, the response names the newest
+  candidate (`not_issued`) and the screen links to that month under
+  **Routes** → "Report cards", where an admin can issue it. A period inside
+  the open month answers `no_closed_month`.
+- It reads issued months only and never computes one: the stored cards,
+  definition and rules, re-validated as the other reads do, so a stored issue
+  that no longer validates is refused with 422 `issue_unreadable`.
+- The table lists the route, its frequency class and its grade or why it has
+  none (the list's leading columns, `CardRow.tsx`), each route linking to its
+  card for that month. Under them: the month's issue line and definition stamp.
+  A report narrowed to routes lists only those and says so.
+- It is screen-only. It is hidden in print (`print-hide`), and the council
+  report's snapshots, Excel and PowerPoint files carry no route grades:
+  `CouncilSummaryBlock` renders it only when the live Analysis tab passes the
+  resolved period (`routeGrades`), which `SnapshotPage` never does.
+- Admins only, like every grade: the endpoint takes `require_admin`, and
+  `CouncilReportCards.tsx` renders nothing for anyone else, who never loads the
+  table or asks for it. That component is the one gate the publication process
+  lifts on screen; the endpoint's `require_admin` lifts with it. The on-screen
+  note says the table is admin-only until publication and left out of print,
+  snapshots and files.
 
 ## How it is computed
 
@@ -151,7 +188,10 @@ a route on the feed's predicted delays is still graded.
 
 ## Not in this slice
 
-- Per-agency thresholds: every agency is graded on the defaults above.
-- The council report's route table and an operator league table built from
-  the cards.
+- Per-agency thresholds, by design. Every agency is graded on the defaults
+  above, so a letter means the same thing in every agency's report. An
+  agency's own targets belong to the performance standards
+  (`pipeline/reports/performance_standard.py`), which judge a route
+  against them on the route's page.
+- An operator league table built from the cards.
 - A QR code to the live card on the print.
