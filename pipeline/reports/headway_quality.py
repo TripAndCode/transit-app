@@ -212,11 +212,10 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
     measured over the range, never a rate over fewer days than its excess
     wait.
 
-    The scheduled side is the route's dominant service alone (see
-    `pipeline.headways.dominant_service_ctes`), so a day running another
-    service -- a weekday route's weekends and holidays -- would read as late
-    against it. Only the days whose day type (`pipeline.day_types`) agrees with
-    the loaded timetable's dominant service's class are pooled, and `day_type`
+    Each day's scheduled side is every service its own timetable runs that
+    day (`pipeline.scheduled_headways`). Only the days whose day type
+    (`pipeline.day_types`) agrees with the class of the loaded timetable's
+    dominant service (`pipeline.headways.dominant_service_ctes`) are pooled, and `day_type`
     names the class. A route whose dominant service has no class is pooled
     over every day, with `day_type` None.
 
