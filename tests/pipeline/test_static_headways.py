@@ -25,13 +25,24 @@ def test_the_medians_table_is_keyed_by_content_route_and_version(pg_conn):
         assert [row[0] for row in cur.fetchall()] == ["agency_id", "content_hash", "logic_version", "route_code"]
 
 
-def _seed(pg_conn, agency_id, departures, stem="timetable_a"):
-    """Route R1 at stop s1, one trip per departure under service WD, its trips named *stem*."""
+_YEAR = (date(2026, 1, 1), date(2026, 12, 31))
+# Every 10 minutes for three hours from 08:00, six departures an hour: high-frequency.
+_EVERY_10_MIN = [f"{8 + k // 6:02d}:{k % 6 * 10:02d}:00" for k in range(18)]
+# Every 20 minutes over the same hours, three an hour: not.
+_EVERY_20_MIN = [f"{8 + k // 3:02d}:{k % 3 * 20:02d}:00" for k in range(9)]
+
+
+def _seed(pg_conn, agency_id, departures, stem="timetable_a", runs=_YEAR):
+    """Route R1 at stop s1, one trip per departure under service WD, its trips
+    named *stem*, its calendar running WD every day of *runs*: the span its
+    version is in force over once analyze records it."""
     from tests.pipeline.test_analyze import _seed_route_headway_schedule
 
-    _seed_route_headway_schedule(pg_conn, agency_id, "R1", "WD", "s1", departures)
+    _seed_route_headway_schedule(pg_conn, agency_id, "R1", "WD", "s1", departures, stem=stem)
     with pg_conn.cursor() as cur:
-        cur.execute("UPDATE static_trips SET static_version_id = %s WHERE agency_id = %s", (stem, agency_id))
+        cur.execute(
+            "UPDATE static_calendar SET start_date = %s, end_date = %s WHERE agency_id = %s", (*runs, agency_id)
+        )
     pg_conn.commit()
     parts = static_parts(agency_id, pg_conn, True)
     return static_archive.content_hash(parts), parts
@@ -83,6 +94,33 @@ def test_a_content_kept_before_its_sums_were_reads_with_none(pg_conn, agency_id)
     assert static_headways.route_headways(pg_conn, agency_id, ["old"]) == {
         ("old", "R1"): ScheduledHeadways(600.0, None, None)
     }
+
+
+def _classes(pg_conn, agency_id):
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "SELECT content_hash, route_code, is_high_frequency FROM route_headway_by_content WHERE agency_id = %s",
+            (agency_id,),
+        )
+        return cur.fetchall()
+
+
+@pytest.mark.parametrize(
+    ("departures", "high_frequency"),
+    [
+        (_EVERY_10_MIN, True),
+        (_EVERY_20_MIN, False),
+        (["08:00:00", "08:10:00", "08:20:00"], False),
+        (["08:00:00"], False),
+    ],
+)
+def test_recording_keeps_each_routes_high_frequency_class(pg_conn, agency_id, departures, high_frequency):
+    """Three departures 10 minutes apart are frequent gaps but never five an
+    hour; one departure has no gap. Neither is high-frequency, and neither is
+    left unclassed."""
+    key, parts = _seed(pg_conn, agency_id, departures)
+    static_headways.record_route_headways(pg_conn, agency_id, key, parts)
+    assert _classes(pg_conn, agency_id) == [(key, "R1", high_frequency)]
 
 
 def test_recording_keeps_the_loaded_timetables_medians(pg_conn, agency_id):
@@ -177,12 +215,12 @@ def _a_long_gap(day: str, stem: str | None, route: str = "R1") -> list[tuple]:
     ]
 
 
-def _replace_timetable(pg_conn, agency_id, departures, stem):
+def _replace_timetable(pg_conn, agency_id, departures, stem, runs=_YEAR):
     with pg_conn.cursor() as cur:
-        for table in ("static_stop_times", "static_trips", "static_routes", "static_stops"):
+        for table in ("static_stop_times", "static_trips", "static_routes", "static_stops", "static_calendar"):
             cur.execute(f"DELETE FROM {table} WHERE agency_id = %s", (agency_id,))
     pg_conn.commit()
-    return _seed(pg_conn, agency_id, departures, stem)
+    return _seed(pg_conn, agency_id, departures, stem, runs)
 
 
 def _long_gaps(pg_conn, agency_id):
@@ -193,21 +231,30 @@ def _long_gaps(pg_conn, agency_id):
         return cur.fetchall()
 
 
-def _two_timetables(pg_conn, agency_id, ch_client):
+def _two_timetables(pg_conn, agency_id, ch_client, *, a_keeps_its_calendar=True):
+    """Timetable A (every 10 min for three hours) runs through 6/1 and B
+    (every 20 min) from 6/2, each day's rows named by its own; A is
+    analyzed, then B loaded."""
     from tests.pipeline.test_analyze import _set_ingest_strategy
 
     _set_ingest_strategy(pg_conn, agency_id, "static_join")
-    key_a, _ = _seed(pg_conn, agency_id, ["08:00:00", "08:10:00", "08:20:00"], "timetable_a")
+    a_runs = (date(2026, 1, 1), date(2026, 6, 1))
+    key_a, _ = _seed(pg_conn, agency_id, _EVERY_10_MIN, "timetable_a", a_runs)
+    if not a_keeps_its_calendar:
+        with pg_conn.cursor() as cur:
+            cur.execute("DELETE FROM static_calendar WHERE agency_id = %s", (agency_id,))
+        pg_conn.commit()
     insert_updates(ch_client, agency_id, _a_long_gap("2026-06-01", "timetable_a"))
     analyze(agency_id, pg_conn, ch_client)
-    key_b, _ = _replace_timetable(pg_conn, agency_id, ["08:00:00", "08:20:00", "08:40:00"], "timetable_b")
+    b_runs = (date(2026, 6, 2), date(2026, 12, 31))
+    key_b, _ = _replace_timetable(pg_conn, agency_id, _EVERY_20_MIN, "timetable_b", b_runs)
     insert_updates(ch_client, agency_id, _a_long_gap("2026-06-02", "timetable_b"))
     return key_a, key_b
 
 
 def test_each_dates_long_gaps_follow_its_own_timetable(pg_conn, agency_id, ch_client, caplog, monkeypatch):
-    """The reload rebuilds only the new date; a bump of the medians' SQL rebuilds
-    every date, each still against its own timetable."""
+    """The reload rebuilds only the new date; a full rebuild judges every date
+    again, each still against its own timetable, not the loaded one."""
     key_a, key_b = _two_timetables(pg_conn, agency_id, ch_client)
     with caplog.at_level(logging.INFO, logger="pipeline.analyze"):
         analyze(agency_id, pg_conn, ch_client)
@@ -218,7 +265,7 @@ def test_each_dates_long_gaps_follow_its_own_timetable(pg_conn, agency_id, ch_cl
     assert "scope agg_route_headway_daily: 1 date(s)" in caplog.text
     assert _long_gaps(pg_conn, agency_id) == [(date(2026, 6, 1), 1), (date(2026, 6, 2), 0)]
 
-    table = agg_registry.TABLES["agg_route_headway"]
+    table = agg_registry.TABLES["agg_route_headway_daily"]
     monkeypatch.setitem(agg_registry.TABLES, table.name, dataclasses.replace(table, version=table.version + 1))
     caplog.clear()
     with caplog.at_level(logging.INFO, logger="pipeline.analyze"):
@@ -228,31 +275,33 @@ def test_each_dates_long_gaps_follow_its_own_timetable(pg_conn, agency_id, ch_cl
 
 
 def test_each_dates_high_frequency_test_and_scheduled_sums_follow_its_own_timetable(pg_conn, agency_id, ch_client):
-    """6/1 ran timetable A (every 10 min) and 6/2 timetable B (every 20 min),
-    loaded now: 6/1 is high-frequency by A, not by the loaded B."""
+    """6/1 ran timetable A (every 10 min for three hours: 17 gaps of 600 s)
+    and 6/2 timetable B (every 20 min: 8 of 1200 s), loaded now: 6/1 is
+    high-frequency by A, not by the loaded B."""
     _two_timetables(pg_conn, agency_id, ch_client)
     analyze(agency_id, pg_conn, ch_client)
     assert _scheduled(pg_conn, agency_id) == [
-        (date(2026, 6, 1), 600.0, True, 1200.0, 720000.0),
-        (date(2026, 6, 2), 1200.0, False, 2400.0, 2880000.0),
+        (date(2026, 6, 1), 600.0, True, 10200.0, 6120000.0),
+        (date(2026, 6, 2), 1200.0, False, 9600.0, 11520000.0),
     ]
 
 
-def test_a_timetable_without_medians_measures_against_the_loaded_one(pg_conn, agency_id, ch_client, monkeypatch):
-    """Its long gaps take the loaded timetable's median, but its high-frequency
-    test and scheduled wait take nothing: the day is left unjudged."""
-    key_a, _ = _two_timetables(pg_conn, agency_id, ch_client)
-    with pg_conn.cursor() as cur:
-        cur.execute(
-            "DELETE FROM route_headway_by_content WHERE agency_id = %s AND content_hash = %s", (agency_id, key_a)
-        )
-    pg_conn.commit()
-    # A full rebuild, so day 1 is measured again.
+def test_a_day_whose_timetable_kept_no_calendar_is_not_judged_by_the_loaded_one(
+    pg_conn, agency_id, ch_client, monkeypatch
+):
+    """Timetable A was archived without a calendar, so which of its services ran
+    6/1 is not known: the day's long gaps, high-frequency test and scheduled
+    wait are all left unjudged, even once B, whose calendar is kept, is loaded."""
+    _two_timetables(pg_conn, agency_id, ch_client, a_keeps_its_calendar=False)
+    # A full rebuild, so day 1 is judged again with B loaded.
     table = agg_registry.TABLES["agg_route_headway_daily"]
     monkeypatch.setitem(agg_registry.TABLES, table.name, dataclasses.replace(table, version=table.version + 1))
     analyze(agency_id, pg_conn, ch_client)
-    assert _long_gaps(pg_conn, agency_id) == [(date(2026, 6, 1), 0), (date(2026, 6, 2), 0)]
-    assert _scheduled(pg_conn, agency_id)[0] == (date(2026, 6, 1), None, None, None, None)
+    assert _long_gaps(pg_conn, agency_id) == [(date(2026, 6, 1), None), (date(2026, 6, 2), 0)]
+    assert _scheduled(pg_conn, agency_id) == [
+        (date(2026, 6, 1), None, None, None, None),
+        (date(2026, 6, 2), 1200.0, False, 9600.0, 11520000.0),
+    ]
 
 
 def test_a_content_is_read_at_its_latest_version_only(pg_conn, agency_id):
@@ -317,41 +366,27 @@ def test_the_outgoing_timetables_medians_outlive_a_failed_load(tmp_path, pg_conn
     assert [row[0] for row in _rows_seen_afresh(pg_conn, agency_id)] == [key]
 
 
-def _following_on_two_routes(pg_conn, agency_id, ch_client):
-    """Rows following the loaded timetable: on R1 (median 600 s under A) on 6/3,
-    on R9 (no median kept anywhere) on 6/4. Returns A's key."""
+def test_a_reload_rebuilds_every_date_whose_rows_follow_the_loaded_timetable(pg_conn, agency_id, ch_client, caplog):
+    """Each timetable's span, as feed_info.txt can give it, is narrower than its
+    calendar, so rows carrying no version name on a date no version is in force
+    over follow the loaded timetable, judged where its calendar covers them:
+    R1's on 6/3 and R9's, a route no timetable runs, on 6/4. A reload to B
+    rebuilds both dates beside the new 6/2, whatever of the route their rows
+    observed: R1's 6/3 is measured against B's 1200 s median (1.75 x 1200 =
+    2100), where its 1500 s gap is no longer long."""
     from tests.pipeline.test_analyze import _set_ingest_strategy
 
     _set_ingest_strategy(pg_conn, agency_id, "static_join")
-    key_a, _ = _seed(pg_conn, agency_id, ["08:00:00", "08:10:00", "08:20:00"], "timetable_a")
+    static_archive.record_span(ch_client, agency_id, "timetable_a", (date(2026, 5, 1), date(2026, 5, 31)))
+    _seed(pg_conn, agency_id, ["08:00:00", "08:10:00", "08:20:00"], "timetable_a")
     insert_updates(ch_client, agency_id, [*_a_long_gap("2026-06-03", None), *_a_long_gap("2026-06-04", None, "R9")])
     analyze(agency_id, pg_conn, ch_client)
-    assert (date(2026, 6, 3), 1) in _long_gaps(pg_conn, agency_id)
-    return key_a
+    assert _long_gaps(pg_conn, agency_id) == [(date(2026, 6, 3), 1), (date(2026, 6, 4), 0)]
 
-
-def _reload_to_a_20_minute_timetable(pg_conn, agency_id, ch_client, caplog):
+    static_archive.record_span(ch_client, agency_id, "timetable_b", (date(2026, 6, 2), date(2026, 6, 2)))
     _replace_timetable(pg_conn, agency_id, ["08:00:00", "08:20:00", "08:40:00"], "timetable_b")
     insert_updates(ch_client, agency_id, _a_long_gap("2026-06-02", "timetable_b"))
     with caplog.at_level(logging.INFO, logger="pipeline.analyze"):
         analyze(agency_id, pg_conn, ch_client)
-
-
-def test_a_reload_rebuilds_the_following_dates_of_routes_whose_median_changed(pg_conn, agency_id, ch_client, caplog):
-    _following_on_two_routes(pg_conn, agency_id, ch_client)
-    _reload_to_a_20_minute_timetable(pg_conn, agency_id, ch_client, caplog)
-    # The new 6/2 and R1's 6/3; R9's 6/4 reads no median that changed.
-    assert "scope agg_route_headway_daily: 2 date(s)" in caplog.text
-    assert (date(2026, 6, 3), 0) in _long_gaps(pg_conn, agency_id)
-
-
-def test_a_reload_from_a_timetable_without_medians_rebuilds_every_following_date(pg_conn, agency_id, ch_client, caplog):
-    key_a = _following_on_two_routes(pg_conn, agency_id, ch_client)
-    with pg_conn.cursor() as cur:
-        cur.execute(
-            "DELETE FROM route_headway_by_content WHERE agency_id = %s AND content_hash = %s", (agency_id, key_a)
-        )
-    pg_conn.commit()
-    _reload_to_a_20_minute_timetable(pg_conn, agency_id, ch_client, caplog)
-    assert "keeps no medians" in caplog.text
     assert "scope agg_route_headway_daily: 3 date(s)" in caplog.text
+    assert _long_gaps(pg_conn, agency_id) == [(date(2026, 6, 2), 0), (date(2026, 6, 3), 0), (date(2026, 6, 4), 0)]

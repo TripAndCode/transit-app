@@ -6,7 +6,7 @@
   border-radius: var(--radius);
 }
 .report-card__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.report-card__head h2 { margin: 0; font-size: var(--text-md); }
+.report-card__head h2, .report-card__head h3 { margin: 0; font-size: var(--text-md); }
 .report-card__actions { display: flex; align-items: center; gap: 8px; }
 .report-card__muted { color: var(--text-tertiary); font-size: var(--text-xs); }
 .report-card__verdict { display: flex; align-items: flex-start; gap: 16px; margin: 12px 0; flex-wrap: wrap; }
@@ -17,6 +17,10 @@
 .report-card__trend ol { list-style: none; margin: 4px 0 0; padding: 0; display: flex; gap: 8px; }
 .report-card__ungraded td { color: var(--text-tertiary); }
 .report-card__stale { opacity: 0.55; }
+.report-card__issue { display: grid; gap: 8px; margin: 12px 0 0; justify-items: start; }
+.report-card__issue p { margin: 0; }
+.report-card__issue-form { display: grid; gap: 8px; max-width: 520px; width: 100%; }
+.report-card__issue-form label { display: grid; gap: 4px; }
 
 /* A letter is calm whatever it is: the good grades in the accent, every other
    one, F included, in the neutral surface rather than an alarm colour. */

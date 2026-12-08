@@ -222,6 +222,7 @@ def _dummy_value(annotation: Any) -> Any:
 # another); filled by name because the type alone does not say so.
 _DUMMY_BY_FIELD_NAME: dict[str, Any] = {
     "email": "member@example.com",
+    "month": "2026-01",
     "place_ids": ["a", "b"],
     "pre_days": 28,
     "post_days": None,

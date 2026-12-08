@@ -112,6 +112,7 @@ _NUMBER_ONLY = {"42052": "7 (野木和団地 → 駅西口)"}
         ({"2300128744": "２５ 草津線"}, "25系統の定時率は50.6%です。"),
         (_NUMBER_ONLY, "7（野木和団地→駅西口）の定時率は50.6%です。"),
         (_NUMBER_ONLY, "この路線の名前は7です。定時率は50.6%です。"),
+        (_NUMBER_ONLY, "系統名は7です。定時率は50.6%です。"),
         (_NUMBER_ONLY, "The route's name is 7, and it is 50.6% on time."),
         ({"42052": "W53 沖館・新田線"}, "w53 沖館・新田線の定時率は50.6%です。"),
     ],
@@ -131,6 +132,7 @@ async def test_a_numeric_route_name_passes_where_it_names_the_route(monkeypatch,
         (_NUMBER_ONLY, "On this route 7 trips ran late."),
         (_NUMBER_ONLY, "The driver called 7 times about delays."),
         (_NUMBER_ONLY, "路線名は7本あります。"),
+        (_NUMBER_ONLY, "系統名は7本あります。"),
     ],
 )
 async def test_a_route_name_does_not_license_its_digits_elsewhere(monkeypatch, labels, reply):

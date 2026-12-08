@@ -1,10 +1,11 @@
 import { explicitScopeQuery } from "../../api/scope";
 import type { CardConditions } from "../../api/types";
-import { reportHref } from "../../routes/destinations";
+import { reportHref, routeHref } from "../../routes/destinations";
 
-/** The screen that answers a card's question in full: the rail screen it
- *  opens on, for the link's label, and the link itself. */
-export type CardHome = { screen: "routes" | "time" | "compare"; href: string };
+/** The screen a card's answer comes from: the rail screen it opens on, or
+ *  the card's route page (`route_stops` on its By stop tab), for the link's
+ *  label, and the link itself. */
+export type CardHome = { screen: "routes" | "time" | "compare" | "route" | "route_stops"; href: string };
 
 // pipeline/query/tools.py's _TOOL_ALIASES: a card's alias runs the same tool.
 const TOOL_ALIASES: Record<string, string> = {
@@ -84,10 +85,25 @@ function rankingHome(agencyId: number, metric: unknown, bestFirst: unknown, scop
   return null;
 }
 
+/** A one-route card's route page over the card's scope. The per-stop cards
+ *  open on its Stop table, the page's mean delay at each stop over that
+ *  scope, one stop pattern at a time. */
+function routePageHome(
+  agencyId: number,
+  args: Record<string, unknown>,
+  conditions: CardConditions | null | undefined,
+  screen: "route" | "route_stops",
+): CardHome | null {
+  const code = text(args.route) ?? text(args.route_code);
+  const scope = answeredScope(args, conditions);
+  if (code == null || scope == null) return null;
+  if (screen === "route_stops") scope.set("sub_tab", "byStop");
+  return { screen, href: routeHref(agencyId, code, scope.toString()) };
+}
+
 /** The screen a card's answer is the short form of, over the same scope, or
- *  null when no screen shows the same figures: a card the rail screens have
- *  no question for, a breakdown they draw another way, or a card whose
- *  record does not say which days it covered. */
+ *  null when no screen draws it: the per-day-type split of one route, a tool
+ *  no card runs, or a card whose record does not say which days it covered. */
 export function cardHome(
   agencyId: number,
   tool: string | null,
@@ -118,6 +134,11 @@ export function cardHome(
       const scope = answeredScope(a, conditions);
       return scope && { screen: "time", href: reportHref(agencyId, "trend", scope.toString()) };
     }
+    case "route_stats":
+      return routePageHome(agencyId, a, conditions, "route");
+    case "route_stop_patterns":
+    case "segment_hotspots":
+      return routePageHome(agencyId, a, conditions, "route_stops");
     default:
       return null;
   }

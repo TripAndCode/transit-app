@@ -196,6 +196,11 @@ combined CSV always carries it.
   agency runs along, by name, with every operator's planned trips, the
   agency's share and its own figures per place
   ([corridors.md](corridors.md#council-report)).
+- On the live screen, an admin also sees each route's grade for the newest
+  issued month the period reaches
+  ([route-report-card.md](route-report-card.md#the-council-reports-route-grades)).
+  It is admin-only until the grades are published, and stays out of the
+  print, snapshots and the Excel and PowerPoint files.
 - The document is called 協議会向け報告 / "Council report" wherever it is
   named: its tab, its subtitle, the report row and the printed header.
 - An admin's print of the council report takes a frozen snapshot of it and
@@ -324,8 +329,9 @@ own layout (様式) changes there.
   - `comparability`: the agencies board's verdict, its figures and its
     thresholds, or a line saying there is none.
 
-  There is no `routes` or `by_hour` sheet: the council report has no route
-  table and no hourly figures.
+  There is no `routes` or `by_hour` sheet: the council document has no route
+  table and no hourly figures. The route grades the live screen shows an
+  admin stay out of the files.
 - **Numbers.** A figure is a numeric cell. A figure that is unknown or
   withheld (a plan that could not be read, a rate the feed cannot measure, a
   corridor figure the gate withholds) is an empty cell, never 0, and the

@@ -8,7 +8,7 @@ import pytest
 
 from db import migrate
 
-_VERSION = "0122"
+_VERSION = "0124"
 _UP = migrate._MIGRATIONS_DIR / f"{_VERSION}_experiments.up.sql"
 _DOWN = migrate._MIGRATIONS_DIR / f"{_VERSION}_experiments.down.sql"
 _TABLES = ["experiment_hub_stops", "experiment_routes", "experiments"]

@@ -17,9 +17,14 @@ export function formatFigure(t: TFunction, metric: ReportCardMetric, value: numb
   return metric === "ewt_min" ? t("report_card.minutes", { value: fixedTenth(value) }) : `${fixedTenth(value)}%`;
 }
 
-/** A figure's 95% interval, or nothing when it has none. */
+/** A figure's 95% interval, or nothing when it has none. A negative bound
+ * spaces the dash so its minus sign does not run into it. */
 export function formatInterval(low: number | null, high: number | null): string | null {
-  return low == null || high == null ? null : `${fixedTenth(low)}–${fixedTenth(high)}`;
+  if (low == null || high == null) return null;
+  const lo = fixedTenth(low);
+  const hi = fixedTenth(high);
+  const dash = lo.startsWith("-") || hi.startsWith("-") ? " – " : "–";
+  return `${lo}${dash}${hi}`;
 }
 
 /** A month `YYYY-MM` in the reader's language. */

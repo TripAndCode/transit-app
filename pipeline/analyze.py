@@ -47,7 +47,7 @@ Aggregation tables produced:
 - agg_route_headway    — scheduled-headway median + high-frequency classification + scheduled mean-wait
   per route (static GTFS only)
 - agg_route_headway_daily — per-day reconstructed ACTUAL headway median + sufficient statistics for
-  excess-wait/CoV/long-gap pooling (static_join agencies only)
+  excess-wait/CoV/long-gap pooling, beside the day's own scheduled ones (static_join agencies only)
 - agg_route_daily_dwell_run — per-day dwell/running-time distribution (decomposition view; static_join agencies only)
 - agg_route_segment_runtime — per-day running time per timetable segment and time band (static_join agencies only)
 - agg_schedule_revision_daily — per-day dominant static_version_id (schedule-revision boundary markers)
@@ -118,9 +118,10 @@ from pipeline import (
 from pipeline.agg_registry import ArchivedInput, Kind, Timetable
 from pipeline.clickhouse import max_captured_at as ch_max_captured_at
 from pipeline.db import MAX_PLAUSIBLE_DELAY_SEC, _static_loaded, build_stop_visits_ch_sql
-from pipeline.headways import daily_headway_rows, dominant_contents, pool_daily_gaps, schedules, thresholds
+from pipeline.headways import daily_headway_rows, pool_daily_gaps, with_frequency_class
 from pipeline.locks import agency_ingest_lock
 from pipeline.planned_trips import capture_planned_trips
+from pipeline.scheduled_headways import scheduled_headways
 from pipeline.service_day import filed_dates_reached, service_date_ch, service_day_start_utc
 from pipeline.static_archive import Stamp
 from pipeline.static_content import static_parts as _static_parts
@@ -256,9 +257,9 @@ _INCREMENTAL_AGG_TABLES = frozenset(
 
 # Aggregates built from the static schedule alone. agg_route_headway reads
 # only columns in pipeline.static_content.STATIC_DEPENDENCY_COLUMNS, plus
-# constants its registry version covers (e.g. its HIGH_FREQUENCY_HEADWAY_SEC
-# threshold) -- so while its fingerprint matches, a rebuild would produce what
-# already stands. The stop supply tables keep rows per archived version, and
+# constants its registry version covers (e.g. its high-frequency thresholds)
+# -- so while its fingerprint matches, a rebuild would produce what already
+# stands. The stop supply tables keep rows per archived version, and
 # stop_supply.rebuild adds and drops versions on a run that leaves them standing.
 _STATIC_ONLY_AGG_TABLES = frozenset({"agg_route_headway", stop_supply.DAYS_TABLE, stop_supply.TABLE})
 
@@ -399,11 +400,20 @@ def _insert_agg(table: str, col_names: list, rows: list, conn) -> None:
         psycopg2.extras.execute_batch(cur, sql, rows)
 
 
-def _build_and_insert(sql: str, table: str, col_names: list, p: dict, conn, rebuild_dates: list | None = None) -> None:
+def _build_and_insert(
+    sql: str,
+    table: str,
+    col_names: list,
+    p: dict,
+    conn,
+    rebuild_dates: list | None = None,
+    finish: Callable[[list], list] | None = None,
+) -> None:
     """Run *sql*, insert the result into *table*, and log the row count.
 
     Shared by the query/dedup/rank-style aggregate builders below, which all
-    follow the same run-then-insert-then-log shape.
+    follow the same run-then-insert-then-log shape. *finish*, when given,
+    turns the query's rows into the table's.
 
     A caller passing *rebuild_dates* gets :func:`_nothing_to_rebuild`'s skip,
     the same one :func:`_ch_build_and_insert` applies. A caller omitting it
@@ -414,6 +424,8 @@ def _build_and_insert(sql: str, table: str, col_names: list, p: dict, conn, rebu
         return
     with _step(f"{table}: build"):
         rows = _run_query(sql, p, conn)
+        if finish is not None:
+            rows = finish(rows)
     _insert_agg(table, col_names, rows, conn)  # times itself
     logger.info(f"  {table}: {len(rows)} rows")
 
@@ -470,7 +482,7 @@ def table_fingerprints(
     Its registry version stands for its builder; the plausibility clamp for the
     rows each date was aggregated from, since moving it changes them without
     adding or removing a row; the ingest strategy for whether the RT-field
-    aggregates are built at all; each of its `versions_from` tables' version.
+    aggregates are built at all.
 
     A table built from the loaded timetable (Timetable.LOADED) carries that
     timetable's content, "none" without one, so gaining, losing or replacing a
@@ -491,11 +503,6 @@ def table_fingerprints(
             continue
         version = table.version if versions is None else versions[name]
         fingerprint = f"v{version}|clamp:{MAX_PLAUSIBLE_DELAY_SEC}|strategy:{ingest_strategy}"
-        for source in table.versions_from:
-            source_version = agg_registry.TABLES[source].version
-            if versions is not None and source in versions:
-                source_version = versions[source]
-            fingerprint += f"|{source}:v{source_version}"
         if table.timetable is Timetable.LOADED or (table.timetable is Timetable.ARCHIVED and not stamped):
             fingerprint += f"|static:{content}"
         elif table.timetable is Timetable.ARCHIVED:
@@ -586,55 +593,27 @@ def _dates_of_changed_trips(
     return [row[0] for row in result.result_rows]
 
 
-def _dates_of_changed_medians(
-    agency_id: int, conn, ch_client, join: static_archive.ScheduleJoin, before: str | None
-) -> list:
-    """The service dates holding any of the agency's rows whose long-gap
-    threshold can come from the loaded timetable (headways.thresholds: a
-    version name mapping to no content with kept medians) on a route whose
-    kept headways, the median or the sums its high-frequency test and
-    scheduled wait read, differ between *before* and the loaded timetable;
-    every such date when either keeps no medians."""
-    after = join.current
-    contents = {*join.hashes, after, *([before] if before else [])} - {""}
-    medians = static_headways.route_headways(conn, agency_id, contents)
-    kept = {content for content, _route in medians}
-    stems = [stem for stem, content in zip(join.stems, join.hashes, strict=True) if content in kept]
-    if before not in kept or after not in kept:
-        logger.info("  a timetable keeps no medians: every following date rebuilds its daily headways")
-        return _dates_following_the_loaded_timetable(agency_id, ch_client, stems, join)
-    routes = static_headways.changed_routes(medians, before, after)
-    logger.info(f"  {len(routes)} route(s) changed their kept headways")
-    if not routes:
-        return []
-    result = _ch_query(
-        "plan: dates of changed medians",
-        ch_client,
-        "SELECT DISTINCT " + _FILED_DATE_U + " AS date FROM updates AS u WHERE u.agency_id = {agency_id:UInt16} "
-        "AND " + _FOLLOWS_THE_LOADED_TIMETABLE + " "
-        "AND u.route_code IN {routes:Array(String)} ORDER BY date",
-        {"agency_id": agency_id, "stems": stems, "routes": routes, **join.force_params()},
-    )
-    return [row[0] for row in result.result_rows]
-
-
 def _dates_the_move_reaches(
-    agency_id: int, conn, ch_client, join: static_archive.ScheduleJoin, before: str | None
+    agency_id: int, ch_client, join: static_archive.ScheduleJoin, before: str | None
 ) -> dict[ArchivedInput, list]:
     """By what each archive-joined table reads, the dates whose rows follow the
     loaded timetable (join.current) and read something of it that differs from
     *before*, the timetable they were last built against. Where *before*
-    cannot be compared, every date holding such a row."""
+    cannot be compared, every date holding such a row.
+
+    A table reading a route's every trip its date runs takes every date holding
+    such a row: a trip changed, added or dropped anywhere on the route moves
+    its scheduled headways, however few of its trips the rows observed."""
     after = join.current
     if before == after:
         return {archived_input: [] for archived_input in ArchivedInput}
+    following = _dates_following_the_loaded_timetable(agency_id, ch_client, join.stems, join)
     if before is not None and static_archive.is_archived(ch_client, agency_id, before):
         stop_times = _dates_of_changed_trips(agency_id, ch_client, join, before, after)
     else:
         logger.info("  the timetable last built against is not archived: every following date rebuilds")
-        stop_times = _dates_following_the_loaded_timetable(agency_id, ch_client, join.stems, join)
-    medians = _dates_of_changed_medians(agency_id, conn, ch_client, join, before)
-    return {ArchivedInput.STOP_TIMES: stop_times, ArchivedInput.MEDIANS: medians}
+        stop_times = following
+    return {ArchivedInput.STOP_TIMES: stop_times, ArchivedInput.TIMETABLE: following}
 
 
 def _ledger_counts(agency_id: int, ch_client, floor: date | None = None) -> dict:
@@ -928,7 +907,8 @@ def _plan(agency_id: int, conn, ch_client, has_static: bool, ingest_strategy: st
             # every row that falls back to the loaded timetable.
             raise RuntimeError(f"agency {agency_id}'s loaded timetable is not archived; run analyze again")
         if content_key and ingest_strategy in RT_INGEST_STRATEGIES:
-            # Only the daily headways read them, and only such an agency builds those.
+            # Only the headway report reads them, to explain an answer with no
+            # high-frequency route, and only such an agency's report has days to read.
             if static_headways.record_route_headways(conn, agency_id, content_key, static_parts):
                 # Committed now, as a property of the timetable rather than of
                 # this run: held open through the run, their row locks would
@@ -966,11 +946,10 @@ def _plan(agency_id: int, conn, ch_client, has_static: bool, ingest_strategy: st
     ):
         # A row whose version name the archive does not map (none was stamped,
         # its trip not being in the timetable loaded then, or its timetable was
-        # replaced before the archive kept it) joins the loaded timetable, as
-        # does, for the daily headways' threshold, a row whose content keeps no
-        # medians; a new one rebuilds its date where what the row reads changed.
+        # replaced before the archive kept it) joins the loaded timetable; a
+        # new one rebuilds its date where what the row reads changed.
         before = _loaded_content_of(next((stored[name] for name in loaded if name in stored), None))
-        reached = _dates_the_move_reaches(agency_id, conn, ch_client, join, before)
+        reached = _dates_the_move_reaches(agency_id, ch_client, join, before)
         for archived_input, dates in reached.items():
             if dates:
                 logger.info(
@@ -1779,6 +1758,7 @@ def _analyze_locked(agency_id: int, conn, ch_client, db_url: str | None) -> dict
                 p,
                 conn,
                 scopes["agg_route_headway"],
+                finish=with_frequency_class,
             )
 
         # ── agg_service_delivered_daily (per-day, per-route non-executed trip count) ──
@@ -1956,30 +1936,26 @@ def _analyze_locked(agency_id: int, conn, ch_client, db_url: str | None) -> dict
             # GROUP BY. Knowing how much of its cost is here decides that.
             with _step("agg_route_headway_daily: reconstruct in Python"):
                 pooled = pool_daily_gaps(headway_events)
-            # Each (route, date) is judged by the scheduled headways of its
-            # dominant timetable (the one most of its events were filed
-            # under), kept per archived timetable by pipeline.static_headways:
-            # its long gaps against that median, its high-frequency test and
-            # scheduled wait by the same timetable. A timetable with no kept
-            # headways measures long gaps against the loaded one's median but
-            # judges nothing else (headways.schedules).
-            with _step("agg_route_headway_daily: reconstruct in Python"):
-                dominant = dominant_contents(headway_events, join.content_of())
-            kept = static_headways.route_headways(conn, agency_id, {*dominant.values(), join.current})
-            kept_contents = {content for content, _route in kept}
-            not_kept = sum(1 for content in dominant.values() if content not in kept_contents)
-            if not_kept:
+            # Each (route, date) is judged by its own timetable's scheduled
+            # headways, from every service its kept calendar runs that date
+            # (pipeline.scheduled_headways): its long gaps, its high-frequency
+            # test, its scheduled wait and its bunching. A date whose
+            # timetable, calendar or schedule is not kept is not judged.
+            with _step("agg_route_headway_daily: scheduled headways"):
+                schedules = scheduled_headways(
+                    ch_client, agency_id, headway_events, join, static_archive.loaded_stem(conn, agency_id)
+                )
+            not_judged = sum(1 for schedule in schedules.values() if schedule is None)
+            if not_judged:
                 logger.info(
-                    f"  agg_route_headway_daily: {not_kept} route-day(s) not judged, their own timetable keeping "
-                    "no scheduled headways; their long gaps are measured against the loaded timetable's medians"
+                    f"  agg_route_headway_daily: {not_judged} route-day(s) not judged, their own timetable's "
+                    "calendar or schedule not kept, or its calendar not covering the date"
                 )
 
             # Same label as the pooling above — `_step` accumulates, so the
             # summary reports one figure for this aggregate's Python build.
             with _step("agg_route_headway_daily: reconstruct in Python"):
-                headway_rows = daily_headway_rows(
-                    agency_id, pooled, thresholds(dominant, kept, join.current), schedules(dominant, kept)
-                )
+                headway_rows = daily_headway_rows(agency_id, pooled, schedules)
             _insert_agg(
                 "agg_route_headway_daily",
                 [

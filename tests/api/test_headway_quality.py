@@ -494,10 +494,23 @@ async def _loaded_classes(aid: int, routes: dict[str, float]) -> None:
     )
 
 
-async def _in_force(aid: int, first: date, last: date, content: str, routes: dict[str, float]) -> None:
-    """*content* in force from *first* to *last*, as analyze recorded it, and its kept medians per route."""
+async def _in_force(
+    aid: int,
+    first: date,
+    last: date,
+    content: str,
+    routes: dict[str, float],
+    classes: dict[str, bool | None] | None = None,
+    version: int | None = None,
+) -> None:
+    """*content* in force from *first* to *last*, as analyze recorded it, and
+    its kept median and class per route: by default at the current version,
+    each route classed as its median alone would class it."""
     from api.main import app
+    from pipeline import static_headways
 
+    classes = classes or {}
+    version = static_headways.logic_version() if version is None else version
     pool = app.state.pool
     await pool.execute(
         "INSERT INTO agg_timetable_in_force (agency_id, first_day, last_day, static_version_id, content_hash) "
@@ -509,8 +522,8 @@ async def _in_force(aid: int, first: date, last: date, content: str, routes: dic
     )
     await pool.executemany(
         "INSERT INTO route_headway_by_content (agency_id, content_hash, route_code, logic_version, "
-        "scheduled_headway_median_sec) VALUES ($1, $2, $3, 3, $4)",
-        [(aid, content, route, median) for route, median in routes.items()],
+        "scheduled_headway_median_sec, is_high_frequency) VALUES ($1, $2, $3, $4, $5, $6)",
+        [(aid, content, route, version, median, classes.get(route, median <= 720)) for route, median in routes.items()],
     )
 
 
@@ -533,6 +546,66 @@ async def test_days_whose_own_timetables_class_no_route_high_frequency_say_so(he
     assert r.status_code == 200
     assert r.json()["rows"] == []
     assert r.json()["unavailable_reason"] == "no_high_frequency_routes"
+
+
+async def test_a_timetable_in_force_classing_its_short_median_route_low_says_so(headway_client):
+    """A's median gap in force is 8 min, but its timetable classes it not
+    high-frequency (a burst at the peak, say): the class kept, not the median,
+    answers, even against the loaded timetable classing A high-frequency."""
+    from api.main import app
+
+    client, _aid = headway_client
+    aid = await _an_agency("Headway Quality Burst Only Agency")
+    await _loaded_classes(aid, {"A": 480.0, "B": 1800.0})
+    await _in_force(aid, date(2026, 3, 1), date(2026, 4, 30), "c_then", {"A": 480.0, "B": 1800.0}, {"A": False})
+    await _insert_days(app.state.pool, [(aid, "B", *_APRIL_1_DAY_OF_B)])
+
+    r = await client.get(f"/api/{aid}/headway_quality?from=2026-04-01&to=2026-04-02")
+
+    assert r.status_code == 200
+    assert r.json()["rows"] == []
+    assert r.json()["unavailable_reason"] == "no_high_frequency_routes"
+
+
+@pytest.mark.parametrize(
+    ("loaded", "kept_median", "reason"),
+    [
+        # Kept with no high-frequency route; the loaded timetable has one.
+        (480.0, 1800.0, None),
+        # Kept with a short median; the loaded timetable has no high-frequency route.
+        (1800.0, 480.0, "no_high_frequency_routes"),
+    ],
+)
+@pytest.mark.parametrize("stale", ["older_version", "class_null"])
+async def test_a_timetable_in_force_kept_without_a_current_class_falls_back_to_the_loaded_one(
+    headway_client, loaded, kept_median, reason, stale
+):
+    """A content kept only at an older version, or with a route's class NULL,
+    says nothing about its classes now: the timetable loaded now answers, as
+    for a content that keeps nothing."""
+    from api.main import app
+    from pipeline import static_headways
+
+    client, _aid = headway_client
+    aid = await _an_agency(f"Headway Quality Stale Class Agency {stale} {loaded:.0f}")
+    await _loaded_classes(aid, {"A": loaded, "B": 1800.0})
+    current = static_headways.logic_version()
+    await _in_force(
+        aid,
+        date(2026, 3, 1),
+        date(2026, 4, 30),
+        "c_then",
+        {"A": kept_median, "B": 1800.0},
+        {"A": None, "B": None} if stale == "older_version" else {"A": None},
+        version=current - 1 if stale == "older_version" else current,
+    )
+    await _insert_days(app.state.pool, [(aid, "B", *_APRIL_1_DAY_OF_B)])
+
+    r = await client.get(f"/api/{aid}/headway_quality?from=2026-04-01&to=2026-04-02")
+
+    assert r.status_code == 200
+    assert r.json()["rows"] == []
+    assert r.json()["unavailable_reason"] == reason
 
 
 async def test_a_high_frequency_route_with_no_day_in_range_is_still_a_high_frequency_route(headway_client):

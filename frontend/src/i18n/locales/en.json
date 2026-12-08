@@ -1055,7 +1055,9 @@
       "row_count_other": "{{count}} rows",
       "stop_unnamed": "Unnamed stop",
       "open_home": "Open on {{screen}} →",
-      "open_daily_trend": "See the daily trend on Time →"
+      "open_daily_trend": "See the daily trend on Time →",
+      "open_route_page": "Open this route's page →",
+      "open_route_stops": "See it on this route's Stop table →"
     },
     "workspace": {
       "investigations": "Your investigations",
@@ -1249,7 +1251,7 @@
     },
     "landing": {
       "header_title": "Pick a ready-made analysis",
-      "header_subtitle": "Pick a route or stop and see the result right away",
+      "header_subtitle": "The screens' figures, kept as a record with their conditions, ready to export",
       "cards_title": "Run at once",
       "pills_title": "More analyses"
     }
@@ -1407,9 +1409,9 @@
     },
     "headway_quality": {
       "title": "Headway quality",
-      "subtitle": "Excess Waiting Time, spacing consistency, and long-gap rate for this agency's high-frequency routes (scheduled headway of 12 minutes or better).",
+      "subtitle": "Excess Waiting Time, spacing consistency, and long-gap rate for this agency's high-frequency routes (gaps of 12 minutes or less fill half the scheduled time or more, and the median stop has 5+ departures an hour for 3+ hours in a row).",
       "empty": "No high-frequency route has enough data in this range yet.",
-      "no_high_frequency_routes": "This agency's timetable has no high-frequency route (one scheduled every 12 minutes or more often).",
+      "no_high_frequency_routes": "This agency's timetable has no high-frequency route (gaps of 12 minutes or less filling half the scheduled time or more, and 5+ departures an hour for 3+ hours in a row at the median stop).",
       "day_type_note": "Each route is compared only on the days that run its main timetable, named beside it.",
       "empty_off_timetable": "There are high-frequency routes, but none of them runs its main timetable on the selected days.",
       "some_off_timetable_one": "{{count}} more high-frequency route runs no day of its main timetable on the selected days, so it is left out.",
@@ -3113,7 +3115,42 @@
       "never_probed": "feed not yet checked",
       "no_high_frequency_routes": "no high-frequency timetable"
     },
-    "missing_figure": "{{metric}} ({{reason}})"
+    "missing_figure": "{{metric}} ({{reason}})",
+    "issue": {
+      "issued": "Issued {{date}} (method {{version}}).",
+      "live_sourced_one": "When issued, {{count}} day of the month had most of its observations from the live path rather than the archive.",
+      "live_sourced_other": "When issued, {{count}} days of the month had most of their observations from the live path rather than the archive.",
+      "not_issued": "Not issued: computed from the current aggregates.",
+      "open": "Issue this month's cards",
+      "confirm": "Issuing stores the cards for {{month}} as they are now. This list and each route's card then show them as issued, unchanged by any later re-analysis, until the issue is withdrawn.",
+      "note": "Note (optional)",
+      "submit": "Issue",
+      "withdraw_open": "Withdraw",
+      "withdraw_confirm": "Withdrawing keeps the issued cards on record, and {{month}} is computed from the current aggregates again. The month can then be issued anew.",
+      "reason": "Reason (required)",
+      "withdraw_submit": "Withdraw the issue",
+      "error": {
+        "month_not_closed": "This month has not closed yet.",
+        "aggregates_behind": "The aggregates reach only {{date}}. The month can be issued once they reach its last day.",
+        "no_aggregates": "No aggregates are built yet, so the month cannot be issued.",
+        "already_issued": "This month is already issued. Reload to see the issued cards.",
+        "already_withdrawn": "This issue is already withdrawn.",
+        "issue_not_found": "This issue no longer exists. Reload the list.",
+        "failed": "Could not save. Try again."
+      }
+    },
+    "issue_unreadable": "Issue #{{id}}'s stored cards no longer read under the current card format, so they are not shown. Once an admin withdraws that issue, its month is computed from the aggregates.",
+    "council": {
+      "title": "Route grades",
+      "title_month": "Route grades, {{month}}",
+      "admin_only": "Shown to admins only until the grades are published. Left out of the print, snapshots and the Excel and PowerPoint files.",
+      "basis": "Grades are for the calendar month {{month}} as issued, not for the report's period.",
+      "not_issued": "{{month}} is not issued yet. The table appears here once that month's cards are issued.",
+      "open_list": "Open {{month}} in {{screen}} → {{view}}",
+      "no_closed_month": "The report's period reaches no closed month yet, so there are no grades to show.",
+      "routes_only": "Lists only the routes the report is narrowed to.",
+      "routes_none": "None of the routes the report is narrowed to has a card in {{month}}."
+    }
   },
   "timetable_fit": {
     "estimate_note": "These are estimates from the delays the operator's feed predicted, not observed passages. Until the predictions are validated, no timetable change is recommended from them.",

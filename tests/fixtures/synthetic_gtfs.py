@@ -24,6 +24,11 @@ This module provides two things:
    check (``tests/dashboard_synthetic_display_test.py``) both import it
    instead of each re-deriving their own expected numbers.
 
+3. ``high_frequency_timetable`` — a timetable of four routes whose scheduled
+   headway figures and high-frequency class are hand-computed, with a day of
+   departures so analyze judges that day by it. It is not a delay pattern, so
+   it is not in ``ALL_PATTERNS``.
+
 Add new patterns as new functions returning ``SyntheticPattern`` — do not
 grow the existing three into a single parameterized mega-fixture; the whole
 point of separate named functions is that a fourth pattern (e.g.
@@ -55,12 +60,14 @@ def build_static_zip(
     routes_jp_rows: list[str] | None = None,
     calendar_rows: list[str] | None = None,
     filename: str = "test_static.zip",
+    trips_header: str = "trip_id,route_id,trip_headsign,shape_id",
 ) -> str:
     """Build a minimal GTFS Static zip for testing.
 
     Each of stops.txt/trips.txt/routes.txt/stop_times.txt/routes_jp.txt/
     calendar.txt is included only when its *_rows arg is not None; a
-    calendar.txt row reads ``service_id,monday,...,sunday,start_date,end_date``.
+    calendar.txt row reads ``service_id,monday,...,sunday,start_date,end_date``,
+    and a trips.txt row *trips_header*'s columns.
     ``stop_times.txt`` lets
     synthetic RT `updates` rows join to a real stop_id/stop_sequence pair the
     same way ``pipeline/analyze.py``'s has_static path does in production.
@@ -73,7 +80,7 @@ def build_static_zip(
             content = "stop_id,stop_name,stop_lat,stop_lon\n" + "\n".join(stops_rows)
             zf.writestr("stops.txt", content)
         if trips_rows is not None:
-            content = "trip_id,route_id,trip_headsign,shape_id\n" + "\n".join(trips_rows)
+            content = f"{trips_header}\n" + "\n".join(trips_rows)
             zf.writestr("trips.txt", content)
         if routes_rows is not None:
             content = "route_id,route_short_name\n" + "\n".join(routes_rows)
@@ -180,6 +187,7 @@ def run_pattern(pattern: SyntheticPattern, tmp_path, pg_conn, agency_id, ch_clie
 # service day 2026-06-01 begins (`pipeline.service_day`). Pinned to that instant
 # so the whole 86400s of the service day is available as headroom below.
 _TS_BASE = datetime(2026, 5, 31, 19, 0, 0, tzinfo=timezone.utc)
+_JST = timezone(timedelta(hours=9))
 
 
 def _ts(offset: int) -> str:
@@ -655,3 +663,209 @@ def experiment_timetable_change(last_day: date_) -> ExperimentFixture:
         },
     }
     return ExperimentFixture(pre_first, start, change, end, zips, {1: updates_1, 2: updates_2}, expected)
+
+
+@dataclass(frozen=True)
+class SyntheticTimetable:
+    """A self-contained static timetable whose routes' scheduled headways are
+    hand-computed, loaded under the version name *stem*, with *update_rows*
+    (``pipeline.clickhouse.UPDATE_COLUMNS`` minus ``agency_id``) departing on
+    *date*, so analyze judges that day by this timetable.
+
+    ``expected`` maps each route_code to its figures under the timetable's one
+    service: ``median_sec``, ``sum_sec`` and ``sumsq_sec2`` of its gaps,
+    ``frequency``, what the high-frequency test reads as
+    ``(covered_sec, total_sec, median_run_hours)``
+    (``pipeline.headways.FrequencyInputs``), and ``is_high_frequency``.
+    """
+
+    name: str
+    stem: str
+    date: str
+    routes_rows: list[str]
+    stops_rows: list[str]
+    trips_rows: list[str]
+    stop_times_rows: list[str]
+    calendar_rows: list[str]
+    update_rows: list[tuple]
+    expected: dict[str, dict]
+
+
+def load_timetable(timetable: SyntheticTimetable, tmp_path, pg_conn, agency_id, ch_client) -> None:
+    """Make the agency a static_join one and load *timetable*, which archives it."""
+    from pipeline.static_loader import load_static
+
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE agencies SET ingest_strategy = 'static_join' WHERE agency_id = %s", (agency_id,))
+    pg_conn.commit()
+    zip_path = build_static_zip(
+        tmp_path,
+        stops_rows=timetable.stops_rows,
+        trips_rows=timetable.trips_rows,
+        routes_rows=timetable.routes_rows,
+        stop_times_rows=timetable.stop_times_rows,
+        calendar_rows=timetable.calendar_rows,
+        filename=f"{timetable.stem}.zip",
+        trips_header="trip_id,route_id,service_id",
+    )
+    load_static(zip_path, agency_id, pg_conn, ch_client=ch_client)
+
+
+def run_timetable(timetable: SyntheticTimetable, tmp_path, pg_conn, agency_id, ch_client) -> None:
+    """Load *timetable* (:func:`load_timetable`), insert its departures, then run ``analyze()``."""
+    from pipeline.analyze import analyze
+    from pipeline.clickhouse import insert_updates
+
+    load_timetable(timetable, tmp_path, pg_conn, agency_id, ch_client)
+    insert_updates(ch_client, agency_id, timetable.update_rows)
+    analyze(agency_id, pg_conn, ch_client)
+
+
+def _clock_sec(clock: str) -> int:
+    hours, minutes, seconds = (int(part) for part in clock.split(":"))
+    return hours * 3600 + minutes * 60 + seconds
+
+
+def _sec_clock(sec: int) -> str:
+    return f"{sec // 3600:02d}:{sec % 3600 // 60:02d}:{sec % 60:02d}"
+
+
+def high_frequency_timetable() -> SyntheticTimetable:
+    """Four routes, every trip under service WD (every day of 2026), calling at
+    stop A, then two minutes later at B, then ten minutes after A at its
+    terminus Z, where no one boards and no gap is read. B's times stay in A's
+    hour, so A and B have the same gaps and the same frequent hours: each
+    route's figures are twice one stop's.
+
+    A route is high-frequency when gaps of 12 minutes or less cover half of
+    its scheduled gap time or more, and its stops' median run of consecutive
+    hours with five departures or more lasts three hours or more.
+
+    - SYN_HF_BURST, a peak-only burst: every 12 min from 05:30 to 06:30, then
+      17:40. At each stop, five gaps of 720 s and one of 40,200 s: coverage
+      3,600 / 43,800, and three departures in hours 5 and 6, so no frequent
+      hour. Not high-frequency, though its median gap is 720 s.
+    - SYN_HF_ALLDAY: every 12 min from 07:00 to 09:48, then every 30 min to
+      11:48. At each stop, 14 gaps of 720 s and four of 1,800 s: coverage
+      10,080 / 17,280, and five departures in each of hours 7, 8 and 9, a run
+      of three. High-frequency, at the span's edge.
+    - SYN_HF_RUSH: every 15 min from 06:00 to 07:45, every 10 min to 09:50,
+      every 20 min from 10:10 to 11:50. At each stop, eight gaps of 900 s,
+      eleven of 600 s and six of 1,200 s: coverage 6,600 / 21,000, and six
+      departures in hours 8 and 9 only, a run of two. Not high-frequency;
+      its median gap is 900 s.
+    - SYN_HF_NIGHT, the clock's edges: from A at 06:00, 07:00, then every 12
+      min from 23:00 to 25:48, two trips leaving at 23:36 and two of the
+      times written below the 04:00 cutover (00:12 and 01:24, read as 24:12
+      and 25:24); only the 23:00 trip calls at B, so B has one departure. A
+      has gaps of 3,600 s, 57,600 s and 14 of 720 s, five distinct departures
+      in each of hours 23, 24 and 25, a run of three; B has no gap and a run
+      of 0, so the median run is 1.5. Not high-frequency, though its median
+      gap is 720 s. Read with the terminus, the median run would be 3.
+
+    Each route departs A twice on time on 2026-06-01: its first two trips.
+    """
+    from pipeline.clickhouse import UPDATE_COLUMNS
+
+    stem = "synthetic_high_frequency"
+    day = "2026-06-01"
+    service = "WD"
+    stop_a, stop_b, terminus = "SYN_HF_A", "SYN_HF_B", "SYN_HF_Z"
+
+    def every(first: str, last: str, minutes: int) -> list[str]:
+        return [_sec_clock(sec) for sec in range(_clock_sec(first), _clock_sec(last) + 1, minutes * 60)]
+
+    night = ["06:00:00", "07:00:00", *every("23:00:00", "25:48:00", 12), "23:36:00"]
+    night = [{"24:12:00": "00:12:00", "25:24:00": "01:24:00"}.get(clock, clock) for clock in night]
+    timetables = {
+        "SYN_HF_BURST": [*every("05:30:00", "06:30:00", 12), "17:40:00"],
+        "SYN_HF_ALLDAY": [*every("07:00:00", "09:48:00", 12), *every("10:18:00", "11:48:00", 30)],
+        "SYN_HF_RUSH": [
+            *every("06:00:00", "07:45:00", 15),
+            *every("08:00:00", "09:50:00", 10),
+            *every("10:10:00", "11:50:00", 20),
+        ],
+        "SYN_HF_NIGHT": night,
+    }
+
+    def calls(route: str, clock: str) -> list[tuple[str, int]]:
+        at = _clock_sec(clock)
+        if route != "SYN_HF_NIGHT" or clock == "23:00:00":
+            return [(stop_a, at), (stop_b, at + 120), (terminus, at + 600)]
+        return [(stop_a, at), (terminus, at + 600)]
+
+    trips_rows, stop_times_rows, update_rows = [], [], []
+    service_day = datetime.fromisoformat(day).replace(tzinfo=_JST)
+    for route, clocks in timetables.items():
+        for i, clock in enumerate(clocks):
+            trip = f"{route}_T{i:02d}"
+            trips_rows.append(f"{trip},{route},{service}")
+            stop_times_rows += [
+                f"{trip},{sequence},{stop},{_sec_clock(sec)},{_sec_clock(sec)}"
+                for sequence, (stop, sec) in enumerate(calls(route, clock), start=1)
+            ]
+            if i < 2:
+                at = _clock_sec(clock)
+                values = dict.fromkeys(UPDATE_COLUMNS[1:])
+                values.update(
+                    file_name=f"{stem}/{trip}.pb",
+                    captured_at=(service_day + timedelta(seconds=at - 60))
+                    .astimezone(timezone.utc)
+                    .strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    trip_id=trip,
+                    scheduled_time=clock,
+                    route_code=route,
+                    stop_sequence=1,
+                    stop_id=stop_a,
+                    dep_delay=0,
+                    scheduled_sec=at,
+                    static_version_id=stem,
+                )
+                update_rows.append(tuple(values[column] for column in UPDATE_COLUMNS[1:]))
+
+    expected = {
+        "SYN_HF_BURST": {
+            "median_sec": 720.0,
+            "sum_sec": 2 * (5 * 720 + 40_200),
+            "sumsq_sec2": 2 * (5 * 720**2 + 40_200**2),
+            "frequency": (2 * 3_600, 2 * 43_800, 0),
+            "is_high_frequency": False,
+        },
+        "SYN_HF_ALLDAY": {
+            "median_sec": 720.0,
+            "sum_sec": 2 * (14 * 720 + 4 * 1_800),
+            "sumsq_sec2": 2 * (14 * 720**2 + 4 * 1_800**2),
+            "frequency": (2 * 10_080, 2 * 17_280, 3),
+            "is_high_frequency": True,
+        },
+        "SYN_HF_RUSH": {
+            "median_sec": 900.0,
+            "sum_sec": 2 * (8 * 900 + 11 * 600 + 6 * 1_200),
+            "sumsq_sec2": 2 * (8 * 900**2 + 11 * 600**2 + 6 * 1_200**2),
+            "frequency": (2 * 6_600, 2 * 21_000, 2),
+            "is_high_frequency": False,
+        },
+        "SYN_HF_NIGHT": {
+            "median_sec": 720.0,
+            "sum_sec": 3_600 + 57_600 + 14 * 720,
+            "sumsq_sec2": 3_600**2 + 57_600**2 + 14 * 720**2,
+            "frequency": (10_080, 71_280, 1.5),
+            "is_high_frequency": False,
+        },
+    }
+    return SyntheticTimetable(
+        name="high_frequency_timetable",
+        stem=stem,
+        date=day,
+        routes_rows=[f"{route},{route[7:]}" for route in timetables],
+        stops_rows=[
+            f"{stop_a},高頻度テスト停留所A,40.3,140.3",
+            f"{stop_b},高頻度テスト停留所B,40.31,140.31",
+            f"{terminus},高頻度テスト終点,40.32,140.32",
+        ],
+        trips_rows=trips_rows,
+        stop_times_rows=stop_times_rows,
+        calendar_rows=[f"{service},1,1,1,1,1,1,1,20260101,20261231"],
+        update_rows=update_rows,
+        expected=expected,
+    )

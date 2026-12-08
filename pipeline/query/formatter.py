@@ -35,13 +35,13 @@ from pipeline.reports.definition import (
 from pipeline.reports.rankings import _round1, _weighted_avg_min
 
 _LOCALES: dict[tuple[str, str], str] = {
-    ("no_data", "ja"): "データがありません。期間や路線フィルタを見直してください。",
+    ("no_data", "ja"): "データがありません。期間や系統の絞り込みを見直してください。",
     ("no_data", "en"): "No data available. Try widening the range or clearing route filters.",
-    ("ranking_header", "ja"): "【{label}遅延ランキング上位{count}路線】",
+    ("ranking_header", "ja"): "【{label}遅延ランキング上位{count}系統】",
     ("ranking_header", "en"): "[{label}Delay ranking — top {count} routes]",
-    ("ranking_header_best", "ja"): "【{label}平均遅延の少ない順 上位{count}路線】",
+    ("ranking_header_best", "ja"): "【{label}平均遅延の少ない順 上位{count}系統】",
     ("ranking_header_best", "en"): "[{label}Lowest average delay — top {count} routes]",
-    ("ranking_row", "ja"): "{rank}位: 路線{route} 平均{avg}分、p50={p50}分、p90={p90}分（{samples}件）",
+    ("ranking_row", "ja"): "{rank}位: 系統{route} 平均{avg}分、p50={p50}分、p90={p90}分（{samples}件）",
     ("ranking_row", "en"): (
         "#{rank} route {route} mean {avg} min, p50={p50} min, p90={p90} min ({samples} observations)"
     ),
@@ -49,11 +49,11 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("on_time_header", "en"): "[{label}On-time rate ranking]",
     ("on_time_header_worst", "ja"): "【{label}定時率の低い順】",
     ("on_time_header_worst", "en"): "[{label}On-time rate, lowest first]",
-    ("on_time_row", "ja"): "{rank}位: 路線{route} 定時率{pct}%、平均{avg}分（{samples}件）",
+    ("on_time_row", "ja"): "{rank}位: 系統{route} 定時率{pct}%、平均{avg}分（{samples}件）",
     ("on_time_row", "en"): "#{rank} route {route} on-time {pct}%, mean {avg} min ({samples} observations)",
     ("worst5_header", "ja"): "【{label}5分超遅延ランキング】",
     ("worst5_header", "en"): "[{label}Ranking of delays over 5 min]",
-    ("worst5_row", "ja"): "{rank}位: 路線{route} 5分超 {count}回、平均{avg}分（{samples}件）",
+    ("worst5_row", "ja"): "{rank}位: 系統{route} 5分超 {count}回、平均{avg}分（{samples}件）",
     ("worst5_row", "en"): "#{rank} route {route} over 5 min: {count} times, mean {avg} min ({samples} observations)",
     ("route_table_header", "ja"): "【{label}系統一覧：{basis}】",
     ("route_table_header", "en"): "[{label}Routes, {basis}]",
@@ -74,7 +74,7 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("route_table_by_late5_count_best", "ja"): "5分超の件数が少ない順",
     ("route_table_by_late5_count_best", "en"): "fewest departures over 5 min first",
     ("route_table_row", "ja"): (
-        "{rank}位: 路線{route} 平均{avg}分、定時率{pct}%、{early_sec}を超える早発{early}%、"
+        "{rank}位: 系統{route} 平均{avg}分、定時率{pct}%、{early_sec}を超える早発{early}%、"
         "5分超{share}%（{count}件）、観測{samples}件"
     ),
     ("route_table_row", "en"): (
@@ -85,11 +85,11 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("dow_header_weekend", "en"): "[{label}Weekend/holiday delay ranking]",
     ("dow_header_weekday", "ja"): "【{label}平日遅延ランキング】",
     ("dow_header_weekday", "en"): "[{label}Weekday delay ranking]",
-    ("dow_row", "ja"): "{rank}位: 路線{route} {dow_label}：平均{avg}分（{samples}件）",
+    ("dow_row", "ja"): "{rank}位: 系統{route} {dow_label}：平均{avg}分（{samples}件）",
     ("dow_row", "en"): "#{rank} route {route} {dow_label}: mean {avg} min ({samples} observations)",
     ("compare_header", "ja"): "【平日・土日祝 遅延差ランキング】",
     ("compare_header", "en"): "[Weekday vs weekend/holiday delay-delta ranking]",
-    ("compare_row", "ja"): "{rank}位: 路線{route} 平日{weekday}分 / 土日祝{weekend}分（差：{delta}分、{direction}）",
+    ("compare_row", "ja"): "{rank}位: 系統{route} 平日{weekday}分 / 土日祝{weekend}分（差：{delta}分、{direction}）",
     ("compare_row", "en"): (
         "#{rank} route {route} weekday {weekday} min / weekend/holiday {weekend} min (Δ {delta} min, {direction})"
     ),
@@ -108,7 +108,7 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("dwell_run_header", "ja"): "【滞留・走行時間の内訳】",
     ("dwell_run_header", "en"): "[Dwell/running time decomposition]",
     ("dwell_run_row", "ja"): (
-        "{rank}位: 路線{route} 滞留平均{dwell}分（{dwell_samples}件）、走行平均{run}分（{run_samples}件）"
+        "{rank}位: 系統{route} 滞留平均{dwell}分（{dwell_samples}件）、走行平均{run}分（{run_samples}件）"
     ),
     ("dwell_run_row", "en"): (
         "#{rank} route {route} dwell avg {dwell} min ({dwell_samples} observations), "

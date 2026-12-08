@@ -1,10 +1,11 @@
 import { useTranslation } from "react-i18next";
+import { toJstISO } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../DefinitionMetaBlock";
-import { ErrorBanner } from "../ErrorBanner";
 import { InlineSparkline } from "../InlineSparkline";
 import { SHARED_TABLE, td, th } from "../tableStyles";
-import { useRouteReportCard, type Grade, type RouteCard, type RouteReportCardResponse } from "./reportCardApi";
+import { ReportCardError } from "./ReportCardError";
+import { useRouteReportCard, type Grade, type ReportCardIssue, type RouteCard, type RouteReportCardResponse } from "./reportCardApi";
 import {
   METRICS,
   formatFigure,
@@ -33,6 +34,19 @@ export function GradeBadge({ grade, large = false }: { grade: Grade | null; larg
     <span className={`report-grade report-grade--${tone}${large ? " report-grade--large" : ""}`}>
       {grade ?? t("report_card.na_short")}
     </span>
+  );
+}
+
+/** Whether a month's cards are served as issued, and when and under which
+ *  method, or computed from the current aggregates. */
+export function IssueStatus({ issued }: { issued: ReportCardIssue | null }) {
+  const { t } = useTranslation();
+  if (issued == null) return <p className="report-card__muted">{t("report_card.issue.not_issued")}</p>;
+  return (
+    <p className="report-card__muted">
+      {t("report_card.issue.issued", { date: toJstISO(new Date(issued.issued_at)), version: issued.method_version })}
+      {issued.live_sourced_days > 0 && <> {t("report_card.issue.live_sourced", { count: issued.live_sourced_days })}</>}
+    </p>
   );
 }
 
@@ -82,7 +96,7 @@ export function RouteReportCardView({
           </button>
         </div>
       </div>
-      {error && <ErrorBanner error={error} onRetry={onRetry} />}
+      {error && <ReportCardError error={error} onRetry={onRetry} />}
       {data && (data.card ? <CardBody data={data} card={data.card} /> : <p className="report-card__muted">{t("report_card.no_card", { month: formatMonth(data.month) })}</p>)}
     </section>
   );
@@ -156,6 +170,7 @@ function CardBody({ data, card }: { data: RouteReportCardResponse; card: RouteCa
       <p className="report-card__muted report-card__rules">
         {t(`report_card.rules.${card.frequency}`)} {t("report_card.rules.truancy", { cap: data.rules.truancy_cap_pct, fail: data.rules.truancy_fail_pct })}
       </p>
+      <IssueStatus issued={data.issued} />
       <p className="report-card__muted">
         {t("report_card.stamp", { version: data.definition.method_version })}
       </p>

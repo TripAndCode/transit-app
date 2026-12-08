@@ -25,13 +25,10 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from api.range import RangeCtx, dow_clause
+from pipeline import static_headways
 from pipeline.day_types import agrees, load_day_types, load_dominant_day_types
-from pipeline.headways import (
-    HIGH_FREQUENCY_HEADWAY_SEC,
-    coefficient_of_variation_from_pooled,
-    mean_wait_from_pooled,
-    mean_wait_from_sums,
-)
+from pipeline.headways import coefficient_of_variation_from_pooled
+from pipeline.stats import bunching_interval_pct, ewt_interval_min, ewt_sec_of_days, sum_present
 from pipeline.strategies.static_join import rt_field_coverage_gap
 
 
@@ -67,12 +64,6 @@ def _daily_filter(ctx: RangeCtx, next_param: int) -> tuple[str, list, int]:
     return " AND ".join(parts), params, n
 
 
-def _sum(values: list) -> float | None:
-    """SQL SUM's NULL handling: the sum of the non-NULL values, NULL when there are none."""
-    present = [v for v in values if v is not None]
-    return sum(present) if present else None
-
-
 def _sum_of_all(values: list) -> float | None:
     """The sum, or None when any value is: a total missing one day's part is no total."""
     return None if any(v is None for v in values) else sum(values)
@@ -95,19 +86,26 @@ _IN_FORCE_SQL = """
     ORDER BY first_day
 """
 
-# Of the contents named, how many keep scheduled headways, and how many of
-# their routes they class, and class as high-frequency: every route each one
-# plans, each content at its highest version, as
-# pipeline.static_headways.route_headways reads them.
-_KEPT_CLASSES_SQL = f"""
-    SELECT count(DISTINCT r.content_hash) AS kept,
-           count(r.scheduled_headway_median_sec) AS classified,
-           count(*) FILTER (WHERE r.scheduled_headway_median_sec <= {HIGH_FREQUENCY_HEADWAY_SEC}) AS high_frequency
-    FROM route_headway_by_content r
-    JOIN (SELECT content_hash, max(logic_version) AS logic_version FROM route_headway_by_content
-          WHERE agency_id = $1 AND content_hash = ANY($2::text[]) GROUP BY content_hash) latest
-      USING (content_hash, logic_version)
-    WHERE r.agency_id = $1
+# Of the contents named, how many keep their routes' classes, and how many of
+# their routes they class, and class as high-frequency: the class each one kept
+# for every route it plans, at the current version of agg_route_headway
+# (pipeline.static_headways). A content kept only at an older version, or with
+# any route's class NULL, is unknown, as one keeping nothing is: a class it
+# would give now cannot be read from it.
+_KEPT_CLASSES_SQL = """
+    WITH classes AS (
+        SELECT content_hash,
+               count(scheduled_headway_median_sec) AS classified,
+               count(*) FILTER (WHERE is_high_frequency) AS high_frequency
+        FROM route_headway_by_content
+        WHERE agency_id = $1 AND content_hash = ANY($2::text[]) AND logic_version = $3
+        GROUP BY content_hash
+        HAVING bool_and(is_high_frequency IS NOT NULL)
+    )
+    SELECT count(*) AS kept,
+           coalesce(sum(classified), 0) AS classified,
+           coalesce(sum(high_frequency), 0) AS high_frequency
+    FROM classes
 """
 
 _AVAILABLE = {"unavailable_reason": None, "last_checked": None}
@@ -127,6 +125,10 @@ class HeadwayQualityReport(NamedTuple):
     days_scheduled_wait_not_kept: int
     # {"unavailable_reason", "last_checked"}
     unavailable: dict
+    # route_code -> {"ewt_min": (low, high) | None, "bunching_pct": (low, high) | None}:
+    # 95% intervals clustered by pooled day, kept apart from `rows` so their
+    # shape (the endpoint's response) does not change.
+    intervals: dict[str, dict[str, tuple[float, float] | None]]
 
 
 def _covers(segments: list, first: date, last: date) -> bool:
@@ -143,15 +145,19 @@ async def _no_high_frequency_route(agency_id: int, ctx: RangeCtx, conn) -> bool:
     """Whether no timetable in force over *ctx*'s dates classes any route
     high-frequency, while one classes some route.
 
-    Read from the scheduled headways each timetable in force keeps, for every
-    route it plans, whether or not the route has a day in range. A day no
-    recorded timetable covers, or a timetable in force that keeps no
-    headways, is unknown, and the timetable loaded now stands in for it: then
-    the loaded one must also class routes but none as high-frequency.
+    Read from the class each timetable in force keeps for every route it
+    plans, whether or not the route has a day in range. A day no recorded
+    timetable covers, or a timetable in force that keeps no class at the
+    current version, is unknown, and the timetable loaded now stands in for
+    it: then the loaded one must also class routes but none as high-frequency.
     """
     segments = await conn.fetch(_IN_FORCE_SQL, agency_id, ctx.from_date, ctx.to_date)
     contents = sorted({segment["content_hash"] for segment in segments})
-    kept = await conn.fetchrow(_KEPT_CLASSES_SQL, agency_id, contents) if contents else None
+    kept = (
+        await conn.fetchrow(_KEPT_CLASSES_SQL, agency_id, contents, static_headways.logic_version())
+        if contents
+        else None
+    )
     if kept is not None and kept["high_frequency"]:
         return False
     if kept is not None and kept["kept"] == len(contents) and _covers(segments, ctx.from_date, ctx.to_date):
@@ -212,11 +218,10 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
     measured over the range, never a rate over fewer days than its excess
     wait.
 
-    The scheduled side is the route's dominant service alone (see
-    `pipeline.headways.dominant_service_ctes`), so a day running another
-    service -- a weekday route's weekends and holidays -- would read as late
-    against it. Only the days whose day type (`pipeline.day_types`) agrees with
-    the loaded timetable's dominant service's class are pooled, and `day_type`
+    Each day's scheduled side is every service its own timetable runs that
+    day (`pipeline.scheduled_headways`). Only the days whose day type
+    (`pipeline.day_types`) agrees with the class of the loaded timetable's
+    dominant service (`pipeline.headways.dominant_service_ctes`) are pooled, and `day_type`
     names the class. A route whose dominant service has no class is pooled
     over every day, with `day_type` None.
 
@@ -240,8 +245,8 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
     gap = await rt_field_coverage_gap(agency_id, conn)
     if gap is not None:
         if await _no_high_frequency_route(agency_id, ctx, conn):
-            return HeadwayQualityReport([], 0, 0, 0, dict(_NO_HIGH_FREQUENCY))
-        return HeadwayQualityReport([], 0, 0, 0, gap.payload())
+            return HeadwayQualityReport([], 0, 0, 0, dict(_NO_HIGH_FREQUENCY), {})
+        return HeadwayQualityReport([], 0, 0, 0, gap.payload(), {})
 
     frag, params, _ = _daily_filter(ctx, 2)
     # One scan for the days pooled (high-frequency) and the days not judged
@@ -261,7 +266,7 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
     rows = [r for r in judged if r["is_high_frequency"]]
     days_not_kept = len({r["date"] for r in judged if r["is_high_frequency"] is None})
     if not rows and not days_not_kept and await _no_high_frequency_route(agency_id, ctx, conn):
-        return HeadwayQualityReport([], 0, 0, 0, dict(_NO_HIGH_FREQUENCY))
+        return HeadwayQualityReport([], 0, 0, 0, dict(_NO_HIGH_FREQUENCY), {})
     classes = await load_dominant_day_types(conn, agency_id) if rows else {}
     day_types = (
         await load_day_types(conn, agency_id, ctx.from_date, ctx.to_date)
@@ -276,26 +281,22 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
             by_route.setdefault(r["route_code"], []).append(r)
 
     out: list[dict] = []
+    intervals: dict[str, dict[str, tuple[float, float] | None]] = {}
     for route_code, days in by_route.items():
         n = sum(d["actual_samples"] for d in days)
-        sum_sec = _sum([d["actual_headway_sum_sec"] for d in days])
-        sumsq_sec2 = _sum([d["actual_headway_sumsq_sec2"] for d in days])
-        actual_wait_mean_sec = mean_wait_from_pooled(n, sum_sec, sumsq_sec2)
-        scheduled_wait_mean_sec = mean_wait_from_sums(
-            _sum_of_all([d["scheduled_headway_sum_sec"] for d in days]),
-            _sum_of_all([d["scheduled_headway_sumsq_sec2"] for d in days]),
-        )
-        ewt_sec = (
-            None
-            if actual_wait_mean_sec is None or scheduled_wait_mean_sec is None
-            else actual_wait_mean_sec - scheduled_wait_mean_sec
-        )
+        sum_sec = sum_present([d["actual_headway_sum_sec"] for d in days])
+        sumsq_sec2 = sum_present([d["actual_headway_sumsq_sec2"] for d in days])
+        ewt_sec = ewt_sec_of_days(days)
         cov = coefficient_of_variation_from_pooled(n, sum_sec, sumsq_sec2)
-        long_gap_count = _sum([d["long_gap_count"] for d in days])
+        long_gap_count = sum_present([d["long_gap_count"] for d in days])
         long_gap_rate = None if not n or long_gap_count is None else long_gap_count / n
         bunched = _sum_of_all([d["bunched_count"] for d in days])
         bunching_judged = _sum_of_all([d["bunching_judged"] for d in days])
         bunching_rate = None if bunched is None or not bunching_judged else bunched / bunching_judged
+        intervals[route_code] = {
+            "ewt_min": ewt_interval_min(days),
+            "bunching_pct": bunching_interval_pct([(d["bunched_count"], d["bunching_judged"]) for d in days]),
+        }
         out.append(
             {
                 "route_code": route_code,
@@ -316,4 +317,4 @@ async def compute_headway_quality_report(agency_id: int, ctx: RangeCtx, conn) ->
         for d in days
         if d["scheduled_headway_sum_sec"] is None or d["scheduled_headway_sumsq_sec2"] is None
     }
-    return HeadwayQualityReport(out, off_timetable, days_not_kept, len(wait_not_kept), dict(_AVAILABLE))
+    return HeadwayQualityReport(out, off_timetable, days_not_kept, len(wait_not_kept), dict(_AVAILABLE), intervals)

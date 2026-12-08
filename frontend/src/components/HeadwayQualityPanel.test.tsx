@@ -225,7 +225,9 @@ describe("HeadwayQualityPanel", () => {
     mockHeadwayQuality({ data: { rows: [], ctx: CTX, unavailable_reason: "no_high_frequency_routes", last_checked: null } });
     renderWithProviders(<HeadwayQualityPanel aid={1} ctx={CTX as never} showStatistics />);
     expect(
-      screen.getByText("This agency's timetable has no high-frequency route (one scheduled every 12 minutes or more often)."),
+      screen.getByText(
+        "This agency's timetable has no high-frequency route (gaps of 12 minutes or less filling half the scheduled time or more, and 5+ departures an hour for 3+ hours in a row at the median stop).",
+      ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/enough data/)).not.toBeInTheDocument();
   });

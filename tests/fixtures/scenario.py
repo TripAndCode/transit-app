@@ -121,7 +121,10 @@ class ScheduledTrip:
     """A timetable trip. It runs on every service day of its day type, the
     GTFS ``service_id``, and leaves each stop of its route in order at
     ``departures`` (GTFS clock strings). It reaches each stop at
-    ``arrivals``, or at its departure when None: no dwell is planned."""
+    ``arrivals``, or at its departure when None: no dwell is planned. A trip
+    with fewer departures than its route has stops turns back short: it
+    serves the route's first stops, one per departure
+    (``Scenario.stops_of``)."""
 
     trip_id: str
     route_id: str
@@ -167,8 +170,16 @@ class TimetableVersion:
 
 @dataclass(frozen=True)
 class ServiceDay:
+    """A service date: its day type, the service most of its trips run under,
+    and any ``extra`` services the timetable adds on that date alone."""
+
     date: date
     day_type: str
+    extra: tuple[str, ...] = ()
+
+    @property
+    def services(self) -> tuple[str, ...]:
+        return (self.day_type, *self.extra)
 
 
 @dataclass(frozen=True)
@@ -503,16 +514,18 @@ class Scenario:
             _unique(f"{version.name} trip", [t.trip_id for t in version.trips])
             for trip in version.trips:
                 route = self.route(trip.route_id)
-                if len(trip.departures) != len(route.stops):
-                    raise ValueError(f"{trip.trip_id}: {len(trip.departures)} departures for {len(route.stops)} stops")
+                if not 2 <= len(trip.departures) <= len(route.stops):
+                    raise ValueError(
+                        f"{trip.trip_id}: {len(trip.departures)} departures on a route of {len(route.stops)} stops"
+                    )
                 _increasing(f"{trip.trip_id} schedule", trip.scheduled_sec)
                 if len(trip.scheduled_arrival_sec) != len(trip.departures):
                     raise ValueError(f"{trip.trip_id}: one scheduled arrival per stop is required")
                 _visits_in_order(f"{trip.trip_id} schedule", trip.scheduled_arrival_sec, trip.scheduled_sec)
         for event in events:
             trip = self.trip(event.trip_id, event.service_date)
-            if self.day_type(event.service_date) != trip.day_type:
-                raise ValueError(f"{event.trip_id} runs on {event.service_date}, which is not a {trip.day_type} day")
+            if trip.day_type not in self.services(event.service_date):
+                raise ValueError(f"{event.trip_id} runs on {event.service_date}, which runs no {trip.day_type} service")
         for run in self.runs:
             trip = self.trip(run.trip_id, run.service_date)
             if len(run.actual_sec) != len(trip.departures):
@@ -636,12 +649,16 @@ class Scenario:
         return [v for v in self.versions if v.first_day <= service_date][-1]
 
     def scheduled(self, service_date: date) -> tuple[ScheduledTrip, ...]:
-        """The trips the timetable in force schedules on *service_date*."""
-        day_type = self.day_type(service_date)
-        return tuple(t for t in self.version_on(service_date).trips if t.day_type == day_type)
+        """The trips the timetable in force schedules on *service_date*, under any of its services."""
+        services = self.services(service_date)
+        return tuple(t for t in self.version_on(service_date).trips if t.day_type in services)
 
     def route(self, route_id: str) -> Route:
         return next(r for r in self.routes if r.route_id == route_id)
+
+    def stops_of(self, trip: ScheduledTrip) -> tuple[Stop, ...]:
+        """The stops *trip* serves, in order: its route's first, one per departure."""
+        return self.route(trip.route_id).stops[: len(trip.departures)]
 
     def trip(self, trip_id: str, service_date: date) -> ScheduledTrip:
         """The trip as the timetable in force on *service_date* schedules it."""
@@ -653,6 +670,9 @@ class Scenario:
 
     def day_type(self, service_date: date) -> str:
         return next(d.day_type for d in self.days if d.date == service_date)
+
+    def services(self, service_date: date) -> tuple[str, ...]:
+        return next(d.services for d in self.days if d.date == service_date)
 
 
 def _unique(kind: str, keys: list) -> None:
@@ -694,8 +714,9 @@ def _csv(header: tuple[str, ...], rows: list[tuple]) -> str:
 
 def static_gtfs_zip(scenario: Scenario, version: TimetableVersion | None = None) -> bytes:
     """A timetable version, the first when None, as a GTFS static zip.
-    Service runs only on the declared days the version is in force on,
-    through ``calendar_dates.txt``. Every version names every route."""
+    Each service runs only on the declared days the version is in force on
+    that run it, through ``calendar_dates.txt``. Every version names every
+    route."""
     version = version or scenario.versions[0]
     stops = {stop.stop_id: stop for route in scenario.routes for stop in route.stops}
     files = {
@@ -721,7 +742,7 @@ def static_gtfs_zip(scenario: Scenario, version: TimetableVersion | None = None)
                 (t.trip_id, arrival, departure, stop.stop_id, seq)
                 for t in version.trips
                 for seq, (stop, arrival, departure) in enumerate(
-                    zip(scenario.route(t.route_id).stops, t.arrivals or t.departures, t.departures, strict=True),
+                    zip(scenario.stops_of(t), t.arrivals or t.departures, t.departures, strict=True),
                     start=1,
                 )
             ],
@@ -729,9 +750,10 @@ def static_gtfs_zip(scenario: Scenario, version: TimetableVersion | None = None)
         "calendar_dates.txt": _csv(
             ("service_id", "date", "exception_type"),
             [
-                (d.day_type, d.date.strftime("%Y%m%d"), 1)
+                (service, d.date.strftime("%Y%m%d"), 1)
                 for d in scenario.days
                 if scenario.version_on(d.date) == version
+                for service in d.services
             ],
         ),
     }
@@ -875,7 +897,7 @@ class _InFeed:
 
 def _run_listing(scenario: Scenario, run: TripRun, trip: ScheduledTrip) -> _InFeed:
     feed = scenario.feed
-    stops = scenario.route(trip.route_id).stops
+    stops = scenario.stops_of(trip)
     served = {i: sec for i, sec in enumerate(run.actual_sec) if sec is not None}
     announced = (
         None if run.skips_announced_sec is None else service_day_instant(run.service_date, run.skips_announced_sec)
@@ -918,7 +940,7 @@ def _with_arrivals(
     if run.arrival_sec is None:
         raise ValueError(f"{run.trip_id} {run.service_date} declares no arrivals")
     step = timedelta(seconds=scenario.feed.poll_interval_sec)
-    stops = scenario.route(trip.route_id).stops
+    stops = scenario.stops_of(trip)
     entries = []
     for i, (stop, departed) in enumerate(zip(stops, run.served, strict=True)):
         reached = service_day_instant(run.service_date, run.arrival_sec[i])
@@ -939,7 +961,7 @@ def _with_arrivals(
 def _cancellation_listing(scenario: Scenario, cancellation: Cancellation, trip: ScheduledTrip) -> _InFeed:
     feed = scenario.feed
     day = cancellation.service_date
-    stops = scenario.route(trip.route_id).stops
+    stops = scenario.stops_of(trip)
     announced = None if cancellation.announced_sec is None else service_day_instant(day, cancellation.announced_sec)
 
     def listing(at: datetime) -> tuple[int, tuple[StopEntry, ...]]:
@@ -975,7 +997,7 @@ def _relisting(scenario: Scenario, relisting: Relisting) -> _InFeed:
     trip = scenario.trip(relisting.trip_id, relisting.service_date)
     stops = tuple(
         StopEntry(seq, stop.stop_id, relisting.delay_sec, SCHEDULED)
-        for seq, stop in enumerate(scenario.route(trip.route_id).stops, start=1)
+        for seq, stop in enumerate(scenario.stops_of(trip), start=1)
         if seq >= relisting.first_stop
     )
     return _InFeed(trip, relisting.service_date, relisting.starts, relisting.ends, lambda _at: (SCHEDULED, stops))
@@ -1258,7 +1280,7 @@ def _position(scenario: Scenario, run: TripRun, at: datetime) -> tuple[float, fl
     the straight lines through the stops between them, a skipped stop
     included."""
     trip = scenario.trip(run.trip_id, run.service_date)
-    stops = scenario.route(trip.route_id).stops
+    stops = scenario.stops_of(trip)
     sec = (at - service_day_instant(run.service_date, 0)) // timedelta(seconds=1)
     visits = [
         (i, left if run.arrival_sec is None else run.arrival_sec[i], left)

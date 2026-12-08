@@ -1899,9 +1899,9 @@ async def test_ranking_csv_service_column_holds_the_active_filter(reports_client
 @pytest.mark.parametrize(
     ("report", "locale", "header"),
     [
-        ("ranking", "ja", "【平日の遅延ランキング上位2路線】"),
+        ("ranking", "ja", "【平日の遅延ランキング上位2系統】"),
         ("ranking", "en", "[Weekday: Delay ranking — top 2 routes]"),
-        ("ranking_best", "ja", "【平日の平均遅延の少ない順 上位2路線】"),
+        ("ranking_best", "ja", "【平日の平均遅延の少ない順 上位2系統】"),
         ("ranking_best", "en", "[Weekday: Lowest average delay — top 2 routes]"),
         ("on_time", "ja", "【平日の定時率の低い順】"),
         ("on_time", "en", "[Weekday: On-time rate, lowest first]"),

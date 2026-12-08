@@ -65,11 +65,16 @@ What the user sees/does:
   bubbles; assistant bubbles render `frontend/src/tabs/ask/RichResult.tsx`
   (table / kv / chart depending on `result.kind`), with a collapsible
   "details" JSON dump of tool/args/result.
-- **Link to the question's home** — a ranking, on-time or weekday/weekend
-  card ends with "Open on Routes / Day types & agencies", and a trend card
-  with "See the daily trend on Time" (`frontend/src/tabs/ask/cardHome.ts`):
-  the screen that answers its question in full (`analysis-tab.md` ▸ One home
-  per question).
+- **Link to the question's home** — every card's answer is a figure a screen
+  also shows, so each ends with a link to that screen
+  (`frontend/src/tabs/ask/cardHome.ts`). A ranking, on-time or
+  weekday/weekend card ends with "Open on Routes / Day types & agencies", and
+  a trend card with "See the daily trend on Time": the screen that answers
+  its question in full (`analysis-tab.md` ▸ One home per question). A route
+  overview card opens its route's page, and a stop-pattern or hotspot card
+  that page's Stop table (`sub_tab=byStop`): each stop's mean delay over the
+  same scope, one stop pattern at a time. Card args hold the route code the
+  route picker chose, so the code is the page's path.
   - The link carries the scope the card was answered under, not the
     thread's current filters. The card templates send no dates, so the
     period, routes, dow, time band and service come from the message's

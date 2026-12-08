@@ -13,7 +13,7 @@ this page is how it is stored and served.
 `experiments (id, name, start_date, end_date, pre_days, post_days,
 hub_place_id, active, created_at, updated_at)`, `experiment_routes
 (experiment_id, agency_id, route_code, role)` and `experiment_hub_stops
-(experiment_id, agency_id, stop_id)`, migration 0122.
+(experiment_id, agency_id, stop_id)`, migration 0124.
 
 - **Admin data.** Admins write them through `api/routers/admin_experiments.py`
   ([admin-control-room.md](admin-control-room.md#pilot-evaluations)); nothing

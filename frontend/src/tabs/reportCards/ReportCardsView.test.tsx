@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import * as client from "../../api/client";
+import * as adminHook from "../../api/useIsAdmin";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import * as api from "../../components/reportCard/reportCardApi";
-import type { RouteCard } from "../../components/reportCard/reportCardApi";
+import type { ReportCardIssue, RouteCard } from "../../components/reportCard/reportCardApi";
 import { ReportCardsView } from "./ReportCardsView";
 
 const base: RouteCard = {
@@ -28,9 +30,12 @@ const base: RouteCard = {
   raise_to: [],
 };
 
-function open(cards: RouteCard[], isPlaceholderData = false) {
+const ISSUED: ReportCardIssue = { issue_id: 7, issued_at: "2026-10-05T01:00:00+00:00", method_version: "2026.11.20", live_sourced_days: 0, note: null };
+
+function open(cards: RouteCard[], isPlaceholderData = false, issued: ReportCardIssue | null = null, isAdmin = false) {
+  vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(isAdmin);
   vi.spyOn(api, "useReportCards").mockReturnValue({
-    data: { month: "2026-09", latest_month: "2026-10", cards, rules: {} as never, definition: { value_basis: "feed_prediction" } as never },
+    data: { month: "2026-09", latest_month: "2026-10", cards, rules: {} as never, definition: { value_basis: "feed_prediction" } as never, issued },
     error: null,
     isPlaceholderData,
     refetch: vi.fn(),
@@ -64,6 +69,90 @@ describe("ReportCardsView", () => {
   it("dims the last month's rows while the picked month loads", async () => {
     open([base], true);
     expect(await screen.findByRole("table")).toHaveClass("report-card__stale");
+  });
+
+  it("says whether the month is issued, and offers no controls to a reader who is not an admin", async () => {
+    open([base]);
+    expect(await screen.findByText("Not issued: computed from the current aggregates.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Issue this month's cards" })).not.toBeInTheDocument();
+  });
+
+  it("lets an admin issue the month with a note once they confirm it", async () => {
+    const post = vi.spyOn(client, "apiPost").mockResolvedValue({} as never);
+    open([base], false, null, true);
+    await userEvent.click(await screen.findByRole("button", { name: "Issue this month's cards" }));
+    expect(screen.getByText(/stores the cards for September 2026/)).toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "Note (optional)" }), "  for the council  ");
+    await userEvent.click(screen.getByRole("button", { name: "Issue" }));
+    expect(post).toHaveBeenCalledWith("/api/admin/agencies/9/report-card-issues", { month: "2026-09", note: "for the council" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Issue this month's cards" })).toBeInTheDocument());
+  });
+
+  it("sends no note when the admin leaves it blank, and cancelling sends nothing", async () => {
+    const post = vi.spyOn(client, "apiPost").mockResolvedValue({} as never);
+    open([base], false, null, true);
+    await userEvent.click(await screen.findByRole("button", { name: "Issue this month's cards" }));
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(post).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Issue this month's cards" }));
+    await userEvent.click(screen.getByRole("button", { name: "Issue" }));
+    expect(post).toHaveBeenCalledWith("/api/admin/agencies/9/report-card-issues", { month: "2026-09", note: null });
+  });
+
+  it("names a month's issue that no longer reads instead of offering a retry", async () => {
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(true);
+    const body = JSON.stringify({ detail: { code: "issue_unreadable", issue_id: 7 } });
+    vi.spyOn(api, "useReportCards").mockReturnValue({
+      data: undefined,
+      error: new client.ApiError(422, body),
+      isPlaceholderData: false,
+      refetch: vi.fn(),
+    } as never);
+    const router = createMemoryRouter([{ path: "agencies/:agencyId/routes", element: <ReportCardsView /> }], {
+      initialEntries: ["/agencies/9/routes?by=report_cards"],
+    });
+    renderWithProviders(<RouterProvider router={router} />);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Issue #7's stored cards no longer read");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("says why the server refused the issue", async () => {
+    const body = JSON.stringify({ detail: { code: "aggregates_behind", built_through: "2026-09-28", month_end: "2026-09-30" } });
+    vi.spyOn(client, "apiPost").mockRejectedValue(new client.ApiError(409, body));
+    open([base], false, null, true);
+    await userEvent.click(await screen.findByRole("button", { name: "Issue this month's cards" }));
+    await userEvent.click(screen.getByRole("button", { name: "Issue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The aggregates reach only 2026-09-28.");
+  });
+
+  it("falls back to a plain failure for a refusal it does not know", async () => {
+    vi.spyOn(client, "apiPost").mockRejectedValue(new client.ApiError(500, "boom"));
+    open([base], false, null, true);
+    await userEvent.click(await screen.findByRole("button", { name: "Issue this month's cards" }));
+    await userEvent.click(screen.getByRole("button", { name: "Issue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save. Try again.");
+  });
+
+  it("lets an admin withdraw an issued month only with a reason", async () => {
+    const post = vi.spyOn(client, "apiPost").mockResolvedValue({} as never);
+    open([base], false, ISSUED, true);
+    expect(await screen.findByText(/Issued 2026-10-05 \(method 2026.11.20\)/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Issue this month's cards" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Withdraw" }));
+    const submit = screen.getByRole("button", { name: "Withdraw the issue" });
+    expect(submit).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Reason (required)" }), "   ");
+    expect(submit).toBeDisabled();
+    await userEvent.type(screen.getByRole("textbox", { name: "Reason (required)" }), "timetable rebuilt ");
+    expect(submit).toBeEnabled();
+    await userEvent.click(submit);
+    expect(post).toHaveBeenCalledWith("/api/admin/agencies/9/report-card-issues/7/withdraw", { reason: "timetable rebuilt" });
+  });
+
+  it("offers no controls while the picked month loads", async () => {
+    open([base], true, null, true);
+    expect(await screen.findByText("Not issued: computed from the current aggregates.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Issue this month's cards" })).not.toBeInTheDocument();
   });
 });
 

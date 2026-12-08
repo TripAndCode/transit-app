@@ -136,10 +136,14 @@ What the user sees/does:
 - `/headway_quality` carries the same `unavailable_reason` / `last_checked`
   fields, and names `no_high_frequency_routes` ahead of
   any coverage reason when no timetable in force over the period classes a
-  route high-frequency (the loaded one standing in where those are unknown).
-  It judges each day by the timetable in force on it, and
+  route high-frequency: the class each keeps at the current version
+  (`route_headway_by_content.is_high_frequency`, `pipeline.headways.is_high_frequency`),
+  the loaded one standing in where those are unknown, a timetable recorded
+  before classes were kept included.
+  It judges each day by the timetable in force on it, from every service
+  that timetable's calendar runs that day, and
   counts the days it could not: `days_timetable_not_kept` (left out, their
-  timetable's scheduled headways not kept) and `days_scheduled_wait_not_kept`
+  timetable's calendar or schedule not kept) and `days_scheduled_wait_not_kept`
   (pooled, but their timetable kept no scheduled wait, so the routes pooling
   them show no excess wait). The panel states each count above its table.
   `route_forecast` instead renders `frontend/src/components/RouteForecastSection.tsx`
@@ -196,8 +200,9 @@ Kept on purpose, because each answers a different question:
 - The Reports period summary keeps its chart and ten-row list, because it is
   the printable period document; each links to its home.
 - The Notebook's cards stay answers in a saved thread, each linking to its
-  home. The per-day-type split of one route (`compare_segments` with
-  `dimension=service_type`) has no home and no link.
+  home; a one-route card links to its route's page instead (`ask-tab.md` ▸
+  Link to the question's home). The per-day-type split of one route
+  (`compare_segments` with `dimension=service_type`) has no home and no link.
 
 Given up with the second renderings, accepted as such:
 
