@@ -1,9 +1,8 @@
 """Route report cards (pipeline.reports.report_card): a route's monthly A to F
 grade with the figures behind it, and the agency's list of them.
 
-Admins only: a grade is shown to admins until operators have had the
-methodology's advance notice and right of reply (docs/methodology.md,
-"Publication process"), as the feed-quality grade is.
+Admins only, as the feed-quality grade is (docs/methodology.en.md, "Route
+report card").
 
 A month is a calendar month every day of which has closed; the default is the
 newest such month. Every figure is a feed-based estimate, stated with the

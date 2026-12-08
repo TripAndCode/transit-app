@@ -3244,7 +3244,7 @@
     "council": {
       "title": "系統の成績",
       "title_month": "系統の成績（{{month}}）",
-      "admin_only": "成績を公表するまでは管理者にだけ表示します。印刷、スナップショット、Excel・PowerPointのファイルには含めません。",
+      "admin_only": "管理者にだけ表示します。印刷、スナップショット、Excel・PowerPointのファイルには含めません。",
       "basis": "成績は報告の期間ではなく、発行済みの{{month}}の1か月分です。",
       "not_issued": "{{month}}の成績表はまだ発行されていません。発行すると、ここに表が表示されます。",
       "open_list": "{{screen}} → {{view}}で{{month}}を開く",

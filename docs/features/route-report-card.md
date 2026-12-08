@@ -10,9 +10,8 @@ The methodology states the rules for readers
 this page holds the thresholds, their sources and where each piece lives.
 
 The card, the list and every endpoint are for admins only (`require_admin`,
-and `useIsAdmin` on screen): a grade waits, as the feed-quality grade does, for
-the methodology's publication process, operators' advance notice and right of
-reply. `tests/unit/test_agency_feed_quality.py` holds every response carrying a
+and `useIsAdmin` on screen), as the feed-quality grade is.
+`tests/unit/test_agency_feed_quality.py` holds every response carrying a
 `grade` to that.
 
 ## Where it is
@@ -110,10 +109,8 @@ therefore shows one issued month's grades and says which.
   resolved period (`routeGrades`), which `SnapshotPage` never does.
 - Admins only, like every grade: the endpoint takes `require_admin`, and
   `CouncilReportCards.tsx` renders nothing for anyone else, who never loads the
-  table or asks for it. That component is the one gate the publication process
-  lifts on screen; the endpoint's `require_admin` lifts with it. The on-screen
-  note says the table is admin-only until publication and left out of print,
-  snapshots and files.
+  table or asks for it. The on-screen note says the table is admin-only and left
+  out of print, snapshots and files.
 
 ## How it is computed
 
