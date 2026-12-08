@@ -28,6 +28,8 @@ EXPECTED_TABLES = [
     "experiments",
     "experiment_routes",
     "experiment_hub_stops",
+    "ridership_imports",
+    "ridership_observations",
     "annotations",
     "service_alerts",
     "delivery_log",
