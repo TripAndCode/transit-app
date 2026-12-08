@@ -68,7 +68,7 @@ They served the council persona above.
 | Route report cards: A–F grades and monthly issuing | **Routes** → Report cards, and the route's page | [route-report-card.md](route-report-card.md) |
 | The council report (協議会レポート) and its print layout | **Reports** → Council report & delay record | [reports-tab.md](reports-tab.md) |
 | Council Excel and PowerPoint files, and the 様式 presets | Each screen's Export menu | [office-exports.md](office-exports.md) |
-| Pilot evaluations (実証運行) | `/experiments`, admin **Experiments** | [experiments.md](experiments.md) |
+| Pilot evaluations (実証運行) | `/experiments`, admin **Pilot evaluations** | [experiments.md](experiments.md) |
 | Ridership import (IC and 乗降調査 counts) | admin **Ridership data** | [ridership.md](ridership.md) |
 | Delay forecasting | admin **Model evaluation**, the VPS workbench | [ml-forecast.md](ml-forecast.md) |
 
@@ -112,8 +112,9 @@ The default screen after choosing an agency is **Pulse**.
 | **Corridors** (路線軸（全事業者）) | A run of places in order, read across every operator along it. |
 | **Snapshot** (`/s/…`) | The figures a screen showed, frozen with their method stamp, so a citation stays reproducible. |
 
-Feed quality is shown on the admin pages today. Admins also see the other admin
-pages and **Model evaluation**.
+Each agency's feed quality (observation coverage and implausible share) closes the
+method stamp of every figure and of the agency comparison. Admins also see the
+monthly feed-quality scorecard, the other admin pages and **Model evaluation**.
 
 ## Knowing whether it works
 

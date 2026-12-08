@@ -147,8 +147,9 @@ day type and band.
   `min_departures` from 0 (off) to 12, default 2.
 - **Layout.** `pipeline/reports/monitoring_layout.py` holds the field
   registry, the default columns and the labels: the ministry publishes no
-  column layout for this list, so it is the app's own. `layout=kotsu_kuhaku_monitoring`, or any monitoring preset,
-  lays the list out in that preset's columns instead
+  column layout for this list, so it is the app's own.
+  `layout=kotsu_kuhaku_monitoring`, or any monitoring preset, lays the list
+  out in that preset's columns instead
   ([office-exports.md](office-exports.md)). The workbook and CSV go through
   `api.office_files` (formula-safe, numbers numeric, unknowns empty) with
   every read operator's data credit. No municipality column: the app holds
