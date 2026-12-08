@@ -299,6 +299,10 @@ What the user sees/does:
 
 ## Excel and PowerPoint
 
+**Frozen,** with the council report it writes from: both stay in the code and keep
+working, but nothing new is built for them; [Audience and job](audience.md#frozen-features)
+says why.
+
 The server writes both files from the council report's own JSON response,
 the shape a snapshot freezes, so a live file and a snapshot's file come from
 one code path. `GET /api/{agency_id}/reports/council_summary?format=xlsx` or
