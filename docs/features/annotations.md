@@ -2,8 +2,8 @@
 
 Dated, scoped context on an agency's trend charts: what happened on a day, so a
 spike reads with its likely cause beside it instead of as a mystery. It serves the
-persona's question on Pulse and Time ("what changed, and why?"), and the
-before/after reading a council paper makes around a dated event.
+reader's question on Pulse and Time ("what changed, and why?"), and any
+before/after reading around a dated event.
 
 ## Kinds
 
