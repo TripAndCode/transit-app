@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ComparabilityThresholds } from "../../api/types";
 import { td } from "../../components/tableStyles";
@@ -10,7 +10,7 @@ import "../../styles/focusedAnalysis.css";
 
 const MUTED: CSSProperties = { color: "var(--text-secondary)", fontSize: "var(--text-sm)" };
 
-/** One operator's own observed figures at one place, or the reason the gate
+/** One operator's observed figures at one place, or the reason the gate
  *  withheld them: label, departures observed, on time with its interval,
  *  mean delay and coverage. */
 export function ObservedRow({
@@ -18,7 +18,7 @@ export function ObservedRow({
   seen,
   comparability,
 }: {
-  label: string;
+  label: ReactNode;
   seen: OperatorObserved;
   comparability: ComparabilityThresholds;
 }) {

@@ -158,6 +158,40 @@ def _observe(pg_conn, agency_id: int, stop_id: str, *, per_day: int, on_time: in
     pg_conn.commit()
 
 
+def _observe_route(
+    pg_conn, agency_id: int, route: str, stop_id: str, *, per_day: int, late: int = 0, uncounted: date | None = None
+) -> None:
+    """Seeds agg_route_stop_daily each weekday of the period, the day's
+    departures split over two time bands and two service types, *late* of
+    them more than five minutes late; *uncounted* keeps no on-time counts."""
+    with pg_conn.cursor() as cur:
+        for day in _weekdays():
+            counted = day != uncounted
+            for band, service, n, n_late in (
+                ("morning", "平日", per_day - 1, late),
+                ("forenoon", "", 1, 0),
+            ):
+                cur.execute(
+                    "INSERT INTO agg_route_stop_daily (agency_id, route_code, stop_id, date, service_type, time_band, "
+                    "delay_sum, samples, on_time_count, late5_count, early_count) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (
+                        agency_id,
+                        route,
+                        stop_id,
+                        day,
+                        service,
+                        band,
+                        600 * n_late,
+                        n,
+                        n - n_late if counted else None,
+                        n_late if counted else None,
+                        0 if counted else None,
+                    ),
+                )
+    pg_conn.commit()
+
+
 @pytest.fixture
 async def api(ch_async_client):
     from api.main import app
@@ -258,6 +292,70 @@ async def test_each_operators_figures_at_each_place_are_the_places_own_and_never
     assert not {"on_time", "on_time_pct", "avg_delay_min", "samples"} & set(body["combined"])
     assert body["operators"][0]["definition"]["value_basis"] == "feed_prediction"
     assert body["operators"][2].get("definition") is None
+
+
+async def test_beside_each_places_figures_are_those_of_the_serving_routes_alone_there(corridor, pg_conn, api):
+    a, b = corridor["a"], corridor["b"]
+    _observe(pg_conn, a, "SA", per_day=8, on_time=8, delay_sec=30)
+    _observe(pg_conn, b, "SB", per_day=2, on_time=2, delay_sec=30)
+    for stop, per_day in (("SA", 8), ("HA", 12), ("KA", 4)):
+        _observe_route(pg_conn, a, "R1", stop, per_day=per_day)
+    # X1 ends at 紙屋町 off the corridor: its departures there are none of R1's.
+    _observe_route(pg_conn, a, "X1", "KA", per_day=4, late=3)
+    _observe_route(pg_conn, b, "B1", "SB", per_day=2)
+    body = await _read(api, corridor["id"])
+    days = len(_weekdays())
+    serving = {
+        (place["position"], o["agency_name"]): o["serving"] for place in body["observed"] for o in place["operators"]
+    }
+    # R1 plans 8 departures at 広島駅, 12 at 八丁堀 and 4 at 紙屋町 (its
+    # trips back), each weekday; B1 2 at 広島駅 and none at 八丁堀, its end.
+    for key, route, per_day in (
+        ((0, "A交通"), "R1", 8),
+        ((1, "A交通"), "R1", 12),
+        ((2, "A交通"), "R1", 4),
+        ((0, "B電鉄"), "B1", 2),
+    ):
+        seen = serving[key]["observed"]
+        assert (serving[key]["routes"], serving[key]["uncounted_days"]) == ([route], 0), key
+        assert (seen["samples"], seen["planned_trips"], seen["coverage_pct"]) == (per_day * days,) * 2 + (100.0,), key
+        assert seen["reason"] != "no_data", key
+
+
+async def test_a_day_without_on_time_counts_for_a_route_leaves_both_sides_of_its_figure(corridor, pg_conn, api):
+    a = corridor["a"]
+    _observe_route(pg_conn, a, "R1", "KA", per_day=4, uncounted=_weekdays()[0])
+    body = await _read(api, corridor["id"])
+    [operator] = body["observed"][2]["operators"]
+    days = len(_weekdays()) - 1
+    assert operator["serving"]["uncounted_days"] == 1
+    seen = operator["serving"]["observed"]
+    assert (seen["samples"], seen["days"], seen["planned_trips"]) == (4 * days, days, 4 * days)
+    # Observed only by route, A's figures still carry their stamp.
+    assert operator["observed"]["days"] == 0
+    assert body["operators"][0]["definition"] is not None
+
+
+async def test_the_routes_planned_departures_add_up_to_the_stops_planned_supply(corridor, ch_async_client):
+    from pipeline.reports.corridors import _route_reads
+    from pipeline.reports.places import _DAILY_PLANS_SQL
+    from tests.conftest import _test_pool
+
+    a, stops = corridor["a"], ["SA", "HA", "KA", "XA"]
+    pool = await _test_pool()
+    try:
+        async with pool.acquire() as conn:
+            reads = await _route_reads(conn, ch_async_client, a, stops, ["R1", "X1"], *PERIOD)
+            versions = sorted({(stem, content) for _, _, stem, content in reads.segments})
+            stems, contents = [v[0] for v in versions], [v[1] for v in versions]
+            supply = {(r[0], r[1], r[2]): r[4] for r in await conn.fetch(_DAILY_PLANS_SQL, a, stems, contents, stops)}
+    finally:
+        await pool.close()
+    by_route = {key: sum(by.values()) for key, by in reads.planned.items()}
+    assert by_route == {key: supply[key] for key in by_route}
+    [weekday] = [n for (_, _, day_type), n in by_route.items() if day_type == "weekday"]
+    # R1 8 at 広島駅, 12 at 八丁堀 and 4 at 紙屋町; X1 4 at 白島 and none at 紙屋町, its end.
+    assert weekday == 28
 
 
 async def test_a_corridor_lists_by_name_and_an_inactive_one_is_not_found(corridor, pg_conn, api):

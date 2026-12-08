@@ -1,7 +1,8 @@
-import { Suspense, lazy, type CSSProperties } from "react";
+import { Fragment, Suspense, lazy, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useScope } from "../../api/scope";
+import type { ComparabilityThresholds } from "../../api/types";
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
@@ -15,7 +16,14 @@ import { EM_DASH, fixedTenth, formatDateRange } from "../../utils/format";
 import { ObservedRow } from "../places/ObservedRow";
 import { placeHref } from "../places/placesApi";
 import { CorridorSegments } from "./CorridorSegments";
-import { statusText, useCorridor, type CorridorPoint, type CorridorResponse, type Direction } from "./corridorsApi";
+import {
+  statusText,
+  useCorridor,
+  type CorridorPoint,
+  type CorridorResponse,
+  type Direction,
+  type ServingObserved,
+} from "./corridorsApi";
 
 const CorridorMap = lazy(() => import("./CorridorMap").then((m) => ({ default: m.CorridorMap })));
 
@@ -304,6 +312,35 @@ function Pairs({ corridor }: { corridor: CorridorResponse }) {
   );
 }
 
+const SERVING_LABEL: CSSProperties = { paddingInlineStart: 16 };
+
+/** The figures of the routes an operator's serving trips run on, under its
+ *  row of the place's own figures. */
+function ServingRow({ serving, comparability }: { serving: ServingObserved; comparability: ComparabilityThresholds }) {
+  const { t } = useTranslation();
+  if (serving.observed == null) {
+    return (
+      <tr>
+        <td colSpan={5} style={{ ...td(), ...MUTED, ...SERVING_LABEL }}>
+          {t("corridors.observed.serving_no_route")}
+        </td>
+      </tr>
+    );
+  }
+  const label = (
+    <span style={{ display: "block", ...SERVING_LABEL }}>
+      {t("corridors.observed.serving_row")}
+      <span style={{ display: "block", ...MUTED }}>{serving.routes.join(t("places.list_separator"))}</span>
+      {serving.uncounted_days > 0 && (
+        <span style={{ display: "block", ...MUTED }}>
+          {t("corridors.observed.serving_uncounted", { count: serving.uncounted_days })}
+        </span>
+      )}
+    </span>
+  );
+  return <ObservedRow label={label} seen={serving.observed} comparability={comparability} />;
+}
+
 function Observed({ corridor }: { corridor: CorridorResponse }) {
   const { t } = useTranslation();
   const rows = corridor.observed.filter((p) => p.operators.length > 0);
@@ -334,7 +371,10 @@ function Observed({ corridor }: { corridor: CorridorResponse }) {
                 </th>
               </tr>
               {place.operators.map((o) => (
-                <ObservedRow key={o.agency_id} label={o.agency_name} seen={o.observed} comparability={corridor.comparability} />
+                <Fragment key={o.agency_id}>
+                  <ObservedRow label={o.agency_name} seen={o.observed} comparability={corridor.comparability} />
+                  <ServingRow serving={o.serving} comparability={corridor.comparability} />
+                </Fragment>
               ))}
             </tbody>
           ))}
