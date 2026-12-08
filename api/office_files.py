@@ -16,7 +16,11 @@ never anything a viewer runs or follows:
 - in every file, characters XML cannot hold are dropped and a cell's text is
   capped, so a malformed name cannot fail the export or swell the file.
 
-The deck is built in code on python-pptx's default template.
+The deck is built on the slide master and layouts of
+:data:`COUNCIL_TEMPLATE` (``scripts/build_council_template.py`` writes it), so
+a municipality restyles it by replacing that file: the titles and the
+definitions go into the layouts' placeholders, and the tiles, the table and
+the footer are placed inside the template's own slide size.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import csv
 import io
 import re
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, Literal, Protocol
 
 import xlsxwriter
@@ -63,8 +68,17 @@ _MUTED = RGBColor(0x5F, 0x6B, 0x76)
 _TILE_FILL = RGBColor(0xEE, 0xF1, 0xF4)
 _TILE_LINE = RGBColor(0xC9, 0xD1, 0xD9)
 _HEADER_FILL = "#E6EAEE"
-# 16:9, the shape a council room's projector shows.
-_WIDESCREEN = (Emu(12192000), Emu(6858000))
+#: The council deck's template. It lives in the package, not under docs/,
+#: because the deployed image ships the package and leaves docs/ out.
+COUNCIL_TEMPLATE = Path(__file__).resolve().parents[1] / "pipeline" / "reports" / "templates" / "council.pptx"
+#: The template's layouts the deck uses, by name: a title alone, and a title
+#: over a body placeholder (idx 1).
+TITLE_LAYOUT = "Title Only"
+BODY_LAYOUT = "Title and Content"
+BODY_PLACEHOLDER = 1
+# The slide size the deck's positions are drawn for, 16:9; a template of
+# another size has them scaled to its own.
+_REFERENCE_SIZE = (12192000, 6858000)
 
 
 #: The ``layout`` query every export that takes a 様式 preset describes.
@@ -184,8 +198,7 @@ def workbook_bytes(doc: Workbook) -> bytes:
     return buf.getvalue()
 
 
-def _text(slide, left, top, width, height, lines: list[str], size: int, *, color=_INK, bold: bool = False) -> None:
-    frame = slide.shapes.add_textbox(left, top, width, height).text_frame
+def _lines(frame, lines: list[str], size: int, *, color=_INK, bold: bool = False) -> None:
     frame.word_wrap = True
     for i, line in enumerate(lines):
         paragraph = frame.paragraphs[0] if i == 0 else frame.add_paragraph()
@@ -196,46 +209,57 @@ def _text(slide, left, top, width, height, lines: list[str], size: int, *, color
         run.font.color.rgb = color
 
 
-def slides_bytes(doc: CouncilDocument) -> bytes:
-    """Three slides: the headline and its figures; the operator's figures
-    along each corridor, or the corridor section's words; the definitions
-    and caveats, the comparison verdict first. Each ends with
-    :attr:`CouncilDocument.footer`."""
-    prs = Presentation()
-    prs.slide_width, prs.slide_height = _WIDESCREEN
-    width, height = _WIDESCREEN
-    margin = Emu(457200)
-    inner = width - 2 * margin
-    footer_top = height - Emu(650000)
-    layout = prs.slide_layouts.get_by_name("Blank")
+def _text(slide, left, top, width, height, lines: list[str], size: int, *, color=_INK, bold: bool = False) -> None:
+    _lines(slide.shapes.add_textbox(left, top, width, height).text_frame, lines, size, color=color, bold=bold)
 
-    def slide(title: str):
-        s = prs.slides.add_slide(layout)
-        _text(s, margin, Emu(300000), inner, Emu(600000), [title], 24, bold=True)
-        _text(s, margin, footer_top, inner, Emu(560000), doc.footer, 8, color=_MUTED)
+
+def slides_bytes(doc: CouncilDocument, template: Path | None = None) -> bytes:
+    """Three slides on *template*'s layouts (:data:`COUNCIL_TEMPLATE` unless
+    named): the headline and its figures; the operator's figures along each
+    corridor, or the corridor section's words; the definitions and caveats,
+    the comparison verdict first. Each ends with
+    :attr:`CouncilDocument.footer`, written as a text box: a new slide takes
+    no footer placeholder from its layout."""
+    prs = Presentation(str(template or COUNCIL_TEMPLATE))
+    width, height = prs.slide_width, prs.slide_height
+
+    def x(emu: int) -> Emu:
+        return Emu(int(emu * width / _REFERENCE_SIZE[0]))
+
+    def y(emu: int) -> Emu:
+        return Emu(int(emu * height / _REFERENCE_SIZE[1]))
+
+    margin = x(457200)
+    inner = Emu(width - 2 * margin)
+    footer_top = Emu(height - y(650000))
+
+    def slide(title: str, layout_name: str = TITLE_LAYOUT):
+        s = prs.slides.add_slide(prs.slide_layouts.get_by_name(layout_name))
+        s.shapes.title.text_frame.text = _clean(title)
+        _text(s, margin, footer_top, inner, y(560000), doc.footer, 8, color=_MUTED)
         return s
 
     first = slide(doc.title)
     period = next((value for name, value in doc.header if name == label("period", doc.locale)), "")
-    _text(first, margin, Emu(900000), inner, Emu(400000), [str(period)], 14, color=_MUTED)
-    _text(first, margin, Emu(1350000), inner, Emu(1000000), doc.headline, 16)
-    gap = Emu(150000)
+    _text(first, margin, y(900000), inner, y(400000), [str(period)], 14, color=_MUTED)
+    _text(first, margin, y(1350000), inner, y(1000000), doc.headline, 16)
+    gap = x(150000)
     tile_w = Emu(int((inner - gap * (len(doc.tiles) - 1)) / max(len(doc.tiles), 1)))
     for i, tile in enumerate(doc.tiles):
         left = margin + i * (tile_w + gap)
-        box = first.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, Emu(2600000), tile_w, Emu(1500000))
+        box = first.shapes.add_shape(MSO_SHAPE.ROUNDED_RECTANGLE, left, y(2600000), tile_w, y(1500000))
         box.fill.solid()
         box.fill.fore_color.rgb = _TILE_FILL
         box.line.color.rgb = _TILE_LINE
-        _text(first, left, Emu(2700000), tile_w, Emu(600000), [tile.label], 11, color=_MUTED)
-        _text(first, left, Emu(3300000), tile_w, Emu(700000), [tile.display], 20, bold=True)
+        _text(first, left, y(2700000), tile_w, y(600000), [tile.label], 11, color=_MUTED)
+        _text(first, left, y(3300000), tile_w, y(700000), [tile.display], 20, bold=True)
 
     corridor = doc.corridor_slide
     if isinstance(corridor, Table):
         second = slide(corridor.title or "")
         rows, columns = len(corridor.rows) + 1, len(corridor.header)
-        row_h = Emu(300000)
-        table = second.shapes.add_table(rows, columns, margin, Emu(1100000), inner, row_h * rows).table
+        row_h = y(300000)
+        table = second.shapes.add_table(rows, columns, margin, y(1100000), inner, row_h * rows).table
         for column, name in enumerate(corridor.header):
             table.cell(0, column).text = _clean(name)
         for r, cells in enumerate(corridor.rows, start=1):
@@ -247,14 +271,14 @@ def slides_bytes(doc: CouncilDocument) -> bytes:
                     for run in paragraph.runs:
                         run.font.size = Pt(10)
         if corridor.notes:
-            notes_top = Emu(1100000 + row_h * rows + 100000)
+            notes_top = Emu(y(1100000) + row_h * rows + y(100000))
             _text(second, margin, notes_top, inner, footer_top - notes_top, corridor.notes, 9, color=_MUTED)
     else:
         second = slide(corridor[0] if corridor else "")
-        _text(second, margin, Emu(1100000), inner, footer_top - Emu(1200000), corridor[1:], 12)
+        _text(second, margin, y(1100000), inner, footer_top - y(1200000), corridor[1:], 12)
 
-    third = slide(label("slide_definitions", doc.locale))
-    _text(third, margin, Emu(1000000), inner, footer_top - Emu(1050000), doc.notes, 10)
+    third = slide(label("slide_definitions", doc.locale), BODY_LAYOUT)
+    _lines(third.placeholders[BODY_PLACEHOLDER].text_frame, doc.notes, 10)
 
     buf = io.BytesIO()
     prs.save(buf)

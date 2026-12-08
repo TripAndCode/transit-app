@@ -9,6 +9,7 @@ from datetime import date
 import pytest
 
 from api.middleware.ratelimit import limiter
+from pipeline.reports.rankings import MIN_GROUP_SAMPLES
 from tests.api.test_reports import (  # noqa: F401 -- reports_app/reports_client are fixtures
     _load_for_path,
     _seed_route_at,
@@ -366,7 +367,8 @@ async def test_the_workbook_holds_the_tables_figures_and_its_basis(reports_clien
     # No observation in the reference window: the figure is empty and the reason is words.
     assert row["参照期間の定時率(%)"] is None and row["参照期間の値を示さない理由"] == "観測なし"
     header = {r[0]: r[1] for r in rows[:head] if r[0] is not None}
-    assert header["一覧に載せる系統"] == "観測1回以上の系統"
+    # include_sparse lists every route the ranking's own floor keeps.
+    assert header["一覧に載せる系統"] == f"観測{MIN_GROUP_SAMPLES}回以上の系統"
     assert "算出方法" in header
 
 
