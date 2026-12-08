@@ -25,6 +25,7 @@ LOCALIZED_GET_ROUTES = {
     ("GET", "/api/{agency_id}/reports/{report_type}"),
     ("GET", "/api/{agency_id}/route-shape"),
     ("GET", "/api/{agency_id}/weather_delay"),
+    ("GET", "/api/experiments/{experiment_id}"),
     ("GET", "/api/snapshots/{snapshot_id}/today"),
 }
 

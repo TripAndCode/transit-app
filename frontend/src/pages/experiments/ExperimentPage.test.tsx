@@ -210,7 +210,7 @@ describe("ExperimentPage", () => {
   it("asks for the on-time preset named in the URL", () => {
     const spy = stub(RESPONSE);
     renderPage("/experiments/4?preset=legacy_60s");
-    expect(spy).toHaveBeenCalledWith("4", "legacy_60s", "en");
+    expect(spy).toHaveBeenCalledWith("4", "legacy_60s");
   });
 });
 

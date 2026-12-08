@@ -1,4 +1,6 @@
 import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
+
+import { useLocalizedQuery } from "../../api/hooks";
 import { apiGet } from "../../api/client";
 import type { ComparabilityThresholds, DefinitionMeta } from "../../api/types";
 
@@ -126,11 +128,11 @@ export function useExperiments(): UseQueryResult<{ experiments: ExperimentSummar
   });
 }
 
-export function useExperiment(id: string, preset: Preset, language: string): UseQueryResult<ExperimentResponse> {
+export function useExperiment(id: string, preset: Preset): UseQueryResult<ExperimentResponse> {
   const params = new URLSearchParams({ preset });
-  return useQuery({
-    // The footnotes come in the UI's language, so a switch reads them again.
-    queryKey: ["experiment", id, preset, language],
+  // The footnotes come in the request's language, so the cache keys on it.
+  return useLocalizedQuery({
+    queryKey: ["experiment", id, preset],
     queryFn: ({ signal }) =>
       apiGet<ExperimentResponse>(`/api/experiments/${encodeURIComponent(id)}?${params.toString()}`, { signal }),
     staleTime: 5 * 60 * 1000,

@@ -40,10 +40,10 @@ const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: 
  *  method, the treated-minus-control change where it may be drawn, and the
  *  gap time at its hub. Laid out to print on one page. */
 export function ExperimentPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { experimentId = "" } = useParams();
   const [preset, setPreset] = useUrlState<Preset>("preset", "standard_m1_p5", PRESETS);
-  const query = useExperiment(experimentId, preset, i18n.language);
+  const query = useExperiment(experimentId, preset);
   const experiment = query.data;
   return (
     <div className="experiment-page focus-page">
