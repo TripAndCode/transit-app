@@ -88,6 +88,11 @@ describe("RevisionsView", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/diff?on=2026-04-01&day_type=weekday"))).toBe(true);
     const csv = screen.getAllByRole("link", { name: /CSV/ }).map((a) => a.getAttribute("href"));
     expect(csv.find((href) => href?.includes("/diff?"))).toContain("on=2026-04-01&format=csv");
+    const workbook = () => screen.getByRole("link", { name: /Excel/ }).getAttribute("href") ?? "";
+    expect(workbook()).toContain("/diff?on=2026-04-01&format=xlsx&from_hour=10&to_hour=16&gap_min=60");
+    // The workbook's new gaps follow the band the page reads them under.
+    fireEvent.change(screen.getByLabelText("Gap over"), { target: { value: "90" } });
+    expect(workbook()).toContain("&gap_min=90");
   });
 
   it("lists a day type's changed stops with their lost and gained hours and the first and last bus", async () => {
