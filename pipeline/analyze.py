@@ -35,7 +35,8 @@ Aggregation tables produced:
 - agg_route_band_daily — per-route, per-day, per-time-band delay (a time-band Overview)
 - agg_stop_daily       — per-stop, per-day delay (powers the heatmap)
 - agg_stop_routes      — routes serving each stop (heatmap labels)
-- agg_route_stop_daily — per-route-per-stop, per-day delay (route-filtered heatmap)
+- agg_route_stop_daily — per-route-per-stop, per-day, per-time-band delay and on-time counts
+  (route-filtered heatmap)
 - agg_stop_hour_daily  — per-stop, per-day, per-service-day-hour departures and on-time counts
   (the supply map's stop panel)
 - agg_stop_departures_daily — per-stop, per-day departures in time order with their delays

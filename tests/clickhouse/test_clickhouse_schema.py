@@ -1,4 +1,5 @@
 import os
+from datetime import date
 
 import clickhouse_connect
 import pytest
@@ -157,3 +158,58 @@ def test_apply_schema_backfills_new_columns_on_pre_existing_table():
     # Idempotent: a table that already has the new columns must not raise.
     apply_schema(client)
     client.close()
+
+
+@pytest.mark.skipif(os.environ.get("RUN_CH_INTEGRATION") != "1", reason="requires `make ch-test`")
+def test_apply_schema_adds_new_aggregate_columns_to_a_pre_existing_table():
+    """A build creates its work table `AS` the live aggregate and inserts by
+    its spec's columns, so apply_schema must reach an aggregate created
+    before its newest columns. A row built before them reads NULL: not
+    counted, never zero."""
+    client = _ch_test_client()
+    try:
+        _assert_new_aggregate_columns_reach_an_old_table(client)
+    finally:
+        # Later tests build into this table, so it leaves in the current shape.
+        client.command("DROP TABLE IF EXISTS agg_route_stop_daily")
+        apply_schema(client)
+        client.close()
+
+
+def _assert_new_aggregate_columns_reach_an_old_table(client) -> None:
+    client.command("DROP TABLE IF EXISTS agg_route_stop_daily")
+    # The shape before the on-time counts, created directly so this test
+    # proves the ADD COLUMN step, not CREATE TABLE IF NOT EXISTS, reaches it.
+    client.command(
+        """
+        CREATE TABLE agg_route_stop_daily (
+            agency_id    Int32,
+            route_code   String,
+            stop_id      String,
+            date         Date,
+            service_type String,
+            time_band    String,
+            delay_sum    Int64,
+            samples      Int64
+        ) ENGINE = MergeTree
+        PARTITION BY (agency_id, toYYYYMM(date))
+        ORDER BY (agency_id, route_code, stop_id, date, service_type, time_band)
+        """
+    )
+    old_columns = ["agency_id", "route_code", "stop_id", "date", "service_type", "time_band", "delay_sum", "samples"]
+    client.insert(
+        "agg_route_stop_daily",
+        [(1, "R1", "S1", date(2026, 1, 1), "", "morning", 60, 2)],
+        column_names=old_columns,
+    )
+
+    apply_schema(client)
+
+    new_columns = ["on_time_count", "late5_count", "early_count"]
+    columns = [row[0] for row in client.query("DESCRIBE TABLE agg_route_stop_daily").result_rows]
+    assert columns == old_columns + new_columns
+    assert client.query(f"SELECT {', '.join(new_columns)} FROM agg_route_stop_daily").result_rows == [
+        (None, None, None)
+    ]
+
+    apply_schema(client)  # idempotent
