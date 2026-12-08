@@ -823,6 +823,8 @@ controls show without them.
     `feed_quality`, and renders without the line. If the read fails, the
     figures are left out; if only the plan read fails, coverage reads
     `unreadable`.
+- Above the credit, a report CSV's preamble lists the period's annotations
+  (`docs/features/annotations.md`, In a report CSV).
 - Every CSV export's preamble ends, right before the column header, with a
   one-cell credit for the open data behind the figures:
   `pipeline/data_sources.py`'s `credit_line` for the agency's `feed_url`, so

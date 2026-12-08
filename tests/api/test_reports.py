@@ -25,6 +25,7 @@ from tests.api.test_network import (
 )
 from tests.conftest import _test_pool, confirm_rt_field_coverage
 from tests.fixtures.observed_route import seed_observed_route
+from tests.fixtures.report_csv import read_report_csv
 
 
 async def _trust_dwell_run(pool, *agency_ids):
@@ -360,8 +361,6 @@ async def test_csv_export_definition_metadata_preamble_reflects_custom_tolerance
     """Exporting a CSV with non-default tolerances must render those exact
     values in the leading definition-metadata row, not the legacy_60s
     defaults."""
-    import csv
-    import io
 
     client, agency_id, pool = reports_client
     day = "2026-05-22"
@@ -372,15 +371,14 @@ async def test_csv_export_definition_metadata_preamble_reflects_custom_tolerance
         f"/api/{agency_id}/reports/on_time?from={day}&to={day}&early_tolerance_sec=45&late_tolerance_sec=90&format=csv"
     )
     assert resp.status_code == 200
-    rows = list(csv.reader(io.StringIO(resp.text)))
-    preamble = rows[0][0]
+    exported = read_report_csv(resp.text)
+    preamble = exported.preamble[0]
     assert "45秒" in preamble
     assert "90秒" in preamble
     assert "custom" in preamble
     assert "legacy_60s" not in preamble
     assert "7200" in preamble
-    # The header row (系統コード, ...) must still be exactly the second row.
-    assert rows[1] == ["系統コード", "種別", "定時率(%)", "平均遅延(分)", "観測数", "誤差大", "誤差(±ポイント)"]
+    assert exported.header == ["系統コード", "種別", "定時率(%)", "平均遅延(分)", "観測数", "誤差大", "誤差(±ポイント)"]
 
 
 @pytest.mark.asyncio
@@ -1134,8 +1132,6 @@ async def test_on_time_csv_export_renders_low_confidence_marker(reports_client, 
     frontend/src/tabs/ask/RichResult.tsx show (a short mark when true, blank
     when false), not csv.writer's literalized "True"/"False" string form
     of the raw Python bool."""
-    import csv
-    import io
 
     client, agency_id, pool = reports_client
     day = "2026-05-14"
@@ -1150,11 +1146,7 @@ async def test_on_time_csv_export_renders_low_confidence_marker(reports_client, 
     assert "True" not in body
     assert "False" not in body
 
-    rows = list(csv.reader(io.StringIO(body)))
-    # rows[0] is the definition-metadata preamble line (see
-    # test_csv_export_definition_metadata_preamble_reflects_custom_tolerance
-    # below) -- the column header is the second row.
-    header, data_rows = rows[1], rows[2:]
+    _, header, data_rows = read_report_csv(body)
     assert header[-2:] == ["誤差大", "誤差(±ポイント)"]
     uncertain = next(r for r in data_rows if r[0] == "R_UNCERTAIN")
     confident = next(r for r in data_rows if r[0] == "R_CONFIDENT")
@@ -1213,8 +1205,6 @@ async def test_reports_dow_weekend_reads_agg(reports_client, ch_client):
 async def test_reports_compare_ranking_reads_agg(reports_client, ch_client):
     """compare_ranking reads agg_daily_trend: weekday (Tue 05-19) vs weekend
     (Sat 05-23) per-route avg + delta."""
-    import csv
-    import io
 
     client, agency_id, pool = reports_client
     await _seed_route(pool, agency_id, "R_CMP", "平日", "2026-05-19", [120] * 15)  # 2.0 min weekday
@@ -1231,7 +1221,7 @@ async def test_reports_compare_ranking_reads_agg(reports_client, ch_client):
 
     resp = await client.get(f"/api/{agency_id}/reports/compare_ranking?from=2026-05-18&to=2026-05-24&format=csv")
     assert resp.status_code == 200
-    header, *data_rows = list(csv.reader(io.StringIO(resp.text)))[1:]
+    _, header, data_rows = read_report_csv(resp.text)
     assert header == ["系統コード", "平日(分)", "土日祝(分)", "差(絶対値)", "差(符号付き)"]
     assert all(len(row) == len(header) for row in data_rows)
 
@@ -1875,8 +1865,6 @@ async def test_ranking_limit_cuts_routes_not_fragments(reports_client, ch_client
 async def test_ranking_csv_service_column_holds_the_active_filter(reports_client, ch_client, service, label):
     """The CSV keeps its 種別 column; it names the service filter the rows
     were computed under (blank without one), never a raw service id."""
-    import csv
-    import io
 
     client, agency_id, pool = reports_client
     day = "2026-05-14"
@@ -1889,7 +1877,7 @@ async def test_ranking_csv_service_column_holds_the_active_filter(reports_client
 
     resp = await client.get(f"/api/{agency_id}/reports/{_ranking_query('ranking', day, '', service_q + '&format=csv')}")
     assert resp.status_code == 200
-    header, *data_rows = list(csv.reader(io.StringIO(resp.text)))[1:]
+    _, header, data_rows = read_report_csv(resp.text)
     assert header == ["系統コード", "種別", "平均遅延(分)", "中央値(分)", "p90(分)", "観測数"]
     assert sorted(r[0] for r in data_rows) == ["R_SPLIT", "R_WHOLE"]
     assert {r[1] for r in data_rows} == {label}
@@ -2583,8 +2571,6 @@ async def test_dwell_run_says_when_matched_routes_have_no_paired_sample(reports_
 
 @pytest.mark.asyncio
 async def test_dwell_run_csv_says_when_matched_routes_have_no_paired_sample(reports_client):
-    import csv
-    import io
 
     client, agency_id, pool = reports_client
     await _trusted_static_join(pool, agency_id)
@@ -2594,9 +2580,7 @@ async def test_dwell_run_csv_says_when_matched_routes_have_no_paired_sample(repo
         headers={"Accept-Language": "ja"},
     )
     assert resp.status_code == 200
-    rows = list(csv.reader(io.StringIO(resp.text)))
-    assert len(rows) == 3
-    assert rows[2][0] == NO_PAIRED_SAMPLES_JA
+    assert read_report_csv(resp.text).rows == [[NO_PAIRED_SAMPLES_JA]]
 
 
 @pytest.mark.asyncio
@@ -2637,33 +2621,28 @@ async def test_dwell_run_csv_export_not_available_says_so_instead_of_empty(repor
     (header-only) CSV would be indistinguishable from "genuinely zero
     observations", exactly the misleading blank the feature exists to
     avoid."""
-    import csv
-    import io
 
     client, agency_id, _ = reports_client
     resp = await client.get(f"/api/{agency_id}/reports/dwell_run?format=csv")
     assert resp.status_code == 200
-    rows = list(csv.reader(io.StringIO(resp.text)))
-    # row 0: definition preamble, row 1: column header, row 2: the message.
-    assert len(rows) == 3
-    assert rows[2][0]  # non-empty explanatory message, not silently absent
+    rows = read_report_csv(resp.text).rows
+    assert len(rows) == 1
+    assert rows[0][0]  # non-empty explanatory message, not silently absent
 
 
 @pytest.mark.asyncio
 async def test_dwell_run_csv_export_time_band_unsupported_says_so_instead_of_empty(reports_client):
     """Same as the not-available case, but for the time_band_supported=False
     state (still an available static_join, confirmed-set agency)."""
-    import csv
-    import io
 
     client, agency_id, pool = reports_client
     await _trust_dwell_run(pool, agency_id)
     await pool.execute("UPDATE agencies SET ingest_strategy = 'static_join' WHERE agency_id = $1", agency_id)
     resp = await client.get(f"/api/{agency_id}/reports/dwell_run?time_band=morning&format=csv")
     assert resp.status_code == 200
-    rows = list(csv.reader(io.StringIO(resp.text)))
-    assert len(rows) == 3
-    assert rows[2][0]
+    rows = read_report_csv(resp.text).rows
+    assert len(rows) == 1
+    assert rows[0][0]
 
 
 @pytest.mark.asyncio

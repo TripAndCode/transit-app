@@ -13,9 +13,14 @@ Strings live in :data:`_LOCALES` keyed on ``(template, locale)`` so a new
 language only needs to add a column rather than rewriting handler code.
 """
 
+from collections.abc import Sequence
+from datetime import date, timedelta
 from typing import Any
 
+from pipeline.frontend_locales import locale_block
 from pipeline.query.labels import day_group_label, dow_label
+from pipeline.reports.annotation_text import annotation_line, kind_label, rule_text
+from pipeline.reports.annotations import KIND_ORDER, Annotation, AnnotationKind
 from pipeline.reports.comparability import (
     BOARD_ON_TIME_DEFINITION,
     MAX_CI_HALF_WIDTH_PP,
@@ -33,6 +38,7 @@ from pipeline.reports.definition import (
     format_stamp_lines,
 )
 from pipeline.reports.rankings import _round1, _weighted_avg_min
+from pipeline.weather import attribution as weather_attribution
 
 _LOCALES: dict[tuple[str, str], str] = {
     ("no_data", "ja"): "データがありません。期間や系統の絞り込みを見直してください。",
@@ -403,6 +409,36 @@ _LOCALES: dict[tuple[str, str], str] = {
     ("delay_certificate_capped_footnote", "en"): (
         "Only the earliest {shown} of {count} matching trips are listed. Narrow the date range to export the rest."
     ),
+    ("csv_annotation_lead", "ja"): (
+        "注釈：{from_date}〜{to_date}に重なる出来事{count}件（日付順）。"
+        "数値はこれらの日を除いたり補正したりしていません。{scope}{filtered}"
+    ),
+    ("csv_annotation_lead", "en"): (
+        "Annotations overlapping {from_date} to {to_date}: {count}, listed by date. "
+        "The figures neither leave these days out nor adjust for them.{scope}{filtered}"
+    ),
+    ("csv_annotation_route", "ja"): "系統{route}のメモ・運行情報を含みます。",
+    ("csv_annotation_route", "en"): " Route {route}'s notes and operator alerts are included.",
+    ("csv_annotation_no_route", "ja"): "系統ごとのメモ・運行情報は、系統を1つ選んだときに載ります。",
+    (
+        "csv_annotation_no_route",
+        "en",
+    ): " A route's own notes and operator alerts are listed when one route is selected.",
+    ("csv_annotation_filtered", "ja"): "曜日・時間帯などの絞り込みにかかわらず、期間内の日付で選んでいます。",
+    ("csv_annotation_filtered", "en"): (
+        " They are chosen by date within the period, whatever the day-of-week, time or other filters."
+    ),
+    ("csv_annotation_days", "ja"): "{start}〜{end}",
+    ("csv_annotation_days", "en"): "{start} to {end}",
+    ("csv_annotation_overflow", "ja"): "ほか{count}件の注釈は載せていません（{kinds}）。期間を短くすると載ります。",
+    (
+        "csv_annotation_overflow",
+        "en",
+    ): "{count} more annotations are not listed ({kinds}). A shorter period lists them.",
+    ("csv_annotation_rule", "ja"): "注釈の基準（{kind}）：{rule}",
+    ("csv_annotation_rule", "en"): "Annotation rule ({kind}): {rule}",
+    ("csv_annotation_failed", "ja"): "次の種類の注釈は読み込めず、載せていません：{kinds}",
+    ("csv_annotation_failed", "en"): "These kinds of annotation could not be read and are not listed: {kinds}.",
 }
 
 
@@ -1127,6 +1163,107 @@ def format_delay_certificate_footnotes(threshold_sec: int, shown: int, total: in
     ]
     if total > shown:
         lines.append(_t("delay_certificate_capped_footnote", locale, count=total, shown=shown))
+    return lines
+
+
+#: How many annotations a CSV preamble lists before it names the rest only by
+#: count: past this, the preamble outgrows the table it introduces.
+ANNOTATION_ROWS_MAX = 50
+
+_LIST_SEPARATOR: dict[str, str] = {lang: common["list_separator"] for lang, common in locale_block("common").items()}
+
+
+def _with_runs_merged(annotations: Sequence[Annotation]) -> list[Annotation]:
+    """*annotations* with each run of consecutive live-sampled days as one
+    span: such a day carries no figure of its own, and an agency collected
+    live is live-sampled day after day."""
+    others = [a for a in annotations if a.kind != "live_sampled_day"]
+    runs: list[Annotation] = []
+    for a in sorted((a for a in annotations if a.kind == "live_sampled_day"), key=lambda a: a.start_date):
+        if runs and runs[-1].end_date + timedelta(days=1) >= a.start_date:
+            runs[-1] = runs[-1]._replace(end_date=max(runs[-1].end_date, a.end_date))
+        else:
+            runs.append(a)
+    # Stable, so the read's order (pipeline.reports.annotations._order) holds within a day and kind.
+    return sorted([*others, *runs], key=lambda a: (a.start_date, KIND_ORDER.index(a.kind)))
+
+
+def _kinds_text(kinds: Sequence[AnnotationKind], locale: str) -> str:
+    sep = _LIST_SEPARATOR.get(locale, _LIST_SEPARATOR["ja"])
+    return sep.join(kind_label(k, locale) for k in KIND_ORDER if k in kinds)
+
+
+def format_annotation_footnotes(
+    annotations: Sequence[Annotation],
+    failed: Sequence[AnnotationKind],
+    *,
+    from_date: date,
+    to_date: date,
+    route: str | None,
+    filtered: bool,
+    locale: str = "ja",
+    limit: int = ANNOTATION_ROWS_MAX,
+) -> list[str]:
+    """A CSV preamble's annotation rows (pipeline.reports.annotations): what
+    happened on the period's days that may explain its figures, so a reader
+    citing the file sees the same holidays, heavy rain, timetable changes,
+    notes and operator alerts the chart marks. None when there is nothing to
+    say.
+
+    A lead row states the count and that the figures are not adjusted for
+    these days; then one row per annotation in date order, the chart's hover
+    sentence with ISO dates. Past *limit*, the typed kinds (notes, alerts) are
+    kept before the automatic ones and the rest are named by count and kind.
+    Then the rule behind each kind listed, the weather source when heavy rain
+    is listed, and the kinds whose read failed. *route* is the one route the
+    request selects, whose own notes and alerts *annotations* includes;
+    *filtered* says the request narrows the days or hours some other way,
+    which the annotations, chosen by date, do not follow.
+    """
+    if not annotations and not failed:
+        return []
+    items = _with_runs_merged(annotations)
+    kept = sorted(sorted(range(len(items)), key=lambda i: KIND_ORDER.index(items[i].kind))[:limit])
+    shown = [items[i] for i in kept]
+    left_out = [items[i] for i in sorted(set(range(len(items))) - set(kept))]
+
+    def dates(a: Annotation) -> str:
+        start, end = a.start_date.isoformat(), a.end_date.isoformat()
+        return start if start == end else _t("csv_annotation_days", locale, start=start, end=end)
+
+    lines = [
+        _t(
+            "csv_annotation_lead",
+            locale,
+            count=len(items),
+            from_date=from_date.isoformat(),
+            to_date=to_date.isoformat(),
+            scope=_t("csv_annotation_route", locale, route=route)
+            if route is not None
+            else _t("csv_annotation_no_route", locale),
+            filtered=_t("csv_annotation_filtered", locale) if filtered else "",
+        ),
+        *(annotation_line(a, dates(a), locale) for a in shown),
+    ]
+    if left_out:
+        lines.append(
+            _t(
+                "csv_annotation_overflow",
+                locale,
+                count=len(left_out),
+                kinds=_kinds_text([a.kind for a in left_out], locale),
+            )
+        )
+    listed = {a.kind for a in shown}
+    lines += [
+        _t("csv_annotation_rule", locale, kind=kind_label(k, locale), rule=rule_text(k, locale))
+        for k in KIND_ORDER
+        if k in listed
+    ]
+    if "weather_extreme" in listed:
+        lines.append(weather_attribution(locale))
+    if failed:
+        lines.append(_t("csv_annotation_failed", locale, kinds=_kinds_text(failed, locale)))
     return lines
 
 

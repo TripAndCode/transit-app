@@ -5,26 +5,22 @@ The source list and the credit wording each have one home, in the frontend:
 ``frontend/src/components/dataSources.json`` holds each source's feeds and
 links, and the ``credits`` block of ``frontend/src/i18n/locales/{ja,en}.json``
 holds each credit sentence and the ``link_with_url`` pattern. Both are read
-here rather than copied, so a CSV credits the same sources in the same words
-as the help page, the terms and a printed page. The deploy image copies
-``frontend/src`` next to this package, and both files are read at import so a
-missing one fails the app's start instead of a download.
+here rather than copied (:mod:`pipeline.frontend_locales`), so a CSV credits
+the same sources in the same words as the help page, the terms and a printed
+page.
 """
 
 import json
 import re
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-_FRONTEND_SRC = Path(__file__).resolve().parent.parent / "frontend" / "src"
+from pipeline.frontend_locales import FRONTEND_SRC, locale_block
+
 _SOURCES: list[dict[str, Any]] = json.loads(
-    (_FRONTEND_SRC / "components" / "dataSources.json").read_text(encoding="utf-8")
+    (FRONTEND_SRC / "components" / "dataSources.json").read_text(encoding="utf-8")
 )
-_CREDITS: dict[str, dict[str, str]] = {
-    lang: json.loads((_FRONTEND_SRC / "i18n" / "locales" / f"{lang}.json").read_text(encoding="utf-8"))["credits"]
-    for lang in ("ja", "en")
-}
+_CREDITS: dict[str, dict[str, str]] = locale_block("credits")
 # A `<tag>name</tag>` link in a credit sentence, as the frontend's Trans renders it.
 _LINKED_NAME = re.compile(r"<([a-z]+)>(.*?)</\1>")
 
