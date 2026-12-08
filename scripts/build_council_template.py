@@ -1,16 +1,18 @@
 """Build the council deck's slide template, pipeline/reports/templates/council.pptx.
 
 The deck (api.office_files.slides_bytes) is built on this file's slide master
-and two of its layouts, by name: ``Title Only`` for the headline and the
-corridor slides, and ``Title and Content`` for the definitions slide, whose
-body placeholder (idx 1) holds the definitions. A municipality restyles the
-deck by replacing the file with its own, keeping those two layout names and
-placeholders; tests/unit/test_council_template.py checks a file for them.
+and the two layouts pipeline.reports.slide_geometry names: a title alone for
+the headline and the corridor slides, and a title over a body placeholder for
+the definitions.
 
-This script writes the app's own plain template: python-pptx's default
-master, widened to 16:9, its unused layouts removed, its title and body
-placeholders placed for the wider slide, and its document properties fixed
-so that every build has the same parts. Run it from the repository root::
+The deck is restyled by editing this script and rebuilding: the committed
+file must be this script's output, part for part
+(tests/unit/test_council_template.py), so the template stays reproducible
+and reviewable as code. The script writes python-pptx's default master,
+widened to 16:9, its unused layouts removed, its title and body placeholders
+placed by slide_geometry, its title style set, and its document properties
+fixed so that every build has the same parts. Run it from the repository
+root::
 
     python scripts/build_council_template.py
 """
@@ -25,16 +27,24 @@ from pptx import Presentation
 from pptx.oxml.ns import qn
 from pptx.util import Emu
 
-TEMPLATE = Path(__file__).resolve().parents[1] / "pipeline" / "reports" / "templates" / "council.pptx"
-LAYOUTS = ("Title Only", "Title and Content")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
 
-# 16:9, the shape a council room's projector shows.
-WIDTH, HEIGHT = Emu(12192000), Emu(6858000)
-MARGIN = Emu(457200)
-TITLE_TOP, TITLE_HEIGHT = Emu(300000), Emu(600000)
-BODY_TOP = Emu(1000000)
-# The deck writes its footer from here down.
-FOOTER_TOP = HEIGHT - Emu(650000)
+from pipeline.reports.slide_geometry import (  # noqa: E402  (sys.path injection above)
+    BODY_LAYOUT,
+    BODY_PLACEHOLDER,
+    BODY_TOP,
+    FOOTER_FROM_BOTTOM,
+    MARGIN,
+    REFERENCE_SIZE,
+    TITLE_HEIGHT,
+    TITLE_LAYOUT,
+    TITLE_TOP,
+)
+
+TEMPLATE = ROOT / "pipeline" / "reports" / "templates" / "council.pptx"
+WIDTH, HEIGHT = REFERENCE_SIZE
+FOOTER_TOP = HEIGHT - FOOTER_FROM_BOTTOM
 # Neutral slate: the deck reads as a reference document.
 INK = "2B333B"
 TITLE_PT = 24
@@ -43,12 +53,13 @@ BUILT = datetime(2026, 1, 1, tzinfo=timezone.utc)
 
 
 def _place_title(shape) -> None:
-    shape.left, shape.top, shape.width, shape.height = MARGIN, TITLE_TOP, WIDTH - 2 * MARGIN, TITLE_HEIGHT
+    shape.left, shape.top = Emu(MARGIN), Emu(TITLE_TOP)
+    shape.width, shape.height = Emu(WIDTH - 2 * MARGIN), Emu(TITLE_HEIGHT)
 
 
 def _place_body(shape) -> None:
-    shape.left, shape.top = MARGIN, BODY_TOP
-    shape.width, shape.height = WIDTH - 2 * MARGIN, FOOTER_TOP - BODY_TOP - Emu(50000)
+    shape.left, shape.top = Emu(MARGIN), Emu(BODY_TOP)
+    shape.width, shape.height = Emu(WIDTH - 2 * MARGIN), Emu(FOOTER_TOP - BODY_TOP - 50000)
 
 
 def _title_style(master) -> None:
@@ -68,16 +79,16 @@ def _title_style(master) -> None:
 
 def build(path: Path = TEMPLATE) -> Path:
     prs = Presentation()
-    prs.slide_width, prs.slide_height = WIDTH, HEIGHT
+    prs.slide_width, prs.slide_height = Emu(WIDTH), Emu(HEIGHT)
     for layout in list(prs.slide_layouts):
-        if layout.name not in LAYOUTS:
+        if layout.name not in (TITLE_LAYOUT, BODY_LAYOUT):
             prs.slide_layouts.remove(layout)
     for holder in (prs.slide_master, *prs.slide_layouts):
         for shape in holder.placeholders:
             kind = shape.placeholder_format.idx
             if kind == 0:
                 _place_title(shape)
-            elif kind == 1:
+            elif kind == BODY_PLACEHOLDER:
                 _place_body(shape)
     _title_style(prs.slide_master)
     props = prs.core_properties

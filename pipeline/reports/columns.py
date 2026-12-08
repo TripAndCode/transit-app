@@ -54,8 +54,8 @@ class Column:
 @dataclass(frozen=True)
 class Layout:
     """A document's columns. ``key`` is the preset's query key, or the
-    document's own name for its default; a default has no title or notes of
-    its own, so a file laid out by it reads as before any preset existed."""
+    document's own name for its default. A default has no title or notes, so
+    its file carries no 様式 header row and no preset notes."""
 
     key: str
     document: DocumentKind

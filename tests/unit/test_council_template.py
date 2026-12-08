@@ -11,8 +11,9 @@ from pathlib import Path
 
 from pptx import Presentation
 
-from api.office_files import BODY_LAYOUT, BODY_PLACEHOLDER, COUNCIL_TEMPLATE, TITLE_LAYOUT, slides_bytes
+from api.office_files import COUNCIL_TEMPLATE, slides_bytes
 from pipeline.agg_registry import METHOD_VERSION
+from pipeline.reports.slide_geometry import BODY_LAYOUT, BODY_PLACEHOLDER, REFERENCE_SIZE, TITLE_LAYOUT
 from tests.unit.test_council_office_files import _STAMP, _document, _footer, _slide_text
 
 _SCRIPT = Path(__file__).resolve().parents[2] / "scripts" / "build_council_template.py"
@@ -34,7 +35,7 @@ def test_the_template_loads_with_the_layouts_and_placeholders_the_deck_needs():
     assert 0 in {ph.placeholder_format.idx for ph in layouts[TITLE_LAYOUT].placeholders}
     body = {ph.placeholder_format.idx for ph in layouts[BODY_LAYOUT].placeholders}
     assert {0, BODY_PLACEHOLDER} <= body
-    assert (prs.slide_width, prs.slide_height) == (12192000, 6858000)
+    assert (prs.slide_width, prs.slide_height) == REFERENCE_SIZE
 
 
 def test_the_template_is_small():

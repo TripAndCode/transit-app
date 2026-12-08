@@ -441,9 +441,9 @@ async def network_supply_monitoring(
     *compare*, on that date too. A file is Japanese unless *lang* names
     English; its columns are pipeline.reports.monitoring_layout's, or a
     *layout* preset's. Read-only."""
-    columns = resolve_layout(layout, "monitoring", MONITORING_LAYOUT)
     if layout is not None and format == "json":
         raise HTTPException(status_code=400, detail="layout only applies to format=csv or xlsx")
+    columns = resolve_layout(layout, "monitoring", MONITORING_LAYOUT)
     if to_hour <= from_hour:
         raise HTTPException(status_code=422, detail="to_hour must be after from_hour")
     if max_gap_min >= (to_hour - from_hour) * 60:

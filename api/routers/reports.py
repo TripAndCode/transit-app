@@ -1743,9 +1743,9 @@ async def render_report(
             if format == "xlsx"
             else f"format={format} only applies to the council_summary report",
         )
-    columns = resolve_layout(layout, "routes", ROUTE_TABLE_LAYOUT)
     if layout is not None and not route_workbook:
         raise HTTPException(status_code=400, detail="layout only applies to the route_table report with format=xlsx")
+    columns = resolve_layout(layout, "routes", ROUTE_TABLE_LAYOUT)
     if lang is not None and format != "csv" and not office:
         raise HTTPException(status_code=400, detail="lang only applies to format=csv, xlsx or pptx")
 
@@ -2041,7 +2041,7 @@ async def render_report(
     if format == "csv":
         return _csv_response(report_type, rows, ctx, definition, credit=credit, reference=reference)
 
-    text = format_result(intent["query_type"], rows, intent, locale=file_locale if route_workbook else locale)
+    text = format_result(intent["query_type"], rows, intent, locale=locale)
     response = ReportResponse(
         report_type=report_type,
         rendered_at=datetime.now(timezone.utc),
@@ -2065,6 +2065,8 @@ async def render_report(
             agency_name=agency_name or str(agency_id),
             credit=credit,
             min_samples=MIN_GROUP_SAMPLES if include_sparse else RANKING_MIN_SAMPLES,
+            include_retired=include_retired,
+            include_zero_delay=include_zero_delay,
             locale=file_locale,
             layout=columns,
         )

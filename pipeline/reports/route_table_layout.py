@@ -20,7 +20,6 @@ from pipeline.reports.columns import Column, FieldFn, Layout, columns_table, def
 from pipeline.reports.council_layout import (
     Cell,
     Sheet,
-    Table,
     Trusted,
     capped,
     definitions_sheet,
@@ -63,6 +62,10 @@ _LABELS: dict[tuple[str, str], str] = {
     ("retired", "en"): "Routes left out (not in the current timetable)",
     ("zero_delay", "ja"): "除いた系統（遅延がすべて0秒）",
     ("zero_delay", "en"): "Routes left out (every delay reads 0 s)",
+    ("retired_kept", "ja"): "含めた系統（現在の時刻表にない）",
+    ("retired_kept", "en"): "Routes included though not in the current timetable",
+    ("zero_delay_kept", "ja"): "含めた系統（遅延がすべて0秒）",
+    ("zero_delay_kept", "en"): "Routes included though every delay reads 0 s",
     ("reference", "ja"): "参照期間",
     ("reference", "en"): "Reference period",
     ("reference_value", "ja"): "{window_from} 〜 {window_to}（{days}日間）",
@@ -196,7 +199,6 @@ DEFAULT_LAYOUT: Layout = default_layout("routes", (Column(key, label(key, "ja"),
 class RouteTableDocument:
     header: list[tuple[str, Cell]]
     sheets: list[Sheet]
-    routes: Table
     file_stem: str
 
 
@@ -206,12 +208,15 @@ def route_table_document(
     agency_name: str,
     credit: str | None,
     min_samples: int,
+    include_retired: bool,
+    include_zero_delay: bool,
     locale: str,
     layout: Layout = DEFAULT_LAYOUT,
 ) -> RouteTableDocument:
     """The route table *report* (its JSON response) laid out in *locale* in
     *layout*'s columns; *min_samples* is the observation floor its rows were
-    listed under."""
+    listed under, and *include_retired* / *include_zero_delay* whether the
+    routes those reasons hold were kept in the list rather than left out."""
     locale = "en" if locale == "en" else "ja"
     definition = DefinitionMeta.model_validate(report["definition"])
     ctx = report.get("ctx") or {}
@@ -238,8 +243,8 @@ def route_table_document(
             label("rows", locale),
             label("rows_value", locale, shown=len(report["rows"]), total=report.get("rows_total")),
         ),
-        (label("retired", locale), report.get("retired_rows")),
-        (label("zero_delay", locale), report.get("zero_delay_rows")),
+        (label("retired_kept" if include_retired else "retired", locale), report.get("retired_rows")),
+        (label("zero_delay_kept" if include_zero_delay else "zero_delay", locale), report.get("zero_delay_rows")),
     ]
     if window is not None:
         header.append((label("reference", locale), label("reference_value", locale, **window)))
@@ -261,6 +266,5 @@ def route_table_document(
     return RouteTableDocument(
         header=header,
         sheets=[Sheet(label("sheet_routes", locale), [table]), definitions_sheet(definition, locale)],
-        routes=table,
         file_stem=layout.stem(f"route_table_{ctx.get('from')}_{ctx.get('to')}"),
     )

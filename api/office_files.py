@@ -17,10 +17,11 @@ never anything a viewer runs or follows:
   capped, so a malformed name cannot fail the export or swell the file.
 
 The deck is built on the slide master and layouts of
-:data:`COUNCIL_TEMPLATE` (``scripts/build_council_template.py`` writes it), so
-a municipality restyles it by replacing that file: the titles and the
-definitions go into the layouts' placeholders, and the tiles, the table and
-the footer are placed inside the template's own slide size.
+:data:`COUNCIL_TEMPLATE`: the titles and the definitions go into the layouts'
+placeholders, and the tiles, the table and the footer are placed by
+:mod:`pipeline.reports.slide_geometry`, scaled to the template's slide size.
+The template is restyled by editing ``scripts/build_council_template.py`` and
+rebuilding it; the committed file must match the script's output.
 """
 
 from __future__ import annotations
@@ -45,6 +46,15 @@ from api.csv_cells import inert
 from pipeline.reports.columns import DocumentKind, Layout
 from pipeline.reports.council_layout import Cell, CouncilDocument, Sheet, Table, Trusted, display_figure, label
 from pipeline.reports.formats import preset_for
+from pipeline.reports.slide_geometry import (
+    BODY_LAYOUT,
+    BODY_PLACEHOLDER,
+    FOOTER_FROM_BOTTOM,
+    FOOTER_HEIGHT,
+    MARGIN,
+    REFERENCE_SIZE,
+    TITLE_LAYOUT,
+)
 
 OfficeFormat = Literal["xlsx", "pptx"]
 OFFICE_FORMATS: tuple[OfficeFormat, ...] = ("xlsx", "pptx")
@@ -68,17 +78,10 @@ _MUTED = RGBColor(0x5F, 0x6B, 0x76)
 _TILE_FILL = RGBColor(0xEE, 0xF1, 0xF4)
 _TILE_LINE = RGBColor(0xC9, 0xD1, 0xD9)
 _HEADER_FILL = "#E6EAEE"
-#: The council deck's template. It lives in the package, not under docs/,
-#: because the deployed image ships the package and leaves docs/ out.
+#: The council deck's template. A runtime asset sits beside the code that
+#: reads it, in the package the deployed image ships; the image leaves out
+#: docs/ but for docs/features/.
 COUNCIL_TEMPLATE = Path(__file__).resolve().parents[1] / "pipeline" / "reports" / "templates" / "council.pptx"
-#: The template's layouts the deck uses, by name: a title alone, and a title
-#: over a body placeholder (idx 1).
-TITLE_LAYOUT = "Title Only"
-BODY_LAYOUT = "Title and Content"
-BODY_PLACEHOLDER = 1
-# The slide size the deck's positions are drawn for, 16:9; a template of
-# another size has them scaled to its own.
-_REFERENCE_SIZE = (12192000, 6858000)
 
 
 #: The ``layout`` query every export that takes a 様式 preset describes.
@@ -221,22 +224,22 @@ def slides_bytes(doc: CouncilDocument, template: Path | None = None) -> bytes:
     :attr:`CouncilDocument.footer`, written as a text box: a new slide takes
     no footer placeholder from its layout."""
     prs = Presentation(str(template or COUNCIL_TEMPLATE))
-    width, height = prs.slide_width or _REFERENCE_SIZE[0], prs.slide_height or _REFERENCE_SIZE[1]
+    width, height = prs.slide_width or REFERENCE_SIZE[0], prs.slide_height or REFERENCE_SIZE[1]
 
     def x(emu: int) -> Emu:
-        return Emu(int(emu * width / _REFERENCE_SIZE[0]))
+        return Emu(int(emu * width / REFERENCE_SIZE[0]))
 
     def y(emu: int) -> Emu:
-        return Emu(int(emu * height / _REFERENCE_SIZE[1]))
+        return Emu(int(emu * height / REFERENCE_SIZE[1]))
 
-    margin = x(457200)
+    margin = x(MARGIN)
     inner = Emu(width - 2 * margin)
-    footer_top = Emu(height - y(650000))
+    footer_top = Emu(height - y(FOOTER_FROM_BOTTOM))
 
     def slide(title: str, layout_name: str = TITLE_LAYOUT):
         s = prs.slides.add_slide(prs.slide_layouts.get_by_name(layout_name))
         s.shapes.title.text_frame.text = _clean(title)
-        _text(s, margin, footer_top, inner, y(560000), doc.footer, 8, color=_MUTED)
+        _text(s, margin, footer_top, inner, y(FOOTER_HEIGHT), doc.footer, 8, color=_MUTED)
         return s
 
     first = slide(doc.title)

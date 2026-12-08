@@ -118,7 +118,7 @@ export function RouteTableScreen() {
               <XlsxLink href={apiUrl(`/api/${id}/reports/route_table?${reportQueryString(ctx, options)}&format=xlsx`)} />
             </>
           )}
-          {/* The table exports its own CSV and has no print view, so the
+          {/* The table exports its own files and has no print view, so the
               menu holds only the snapshot, which only an admin takes. */}
           {isAdmin && id != null && (
             <ExportMenu

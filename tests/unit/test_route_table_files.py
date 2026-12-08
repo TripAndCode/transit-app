@@ -61,10 +61,17 @@ def _report(**overrides) -> dict:
     return report
 
 
-def _doc(locale="ja", layout=None, **overrides):
+def _doc(locale="ja", layout=None, include_retired=False, include_zero_delay=False, **overrides):
     kwargs = {} if layout is None else {"layout": layout}
     return route_table_document(
-        _report(**overrides), agency_name="A交通", credit="出典: テスト", min_samples=30, locale=locale, **kwargs
+        _report(**overrides),
+        agency_name="A交通",
+        credit="出典: テスト",
+        min_samples=30,
+        include_retired=include_retired,
+        include_zero_delay=include_zero_delay,
+        locale=locale,
+        **kwargs,
     )
 
 
@@ -145,9 +152,16 @@ def test_a_report_without_a_reference_leaves_its_columns_empty():
 def test_the_plan_preset_lays_out_its_columns_with_their_number_formats():
     preset = PRESETS["keikaku_hyoka"]
     doc = _doc(layout=preset)
-    assert doc.routes.header == [c.header_ja for c in preset.columns]
+    assert doc.sheets[0].blocks[0].header == [c.header_ja for c in preset.columns]
     assert dict(doc.header)["様式"] == preset.title("ja")
     assert doc.file_stem == "route_table_2026-05-01_2026-05-14_keikaku_hyoka"
     wb = load_workbook(io.BytesIO(workbook_bytes(doc)))
     cell = next(c for row in wb.worksheets[0].iter_rows() for c in row if c.value == 60.0)
     assert cell.number_format == "0.0"
+
+
+def test_routes_kept_on_request_read_as_included_not_left_out():
+    header = dict(_doc(include_retired=True, include_zero_delay=True, zero_delay_rows=1).header)
+    assert header["含めた系統（現在の時刻表にない）"] == 2
+    assert header["含めた系統（遅延がすべて0秒）"] == 1
+    assert not any(name.startswith("除いた系統") for name in header)

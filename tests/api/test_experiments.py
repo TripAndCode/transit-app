@@ -342,7 +342,7 @@ async def test_the_comparison_downloads_as_a_workbook_stating_the_same_figures(a
 
     assert r.status_code == 200, r.text
     wb = load_workbook(io.BytesIO(r.content))
-    definitions = [f"定義 {o['agency_id']}" for o in body["operators"]]
+    definitions = [f"definitions {o['agency_id']}" for o in body["operators"]]
     assert wb.sheetnames == ["系統", "差", "結節点", *definitions, "比較の条件"]
     routes = _table_after(_workbook_rows(r.content, "系統"), "事業者")
     by_key = {(row["系統コード"], row["期間"]): row for row in routes}
@@ -380,5 +380,6 @@ async def test_the_results_preset_lays_out_the_workbook_and_unknown_layouts_are_
         refused = await api.get(f"/api/experiments/{experiment_id}", params={"format": "xlsx", "layout": key})
         assert refused.status_code == 422
         assert refused.json()["detail"] == f"no experiment layout named {key!r}"
-    json_layout = await api.get(f"/api/experiments/{experiment_id}", params={"layout": "jissho_kekka"})
-    assert json_layout.status_code == 400
+    for key in ("jissho_kekka", "no_such_layout"):
+        json_layout = await api.get(f"/api/experiments/{experiment_id}", params={"layout": key})
+        assert json_layout.status_code == 400, key

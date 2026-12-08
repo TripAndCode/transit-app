@@ -17,6 +17,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from pipeline.agg_registry import METHOD_VERSION
 from pipeline.reports.council_layout import Cell, Sheet, Table, Trusted, capped, definitions_sheet, jst_text
 from pipeline.reports.definition import DefinitionMeta
 from pipeline.reports.monitoring_layout import service_clock
@@ -46,6 +47,8 @@ _LABELS: dict[tuple[str, str], str] = {
         "stops whose longest stretch without a departure over {from_hour}:00 to {to_hour}:00 was at most "
         "{gap_min} min before the revision and is longer after it"
     ),
+    ("method_version", "ja"): "算出方法",
+    ("method_version", "en"): "Method version",
     ("rendered_at", "ja"): "作成日時",
     ("rendered_at", "en"): "Created",
     ("credit", "ja"): "データ出典",
@@ -211,11 +214,12 @@ def _clock(sec: int | None) -> Cell:
     return None if text is None else Trusted(text)
 
 
-def _minutes(sec: int | None) -> int | float | None:
+def minutes(sec: int | None) -> int | float | None:
+    """Seconds as minutes to a tenth, a whole number as an integer."""
     if sec is None:
         return None
-    minutes = round(sec / 60, 1)
-    return int(minutes) if minutes.is_integer() else minutes
+    tenths = round(sec / 60, 1)
+    return int(tenths) if tenths.is_integer() else tenths
 
 
 def _day(value: str | None) -> Cell:
@@ -323,8 +327,8 @@ def _gaps(gaps: Mapping[str, Any], locale: str) -> Sheet:
             g["stop_id"],
             g["stop_name"],
             label(g["day_type"], locale),
-            _minutes(g["longest_gap_before"]),
-            _minutes(g["longest_gap_after"]),
+            minutes(g["longest_gap_before"]),
+            minutes(g["longest_gap_after"]),
             g["departures_before"],
             g["departures_after"],
         ]
@@ -377,8 +381,8 @@ def _routes(routes: Sequence[Mapping[str, Any]], locale: str) -> Sheet:
                     _clock(r["last_before"]),
                     _clock(r["last_after"]),
                     r["main_stop_name"] or r["main_stop_id"],
-                    _minutes(r["longest_gap_before"]),
-                    _minutes(r["longest_gap_after"]),
+                    minutes(r["longest_gap_before"]),
+                    minutes(r["longest_gap_after"]),
                     *_tally(r["observed_before"], locale),
                     *_tally(r["observed_after"], locale),
                 ]
@@ -466,6 +470,7 @@ def revision_document(
     )
     if not diff["available"]:
         header.append((label("unavailable", locale), label(diff["reason"], locale)))
+    header.append((label("method_version", locale), Trusted(METHOD_VERSION)))
     header.append((label("rendered_at", locale), jst_text(rendered_at)))
     if credit is not None:
         header.append((label("credit", locale), credit))

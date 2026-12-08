@@ -296,11 +296,6 @@ def _keep(compare: bool):
     return lambda column: compare or column.field not in COMPARE_FIELDS
 
 
-def list_columns(compare: bool, locale: str, layout: Layout = DEFAULT_LAYOUT) -> list[str]:
-    """The list's column headings, the comparison date's only with one."""
-    return [c.header(locale) for c in layout.columns if _keep(compare)(c)]
-
-
 def _operator_rows(place: dict[str, Any], reading: ReadingJson, day: str, locale: str) -> list[list[Cell]]:
     head: list[Cell] = [Trusted(place["place_id"]), place["name"], Trusted(day)]
     rows = [

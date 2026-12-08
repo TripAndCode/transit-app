@@ -270,6 +270,13 @@ async def test_a_preset_lays_out_the_list_and_an_unknown_one_is_refused(revised,
     assert csv.status_code == 200 and "地点名,地点ID,緯度" in csv.text
 
 
+@pytest.mark.parametrize("key", ["kotsu_kuhaku_monitoring", "no_such_layout"])
+async def test_a_layout_with_the_json_response_is_a_400_whatever_its_key(key, api):
+    response = await api.get("/api/network/supply/monitoring", params={"date": ON_B, **BAND, "layout": key})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "layout only applies to format=csv or xlsx"
+
+
 @pytest.mark.parametrize("key", ["no_such_layout", "keikaku_hyoka"])
 async def test_a_layout_that_is_not_a_monitoring_preset_is_a_422(key, api):
     response = await api.get(

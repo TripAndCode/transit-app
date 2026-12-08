@@ -389,5 +389,9 @@ async def test_a_preset_lays_out_the_workbook_and_an_unknown_one_is_a_422(report
     for key in ("no_such_layout", "kotsu_kuhaku_monitoring"):
         refused = await client.get(_url(agency_id, "", f"&format=xlsx&layout={key}"))
         assert refused.status_code == 422 and refused.json()["detail"] == f"no routes layout named {key!r}"
-    csv_layout = await client.get(_url(agency_id, "", "&format=csv&layout=keikaku_hyoka"))
-    assert csv_layout.status_code == 400
+    # A layout where none applies is a 400 before its key is looked up.
+    for key in ("keikaku_hyoka", "no_such_layout"):
+        for query in (f"&format=csv&layout={key}", f"&layout={key}"):
+            assert (await client.get(_url(agency_id, "", query))).status_code == 400, query
+        ranking = await client.get(f"/api/{agency_id}/reports/ranking?from={DAY}&to={DAY}&layout={key}")
+        assert ranking.status_code == 400

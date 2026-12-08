@@ -209,9 +209,9 @@ async def experiment(
     its hub over service-day hours [from_hour, to_hour); with
     ``format=xlsx``, the same comparison as a workbook
     (pipeline.reports.experiment_layout)."""
-    columns = resolve_layout(layout, "experiment", EXPERIMENT_LAYOUT)
     if format == "json" and (lang is not None or layout is not None):
         raise HTTPException(status_code=400, detail="lang and layout only apply to format=xlsx")
+    columns = resolve_layout(layout, "experiment", EXPERIMENT_LAYOUT)
     if to_hour <= from_hour:
         raise HTTPException(status_code=422, detail="to_hour must be after from_hour")
     file_locale = lang or "ja"

@@ -22,6 +22,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from pipeline.agg_registry import METHOD_VERSION
 from pipeline.reports.columns import Column, FieldFn, Layout, columns_table, default_layout
 from pipeline.reports.council_layout import Cell, Sheet, Table, Trusted, definitions_sheet, jst_text
 from pipeline.reports.definition import DefinitionMeta, preset_name
@@ -43,6 +44,8 @@ _LABELS: dict[tuple[str, str], str] = {
     ("gap_band", "en"): "Gap-time hours",
     ("gap_band_value", "ja"): "{from_hour}:00〜{to_hour}:00、{minutes}分を超える間隔",
     ("gap_band_value", "en"): "{from_hour}:00 to {to_hour}:00, stretches longer than {minutes} min",
+    ("method_version", "ja"): "算出方法",
+    ("method_version", "en"): "Method version",
     ("rendered_at", "ja"): "作成日時",
     ("rendered_at", "en"): "Created",
     ("credit", "ja"): "データ出典",
@@ -53,7 +56,7 @@ _LABELS: dict[tuple[str, str], str] = {
     ("sheet_differences", "en"): "differences",
     ("sheet_hub", "ja"): "結節点",
     ("sheet_hub", "en"): "hub",
-    ("sheet_definitions", "ja"): "定義 {agency_id}",
+    ("sheet_definitions", "ja"): "definitions {agency_id}",
     ("sheet_definitions", "en"): "definitions {agency_id}",
     ("sheet_comparability", "ja"): "比較の条件",
     ("sheet_comparability", "en"): "comparability",
@@ -395,7 +398,6 @@ DEFAULT_LAYOUT: Layout = default_layout(
 class ExperimentDocument:
     header: list[tuple[str, Cell]]
     sheets: list[Sheet]
-    routes: Table
     file_stem: str
 
 
@@ -463,7 +465,8 @@ def _hub(response: dict[str, Any], locale: str) -> Sheet:
         figures: list[Cell] = (
             [None, None, *([None] * len(reasons))]
             if cell is None
-            else [cell["gap_hours_per_day"], cell["days"], *(cell["unknown_days"].get(r) for r in reasons)]
+            # A reason the period's days never met is absent: no day, not unknown.
+            else [cell["gap_hours_per_day"], cell["days"], *(cell["unknown_days"].get(r, 0) for r in reasons)]
         )
         rows.append([label(f"period_{period['key']}", locale), *figures])
     header = [
@@ -551,6 +554,7 @@ def experiment_document(
                 minutes=response["gap_threshold_min"],
             ),
         ),
+        (label("method_version", locale), Trusted(METHOD_VERSION)),
         (label("rendered_at", locale), jst_text(rendered_at)),
     ]
     header += [(label("credit", locale), credit) for credit in credits]
@@ -574,6 +578,5 @@ def experiment_document(
     return ExperimentDocument(
         header=header,
         sheets=sheets,
-        routes=routes,
         file_stem=layout.stem(f"experiment_{response['id']}_{response['preset']}"),
     )

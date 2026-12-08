@@ -178,6 +178,7 @@ def test_the_header_names_both_versions_and_the_gap_criterion():
     assert header["改正日"] == "2026-04-01"
     assert header["改正前の時刻表"] == "A（0123abcd、2026-01-01〜2026-03-31）"
     assert header["新たな運行空白の基準"].startswith("10:00〜16:00")
+    assert header["算出方法"] == METHOD_VERSION
 
 
 def test_a_day_type_without_a_typical_day_leaves_its_counts_empty_not_zero():

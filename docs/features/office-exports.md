@@ -94,11 +94,13 @@ when the list is asked for with a comparison date.
 
 ## Slide template
 
-The council deck is built on `pipeline/reports/templates/council.pptx`. It
-sits in the package rather than under `docs/` because the deployed image
-leaves `docs/` out. `scripts/build_council_template.py` writes it, and
+The council deck is built on `pipeline/reports/templates/council.pptx`. The
+asset sits beside the code that reads it, in the package the deployed image
+ships; the image leaves out `docs/` but for `docs/features/`.
+`scripts/build_council_template.py` writes it, and
 `tests/unit/test_council_template.py` checks that the committed file is the
-script's output part for part, so its content is reviewable as code.
+script's output part for part, so its content is reproducible and reviewable
+as code.
 
 - The deck uses two layouts by name: `Title Only` for the headline and the
   corridor slides, and `Title and Content` for the definitions, whose body
@@ -108,6 +110,8 @@ script's output part for part, so its content is reviewable as code.
   the template's slide size. The footer, with the method version, the
   snapshot id and the data credit, is a text box on every slide, because a
   new slide takes no footer placeholder from its layout.
-- A municipality restyles the deck by replacing the file with its own,
-  keeping those two layout names and placeholders; the template test checks
-  a file for them.
+- `pipeline/reports/slide_geometry.py` holds the reference slide size, the
+  margins, the title, body and footer offsets and the two layout names, which
+  the script and the deck both read.
+- The deck is restyled by editing the script (its master, layouts and title
+  style) and rebuilding the file; the committed file must match the script.

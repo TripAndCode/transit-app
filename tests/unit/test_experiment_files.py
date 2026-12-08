@@ -191,7 +191,7 @@ def _table(rows: list[tuple], first: str) -> list[dict]:
 
 def test_the_workbook_has_a_sheet_for_each_part_and_each_operators_definitions():
     wb = load_workbook(io.BytesIO(workbook_bytes(_doc())))
-    assert wb.sheetnames == ["系統", "差", "結節点", "定義 7", "定義 9", "比較の条件"]
+    assert wb.sheetnames == ["系統", "差", "結節点", "definitions 7", "definitions 9", "比較の条件"]
 
 
 def test_the_header_states_the_experiment_its_periods_and_definition():
@@ -202,6 +202,7 @@ def test_the_header_states_the_experiment_its_periods_and_definition():
     assert header["実証後"] == "未開始"
     assert header["定時の定義"] == "業界標準"
     assert header["データ出典"] == "出典: テスト"
+    assert header["算出方法"] == METHOD_VERSION
 
 
 def test_each_route_and_period_is_a_row_with_its_figures_and_their_intervals():
@@ -251,14 +252,17 @@ def test_the_hubs_unknown_period_is_empty_never_zero_and_counts_why():
     assert by_period["実証前"]["運行空白時間（1日平均・時間）"] == 1.5
     assert by_period["実証中"]["運行空白時間（1日平均・時間）"] is None
     assert by_period["実証中"]["運行本数の集計が未作成の事業者がある日"] == 2
+    # A reason no day of a read period met counts no day, not an unknown one.
+    assert by_period["実証中"]["有効な時刻表のない事業者がある日"] == 0
+    assert by_period["実証前"]["有効な時刻表のない事業者がある日"] == 0
     assert by_period["実証後"]["日数"] is None
 
 
 def test_each_operators_definitions_sheet_carries_its_stamp_or_says_it_has_none():
-    stamped = _rows(_doc(), "定義 7")
+    stamped = _rows(_doc(), "definitions 7")
     assert ("算出方法", METHOD_VERSION) in [r[:2] for r in stamped]
     assert ("値の根拠：フィードの予測遅延",) in [r[:1] for r in stamped]
-    unstamped = [r[0] for r in _rows(_doc(), "定義 9")]
+    unstamped = [r[0] for r in _rows(_doc(), "definitions 9")]
     assert "集計した期間がないため、定義の記録はありません。" in unstamped
 
 
@@ -286,6 +290,17 @@ def test_english_on_request():
 def test_the_results_preset_lays_out_the_routes_in_its_columns():
     preset = PRESETS["jissho_kekka"]
     doc = _doc(layout=preset)
-    assert doc.routes.header == [c.header_ja for c in preset.columns]
+    assert doc.sheets[0].blocks[0].header == [c.header_ja for c in preset.columns]
     assert dict(doc.header)["様式"] == "実証運行 結果表"
     assert doc.file_stem == "experiment_3_standard_m1_p5_jissho_kekka"
+
+
+def test_the_results_preset_keeps_each_withheld_figures_reason_and_the_periods_state():
+    preset = PRESETS["jissho_kekka"]
+    rows = _table(_rows(_doc(layout=preset), "系統"), "事業者")
+    control = next(r for r in rows if r["系統"] == "X" and r["期間"] == "実証前")
+    assert control["運行実施率（％）"] is None
+    assert control["運行実施率を示さない理由"] == "フィードが運休を報告できません"
+    post = next(r for r in rows if r["期間"] == "実証後" and r["系統"] != "X")
+    assert post["期間の状態"] == "未開始" and post["集計した最終日"] is None
+    assert post["計画便数を示さない理由"] == "期間が未開始または未定義です"

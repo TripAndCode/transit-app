@@ -10,7 +10,7 @@ from openpyxl import load_workbook
 from api.office_files import MAX_CELL_CHARS, csv_text, workbook_bytes
 from pipeline.agg_registry import METHOD_VERSION
 from pipeline.reports.council_layout import council_document
-from pipeline.reports.monitoring_layout import list_columns, monitoring_document
+from pipeline.reports.monitoring_layout import monitoring_document
 from tests.unit.test_council_office_files import _report
 
 _FORMULA = '=HYPERLINK("http://example.com","駅前")'
@@ -111,8 +111,8 @@ def test_the_workbook_header_states_the_basis_of_the_list():
 def test_a_formula_shaped_name_stays_text_and_figures_stay_numbers():
     doc = monitoring_document(_payload("2025-06-11"), credits=[], locale="ja")
     rows = _sheet_rows(workbook_bytes(doc), 0)
-    head = rows.index(tuple(list_columns(True, "ja")))
-    row = dict(zip(list_columns(True, "ja"), rows[head + 1], strict=True))
+    head = rows.index(tuple(doc.listing.header))
+    row = dict(zip(doc.listing.header, rows[head + 1], strict=True))
     assert row["場所名"] == "'" + _FORMULA
     assert row["除外した事業者"] == "'+Bバス（時刻表がまだ集計されていない）"
     assert (row["緯度"], row["経度"]) == (34.39612, 132.47531)
@@ -141,7 +141,7 @@ def test_the_csv_is_the_list_with_its_preamble_and_every_text_inert():
     text = csv_text(doc, doc.listing, doc.notes)
     assert text.startswith("﻿")
     rows = list(csv.reader(io.StringIO(text.removeprefix("﻿"))))
-    head = rows.index(list_columns(False, "ja"))
+    head = rows.index(doc.listing.header)
     assert all(len(r) == 1 for r in rows[:head])
     assert f"算出方法: {METHOD_VERSION}" in [r[0] for r in rows[:head]]
     assert "データ出典: =出典" in [r[0] for r in rows[:head]]
@@ -155,8 +155,8 @@ def test_a_blank_figure_is_an_empty_cell_not_zero():
     payload["places"][0].update(longest_gap_min=None, first_sec=None, last_sec=None)
     doc = monitoring_document(payload, credits=[], locale="ja")
     rows = _sheet_rows(workbook_bytes(doc), 0)
-    head = rows.index(tuple(list_columns(False, "ja")))
-    row = dict(zip(list_columns(False, "ja"), rows[head + 1], strict=True))
+    head = rows.index(tuple(doc.listing.header))
+    row = dict(zip(doc.listing.header, rows[head + 1], strict=True))
     assert (row["最長間隔（分）"], row["始発"], row["終発"]) == (None, None, None)
 
 
@@ -176,7 +176,7 @@ def test_the_csv_names_an_operator_excluded_from_every_place_it_serves():
     doc = monitoring_document(payload, credits=[], locale="ja")
     text = csv_text(doc, doc.listing, doc.notes, [doc.by_operator, doc.timetables])
     rows = list(csv.reader(io.StringIO(text.removeprefix("\ufeff"))))
-    head = rows.index(list_columns(False, "ja"))
+    head = rows.index(doc.listing.header)
     assert ["除外した事業者（2026-06-10）: +Bバス（時刻表がまだ集計されていない）"] in rows[:head]
     # The operators' figures and the timetables follow the list in the CSV too.
     assert ["場所ID", "場所名", "日付", "事業者", "時刻表の状態"] == rows[head + 3][:5]
@@ -199,8 +199,8 @@ def test_a_place_with_no_name_is_an_empty_cell():
     payload["places"][0]["name"] = None
     doc = monitoring_document(payload, credits=[], locale="ja")
     rows = _sheet_rows(workbook_bytes(doc), 0)
-    head = rows.index(tuple(list_columns(False, "ja")))
-    assert dict(zip(list_columns(False, "ja"), rows[head + 1], strict=True))["場所名"] is None
+    head = rows.index(tuple(doc.listing.header))
+    assert dict(zip(doc.listing.header, rows[head + 1], strict=True))["場所名"] is None
 
 
 def test_a_csv_cell_is_capped_and_cleaned_like_a_workbook_cell():
@@ -208,6 +208,6 @@ def test_a_csv_cell_is_capped_and_cleaned_like_a_workbook_cell():
     payload["places"][0]["name"] = "駅\x00前" + "あ" * 5000
     doc = monitoring_document(payload, credits=[], locale="ja")
     rows = list(csv.reader(io.StringIO(csv_text(doc, doc.listing).removeprefix("\ufeff"))))
-    head = rows.index(list_columns(False, "ja"))
+    head = rows.index(doc.listing.header)
     name = dict(zip(rows[head], rows[head + 1], strict=True))["場所名"]
     assert name.startswith("駅前") and len(name) == MAX_CELL_CHARS
