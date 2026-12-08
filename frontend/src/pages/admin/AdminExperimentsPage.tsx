@@ -32,6 +32,9 @@ type Draft = {
   post_days: string;
   /** `lost` marks a kept hub none of whose stops is in a place now. */
   hub: { place_id: string; name: string | null; lost: boolean } | null;
+  /** The hub was picked from the search in this edit, so its stops are read
+   *  again even under the same id. */
+  refreshHub: boolean;
   routes: ExperimentRouteInput[];
   active: boolean;
 };
@@ -43,6 +46,7 @@ const EMPTY: Draft = {
   pre_days: String(DEFAULT_PRE_DAYS),
   post_days: "",
   hub: null,
+  refreshHub: false,
   routes: [],
   active: true,
 };
@@ -60,6 +64,7 @@ function toDraft(e: AdminExperiment): Draft {
       e.hub_place_id == null
         ? null
         : { place_id: e.hub_place_id, name: e.hub?.name ?? null, lost: e.hub != null && e.hub.place_id == null },
+    refreshHub: false,
     routes: e.routes,
     active: e.active,
   };
@@ -185,6 +190,7 @@ export function AdminExperimentsPage() {
                 hub_place_id: draft.hub?.place_id ?? null,
                 routes: draft.routes,
                 active: draft.active,
+                ...(editing == null ? {} : { refresh_hub: draft.refreshHub }),
               },
             },
             { onSuccess: reset },
@@ -317,7 +323,7 @@ export function AdminExperimentsPage() {
             <ul aria-label={t("admin.experiments.hits_label")} style={{ margin: 0, paddingInlineStart: 18, display: "grid", gap: 4 }}>
               {(hits.data?.places ?? []).map((h) => (
                 <li key={h.place_id} style={{ fontSize: "var(--text-sm)" }}>
-                  <AdminButton variant="secondary" onClick={() => set({ hub: { place_id: h.place_id, name: h.name, lost: false } })}>
+                  <AdminButton variant="secondary" onClick={() => set({ hub: { place_id: h.place_id, name: h.name, lost: false }, refreshHub: true })}>
                     {t("admin.experiments.choose_hub", { name: h.name ?? h.place_id })}
                   </AdminButton>{" "}
                   <span style={{ color: "var(--text-secondary)" }}>{h.agencies.join(t("places.list_separator"))}</span>

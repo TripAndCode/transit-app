@@ -8,8 +8,9 @@
 -- timetable has since retired still has its history in the aggregates.
 -- hub_place_id is the hub place as the admin last wrote it. A place's id moves
 -- when a rebuild of the places gives it another lowest member, so
--- experiment_hub_stops keeps every stop the place held when the experiment was
--- written, and the hub is read at those stops. The experiment's own period is
+-- experiment_hub_stops keeps every stop the place held when the hub was named
+-- (or refreshed), unchanged by an edit that names it again, and the hub is read
+-- at those stops. The experiment's own period is
 -- at most api.range.MAX_RANGE_DAYS (365) days, the longest range a report reads.
 CREATE TABLE IF NOT EXISTS experiments (
     id           SERIAL      PRIMARY KEY,

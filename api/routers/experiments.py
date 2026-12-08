@@ -22,6 +22,7 @@ from pipeline.reports.definition import (
     resolve_definition_meta,
     stamp_build,
 )
+from pipeline.reports.monitoring import places_built
 from pipeline.reports.rankings import DEFAULT_PRESET, ON_TIME_PRESETS
 from pipeline.reports.schedule_revision import read_schedule_days
 from pipeline.reports.stop_supply import FIRST_HOUR, LAST_HOUR
@@ -199,12 +200,20 @@ async def experiment(
     if to_hour <= from_hour:
         raise HTTPException(status_code=422, detail="to_hour must be after from_hour")
     await forget_stale_builds(conn)
-    found = await report.read_experiment(conn, experiment_id)
-    if found is None:
+    fresh = await report.freshness(conn, experiment_id)
+    if fresh is None:
         raise HTTPException(status_code=404, detail="no such experiment")
     window = ON_TIME_PRESETS[preset]
     cached = await report.compare_cached(
-        conn, ch, experiment_id, found["updated_at"], last_closed_jst_day(), window, from_hour, to_hour
+        conn,
+        ch,
+        experiment_id,
+        *fresh,
+        await places_built(conn),
+        last_closed_jst_day(),
+        window,
+        from_hour,
+        to_hour,
     )
     if cached is None:
         raise HTTPException(status_code=404, detail="no such experiment")
@@ -219,14 +228,10 @@ async def experiment(
             schedule = await read_schedule_days(conn, operator["agency_id"], first, last)
             operator["definition"] = await stamp_build(conn, meta, operator["agency_id"], schedule)
             operator["footnotes"] = format_definition_footnotes(operator["definition"], locale)
-    result = {**cached, "operators": operators}
+    found = cached["experiment"]
+    result = {k: v for k, v in cached.items() if k != "experiment"} | {"operators": operators}
     return ExperimentResponse(
-        id=found["id"],
-        name=found["name"],
-        start_date=found["start_date"],
-        end_date=found["end_date"],
-        pre_days=found["pre_days"],
-        post_days=found["post_days"],
+        **found,
         preset=preset,
         early_tolerance_sec=window[0],
         late_tolerance_sec=window[1],

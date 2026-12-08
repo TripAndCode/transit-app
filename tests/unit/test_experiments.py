@@ -216,11 +216,11 @@ def test_a_day_with_an_unreadable_operator_or_no_departure_at_the_hub_is_unknown
     version = ("v", "c")
     built = {(1, "v", "c"): {"weekday": date(2026, 3, 2)}, (2, "v", "c"): {"weekday": None}}
     cells = {(1, "v", "c"): {"weekday": {"S": _cells(10 * H, 11 * H, 13 * H, 14 * H, 15 * H)}}}
-    assert ex.day_gap({1: version}, "weekday", built, cells, 10, 16) == 2 * H
-    assert ex.day_gap({1: version, 2: None}, "weekday", built, cells, 10, 16) == "no_timetable"
-    assert ex.day_gap({1: version, 2: version}, "weekday", built, cells, 10, 16) == "unknown_day"
-    assert ex.day_gap({1: version}, "saturday", built, cells, 10, 16) == "not_built"
-    assert ex.day_gap({1: version}, "weekday", built, {}, 10, 16) == "not_served"
+    assert ex.day_gap({1: version}, "weekday", built, cells, set(), 10, 16) == 2 * H
+    assert ex.day_gap({1: version, 2: None}, "weekday", built, cells, set(), 10, 16) == "no_timetable"
+    assert ex.day_gap({1: version, 2: version}, "weekday", built, cells, set(), 10, 16) == "unknown_day"
+    assert ex.day_gap({1: version}, "saturday", built, cells, set(), 10, 16) == "not_built"
+    assert ex.day_gap({1: version}, "weekday", built, {}, set(), 10, 16) == "not_served"
 
 
 def test_the_ratio_mean_interval_by_hand():
@@ -269,8 +269,20 @@ def test_an_operator_departing_from_none_of_its_kept_stops_leaves_the_day_unknow
     version = ("v", "c")
     built = {(1, "v", "c"): {"weekday": date(2026, 3, 2)}, (2, "v", "c"): {"weekday": date(2026, 3, 2)}}
     cells = {(1, "v", "c"): {"weekday": {"S": _cells(*(h * H for h in range(10, 16)))}}}
-    assert ex.day_gap({1: version}, "weekday", built, cells, 10, 16) == 0
-    assert ex.day_gap({1: version, 2: version}, "weekday", built, cells, 10, 16) == "not_served"
+    assert ex.day_gap({1: version}, "weekday", built, cells, set(), 10, 16) == 0
+    # Operator 2's kept stops are not in its version at all: the timetable may
+    # know them by other ids.
+    assert ex.day_gap({1: version, 2: version}, "weekday", built, cells, {(1, "c")}, 10, 16) == "not_served"
+
+
+def test_an_operator_whose_kept_stops_only_end_trips_adds_no_departure():
+    """Operator 2's kept stops are in its version but every trip ends there,
+    so the supply aggregates hold no cell for them: it departs nothing there,
+    as the places-to-monitor list counts such a stop, and the day is known."""
+    version = ("v", "c")
+    built = {(1, "v", "c"): {"weekday": date(2026, 3, 2)}, (2, "v", "c"): {"weekday": date(2026, 3, 2)}}
+    cells = {(1, "v", "c"): {"weekday": {"S": _cells(10 * H, 11 * H, 14 * H, 15 * H)}}}
+    assert ex.day_gap({1: version, 2: version}, "weekday", built, cells, {(1, "c"), (2, "c")}, 10, 16) == 3 * H
 
 
 def test_the_gap_reasons_name_the_supply_statuses():

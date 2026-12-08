@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
@@ -436,12 +436,46 @@ _SUPPLY_CELLS_SQL = """
 
 Version = tuple[str, str]
 
+# The versions (by content) holding any of the stops, from the archived stop
+# times every version keeps.
+_VERSIONS_HOLDING_SQL = """
+    SELECT DISTINCT content_hash
+    FROM static_stop_times_archive
+    WHERE agency_id = {agency:Int32} AND content_hash IN {contents:Array(String)} AND stop_id IN {stops:Array(String)}
+"""
+
+
+async def _versions_holding(
+    ch, experiment_id: int, conn, versions: Sequence[tuple[int, str, str]]
+) -> set[tuple[int, str]]:
+    """The (agency, content) pairs among *versions* whose timetable holds any
+    of the hub's kept stops of that agency."""
+    kept: dict[int, list[str]] = defaultdict(list)
+    for r in await conn.fetch(
+        "SELECT agency_id, stop_id FROM experiment_hub_stops WHERE experiment_id = $1", experiment_id
+    ):
+        kept[r["agency_id"]].append(r["stop_id"])
+    contents: dict[int, set[str]] = defaultdict(set)
+    for agency_id, _stem, content in versions:
+        contents[agency_id].add(content)
+    out: set[tuple[int, str]] = set()
+    for agency_id, held in contents.items():
+        if not kept.get(agency_id):
+            continue
+        result = await ch.query(
+            _VERSIONS_HOLDING_SQL,
+            parameters={"agency": agency_id, "contents": sorted(held), "stops": kept[agency_id]},
+        )
+        out |= {(agency_id, row[0]) for row in result.result_rows}
+    return out
+
 
 def day_gap(
     versions: Mapping[int, Version | None],
     day_type: str,
     built: Mapping[tuple[int, str, str], Mapping[str, date | None]],
     cells: Mapping[tuple[int, str, str], Mapping[str, Mapping[str, Mapping[int, HourCell]]]],
+    present: Collection[tuple[int, str]],
     from_hour: int,
     to_hour: int,
 ) -> int | GapUnknown:
@@ -450,9 +484,12 @@ def day_gap(
     version's typical day per day type as the supply aggregates built them,
     *cells* each version's hub stops' hourly cells per day type and stop. An
     operator that cannot be read makes the day unknown: its departures could
-    only shorten the gaps. So does an operator whose version departs from none
-    of its kept stops on any day type, since that timetable may know them by
-    other ids."""
+    only shorten the gaps. So does an operator none of whose kept stops is in
+    its version at all (*present* holds the (agency, content) pairs with one),
+    since that timetable may know them by other ids. An operator whose kept
+    stops are in its version but depart nothing on any day type, every trip
+    ending there, adds no departure, as the places-to-monitor list counts such
+    a stop."""
     stops: list[Mapping[int, HourCell]] = []
     for agency_id, version in sorted(versions.items()):
         if version is None:
@@ -464,7 +501,7 @@ def day_gap(
         if days[day_type] is None:
             return "unknown_day"
         by_type = cells.get(key, {})
-        if not by_type:
+        if not by_type and (agency_id, version[1]) not in present:
             return "not_served"
         stops.extend(by_type.get(day_type, {}).values())
     return gap_seconds(fold(stops), from_hour, to_hour)
@@ -499,6 +536,7 @@ async def read_hub(
         cells[version][r["day_type"]][r["stop_id"]][r["hour"]] = HourCell(
             r["departures"], r["first_sec"], r["last_sec"], r["max_gap_sec"]
         )
+    present = await _versions_holding(ch, experiment_id, conn, versions)
     memo: dict[tuple[tuple[tuple[int, Version | None], ...], str], int | GapUnknown] = {}
     out: dict[PeriodKey, dict[str, Any]] = {}
     for period in read:
@@ -507,7 +545,7 @@ async def read_hub(
             found, day_type = on_date[period.first + timedelta(days=i)]
             key = (tuple(sorted(found.items())), day_type)
             if key not in memo:
-                memo[key] = day_gap(found, day_type, built, cells, from_hour, to_hour)
+                memo[key] = day_gap(found, day_type, built, cells, present, from_hour, to_hour)
             gaps.append(memo[key])
         out[period.key] = period_gap(gaps)
     return out
@@ -526,17 +564,30 @@ _MEMBERS_SQL = """
     ORDER BY r.agency_id, r.role DESC, r.route_code
 """
 
-# The place holding most of the hub's kept stops now, ties to the lowest id.
-HUB_SQL = """
-    SELECT p.place_id, p.name_ja
+# For each experiment, the place holding most of its hub's kept stops now,
+# ties to the lowest id.
+HUBS_NOW_SQL = """
+    SELECT DISTINCT ON (h.experiment_id) h.experiment_id, p.place_id, p.name_ja
     FROM experiment_hub_stops h
     JOIN stop_place_members m ON m.agency_id = h.agency_id AND m.stop_id = h.stop_id
     JOIN stop_places p ON p.place_id = m.place_id
-    WHERE h.experiment_id = $1
-    GROUP BY p.place_id, p.name_ja
-    ORDER BY count(*) DESC, p.place_id
-    LIMIT 1
+    WHERE h.experiment_id = ANY($1::int[])
+    GROUP BY h.experiment_id, p.place_id, p.name_ja
+    ORDER BY h.experiment_id, count(*) DESC, p.place_id
 """
+
+
+async def hubs_now(conn, experiment_ids: list[int]) -> dict[int, dict[str, str | None]]:
+    """Each of *experiment_ids*' hub as read now, its place and name both None
+    for an experiment none of whose kept stops is in a place (or with no hub)."""
+    found = {r["experiment_id"]: r for r in await conn.fetch(HUBS_NOW_SQL, experiment_ids)}
+    return {
+        i: {"place_id": found[i]["place_id"], "name": found[i]["name_ja"]}
+        if i in found
+        else {"place_id": None, "name": None}
+        for i in experiment_ids
+    }
+
 
 _HUB_STOPS_SQL = """
     SELECT h.agency_id, h.stop_id
@@ -557,6 +608,32 @@ _ROUTE_NAMES_SQL = f"""
 """
 
 
+# What a cached comparison is keyed on besides the request: the definition's
+# updated_at, which every admin write moves, and the live operators among its
+# members and hub stops, which a soft delete or a restore changes.
+_FRESHNESS_SQL = """
+    SELECT e.updated_at,
+           ARRAY(
+               SELECT a.agency_id
+               FROM agencies a
+               WHERE a.deleted_at IS NULL
+                 AND a.agency_id IN (
+                     SELECT agency_id FROM experiment_routes WHERE experiment_id = e.id
+                     UNION SELECT agency_id FROM experiment_hub_stops WHERE experiment_id = e.id
+                 )
+               ORDER BY a.agency_id
+           ) AS live
+    FROM experiments e
+    WHERE e.id = $1 AND e.active
+"""
+
+
+async def freshness(conn, experiment_id: int) -> tuple[datetime, tuple[int, ...]] | None:
+    """The active experiment's updated_at and its live operators, or None."""
+    row = await conn.fetchrow(_FRESHNESS_SQL, experiment_id)
+    return None if row is None else (row["updated_at"], tuple(row["live"]))
+
+
 async def read_experiment(conn, experiment_id: int) -> dict[str, Any] | None:
     """An active experiment's definition with its members and hub, or None.
     A soft-deleted operator's routes and hub stops are left out, as every
@@ -566,7 +643,7 @@ async def read_experiment(conn, experiment_id: int) -> dict[str, Any] | None:
         return None
     members = await conn.fetch(_MEMBERS_SQL, experiment_id)
     hub_stops = await conn.fetch(_HUB_STOPS_SQL, experiment_id)
-    hub = await conn.fetchrow(HUB_SQL, experiment_id) if hub_stops else None
+    hub = (await hubs_now(conn, [experiment_id]))[experiment_id] if hub_stops else None
     return {
         **dict(row),
         "members": [dict(m) for m in members],
@@ -574,7 +651,7 @@ async def read_experiment(conn, experiment_id: int) -> dict[str, Any] | None:
         if not hub_stops
         else {
             "place_id": hub["place_id"] if hub else None,
-            "name": hub["name_ja"] if hub else None,
+            "name": hub["name"] if hub else None,
             "stops": [dict(s) for s in hub_stops],
         },
     }
@@ -675,17 +752,27 @@ async def compare_cached(
     ch,
     experiment_id: int,
     updated_at: datetime,
+    live_agency_ids: tuple[int, ...],
+    places_built_at: datetime | None,
     last_closed: date,
     window: tuple[int | None, int],
     from_hour: int,
     to_hour: int,
 ) -> dict[str, Any] | None:
-    """:func:`compare` of the active experiment *experiment_id*, None when
-    there is none. *updated_at* is the definition's, read by the caller first:
-    every admin write moves it, so an edited experiment is read again at once
-    rather than after the cache's lifetime. Every analyze rebuild drops the
-    cache whole. The result is shared and must not be modified."""
+    """The active experiment *experiment_id*'s definition and :func:`compare`,
+    None when there is none. The key names everything that moves the result
+    besides the request, read by the caller first (:func:`freshness`,
+    ``monitoring.places_built``): *updated_at*, which every admin write moves;
+    *live_agency_ids*, which a soft delete or a restore of an operator
+    changes; and *places_built_at*, which every rebuild of the places moves,
+    analyze's refresh included, so a hub's place is never named from places
+    since rewritten. Every analyze rebuild of the aggregates drops the cache
+    whole. The result is shared and must not be modified."""
     experiment = await read_experiment(conn, experiment_id)
     if experiment is None:
         return None
-    return await compare(conn, ch, experiment, last_closed, window, from_hour, to_hour)
+    definition = {k: experiment[k] for k in ("id", "name", "start_date", "end_date", "pre_days", "post_days")}
+    return {
+        "experiment": definition,
+        **await compare(conn, ch, experiment, last_closed, window, from_hour, to_hour),
+    }

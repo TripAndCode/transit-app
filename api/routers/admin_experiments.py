@@ -4,9 +4,10 @@ routes and hub place the experiment screen reads (pipeline.reports.experiments).
 Every mutation checks the request's origin (``csrf_guard``) and writes its
 ``admin_audit`` row through ``api.admin_audit.record_admin_action`` in the
 same transaction as the change. A hub place is kept as every stop it holds
-when the experiment is written (experiment_hub_stops), read in the statement
-that checks the place exists, so a rebuild of the places cannot leave the hub
-without stops.
+when the hub is named or refreshed (experiment_hub_stops), read in the
+statement that checks the place exists, so a rebuild of the places cannot
+leave the hub without stops; an edit that names the hub again leaves them
+unchanged.
 """
 
 from __future__ import annotations
@@ -23,16 +24,16 @@ from api.deps import get_conn
 from api.range import MAX_RANGE_DAYS
 from api.routers.places import PLACE_ID_MAX_LEN
 from api.security import User, csrf_guard, require_admin
-from pipeline.reports.experiments import HUB_SQL, Role
+from pipeline.reports.experiments import Role, hubs_now
 
 router = APIRouter(prefix="/api/admin/experiments", tags=["admin"])
 
-# Bounds the admin list and the audit volume: the experiments a council
-# evaluates, not a catalogue.
+# Bounds the admin list: the experiments a council evaluates, not a catalogue.
 MAX_EXPERIMENTS = 50
-# Each open reads every member route's aggregates for each period, so the
-# routes and the period's length bound what one read costs. The period is at
-# most the longest range any report reads.
+# One read of an experiment spans its pre-period, its period and its
+# post-period (each of the two up to 366 days) for every member route, and
+# reads each operator's service delivered over all its routes, so the routes
+# and those lengths bound what one read costs.
 MAX_ROUTES = 20
 
 _COLUMNS = "id, name, start_date, end_date, pre_days, post_days, hub_place_id, active, created_at, updated_at"
@@ -85,7 +86,13 @@ class ExperimentIn(BaseModel):
 
 class ExperimentReplace(ExperimentIn):
     """A replacement definition: every field is required, so a field left out
-    is refused rather than reset to its create default."""
+    is refused rather than reset to its create default. *refresh_hub* reads
+    the named hub place's stops again even when its id is the one last
+    written, for a place a rebuild has given more stops; without it, naming
+    the same id keeps the stops kept then, since another place can inherit an
+    id."""
+
+    refresh_hub: bool = False
 
     pre_days: int = Field(ge=7, le=366)
     post_days: int | None = Field(ge=7, le=366)
@@ -147,12 +154,18 @@ async def _write_members(conn: asyncpg.Connection, experiment_id: int, body: Exp
 
 
 async def _insert_or_update(
-    conn: asyncpg.Connection, body: ExperimentIn, experiment_id: int | None, before_hub: str | None = None
+    conn: asyncpg.Connection,
+    body: ExperimentIn,
+    experiment_id: int | None,
+    before_hub: str | None = None,
+    *,
+    refresh_hub: bool = False,
 ) -> dict[str, Any]:
     """Write *body*. A replacement naming the hub as last written keeps the
     stops kept then: a rebuild of the places moves a place's id routinely, so
     re-reading the old id would refuse the edit or keep another place's
-    stops. Only a new or cleared hub reads the stops again."""
+    stops. Only a new or cleared hub, or *refresh_hub*, reads the stops again.
+    The result carries the hub as read now."""
     values = (
         body.name,
         body.start_date,
@@ -176,12 +189,13 @@ async def _insert_or_update(
             *values,
         )
         await conn.execute("DELETE FROM experiment_routes WHERE experiment_id = $1", experiment_id)
-    hub_changed = experiment_id is None or body.hub_place_id != before_hub
+    hub_changed = experiment_id is None or body.hub_place_id != before_hub or refresh_hub
     if experiment_id is not None and hub_changed:
         await conn.execute("DELETE FROM experiment_hub_stops WHERE experiment_id = $1", experiment_id)
     after = dict(row)
     await _write_members(conn, after["id"], body, hub=hub_changed)
-    return {**after, "routes": [r.model_dump() for r in body.routes]}
+    hub = None if body.hub_place_id is None else (await hubs_now(conn, [after["id"]]))[after["id"]]
+    return {**after, "routes": [r.model_dump() for r in body.routes], "hub": hub}
 
 
 @router.get("", response_model=list[ExperimentOut])
@@ -193,14 +207,8 @@ async def list_all(
     an admin can remove them."""
     rows = [dict(r) for r in await conn.fetch(f"SELECT {_COLUMNS} FROM experiments ORDER BY id")]
     routes = await _routes_of(conn, [r["id"] for r in rows])
-    out = []
-    for r in rows:
-        hub = None
-        if r["hub_place_id"] is not None:
-            now = await conn.fetchrow(HUB_SQL, r["id"])
-            hub = {"place_id": now["place_id"] if now else None, "name": now["name_ja"] if now else None}
-        out.append({**r, "routes": routes[r["id"]], "hub": hub})
-    return out
+    hubs = await hubs_now(conn, [r["id"] for r in rows if r["hub_place_id"] is not None])
+    return [{**r, "routes": routes[r["id"]], "hub": hubs.get(r["id"])} for r in rows]
 
 
 @router.post("", response_model=ExperimentOut, status_code=201)
@@ -244,7 +252,11 @@ async def replace_experiment(
         if before is None:
             raise HTTPException(status_code=404, detail="unknown experiment")
         before_routes = (await _routes_of(conn, [experiment_id]))[experiment_id]
-        after = await _insert_or_update(conn, body, experiment_id, before["hub_place_id"])
+        after = await _insert_or_update(conn, body, experiment_id, before["hub_place_id"], refresh_hub=body.refresh_hub)
+        kept = await conn.fetch(
+            "SELECT agency_id, stop_id FROM experiment_hub_stops WHERE experiment_id = $1 ORDER BY 1, 2",
+            experiment_id,
+        )
         await record_admin_action(
             conn,
             actor_id=admin.user_id,
@@ -252,7 +264,11 @@ async def replace_experiment(
             target_type="experiment",
             target_id=experiment_id,
             before={**dict(before), "routes": before_routes},
-            after=after,
+            after={
+                **after,
+                "refresh_hub": body.refresh_hub,
+                "hub_stops": [[r["agency_id"], r["stop_id"]] for r in kept],
+            },
             ip=_client_ip(request),
         )
     return after

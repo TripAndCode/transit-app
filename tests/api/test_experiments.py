@@ -280,6 +280,10 @@ async def test_an_edit_is_read_at_once_not_after_the_cache_expires(api, aconn, s
 async def test_a_soft_deleted_operator_is_left_out_and_routes_carry_both_names(api, aconn, seeded):
     fixture, ids, hub = seeded
     experiment_id = await _create(api, aconn, fixture, ids, hub)
+    before = (await api.get(f"/api/experiments/{experiment_id}")).json()
+    assert [o["agency_id"] for o in before["operators"]] == [ids[1], ids[2]]
+    # A soft delete moves no experiment's updated_at; the cached comparison
+    # must not outlive it.
     await aconn.execute("UPDATE agencies SET deleted_at = now() WHERE agency_id = $1", ids[2])
 
     body = (await api.get(f"/api/experiments/{experiment_id}")).json()
@@ -289,3 +293,27 @@ async def test_a_soft_deleted_operator_is_left_out_and_routes_carry_both_names(a
     treated = body["operators"][0]["routes"][0]
     assert (treated["route_code"], treated["route_short_name"], treated["route_long_name"]) == ("T", "T", None)
     assert [s["agency_id"] for s in body["hub"]["stops"]] == [ids[1]]
+
+
+@pytest.mark.asyncio
+async def test_a_rebuild_of_the_places_is_read_at_once(api, aconn, pg_conn, seeded):
+    """A rebuild that moves the hub place's id moves no experiment's
+    updated_at; the hub shows the place as it is now."""
+    fixture, ids, hub = seeded
+    experiment_id = await _create(api, aconn, fixture, ids, hub)
+    assert (await api.get(f"/api/experiments/{experiment_id}")).json()["hub"]["place_id"] == hub
+
+    # A stop sorting below HUB1 joins the hub's place and becomes its lowest member.
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO static_stops (agency_id, stop_id, stop_name, stop_lat, stop_lon, geom) "
+            "VALUES (%s, 'AHUB', '実験ハブ', 34.40000, 132.45000, ST_SetSRID(ST_MakePoint(132.45, 34.4), 4326))",
+            (ids[1],),
+        )
+    assert stop_places.rebuild(pg_conn)
+    pg_conn.commit()
+    moved = await aconn.fetchval("SELECT place_id FROM stop_place_members WHERE stop_id = 'AHUB'")
+    assert moved != hub
+
+    body = (await api.get(f"/api/experiments/{experiment_id}")).json()
+    assert (body["hub"]["place_id"], body["hub"]["name"]) == (moved, "実験ハブ")

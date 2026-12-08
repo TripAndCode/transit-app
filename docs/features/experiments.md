@@ -26,8 +26,10 @@ hub_place_id, active, created_at, updated_at)`, `experiment_routes
   the hub is read at those stops; the place's name is the one holding most of
   them now. A replacement naming the hub as last written keeps those stops:
   analyze refreshes the places and moves their ids routinely, so re-reading
-  the old id would refuse the edit or keep another place's stops. Only a new
-  or cleared hub reads the stops again.
+  the old id would refuse the edit or keep another place's stops. A new or
+  cleared hub reads the stops again, and so does `refresh_hub`, which the
+  admin form sends whenever the hub is picked from the search: an explicit
+  re-read rather than a union, since another place can inherit an id.
 - **The period is at most 365 days** (`api.range.MAX_RANGE_DAYS`), the
   longest range any report reads; the pre- and post-periods at most 366 each.
 
@@ -56,17 +58,25 @@ differences, then the hub's gap time (`read_hub`).
   `agg_stop_supply_hourly` per version, folded across operators with
   `monitoring.fold`; `gap_seconds` sums stretches longer than the
   places-to-monitor list's shortest gap threshold. An unreadable operator, or
-  one whose version departs from none of its kept stops, makes the day
-  unknown, and a period with an unknown day has no figure (`period_gap`).
+  one none of whose kept stops is in its version's archived stop times
+  (`static_stop_times_archive`), makes the day unknown, and a period with an
+  unknown day has no figure (`period_gap`). An operator whose kept stops are
+  in its version but depart nothing, every trip ending there, adds no
+  departure, as the places-to-monitor list counts such a stop.
 - **Soft-deleted operators** are left out of the members and the hub, as
   every reader across operators leaves them out.
 - **Stamp.** Each operator's figures carry their own `DefinitionMeta`, stamped
   over the periods read, with the same as footnote lines in the request's
   language.
 - **Cache.** `compare_cached` keeps a comparison for five minutes, keyed on
-  the definition's `updated_at`, which every admin write moves, so an edit is
-  read at once; every analyze rebuild drops it. The stamps and footnotes are
-  added per request, outside it, since they follow the language.
+  everything that moves it besides the request: the definition's
+  `updated_at`, which every admin write moves; the live operators among its
+  members and hub stops, which a soft delete or a restore changes; and the
+  places' `built_at`, which every rebuild of the places moves, analyze's
+  refresh included. Every analyze rebuild of the aggregates drops it whole.
+  Outside it, a request reads only the definition's row and live operators
+  (`freshness`). The stamps and footnotes are added per request, outside it,
+  since they follow the language.
 
 ## API
 

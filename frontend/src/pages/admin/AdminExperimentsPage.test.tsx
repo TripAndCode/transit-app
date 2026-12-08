@@ -122,7 +122,35 @@ describe("AdminExperimentsPage", () => {
     expect(within(form).getByText("Nukushina")).toBeInTheDocument();
     fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
-    expect((calls.find((c) => c.method === "PATCH")?.body as { hub_place_id: string }).hub_place_id).toBe("p1");
+    const body = calls.find((c) => c.method === "PATCH")?.body as { hub_place_id: string; refresh_hub: boolean };
+    expect(body.refresh_hub).toBe(false);
+    expect(body.hub_place_id).toBe("p1");
+  });
+
+  it("reads a hub picked from the search again, even under the same id", async () => {
+    const calls: { method: string; body: unknown }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        const method = init?.method ?? "GET";
+        const path = String(url);
+        calls.push({ method, body: init?.body ? JSON.parse(String(init.body)) : null });
+        let body: unknown = [EXPERIMENT];
+        if (method !== "GET") body = EXPERIMENT;
+        else if (path.includes("/api/agencies")) body = AGENCIES;
+        else if (path.includes("/api/places?")) body = { places: [{ place_id: "p1", name: "Nukushina", agencies: ["Bus Co"], stops: 3 }] };
+        return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
+      }),
+    );
+    open();
+    await screen.findByText("Feeder pilot");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const form = screen.getByRole("form", { name: "Edit pilot" });
+    fireEvent.change(within(form).getByLabelText("Search places"), { target: { value: "Nuku" } });
+    fireEvent.click(await within(form).findByRole("button", { name: "Use Nukushina" }));
+    fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "PATCH")).toBe(true));
+    expect(calls.find((c) => c.method === "PATCH")?.body).toMatchObject({ hub_place_id: "p1", refresh_hub: true });
   });
 
   it("flags a hub none of whose stops is in a place now", async () => {

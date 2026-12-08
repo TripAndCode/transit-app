@@ -1170,6 +1170,9 @@ export type ExperimentInput = {
   hub_place_id: string | null;
   routes: ExperimentRouteInput[];
   active: boolean;
+  /** A replacement only: read the named hub's stops again even under the id
+   *  last written, rather than keep the stops kept then. */
+  refresh_hub?: boolean;
 };
 
 export type AdminExperiment = ExperimentInput & {

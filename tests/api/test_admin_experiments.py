@@ -129,6 +129,7 @@ async def test_create_update_delete_each_write_an_audit_row_and_keep_the_hubs_st
     created = await client.post("/api/admin/experiments", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN)
     assert created.status_code == 201, created.text
     experiment = created.json()
+    assert experiment["hub"] == {"place_id": setup["place"], "name": "温品"}
     assert [(r["route_code"], r["role"]) for r in experiment["routes"]] == [
         ("29", "treated"),
         ("30", "control"),
@@ -145,6 +146,7 @@ async def test_create_update_delete_each_write_an_audit_row_and_keep_the_hubs_st
     )
     assert updated.status_code == 200, updated.text
     assert (updated.json()["active"], updated.json()["post_days"], len(updated.json()["routes"])) == (False, None, 2)
+    assert updated.json()["hub"] is None
     assert await aconn.fetchval("SELECT count(*) FROM experiment_hub_stops") == 0
 
     deleted = await client.delete(f"/api/admin/experiments/{experiment['id']}", cookies={"sid": sid}, headers=_ORIGIN)
@@ -346,3 +348,30 @@ async def test_a_soft_deleted_operators_route_stays_listed_but_cannot_be_written
         f"/api/admin/experiments/{created['id']}", json=_body(setup, active=True), cookies={"sid": sid}, headers=_ORIGIN
     )
     assert r.status_code == 422 and str(setup["tram"]) in r.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_refreshing_a_hub_reads_its_place_again_under_the_same_id(client, aconn, pg_conn, setup):
+    sid = await _admin(aconn)
+    created = (
+        await client.post("/api/admin/experiments", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN)
+    ).json()
+    # A stop sorting above N1 joins the place, whose id stays.
+    _stop(pg_conn, setup["bus"], "N3", "温品", 34.42)
+    stop_places.rebuild(pg_conn)
+    pg_conn.commit()
+    assert await aconn.fetchval("SELECT place_id FROM stop_place_members WHERE stop_id = 'N3'") == setup["place"]
+    url = f"/api/admin/experiments/{created['id']}"
+
+    same = await client.patch(url, json=_body(setup, active=True), cookies={"sid": sid}, headers=_ORIGIN)
+    assert same.status_code == 200, same.text
+    assert await _kept(aconn, created["id"]) == [(setup["bus"], "N1"), (setup["tram"], "N2")]
+
+    refreshed = await client.patch(
+        url, json=_body(setup, active=True, refresh_hub=True), cookies={"sid": sid}, headers=_ORIGIN
+    )
+    assert refreshed.status_code == 200, refreshed.text
+    assert await _kept(aconn, created["id"]) == [(setup["bus"], "N1"), (setup["bus"], "N3"), (setup["tram"], "N2")]
+    audit = (await _audit(aconn))[-1]
+    assert (audit["action"], audit["after"]["refresh_hub"]) == ("experiment.update", True)
+    assert audit["after"]["hub_stops"] == [[setup["bus"], "N1"], [setup["bus"], "N3"], [setup["tram"], "N2"]]

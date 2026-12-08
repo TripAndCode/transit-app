@@ -420,9 +420,10 @@ days, an optional post-period, one to twenty routes with at least one treated,
 and an optional hub place. A write is refused with 422 for an unknown operator
 or a hub place with no stop, naming it ([experiments.md](experiments.md)). An
 edit that names the hub as last written keeps the stops kept then, so it
-stands after a rebuild of the places moved the place's id; the list shows the
-place holding those stops now, and flags a hub none of whose stops is in a
-place.
+stands after a rebuild of the places moved the place's id; `refresh_hub`,
+which the form sends when the hub is picked from the search, reads them again.
+The list and every write's response show the place holding those stops now,
+and the form flags a hub none of whose stops is in a place.
 
 Tables: reads and writes `experiments`, `experiment_routes` and
 `experiment_hub_stops`. Every write records an `admin_audit` entry in its own
