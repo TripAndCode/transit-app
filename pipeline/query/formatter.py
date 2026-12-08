@@ -1207,8 +1207,8 @@ def format_annotation_footnotes(
     """A CSV preamble's annotation rows (pipeline.reports.annotations): what
     happened on the period's days that may explain its figures, so a reader
     citing the file sees the same holidays, heavy rain, timetable changes,
-    notes and operator alerts the chart marks. None when there is nothing to
-    say.
+    notes and operator alerts the chart marks. No rows when there is nothing
+    to say.
 
     A lead row states the count and that the figures are not adjusted for
     these days; then one row per annotation in date order, the chart's hover
