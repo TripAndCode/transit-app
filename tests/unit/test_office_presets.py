@@ -177,3 +177,17 @@ def test_without_a_preset_the_monitoring_list_keeps_its_own_columns_and_header()
     assert "様式" not in dict(doc.header)
     assert doc.file_stem == "monitoring_places_2026-06-10_weekday_10-16_vs_2025-06-11"
     assert doc.listing.formats == [None] * len(doc.listing.header)
+
+
+@pytest.mark.parametrize("key", ["no_such_preset", "keikaku_hyoka"])
+def test_a_layout_query_naming_no_preset_of_the_document_is_a_422(key):
+    from fastapi import HTTPException
+
+    from api.office_files import resolve_layout
+    from pipeline.reports.monitoring_layout import DEFAULT_LAYOUT
+
+    with pytest.raises(HTTPException) as refused:
+        resolve_layout(key, "monitoring", DEFAULT_LAYOUT)
+    assert refused.value.status_code == 422
+    assert resolve_layout(None, "monitoring", DEFAULT_LAYOUT) is DEFAULT_LAYOUT
+    assert resolve_layout("kotsu_kuhaku_monitoring", "monitoring", DEFAULT_LAYOUT) is PRESETS["kotsu_kuhaku_monitoring"]

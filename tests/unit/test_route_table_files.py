@@ -46,8 +46,10 @@ def _report(**overrides) -> dict:
             "routes": {
                 "R1": {"on_time_pct": 71.2, "avg_min": 1.9, "late5_pct": 20.0, "samples": 800, "reason": None},
                 _FORMULA: {
-                    "on_time_pct": None,
-                    "avg_min": None,
+                    # A withheld reference prints its reason even if a
+                    # figure rides along with it.
+                    "on_time_pct": 55.0,
+                    "avg_min": 3.0,
                     "late5_pct": None,
                     "samples": 12,
                     "reason": "insufficient_samples",
