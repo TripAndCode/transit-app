@@ -7,6 +7,18 @@ import type { SlowZoneDayType, SlowZonesResponse } from "../../tabs/segments/slo
 import type { SupplyDayType } from "../../tabs/supply/supplyApi";
 import type { OperatorObserved } from "../places/placesApi";
 
+/** The departures at a place of the routes an operator's serving trips
+ *  calling there run on, by route code. Their trips that turn short of the
+ *  corridor or leave it on a branch are in it too, so it is no part of the
+ *  place's own figures and can count more departures. `observed` is null
+ *  when no serving trip there names a route; `uncounted_days` are days with
+ *  no on-time counts kept for those routes, left out of both sides. */
+export interface ServingObserved {
+  routes: string[];
+  observed: OperatorObserved | null;
+  uncounted_days: number;
+}
+
 /** A corridor point as read now. `merged` is a point whose place its
  *  neighbour before it has merged into; `repeated` one whose place an
  *  earlier point already has; `unresolved` one none of whose stops is in a
@@ -89,11 +101,12 @@ export interface CorridorResponse {
   combined: { hours: { hour: number; trips: number }[]; trips: number | null; excluded: number[] };
   pairs: CorridorPair[];
   /** Per place, each operator a serving trip of which calls there, with the
-   *  place screen's own figures: never pooled across operators or places. */
+   *  place screen's own figures and those of its serving routes alone there:
+   *  never pooled across operators or places. */
   observed: {
     position: number;
     place_id: string;
-    operators: { agency_id: number; agency_name: string; observed: OperatorObserved }[];
+    operators: { agency_id: number; agency_name: string; observed: OperatorObserved; serving: ServingObserved }[];
     not_read: NotRead[];
   }[];
   comparability: ComparabilityThresholds;

@@ -1572,7 +1572,8 @@
         "not_pooled": "Other operators' figures are not given and nothing is ranked: each figure is the delay that operator's feed predicted, and how far a feed's predictions differ from its buses' actual running differs by operator.",
         "definition": "How the corridor figures were made",
         "definition_note": "They read every departure of the period under the standard on-time definition, whatever tolerance or filter is chosen above.",
-        "col_place": "Place"
+        "col_place": "Place",
+        "observed_note": "These are each place's own figures, the same as on the place's screen: every departure of the operator there, its routes that do not run along the corridor included. No figure is kept for the corridor's routes alone."
       }
     },
     "print": "Print / Save as PDF",
@@ -3389,10 +3390,13 @@
     "observed": {
       "title": "Observed, by place and operator",
       "none": "No operator with a trip along the corridor can be read at its places.",
-      "caption": "At each place, each operator whose trips along the corridor call there: every departure of that operator at the place, {{range}}",
-      "note": "These are each place's own figures, the same as on the place's screen: every departure of the operator there, its routes that do not run along the corridor included. No figure is kept for the corridor's routes alone.",
+      "caption": "At each place, each operator whose trips along the corridor call there: every departure of that operator at the place, and under it the departures there of the routes its trips along the corridor run on, {{range}}",
+      "note": "Each operator's first row is the place's own figures, the same as on the place's screen: every departure of the operator there, its routes that do not run along the corridor included. The row under it is the departures there of the routes its trips along the corridor run on, alone. It counts by route, so those routes' trips that turn short of the corridor or leave it on a branch are in it too: it is not a part of the first row, and can count more departures than it.",
       "not_read": "Operators with stops at these places whose timetable could not be read, so whether they run along the corridor is unknown:",
-      "not_read_item": "{{place}} — {{reason}}"
+      "not_read_item": "{{place}} — {{reason}}",
+      "serving_row": "Corridor routes only",
+      "serving_no_route": "Its trips along the corridor name no route here, so there is no figure by route.",
+      "serving_uncounted": "Days left out, with no on-time counts kept by route: {{count}}"
     },
     "status": {
       "read_failed": "{{name}}: its timetable could not be read just now",

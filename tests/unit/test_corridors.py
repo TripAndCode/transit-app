@@ -2,6 +2,7 @@
 is counted, the points a rebuild of the places leaves behind, and the
 operators' plans put together."""
 
+from datetime import date
 from decimal import Decimal
 
 from pipeline.reports.corridors import (
@@ -9,12 +10,15 @@ from pipeline.reports.corridors import (
     Call,
     PlanByOperator,
     TripCalls,
+    _RouteReads,
+    _serving_at,
     corridor_hours,
     operator_plan,
     pair_plans,
     points,
     trip_on_corridor,
 )
+from pipeline.reports.places import ObservedDay
 
 
 def _calls(*pairs: tuple[int, int | None]) -> list[Call]:
@@ -120,6 +124,7 @@ def test_an_operators_plan_counts_each_serving_trip_once_in_its_starting_hour():
     assert plan.hours == {7: 2, 8: 1}
     assert plan.routes == ["R1", "R2"]
     assert plan.ordinals == frozenset({0, 1, 2})
+    assert plan.routes_at == {0: ["R1", "R2"], 1: ["R1", "R2"], 2: ["R2"]}
     assert plan.pairs[(0, "forward")].departures == [7 * 3600, 8 * 3600]
     assert plan.pairs[(0, "reverse")].departures == [7 * 3600 + 1800]
 
@@ -183,3 +188,74 @@ def test_a_clock_written_at_face_value_across_the_cutover_gives_no_running_time(
     trip = trip_on_corridor([Call(0, 3 * 3600 + 58 * 60 + 86400), Call(1, 4 * 3600 + 3 * 60)])
     assert trip is not None
     assert [t.run_sec for t in trip.traversals] == [None]
+
+
+_MONDAY, _TUESDAY = date(2026, 2, 2), date(2026, 2, 3)
+
+
+def _reads(observed: dict) -> _RouteReads:
+    return _RouteReads(
+        observed=observed,
+        segments=[(date(2026, 1, 1), date(2026, 12, 31), "v1", "c1")],
+        typical={("v1", "c1", "weekday"): date(2026, 2, 4)},
+        planned={("v1", "c1", "weekday"): {("S1", "R1"): 10, ("S2", "R1"): 5, ("S1", "X1"): 50, ("S1", None): 7}},
+    )
+
+
+def _serving(reads: _RouteReads, routes: list[str]) -> dict:
+    return _serving_at(
+        reads,
+        ingest_strategy="static_join",
+        stops=["S1", "S2"],
+        routes=routes,
+        first=_MONDAY,
+        last=_TUESDAY,
+        through=_TUESDAY,
+        clamp_pct=0.0,
+    )
+
+
+def test_the_serving_figure_reads_the_serving_routes_at_the_places_own_stops_only():
+    reads = _reads(
+        {
+            ("S1", "R1", _MONDAY): ObservedDay(10, 600, 9, 0, 0),
+            ("S2", "R1", _MONDAY): ObservedDay(5, 300, 5, 0, 0),
+            ("S1", "X1", _MONDAY): ObservedDay(50, 0, 0, 50, 0),
+            ("S9", "R1", _MONDAY): ObservedDay(70, 0, 0, 70, 0),
+            ("S1", "R1", _TUESDAY): ObservedDay(10, 0, 10, 0, 0),
+            ("S2", "R1", _TUESDAY): ObservedDay(5, 0, 5, 0, 0),
+        }
+    )
+    found = _serving(reads, ["R1"])
+    assert (found["routes"], found["uncounted_days"]) == (["R1"], 0)
+    seen = found["observed"]
+    # R1's 10 + 5 at S1 and S2 each day; X1, another place's S9 and the
+    # departures planned with no route are none of it.
+    assert (seen["samples"], seen["days"], seen["planned_trips"]) == (30, 2, 30)
+    assert (seen["observed_trips"], seen["coverage_planned_trips"], seen["coverage_pct"]) == (30, 30, 100.0)
+
+
+def test_a_day_without_on_time_counts_leaves_both_sides_of_the_serving_figure():
+    reads = _reads(
+        {
+            ("S1", "R1", _MONDAY): ObservedDay(10, 600, 9, 0, 0),
+            ("S2", "R1", _MONDAY): ObservedDay(5, 300, 5, 0, 0),
+            ("S1", "R1", _TUESDAY): ObservedDay(10, 0, 10, 0, 0),
+            ("S2", "R1", _TUESDAY): None,
+        }
+    )
+    found = _serving(reads, ["R1"])
+    assert found["uncounted_days"] == 1
+    seen = found["observed"]
+    assert (seen["samples"], seen["days"], seen["planned_trips"], seen["coverage_pct"]) == (15, 1, 15, 100.0)
+
+
+def test_with_no_route_named_at_a_place_there_is_no_serving_figure():
+    found = _serving(_reads({("S1", "R1", _MONDAY): ObservedDay(10, 0, 10, 0, 0)}), [])
+    assert found == {"routes": [], "observed": None, "uncounted_days": 0}
+
+
+def test_a_serving_figure_whose_plan_cannot_be_read_has_an_unknown_plan_not_zero():
+    reads = _reads({("S1", "R1", _MONDAY): ObservedDay(10, 0, 10, 0, 0)})._replace(planned={})
+    seen = _serving(reads, ["R1"])["observed"]
+    assert (seen["planned_trips"], seen["delivered_missing"], seen["coverage_pct"]) == (None, "unreadable", None)

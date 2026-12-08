@@ -83,9 +83,30 @@ At each place, each operator a serving trip of which calls there is read
 exactly as the place screen reads it (`pipeline.reports.places.observed_at`,
 judged through `observed_through` of every operator at the place): every
 departure of that operator at the place, its routes off the corridor included.
-No aggregate keeps on-time counts by route and stop, so a figure of the
-serving routes alone is not read. Nothing is pooled across operators or
-places.
+
+Beside it (`observed[].operators[].serving`) is the figure of the corridor's
+routes alone there (`_serving_at`). Its routes are those the operator's
+serving trips calling at the place run on, on the typical day of the plan
+read, by route code; a route whose code changes across timetable versions is
+matched under the code it has there.
+
+- **Observed.** Every departure of those routes at the place's stops, from
+  `agg_route_stop_daily`'s on-time, late and early counts, judged by the same
+  gate as the place's own figure.
+- **Planned.** Those routes' departures at those stops in the timetable
+  version in force each day, on its typical day of that day's type. A day
+  without a readable plan leaves the planned side unknown, as on the place
+  screen.
+- **Days without counts.** A day on which the aggregate keeps no on-time
+  counts for those routes leaves the observed days and the planned ones alike
+  and is counted in `uncounted_days`, so coverage never compares a partial
+  numerator with a whole denominator.
+
+It is a figure of routes, not of trips: it takes those routes' trips that
+turn short of the corridor or leave it on a branch as well. It is no part of
+the place's figure either, which counts only departures with a scheduled
+time, so its count can exceed that one's. No serving trip naming a route
+leaves `observed: null`. Nothing is pooled across operators or places.
 
 ## Running time between places
 
@@ -154,7 +175,9 @@ Public reads, outside any agency's scope (`api/routers/corridors.py`):
   hour and routes, every readable operator's trips together, each pair of
   neighbouring places' departures in each direction merged into one timeline
   (average interval, longest wait in the hour, median planned running time),
-  and each operator's observed figures per place with its definition stamp.
+  and each operator's observed figures per place, with those of its corridor
+  routes alone there and the definition stamp. The council report reads the
+  place's own figures only.
 - `GET /api/corridors/{id}/slow-segments?time_band=&day_type=` reads one
   active corridor's running time between places (`read_corridor_segments`),
   with slow zones' thresholds; `day_type` is `weekday` or `weekend_holiday`.
@@ -225,11 +248,9 @@ fixtures and reads its combined departures. No environment is seeded with it.
 
 ## Not here yet
 
-- observed figures of the serving routes alone at the corridor's places: they
-  need on-time, late and early counts in `agg_route_stop_daily` and a full
-  rebuild of it, and a figure across places must count each trip-day once.
-  Until then each place's own figures stand, labelled as including the
-  operator's routes off the corridor;
+- an observed figure of the corridor's serving trips across its places, which
+  must count each trip-day once rather than once per place it calls at, and
+  must tell the serving trips from the other trips of their routes;
 - running time across a stretch whose trips call at stops between its places,
   which needs runs kept per trip rather than per stop pair;
 - a ranking of stretches by minutes lost and a bus-priority candidate list:

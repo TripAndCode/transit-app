@@ -37,9 +37,17 @@ A stretch only unread operators could run has no count.
 **Observed figures** are the place screen's own, operator by operator and
 place by place (:func:`pipeline.reports.places.observed_at`): every
 departure of that operator at that place, its other routes included, for
-each place a serving trip of the operator calls at. They are never pooled
-across operators or places: no aggregate keeps on-time counts by route and
-stop, so a figure of the serving routes alone cannot be read.
+each place a serving trip of the operator calls at. Beside each is the
+figure of the serving routes alone there (:func:`_serving_at`): the
+departures at the place of every route a serving trip calling there runs
+on, per agg_route_stop_daily, against those routes' departures the
+timetables plan there. It is a figure of routes, not of trips: it takes
+those routes' trips that turn short of the corridor or leave it on a branch
+as well, and it is no part of the place's figure, which counts only
+departures with a scheduled time, so its count can exceed that one's. The
+routes are the plan's on the typical day read, by route code; a route
+whose code changes across timetable versions is matched under the code it
+has there. Neither figure is pooled across operators or places.
 
 **Points.** A corridor keeps, for each of its points, the stops its place
 held when it was written (corridor_points), and each read takes the point's
@@ -52,20 +60,30 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date
+from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from statistics import median
 from typing import Any, Literal, NamedTuple
 
 from pipeline import static_archive
-from pipeline.reports.places import FeedCounts, feed_counts, observed_at, observed_through_each
-from pipeline.reports.stop_supply import CALENDAR_MISSING, READ_FAILED, agency_statuses
+from pipeline.reports import comparability
+from pipeline.reports.places import (
+    DayPlan,
+    FeedCounts,
+    ObservedDay,
+    feed_counts,
+    observed_at,
+    observed_figures,
+    observed_through_each,
+    planned_by_day,
+)
+from pipeline.reports.stop_supply import CALENDAR_MISSING, READ_FAILED, agency_statuses, in_force
 from pipeline.route_catalog import ROUTE_CODE_PATTERN, ROUTE_CODE_REPLACEMENT
 from pipeline.service_day import service_day_offset, service_day_offset_ch
 from pipeline.stop_supply import SupplyDayType, hour_cells
 from pipeline.strategies._time import parse_departure_time
-from pipeline.timetable_sampling import DAY_TYPES, service_calendar
+from pipeline.timetable_sampling import DAY_TYPES, service_calendar, stop_departures
 
 logger = logging.getLogger(__name__)
 
@@ -232,9 +250,9 @@ class PairPlan(NamedTuple):
 class OperatorPlan(NamedTuple):
     """One operator's serving trips on the typical day: how many, by the hour
     each is counted in (``untimed`` none of whose calls on its first run has
-    a time), their routes, the ordinals of the places they call at, and their
+    a time), their routes, the ordinals of the places they call at, their
     passes between each pair of neighbouring places, keyed (low ordinal,
-    direction)."""
+    direction), and the routes of those calling at each ordinal."""
 
     trips: int
     hours: dict[int, int]
@@ -242,6 +260,7 @@ class OperatorPlan(NamedTuple):
     routes: list[str]
     ordinals: frozenset[int]
     pairs: dict[tuple[int, Direction], PairPlan]
+    routes_at: dict[int, list[str]]
 
 
 PlanByOperator = Mapping[int, OperatorPlan]
@@ -252,6 +271,7 @@ def operator_plan(trips: Iterable[TripCalls], k: int = MIN_CONSECUTIVE_PLACES) -
     hours: dict[int, int] = {}
     routes: set[str] = set()
     ordinals: set[int] = set()
+    routes_at: dict[int, set[str]] = {}
     departures: dict[tuple[int, Direction], list[int]] = {}
     untimed_passes: dict[tuple[int, Direction], int] = {}
     runs: dict[tuple[int, Direction], list[int]] = {}
@@ -266,6 +286,8 @@ def operator_plan(trips: Iterable[TripCalls], k: int = MIN_CONSECUTIVE_PLACES) -
             hours[found.start_sec // 3600] = hours.get(found.start_sec // 3600, 0) + 1
         if trip.route_code is not None:
             routes.add(trip.route_code)
+            for ordinal in found.ordinals:
+                routes_at.setdefault(ordinal, set()).add(trip.route_code)
         ordinals |= found.ordinals
         for t in found.traversals:
             key = (t.low, t.direction)
@@ -287,6 +309,7 @@ def operator_plan(trips: Iterable[TripCalls], k: int = MIN_CONSECUTIVE_PLACES) -
             key: PairPlan(sorted(departures[key]), untimed_passes.get(key, 0), sorted(runs[key]))
             for key in sorted(departures)
         },
+        routes_at={ordinal: sorted(codes) for ordinal, codes in sorted(routes_at.items())},
     )
 
 
@@ -383,9 +406,14 @@ _MEMBERS_SQL = """
     ORDER BY a.agency_name, m.agency_id, m.stop_id
 """
 
-_ROUTE_CODE_CH = (
-    "if(s.route_id IS NULL, NULL, replaceRegexpOne(assumeNotNull(s.route_id), {pattern:String}, {replacement:String}))"
-)
+
+def _route_code_ch(route_id: str) -> str:
+    """The route code of the timetable's *route_id* column, as the route catalog writes it."""
+    return (
+        f"if({route_id} IS NULL, NULL, "
+        f"replaceRegexpOne(assumeNotNull({route_id}), {{pattern:String}}, {{replacement:String}}))"
+    )
+
 
 _AT_THE_STOPS = (
     f"SELECT trip_id, stop_sequence, stop_id, arrival_time FROM {static_archive.ARCHIVE} "
@@ -399,7 +427,7 @@ _AT_THE_STOPS = (
 # untimed ones included. The schedule is narrowed to those trips by trip_id,
 # its sort key, before the join.
 _TRIP_CALLS_SQL = f"""
-    SELECT s.trip_id, any({_ROUTE_CODE_CH}) AS route_code, any(assumeNotNull(s.service_type)) AS service,
+    SELECT s.trip_id, any({_route_code_ch("s.route_id")}) AS route_code, any(assumeNotNull(s.service_type)) AS service,
            arrayMap(c -> (c.2, c.3, c.4), arraySort(c -> c.1, groupArray((st.stop_sequence, st.stop_id,
                {service_day_offset_ch("s.scheduled_sec")}, st.arrival_time)))) AS calls
     FROM {static_archive.SCHEDULE} AS s
@@ -409,6 +437,38 @@ _TRIP_CALLS_SQL = f"""
       AND s.service_type IS NOT NULL AND has({{services:Array(String)}}, assumeNotNull(s.service_type))
     GROUP BY s.trip_id
     HAVING count() >= 2
+"""
+
+
+# Each departure a typical day plans at the stops, counted by its day type's
+# index, its stop and its route code.
+_ROUTE_DEPARTURES_SQL = f"""
+    SELECT dt, stop_id, {_route_code_ch("route_id")} AS route_code, toInt64(count())
+    FROM ({stop_departures(trips=True, at_stops=True)})
+    GROUP BY dt, stop_id, route_code
+"""
+
+# Each version and day type built for the agency: its typical day, NULL when
+# the version cannot tell it.
+_TYPICAL_DAYS_SQL = """
+    SELECT d.static_version_id, d.content_hash, d.day_type, d.typical_day
+    FROM agg_stop_supply_days d
+    JOIN unnest($2::text[], $3::text[]) AS v(stem, content)
+      ON v.stem = d.static_version_id AND v.content = d.content_hash
+    WHERE d.agency_id = $1
+"""
+
+# The operator's departures by the routes at the stops, by (stop, route, date),
+# over every service type and time band; counted is false where the row's
+# on-time counts are NULL (a day built before the table kept them).
+_ROUTE_OBSERVED_SQL = """
+    SELECT stop_id, route_code, date, SUM(samples)::bigint, SUM(delay_sum)::bigint,
+           SUM(on_time_count)::bigint, SUM(late5_count)::bigint, SUM(early_count)::bigint,
+           bool_and(on_time_count IS NOT NULL AND late5_count IS NOT NULL AND early_count IS NOT NULL)
+    FROM agg_route_stop_daily
+    WHERE agency_id = $1 AND stop_id = ANY($2::text[]) AND route_code = ANY($3::text[])
+      AND date BETWEEN $4 AND $5
+    GROUP BY stop_id, route_code, date
 """
 
 
@@ -689,8 +749,9 @@ async def read_corridor(
                 direction["departures"] = None
         pairs.append({"from_position": a.position, "to_position": b.position, **pair})
     serving = {a: p.ordinals for a, p in plans.items()}
+    routes_at = {a: p.routes_at for a, p in plans.items()}
     observed = []
-    for point, rows in await _observed(conn, ch, corridor, serving, first, last):
+    for point, rows in await _observed(conn, ch, corridor, serving, first, last, routes_at=routes_at):
         here = dict.fromkeys(m["agency_id"] for m in corridor.members if m["place_id"] == point.place_id)
         unread = [_unread(a, agencies, status_now) for a in here if a not in plans]
         observed.append({"position": point.position, "place_id": point.place_id, "operators": rows, "not_read": unread})
@@ -849,6 +910,119 @@ def _unread(agency_id: int, agencies: Mapping[int, tuple[str, str | None]], stat
     return {"agency_id": agency_id, "agency_name": agencies[agency_id][0], "status": status[agency_id]}
 
 
+class _RouteReads(NamedTuple):
+    """An operator's departures by route at its stops along a corridor over a
+    period. ``observed`` by (stop, route, date), None where the day's on-time
+    counts are not kept; ``planned`` by the typical day of each version in
+    force and day type built (``typical``), by (stop, route), for those
+    whose services could be read."""
+
+    observed: dict[tuple[str, str, date], ObservedDay | None]
+    segments: list[tuple[date, date, str, str]]
+    typical: dict[tuple[str, str, str], date | None]
+    planned: dict[tuple[str, str, str], dict[tuple[str, str | None], int]]
+
+
+async def _route_departures(
+    ch, agency_id: int, version: tuple[str, str], days: Mapping[str, date | None], stops: Sequence[str]
+) -> dict[str, dict[tuple[str, str | None], int]]:
+    """The departures *version* plans at *stops* on each day type's typical
+    day of *days*, by (stop, route), as agg_stop_supply_hourly counts them;
+    none for a version that keeps no calendar or whose read failed, which
+    leaves its plan unknown, never zero."""
+    try:
+        kept = await static_archive.archived_calendar_async(ch, agency_id, *version)
+        if kept is None:
+            return {}
+        calendar = service_calendar(kept)
+        known = {dt: day for dt, day in days.items() if day is not None}
+        out: dict[str, dict[tuple[str, str | None], int]] = {dt: {} for dt in known}
+        services = [sorted(calendar.running(known[dt])) if dt in known else [] for dt in DAY_TYPES]
+        if not any(services) or not stops:
+            return out
+        parameters = {
+            "agency": agency_id,
+            "content": version[1],
+            "services": services,
+            "stops": sorted(stops),
+            "pattern": ROUTE_CODE_PATTERN,
+            "replacement": ROUTE_CODE_REPLACEMENT,
+        }
+        for index, stop_id, route, n in (await ch.query(_ROUTE_DEPARTURES_SQL, parameters=parameters)).result_rows:
+            out[DAY_TYPES[index - 1]][(stop_id, route)] = int(n)
+        return out
+    except Exception:
+        logger.exception(f"agency {agency_id}'s departures by route could not be read")
+        return {}
+
+
+async def _route_reads(
+    conn, ch, agency_id: int, stops: Sequence[str], routes: Sequence[str], first: date, last: date
+) -> _RouteReads:
+    rows = await conn.fetch(_ROUTE_OBSERVED_SQL, agency_id, sorted(stops), sorted(routes), first, last)
+    observed = {(r[0], r[1], r[2]): ObservedDay(*(int(v) for v in r[3:8])) if r[8] else None for r in rows}
+    segments = await in_force(ch, agency_id)
+    versions = sorted({(stem, content) for start, end, stem, content in segments if start <= last and end >= first})
+    typical = {
+        (r["static_version_id"], r["content_hash"], r["day_type"]): r["typical_day"]
+        for r in await conn.fetch(_TYPICAL_DAYS_SQL, agency_id, [v[0] for v in versions], [v[1] for v in versions])
+    }
+
+    def days_of(version: tuple[str, str]) -> dict[str, date | None]:
+        return {dt: day for (stem, content, dt), day in typical.items() if (stem, content) == version}
+
+    found = await asyncio.gather(*(_route_departures(ch, agency_id, v, days_of(v), stops) for v in versions))
+    planned = {
+        (*version, dt): by for version, by_type in zip(versions, found, strict=True) for dt, by in by_type.items()
+    }
+    return _RouteReads(observed, segments, typical, planned)
+
+
+def _serving_at(
+    reads: _RouteReads,
+    *,
+    ingest_strategy: str | None,
+    stops: Iterable[str],
+    routes: Iterable[str],
+    first: date,
+    last: date,
+    through: date | None,
+    clamp_pct: float | None,
+) -> dict[str, Any]:
+    """The figures of the operator's departures by *routes* alone at its
+    *stops* of one place, judged as the place's own are
+    (:func:`pipeline.reports.places.observed_at`). A day whose on-time counts
+    are not kept is left out of the observed days and the planned ones
+    alike, and counted in ``uncounted_days``."""
+    here, wanted = frozenset(stops), frozenset(routes)
+    if not wanted:
+        return {"routes": [], "observed": None, "uncounted_days": 0}
+    observed: dict[date, ObservedDay] = {}
+    uncounted: set[date] = set()
+    for (stop, route, day), seen in reads.observed.items():
+        if stop not in here or route not in wanted:
+            continue
+        if seen is None:
+            uncounted.add(day)
+        elif (before := observed.get(day)) is None:
+            observed[day] = seen
+        else:
+            observed[day] = ObservedDay(*(a + b for a, b in zip(before, seen, strict=True)))
+    plans = {
+        key: DayPlan(reads.typical[key], sum(n for (stop, route), n in by.items() if stop in here and route in wanted))
+        for key, by in reads.planned.items()
+    }
+    period = (first + timedelta(days=i) for i in range((last - first).days + 1))
+    figures = observed_figures(
+        ingest_strategy=ingest_strategy,
+        observed={day: v for day, v in observed.items() if day not in uncounted},
+        planned=planned_by_day((day for day in period if day not in uncounted), reads.segments, plans),
+        through=through,
+        clamp_pct=clamp_pct,
+    )
+    return {"routes": sorted(wanted), "observed": figures, "uncounted_days": len(uncounted)}
+
+
 async def _observed(
     conn,
     ch,
@@ -857,15 +1031,20 @@ async def _observed(
     first: date,
     last: date,
     feeds: dict[int, FeedCounts] | None = None,
+    routes_at: Mapping[int, Mapping[int, Sequence[str]]] | None = None,
 ) -> list[tuple[Point, list[dict[str, Any]]]]:
     """For each place, each operator of *serving* (the ordinals its serving
     trips call at) that calls there, with its figures at the place exactly
     as the place's own screen reads them: judged through the newest day any
     operator at the place was observed, whichever of them are read. *feeds*,
     each operator's feed counts over the period, is filled as they are read,
-    so a caller reading several corridors reads each operator's once."""
+    so a caller reading several corridors reads each operator's once. With
+    *routes_at*, each operator's routes of its serving trips calling at each
+    ordinal, each row also carries ``serving``: the figures of those routes
+    alone at the place (:func:`_serving_at`)."""
     through_each = await observed_through_each(conn, list(corridor.agencies), first, last)
     feeds = {} if feeds is None else feeds
+    reads: dict[int, _RouteReads] = {}
     out: list[tuple[Point, list[dict[str, Any]]]] = []
     for point in (p for p in corridor.found if p.state == "ok"):
         at = [m for m in corridor.members if m["place_id"] == point.place_id]
@@ -881,6 +1060,25 @@ async def _observed(
             figures = await observed_at(
                 conn, ch, agency_id, strategy, agency_stops, first, last, through, feeds[agency_id]
             )
-            rows.append({"agency_id": agency_id, "agency_name": name, "observed": figures})
+            row = {"agency_id": agency_id, "agency_name": name, "observed": figures}
+            if routes_at is not None:
+                by_ordinal = routes_at.get(agency_id, {})
+                if agency_id not in reads:
+                    every = sorted({r for codes in by_ordinal.values() for r in codes})
+                    reads[agency_id] = await _route_reads(
+                        conn, ch, agency_id, list(corridor.stops[agency_id]), every, first, last
+                    )
+                feed = feeds[agency_id]
+                row["serving"] = _serving_at(
+                    reads[agency_id],
+                    ingest_strategy=strategy,
+                    stops=agency_stops,
+                    routes=by_ordinal.get(point.ordinal, []) if point.ordinal is not None else [],
+                    first=first,
+                    last=last,
+                    through=through,
+                    clamp_pct=comparability.clamp_pct(feed.clamped, feed.raw),
+                )
+            rows.append(row)
         out.append((point, rows))
     return out

@@ -81,13 +81,29 @@ const corridor: CorridorResponse = {
     {
       position: 0, place_id: "p0",
       operators: [
-        { agency_id: 1, agency_name: "A交通", observed: observed({}) },
-        { agency_id: 2, agency_name: "B電鉄", observed: observed({ samples: 36, shown: false, reason: "coverage_unknown", on_time: null, on_time_pct: null, ci_low: null, ci_high: null, avg_delay_min: null, coverage_pct: null }) },
+        {
+          agency_id: 1, agency_name: "A交通", observed: observed({}),
+          serving: { routes: ["R1", "R2"], observed: observed({ samples: 720, on_time_pct: 85, ci_low: 82, ci_high: 88 }), uncounted_days: 0 },
+        },
+        {
+          agency_id: 2, agency_name: "B電鉄",
+          observed: observed({ samples: 36, shown: false, reason: "coverage_unknown", on_time: null, on_time_pct: null, ci_low: null, ci_high: null, avg_delay_min: null, coverage_pct: null }),
+          serving: { routes: [], observed: null, uncounted_days: 0 },
+        },
       ],
       not_read: [],
     },
     { position: 1, place_id: "p1", operators: [], not_read: [] },
-    { position: 2, place_id: "p2", operators: [{ agency_id: 1, agency_name: "A交通", observed: observed({ on_time_pct: 70, ci_low: 66, ci_high: 74 }) }], not_read: [] },
+    {
+      position: 2, place_id: "p2",
+      operators: [
+        {
+          agency_id: 1, agency_name: "A交通", observed: observed({ on_time_pct: 70, ci_low: 66, ci_high: 74 }),
+          serving: { routes: ["R1"], observed: observed({ samples: 1200, on_time_pct: 72, ci_low: 69, ci_high: 75 }), uncounted_days: 2 },
+        },
+      ],
+      not_read: [],
+    },
   ],
   comparability: { min_coverage_pct: 70, max_ci_half_width_pp: 3, max_clamp_pct: 5 },
 };
@@ -163,15 +179,20 @@ describe("CorridorPage", () => {
     renderPage();
     const table = screen.getByRole("table", { name: /every departure of that operator at the place/ });
     const rows = within(table).getAllByRole("row");
-    // Header, 広島駅 with two operators, 紙屋町 with one; 八丁堀 has none.
-    expect(rows).toHaveLength(6);
+    // Header, 広島駅 with two operators, 紙屋町 with one, each with its
+    // corridor routes' row under it; 八丁堀 has none.
+    expect(rows).toHaveLength(9);
     expect(rows[1]).toHaveTextContent("広島駅");
     expect(rows[2]).toHaveTextContent("A交通1,08080.0% (77.5–82.4)1.0 min100.0%");
-    expect(rows[3]).toHaveTextContent("Not shown. Observation coverage can't be measured");
-    expect(rows[4]).toHaveTextContent("紙屋町");
-    expect(rows[5]).toHaveTextContent("A交通1,08070.0% (66.0–74.0)");
+    expect(rows[3]).toHaveTextContent("Corridor routes onlyR1, R272085.0% (82.0–88.0)");
+    expect(rows[4]).toHaveTextContent("Not shown. Observation coverage can't be measured");
+    expect(rows[5]).toHaveTextContent("Its trips along the corridor name no route here");
+    expect(rows[6]).toHaveTextContent("紙屋町");
+    expect(rows[7]).toHaveTextContent("A交通1,08070.0% (66.0–74.0)");
+    expect(rows[8]).toHaveTextContent("Corridor routes onlyR1Days left out, with no on-time counts kept by route: 21,20072.0% (69.0–75.0)");
     expect(table).not.toHaveTextContent("八丁堀");
     expect(screen.getByText(/its routes that do not run along the corridor included/)).toBeInTheDocument();
+    expect(screen.getByText(/it is not a part of the first row, and can count more departures than it/)).toBeInTheDocument();
   });
 
   it("marks a place that can no longer be found and says when no pair can be read", () => {

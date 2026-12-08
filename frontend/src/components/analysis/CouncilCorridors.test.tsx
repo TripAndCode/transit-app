@@ -117,8 +117,8 @@ describe("CouncilSummaryBlock's corridors", () => {
     expect(within(station).getAllByRole("cell")[0].textContent).toBe("広島駅");
     expect(station.textContent).toContain("80.0%");
     expect(within(corridors).getByText("Other operators running along it: B電鉄")).toBeTruthy();
-    // Labelled in the corridor screen's own words.
-    expect(within(corridors).getByText(i18n.t("corridors.observed.note"))).toBeTruthy();
+    // Labelled with the note the council section keeps as its own.
+    expect(within(corridors).getByText(i18n.t("reports.council.corridors.observed_note"))).toBeTruthy();
   });
 
   it("says no corridor is run along in one line, and an unread section is not that", () => {

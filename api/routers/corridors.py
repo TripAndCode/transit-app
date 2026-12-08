@@ -146,10 +146,25 @@ class CorridorPair(BaseModel):
     directions: PairDirections
 
 
+class ServingObserved(BaseModel):
+    # By route code: the routes the operator's serving trips calling at the
+    # place run on, on the typical day of the plan read.
+    routes: list[str]
+    # Every departure of those routes at the place, judged as the place's own
+    # figures are; their trips that turn short of the corridor or leave it on
+    # a branch are in it too, so it is no part of the place's figures and can
+    # count more departures. None when no serving trip there names a route.
+    observed: OperatorObserved | None
+    # Days of the period whose on-time counts are not kept for those routes,
+    # left out of the observed days and the planned ones alike.
+    uncounted_days: int
+
+
 class PlaceOperatorObserved(BaseModel):
     agency_id: int
     agency_name: str
     observed: OperatorObserved
+    serving: ServingObserved
 
 
 class PlaceObserved(BaseModel):
@@ -320,15 +335,20 @@ async def corridor(
     *day_type* of its timetable in force on *date* (today's service date by
     default), every readable operator's together and between each pair of
     neighbouring places, and each operator's own observed figures at each
-    place over [from, to] (the default period by default), gated and stamped
-    one by one."""
+    place over [from, to] (the default period by default), and those of its
+    serving routes alone there, gated and stamped one by one."""
     ctx = clamp_range_ctx(from_=from_, to=to)
     day = day or service_date_of(datetime.now(timezone.utc))
     await forget_stale_builds(conn)
     found = await read_corridor(conn, ch, corridor_id, day, day_type, ctx.from_date, ctx.to_date)
     if found is None:
         raise HTTPException(status_code=404, detail="no such corridor")
-    seen = {o["agency_id"] for place in found["observed"] for o in place["operators"] if o["observed"]["days"]}
+    seen = {
+        o["agency_id"]
+        for place in found["observed"]
+        for o in place["operators"]
+        if o["observed"]["days"] or (o["serving"]["observed"] or {}).get("days")
+    }
     for operator in found["operators"]:
         if operator["agency_id"] in seen:
             operator["definition"] = await observed_definition(conn, operator["agency_id"], ctx.from_date, ctx.to_date)
