@@ -508,7 +508,7 @@ A snapshot freezes the figures a screen showed, together with their stamp. Its l
 - **Who creates them**: only admins. An admin's print of the council report takes one automatically and prints its link at the foot of the page.
 - **Who reads them**: anyone holding the link, without signing in. The link's identifier is an unguessable random value, and only admins can list snapshots.
 - **Compared with today**: a snapshot's page can compare its figures with today's, naming each side's method version and on-time definition.
-- **Retention**: 2 years by default (provisional, awaiting the maintainer's confirmation). Nothing yet deletes a snapshot past that age; today a snapshot stays until an admin deletes it. Each creation and deletion is in the admin audit log.
+- **Retention**: no expiry. A snapshot stays until an admin deletes it, so a cited link keeps working. Each creation and deletion is in the admin audit log.
 
 The screens' behaviour is in [docs/features/snapshots.md](features/snapshots.md).
 
