@@ -1,4 +1,4 @@
-# Methodology and publication policy
+# Methodology and corrections policy
 
 ## About this document
 
@@ -431,7 +431,7 @@ A test ([tests/unit/test_never_computed.py](../tests/unit/test_never_computed.py
 
 - The realtime archive can carry vehicle descriptors the operator included. The Service does not ingest them.
 - Positions are collected only to check the predictions against observed passages. They are not ingested into the app. Each day of them is kept for 180 days, much shorter than the realtime archive's 1,825.
-- Any release of the archives as a public dataset strips the vehicle descriptors.
+- If the archives are ever shared outside the Service, the vehicle descriptors are stripped first.
 
 ### The original fourteen gaps
 
