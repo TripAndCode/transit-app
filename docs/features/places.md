@@ -83,7 +83,12 @@ All three are public reads, outside any agency's scope (`api/routers/places.py`)
     observed figures over `from`–`to` (`agg_stop_hour_daily`), gated and
     stamped one by one;
   - `combined`: the readable operators' planned departures added per hour,
-    with the average interval, and the operators left out of it;
+    with the average interval, the longest wait between two of the hour's
+    departures with every operator's timetable times merged
+    (`longest_gap_min`, null with one departure), and the operators left out
+    of it. An operator whose departure times cannot be read is listed in
+    `gaps_unread` with the reason, and every hour's `longest_gap_min` is then
+    null;
   - no observed figure pooled across operators;
   - `members`: each stop of the place with its operator, name, position and
     `platform_code` (null where the feed leaves it empty).
