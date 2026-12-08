@@ -1,16 +1,19 @@
 # Transit Delay App
 
-Transit Delay App turns Japanese GTFS and GTFS-Realtime feeds into delay
-reports, maps, and a bilingual React dashboard. FastAPI serves the API and the
-SPA from one origin. Raw realtime events live in ClickHouse; static schedules,
-aggregates, and application data live in Postgres/PostGIS.
+Transit Delay App turns the GTFS and GTFS-Realtime feeds that Japanese operators
+publish into delay figures, maps, and a bilingual React dashboard. FastAPI serves
+the API and the SPA from one origin. Raw realtime events live in ClickHouse;
+static schedules, aggregates, and application data live in Postgres/PostGIS.
 
-It is an independent service-quality audit instrument for the transport-policy
-staff who prepare 地域公共交通協議会 material; [Audience and job](docs/features/audience.md)
-says who it is for and what each screen answers. The
-[methodology and publication policy](docs/methodology.md) ([English](docs/methodology.en.md))
-says how every figure is computed, what is never computed, and how an operator hears
-of its figures before they are published.
+It is for people interested in transit or data (researchers, students,
+journalists, transit enthusiasts) who want to compare how reliably buses run
+across feeds and regions, and to dig into where and when the delays happen. It
+works from public feeds alone, with no operator's systems or cooperation. It is a
+personal project and a portfolio piece, built to be genuinely usable.
+[Audience and job](docs/features/audience.md) says who it serves, what each screen
+answers and which features are frozen. The [methodology](docs/methodology.md)
+([English](docs/methodology.en.md)) says how every figure is computed, what is
+never computed, and how an error in a figure is reported and corrected.
 
 ![Planned departures per hour at every stop in Hiroshima, from the operators' published timetables](docs/images/readme/supply.webp)
 
@@ -20,16 +23,15 @@ of its figures before they are published.
 
 Screenshots use the Hiroshima GTFS and GTFS-Realtime feeds published by
 広島県バス協会 (CC0) and 地理院タイル (© 国土地理院). Operator and route
-names are blurred: the [publication policy](docs/methodology.en.md#publication-process) gives an
-operator notice before its figures are made public.
+names are blurred.
 
 ## At a Glance
 
-**What it answers.** Did the buses a council subsidises or contracts run as
-planned over the period, and where and when not? Every figure carries its
-definition, period, data source and the amount of data behind it, and results
-leave as CSV, chart images, a printable summary, or the council report as an
-Excel workbook and three PowerPoint slides for the council paper.
+**What it answers.** How reliably do the buses run, feed by feed and region by
+region, and where and when are they late? Every figure carries its definition,
+period, data source and the amount of data behind it. Results leave as
+definition-stamped CSV, chart images, or a snapshot link that keeps the figures
+reproducible for anyone who cites them.
 
 **What it does.**
 
@@ -37,8 +39,11 @@ Excel workbook and three PowerPoint slides for the council paper.
   from realtime feeds collected around the clock.
 - Planned supply from timetables: departures per hour at every stop, service
   gaps, and what each timetable revision changed.
-- A monthly A–F report card per route, bunching from headways, and connection
-  reliability at transfer hubs.
+- Agency-against-agency boards that rank only what coverage, sample size and
+  comparable service can defend, and say why the rest are not ranked.
+- Places and corridors: one stop, or a run of stops, read across every
+  operator that serves it.
+- Bunching from headways, and connection reliability at transfer hubs.
 - Feed-quality monitoring, and a check of each feed's predicted times
   against the stop passages its vehicles' positions record.
 - A live delay map, and a "play the day" replay of how delay moved across a
@@ -48,6 +53,11 @@ Excel workbook and three PowerPoint slides for the council paper.
   deterministic SQL tools and sits behind a kill switch.
 - Japanese and English throughout, and an admin control room for agencies,
   users, feature flags and pipeline runs.
+
+Route report cards, the council report with its Excel and PowerPoint files,
+pilot evaluations, ridership import and delay forecasting stay in the code but
+get no new work; [Audience and job](docs/features/audience.md#frozen-features)
+lists them.
 
 **How it is built.**
 
@@ -323,7 +333,7 @@ the [feature guides](docs/features/) for user-facing behavior.
 | `make catch-up-from-r2` | Plan catching every agency up from R2, timetable loads interleaved by day (`APPLY=1` runs it, `ANALYZE=1` analyzes after, `ALLOW_GAPS=1` passes a day R2 lacks and loads a timetable after days with no rows, `SEED_DAYS=3` starts an agency with no rows 3 JST days back, `AGENCY="8 53"` narrows it) |
 | `make check-aggs` | Detect stale aggregate tables; list days still held from the live copy |
 | `make digest` | Generate the daily delay digest (Markdown, ja/en); `TO="slack email"` sends it instead |
-| `make deliver-council-report` | Email each agency's council summary for the previous month, once (`MONTH=YYYY-MM` for another) |
+| `make deliver-council-report` | Email each agency's council summary for the previous month, once (`MONTH=YYYY-MM` for another); a frozen feature |
 | `make ingest-weather` | Ingest daily weather observations (kill-switched by `WEATHER_INGEST_ENABLED`) |
 | `make reprobe-rt-coverage` | Re-probe each agency whose RT field-coverage verdict is missing, refuted or about to lapse; probes only in service hours, so schedule it daily in the late morning |
 | `make ask-eval` | Check the Ask gold set's stored signatures still match canonicalization (no database; pytest runs it too) |
@@ -403,7 +413,7 @@ The main endpoints are:
 | `GET /health/ready` | Readiness check: 200 when both databases answer, else 503 naming the one that does not |
 | `GET /api/agencies` | List agencies |
 | `GET /api/{agency_id}/delays/live` | Latest realtime delays |
-| `GET /api/{agency_id}/reports/{type}` | Report data or CSV; the council report also as `format=xlsx` or `pptx`, the route table as `format=xlsx` ([guide](docs/features/office-exports.md)) |
+| `GET /api/{agency_id}/reports/{type}` | Report data or CSV; the council report also as `format=xlsx` or `pptx`, the route table as `format=xlsx` ([guide](docs/features/office-exports.md), frozen) |
 | `GET /api/{agency_id}/delays/heatmap` | Delay heatmap data (API only; the SPA does not call it) |
 | `POST /api/{agency_id}/conversations/{cid}/messages` | Deterministic Ask tools |
 | `POST /api/{agency_id}/ask` | Natural-language Ask fallback |
@@ -414,11 +424,11 @@ The main endpoints are:
 | `/api/admin/audit` | Merged admin-action + login audit log |
 | `/api/admin/ops` | Read-only ops health snapshot (migrations, aggregate freshness) |
 | `/api/admin/flags` | Feature-flag registry: resolved values + DB overrides |
-| `/api/admin/snapshots*`, `GET /api/snapshots/{id}`, `GET /api/snapshots/{id}/today`, `GET /api/snapshots/{id}/export` | Frozen snapshots: admins create, list and delete; anyone with the link reads one, today's figures for its query, and a council report's Excel and PowerPoint files ([guide](docs/features/snapshots.md)) |
+| `/api/admin/snapshots*`, `GET /api/snapshots/{id}`, `GET /api/snapshots/{id}/today`, `GET /api/snapshots/{id}/export` | Frozen snapshots: admins create, list and delete; anyone with the link reads one, today's figures for its query, and a council report's Excel and PowerPoint files (frozen) ([guide](docs/features/snapshots.md)) |
 | `GET /api/places`, `GET /api/places/of-stop`, `GET /api/places/{place_id}` | Places: one stop across every operator serving it, by name or from an operator's stop ([guide](docs/features/places.md)) |
 | `GET /api/corridors`, `GET /api/corridors/{id}`, `/api/admin/corridors*` | Corridors: an admin-defined run of places read across every operator running along it ([guide](docs/features/corridors.md)) |
-| `GET /api/experiments`, `GET /api/experiments/{id}`, `/api/admin/experiments*` | Pilot evaluations: an admin-defined pilot's treated and control routes read before, during and after it ([guide](docs/features/experiments.md)) |
-| `/api/admin/ridership*` | Ridership data: admin-uploaded aggregate boardings per stop and time band, with each route's coverage; counts below 10 are never stored ([guide](docs/features/ridership.md)) |
+| `GET /api/experiments`, `GET /api/experiments/{id}`, `/api/admin/experiments*` | Pilot evaluations: an admin-defined pilot's treated and control routes read before, during and after it ([guide](docs/features/experiments.md), frozen) |
+| `/api/admin/ridership*` | Ridership data: admin-uploaded aggregate boardings per stop and time band, with each route's coverage; counts below 10 are never stored ([guide](docs/features/ridership.md), frozen) |
 | `GET /api/{agency_id}/annotations`, `/api/admin/annotations*` | Annotations on the trend charts: holidays, timetable versions, heavy rain, feed gaps and live-sampled days read from their sources, plus admins' notes ([guide](docs/features/annotations.md)) |
 | `/api/admin/ask/*` | Ask query log and funnel |
 | `/api/admin/architecture/*` | Serves `docs/features/*.md` to the in-product architecture page |

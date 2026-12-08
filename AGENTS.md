@@ -63,12 +63,13 @@ tier routing, the high-risk overlay and the fix cap.
 
 ## Product direction
 
-- `docs/features/audience.md` names the user (交通政策担当者 preparing
-  地域公共交通協議会 material), the one job the app does for them, what each screen
-  answers, and who is deliberately not served. Read it before proposing, building or
-  reviewing anything a user sees. A user-facing change names the audience job it
-  serves on the PR template's **Serves:** line; a change that does not serve it is a
-  question for the user before it is a branch.
+- `docs/features/audience.md` names the user (people interested in transit or data
+  who compare feeds nationwide and dig into delay patterns), the one job the app does
+  for them, what each screen answers, who is deliberately not served, and which
+  features are frozen. Read it before proposing, building or reviewing anything a
+  user sees. A user-facing change names the audience job it serves on the PR
+  template's **Serves:** line; a change that does not serve it, or that extends a
+  frozen feature, is a question for the user before it is a branch.
 - A figure shown or exported carries its basis: definition, period and how much data
   it rests on, through `DefinitionMeta` and the scope sentence, never a bare value.
   What an observation is and the invariants every figure rests on are in

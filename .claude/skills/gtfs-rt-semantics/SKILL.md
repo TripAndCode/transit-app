@@ -94,8 +94,8 @@ anything that depends on it, and keep the rule in that one place.
 - `DefinitionMeta` (`pipeline/reports/definition.py`) travels with every on-time or
   late figure and every export: preset, tolerances, clamp, measurement point, dedup
   rule. A new report, card or export that shows such a figure without it breaks the
-  comparability promise the council material depends on. Render its text through the
-  helpers there, not through new literals.
+  comparability every shared or exported figure depends on. Render its text through
+  the helpers there, not through new literals.
 
 ## Rules that are product decisions, not schema details
 

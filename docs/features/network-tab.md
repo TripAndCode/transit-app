@@ -2,8 +2,8 @@
 
 Cross-agency health board over a date range: the agencies whose data
 supports a comparison ranked by average delay, and every other agency listed
-after them by name with the reason it is not ranked. A ranking is an action
-for the council that reads it, so the board ranks only what the data can
+after them by name with the reason it is not ranked. A ranking is a claim
+about every agency it orders, so the board ranks only what the data can
 defend; see [Comparability gate](#comparability-gate). Every figure is
 today the feeds' predicted delays, which the board never ranks, so it lists
 every agency unranked until a basis built from observed passages exists.

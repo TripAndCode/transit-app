@@ -1,5 +1,8 @@
 # Pilot evaluations (実証運行)
 
+**Frozen.** The pilot evaluation stays in the code and keeps working, but nothing
+new is built for it; [Audience and job](audience.md#frozen-features) says why.
+
 An experiment is a pilot an admin names: a period, its treated routes, its
 control routes, a pre-period length, an optional post-period and an optional
 hub place. The experiment screen reads each member route before, during and

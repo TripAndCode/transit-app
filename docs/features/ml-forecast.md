@@ -1,5 +1,7 @@
 # ML workbench (VPS)
 
+**Frozen.** Delay forecasting stays in the code, but nothing new is built for it; [Audience and job](audience.md#frozen-features) says why.
+
 The VPS runs a replica of production history and the delay-forecast work on it.
 The replica is rebuilt from R2 and is neither the dev stores nor production:
 writes there are expected, and losing it costs only a re-sync.
