@@ -1,5 +1,7 @@
-import type { DefinitionMeta, ReportResponse } from "../api/types";
-import { roundTo } from "../utils/format";
+import type { TFunction } from "i18next";
+import type { CouncilCorridor, CouncilCorridors, DefinitionMeta, ReportResponse } from "../api/types";
+import { observedFigures } from "../pages/places/observedFigures";
+import { fixedTenth, formatNumber, roundTo } from "../utils/format";
 import { councilTiles, type CouncilTile, type TileField } from "./analysis/councilTiles";
 
 type RouteTableReport = Extract<ReportResponse, { report_type: "route_table" }>;
@@ -108,6 +110,63 @@ export function compareCouncilTiles(snapshot: CouncilReport, today: CouncilRepor
   }
   for (const key of after.keys()) if (!before.has(key)) marks.set(key, "today");
   return marks;
+}
+
+export type CouncilCorridorComparison = {
+  marks: Map<number, CouncilMark>;
+  sectionMark: CouncilMark | null;
+  unavailable: boolean;
+  count: number;
+};
+
+function corridorFigures(corridor: CouncilCorridor, section: CouncilCorridors, t: TFunction): string {
+  const planned = corridor.planned.map((day) => [day.day_type, [
+    day.trips == null ? null : formatNumber(day.trips),
+    day.own_trips == null ? null : formatNumber(day.own_trips),
+    day.own_share_pct == null ? null : fixedTenth(day.own_share_pct),
+    day.not_read.map((o) => [o.agency_id, o.status]).sort(([a], [b]) => String(a).localeCompare(String(b))),
+  ]] as const).sort(([a], [b]) => a.localeCompare(b));
+  const observed = corridor.observed.map((row) => [
+    `${row.position}:${row.place_id}`,
+    observedFigures(row.observed, section.comparability, t),
+  ] as const).sort(([a], [b]) => a.localeCompare(b));
+  return JSON.stringify({
+    date: section.date,
+    minPlaces: section.min_consecutive_places,
+    points: corridor.points.map((p) => [p.position, p.place_id, p.state]),
+    broken: corridor.broken,
+    planned,
+    observed,
+  });
+}
+
+/** Mark changed corridors by printed figures and scope, matching by persistent id.
+ *  An unread section gives no evidence that any of its corridors disappeared. */
+export function compareCouncilCorridors(
+  snapshot: CouncilCorridors | null | undefined,
+  today: CouncilCorridors | null | undefined,
+  t: TFunction,
+): CouncilCorridorComparison {
+  const marks = new Map<number, CouncilMark>();
+  if (snapshot?.corridors === null || today?.corridors === null) {
+    return { marks, sectionMark: null, unavailable: true, count: 0 };
+  }
+  if (!snapshot || !today) {
+    const side = snapshot ? "snapshot" : today ? "today" : null;
+    for (const corridor of (snapshot ?? today)?.corridors ?? []) if (side) marks.set(corridor.id, side);
+    return { marks, sectionMark: side, unavailable: false, count: side ? Math.max(1, marks.size) : 0 };
+  }
+  const nowById = new Map(today.corridors?.map((c) => [c.id, c]));
+  const storedIds = new Set(snapshot.corridors?.map((c) => c.id));
+  for (const before of snapshot.corridors ?? []) {
+    const after = nowById.get(before.id);
+    if (!after) marks.set(before.id, "snapshot");
+    else if (corridorFigures(before, snapshot, t) !== corridorFigures(after, today, t)) marks.set(before.id, "changed");
+  }
+  for (const after of today.corridors ?? []) if (!storedIds.has(after.id)) marks.set(after.id, "today");
+  const emptyScopeChanged = marks.size === 0 && snapshot.corridors?.length === 0 && today.corridors?.length === 0
+    && snapshot.min_consecutive_places !== today.min_consecutive_places;
+  return { marks, sectionMark: emptyScopeChanged ? "changed" : null, unavailable: false, count: marks.size + Number(emptyScopeChanged) };
 }
 
 /** Whether two definitions count the same departures on time: the same

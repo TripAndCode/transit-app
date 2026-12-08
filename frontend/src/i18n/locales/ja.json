@@ -1711,7 +1711,11 @@
       "today_value": "今日 {{value}}",
       "today_value_note": "今日 {{value}}（{{note}}）",
       "only_snapshot": "スナップショットのみ",
-      "only_today": "今日のみ"
+      "only_today": "今日のみ",
+      "corridor_changed": "保存時から変更あり",
+      "corridors_today": "今日の回廊の数値",
+      "corridors_unavailable": "回廊の一部は今日の数値と比較できませんでした。",
+      "compared_figures_match": "比較できた数値は今日の数値と一致しています。"
     },
     "route_page": {
       "not_frozen": "このスナップショットに含まれないもの：地図、1日の運行（ダイヤ図）、前の期間との比較。これらは最新のデータを読むため、保存していません。"
