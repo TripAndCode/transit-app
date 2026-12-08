@@ -11,26 +11,26 @@ export function AudienceCards() {
       <div className="landing-eyebrow">{t("landing.doors.eyebrow")}</div>
       <h2 className="landing-h2">{t("landing.doors.heading")}</h2>
       <div className="landing-doors">
-        <a className="landing-card landing-door" href="#councils">
-          <span className="landing-door__who">{t("landing.doors.councils.who")}</span>
-          <span className="landing-door__title">{t("landing.doors.councils.title")}</span>
-          <span className="landing-door__body">{t("landing.doors.councils.body")}</span>
+        <a className="landing-card landing-door" href="#explore">
+          <span className="landing-door__who">{t("landing.doors.explore.who")}</span>
+          <span className="landing-door__title">{t("landing.doors.explore.title")}</span>
+          <span className="landing-door__body">{t("landing.doors.explore.body")}</span>
           <span className="landing-door__chips">
-            <span className="landing-chip">{t("landing.chips.pdf")}</span>
             <span className="landing-chip">{t("landing.chips.csv")}</span>
-            <span className="landing-chip">{t("landing.chips.print")}</span>
+            <span className="landing-chip">{t("landing.chips.png")}</span>
+            <span className="landing-chip">{t("landing.doors.explore.chip_method")}</span>
           </span>
-          <span className="landing-door__go">{t("landing.doors.councils.cta")}</span>
+          <span className="landing-door__go">{t("landing.doors.explore.cta")}</span>
         </a>
         <a className="landing-card landing-door" href="#observatory">
-          <span className="landing-door__who">{t("landing.doors.operators.who")}</span>
-          <span className="landing-door__title">{t("landing.doors.operators.title")}</span>
-          <span className="landing-door__body">{t("landing.doors.operators.body")}</span>
+          <span className="landing-door__who">{t("landing.doors.feeds.who")}</span>
+          <span className="landing-door__title">{t("landing.doors.feeds.title")}</span>
+          <span className="landing-door__body">{t("landing.doors.feeds.body")}</span>
           <span className="landing-door__chips">
-            <span className="landing-chip">{t("landing.doors.operators.chip_monthly")}</span>
-            <span className="landing-chip">{t("landing.doors.operators.chip_gaps")}</span>
+            <span className="landing-chip">{t("landing.doors.feeds.chip_coverage")}</span>
+            <span className="landing-chip">{t("landing.doors.feeds.chip_gaps")}</span>
           </span>
-          <span className="landing-door__go">{t("landing.doors.operators.cta")}</span>
+          <span className="landing-door__go">{t("landing.doors.feeds.cta")}</span>
         </a>
         <a className="landing-card landing-door" href="#bus-town">
           <span className="landing-door__who">{t("landing.doors.everyone.who")}</span>

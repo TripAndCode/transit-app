@@ -21,8 +21,8 @@ export const STATUS = {
   updatedAt: "11/13 14:32",
   feeds: 38,
   cities: 31,
-  busesTracked: 9412,
-  onTimePct: 82.6,
+  tripsObserved: 9412,
+  feedsResponding: 35,
 } as const;
 
 export interface StageCity {
@@ -76,21 +76,22 @@ export interface FeedRow {
   readonly freshnessSeconds: number | null;
   readonly freshnessBand: Band;
   readonly onTimePct: number | null;
-  readonly grade: "A" | "B" | "C" | "D" | "F";
-  readonly gradeBand: Band;
   readonly coveragePct: number;
   readonly lastUpdateSeconds: number;
 }
 
+/** The period and observation count behind every figure in the sample feed table. */
+export const FEED_TABLE_BASIS = { fromDate: "10/1", toDate: "10/31", observations: 412380 } as const;
+
 export const FEED_ROWS: readonly FeedRow[] = [
-  { cityKey: "aomori", feeds: 1, freshnessSeconds: 14, freshnessBand: "ok", onTimePct: 88.4, grade: "A", gradeBand: "ok", coveragePct: 97, lastUpdateSeconds: 12 },
-  { cityKey: "sendai", feeds: 2, freshnessSeconds: 22, freshnessBand: "ok", onTimePct: 83.1, grade: "B", gradeBand: "ok", coveragePct: 93, lastUpdateSeconds: 31 },
-  { cityKey: "toyama", feeds: 1, freshnessSeconds: 19, freshnessBand: "ok", onTimePct: 90.2, grade: "A", gradeBand: "ok", coveragePct: 98, lastUpdateSeconds: 18 },
-  { cityKey: "gifu", feeds: 2, freshnessSeconds: 112, freshnessBand: "mild", onTimePct: 76.8, grade: "C", gradeBand: "mild", coveragePct: 86, lastUpdateSeconds: 120 },
-  { cityKey: "kyoto", feeds: 2, freshnessSeconds: 26, freshnessBand: "ok", onTimePct: 71.5, grade: "A", gradeBand: "ok", coveragePct: 96, lastUpdateSeconds: 25 },
-  { cityKey: "hiroshima", feeds: 4, freshnessSeconds: 33, freshnessBand: "ok", onTimePct: 74.2, grade: "B", gradeBand: "ok", coveragePct: 91, lastUpdateSeconds: 40 },
-  { cityKey: "matsuyama", feeds: 1, freshnessSeconds: 365, freshnessBand: "moderate", onTimePct: 69.0, grade: "D", gradeBand: "moderate", coveragePct: 72, lastUpdateSeconds: 360 },
-  { cityKey: "naha", feeds: 3, freshnessSeconds: null, freshnessBand: "severe", onTimePct: null, grade: "F", gradeBand: "severe", coveragePct: 41, lastUpdateSeconds: 2820 },
+  { cityKey: "aomori", feeds: 1, freshnessSeconds: 14, freshnessBand: "ok", onTimePct: 88.4, coveragePct: 97, lastUpdateSeconds: 12 },
+  { cityKey: "sendai", feeds: 2, freshnessSeconds: 22, freshnessBand: "ok", onTimePct: 83.1, coveragePct: 93, lastUpdateSeconds: 31 },
+  { cityKey: "toyama", feeds: 1, freshnessSeconds: 19, freshnessBand: "ok", onTimePct: 90.2, coveragePct: 98, lastUpdateSeconds: 18 },
+  { cityKey: "gifu", feeds: 2, freshnessSeconds: 112, freshnessBand: "mild", onTimePct: 76.8, coveragePct: 86, lastUpdateSeconds: 120 },
+  { cityKey: "kyoto", feeds: 2, freshnessSeconds: 26, freshnessBand: "ok", onTimePct: 71.5, coveragePct: 96, lastUpdateSeconds: 25 },
+  { cityKey: "hiroshima", feeds: 4, freshnessSeconds: 33, freshnessBand: "ok", onTimePct: 74.2, coveragePct: 91, lastUpdateSeconds: 40 },
+  { cityKey: "matsuyama", feeds: 1, freshnessSeconds: 365, freshnessBand: "moderate", onTimePct: 69.0, coveragePct: 72, lastUpdateSeconds: 360 },
+  { cityKey: "naha", feeds: 3, freshnessSeconds: null, freshnessBand: "severe", onTimePct: null, coveragePct: 41, lastUpdateSeconds: 2820 },
 ];
 
 /** Percentage-based on-time band: these thresholds classify a feed's
@@ -103,44 +104,22 @@ export function onTimeRateBand(pct: number): Band {
   return "severe";
 }
 
-export const REPORT = {
-  fiscalYear: 2026,
-  quarter: 2,
-  fromMonth: 7,
-  fromDay: 1,
-  toMonth: 9,
-  toDay: 30,
-  routeCount: 5,
-  confirmationPct: 98.6,
-  confirmedTrips: 12660,
-  totalTrips: 12840,
-  onTimePct: 81.2,
-  coveragePct: 94.3,
-  targetPct: 80,
-  unobservedTrips: 732,
-  timetableYear: 2026,
-  timetableMonth: 7,
-  timetableDay: 1,
-  definitionVersion: 5,
-  generatedDate: "2026-10-02",
-  recalculationId: "q2-0412",
-  page: 1,
-  pageTotal: 6,
+/** The DIG IN section's worked example: one fictional agency's period
+ *  figure, followed down through the screens that break it apart. */
+export const DRILL_SAMPLE = {
+  fromDate: "10/1",
+  toDate: "10/31",
+  observations: 18240,
+  avgDelaySec: 130,
+  baselineDelaySec: 100,
+  topRouteLate5Count: 364,
+  topRouteLate5Pct: 14,
+  worstHourFrom: 17,
+  worstHourTo: 18,
+  worstHourDelaySec: 290,
+  runningSharePct: 72,
+  slowSegmentExtraSec: 95,
 } as const;
-
-export interface ReportRoute {
-  readonly nameKey: string;
-  readonly pct: number;
-  readonly belowTarget: boolean;
-}
-
-export const REPORT_ROUTES: readonly ReportRoute[] = [
-  { nameKey: "loop", pct: 88.1, belowTarget: false },
-  { nameKey: "north", pct: 84.6, belowTarget: false },
-  { nameKey: "eastwest", pct: 80.9, belowTarget: false },
-  { nameKey: "south", pct: 76.3, belowTarget: true },
-  { nameKey: "mountain", pct: 68.7, belowTarget: true },
-];
 
 export const COLLECT_TICKS: readonly { readonly heightPct: number; readonly gap: boolean }[] = Array.from(
   { length: 24 },
@@ -153,7 +132,7 @@ export const COLLECT_GAP_MINUTES = 2;
 
 export const COMPARE_SAMPLE = {
   scheduled: "08:12:00",
-  observed: "08:14:30",
+  lastReported: "08:14:30",
   deltaMinutes: 2,
   deltaSeconds: 30,
 };

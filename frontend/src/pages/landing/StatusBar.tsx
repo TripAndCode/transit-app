@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { STATUS, ON_TIME_WINDOW_MIN } from "./welcomeSample";
+import { STATUS } from "./welcomeSample";
 import { SampleTag } from "./SampleTag";
 import { formatNumber } from "../../utils/format";
 
@@ -26,13 +26,14 @@ export function StatusBar() {
         </span>
       </div>
       <div className="landing-status__fig">
-        <b>{t("landing.status.buses_label")}</b>
-        <span className="landing-status__fig-value">{t("landing.status.buses_value", { count: formatNumber(STATUS.busesTracked) })}</span>
+        <b>{t("landing.status.trips_label")}</b>
+        <span className="landing-status__fig-value">{t("landing.status.trips_value", { count: formatNumber(STATUS.tripsObserved) })}</span>
       </div>
       <div className="landing-status__fig">
-        <b>{t("landing.status.ontime_label")}</b>
-        <span className="landing-status__fig-value landing-status__fig-value--ok">{t("landing.status.ontime_value", { pct: STATUS.onTimePct })}</span>
-        <span className="landing-status__fig-sub">{t("landing.status.ontime_window", ON_TIME_WINDOW_MIN)}</span>
+        <b>{t("landing.status.responding_label")}</b>
+        <span className="landing-status__fig-value">
+          {t("landing.status.responding_value", { live: STATUS.feedsResponding, feeds: STATUS.feeds })}
+        </span>
       </div>
     </section>
   );
