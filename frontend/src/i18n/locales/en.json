@@ -198,7 +198,8 @@
       "feed_count_one": "{{count}} feed",
       "feed_count_other": "{{count}} feeds",
       "col_coverage": "Observation coverage",
-      "coverage_sub": "of scheduled trips"
+      "coverage_sub": "of scheduled trips",
+      "basis": "Sample period {{from}}–{{to}} · {{n}} observations across these feeds"
     },
     "method": {
       "eyebrow": "HOW WE KNOW",

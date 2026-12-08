@@ -22,8 +22,8 @@ const NAV_LINKS = [
 
 /** The welcome page: a structured walk through what the product actually
  *  shows (the nationwide feeds side by side, how one figure breaks down into
- *  routes, hours and stops, Bus Town playback, the calculation method), every figure a labelled sample
- *  fixture, never a live read. It stays reachable after sign-in and from the
+ *  routes, hours and stops, Bus Town playback, the calculation method),
+ *  every figure a labelled sample fixture, never a live read. It stays reachable after sign-in and from the
  *  app's "about" link, so its CTA wording follows the visitor's session --
  *  see useCtaKind. The pause toggle is the one control for every looping
  *  animation on the page (WCAG 2.2.2). */

@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { FEED_ROWS, STATUS, ON_TIME_WINDOW_MIN, onTimeRateBand } from "./welcomeSample";
+import { FEED_ROWS, FEED_TABLE_BASIS, STATUS, ON_TIME_WINDOW_MIN, onTimeRateBand } from "./welcomeSample";
 import { LANDING_BAND_FILL } from "./severityStyle";
 import { SampleTag } from "./SampleTag";
-import { fixedTenth } from "../../utils/format";
+import { fixedTenth, formatNumber } from "../../utils/format";
 
 function formatFreshness(seconds: number | null, t: TFunction): string {
   if (seconds == null) return t("landing.observatory.offline");
@@ -87,7 +87,16 @@ export function FeedTable() {
         </div>
       </div>
       <div className="landing-section__foot">
-        <span>{t("landing.observatory.footnote", ON_TIME_WINDOW_MIN)}</span>
+        <span className="landing-section__notes">
+          <span>
+            {t("landing.observatory.basis", {
+              from: FEED_TABLE_BASIS.fromDate,
+              to: FEED_TABLE_BASIS.toDate,
+              n: formatNumber(FEED_TABLE_BASIS.observations),
+            })}
+          </span>
+          <span>{t("landing.observatory.footnote", ON_TIME_WINDOW_MIN)}</span>
+        </span>
         <a href="#method" className="landing-section__foot-link">
           {t("landing.observatory.see_all_link", { total: STATUS.feeds })} →
         </a>

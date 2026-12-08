@@ -578,6 +578,12 @@
 .landing-section__foot-link {
   font-weight: 700;
 }
+.landing-section__notes {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: 4px;
+}
 
 /* ---- Sections generally ------------------------------------------------ */
 

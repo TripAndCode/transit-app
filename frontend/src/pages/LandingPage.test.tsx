@@ -119,6 +119,17 @@ describe("LandingPage", () => {
     const { container } = renderLanding();
     expect(container.querySelector("[class*='grade']")).toBeNull();
     expect(container.textContent).not.toMatch(/\bgrade/i);
+    for (const cell of container.querySelectorAll("#observatory [role='cell']")) {
+      for (const node of cell.querySelectorAll("*")) expect(node.textContent?.trim()).not.toMatch(/^[A-F][+-]?$/);
+    }
+  });
+
+  it("states the period and the amount of data behind the sample feed table", () => {
+    const { container } = renderLanding();
+    const foot = container.querySelector("#observatory .landing-section__notes");
+    expect(foot).toBeTruthy();
+    expect(foot!.textContent).toContain("10/1–10/31");
+    expect(foot!.textContent).toContain("412,380 observations");
   });
 
   it("closes the drill-down sample with the basis every real figure carries", () => {

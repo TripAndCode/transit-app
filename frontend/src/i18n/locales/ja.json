@@ -198,7 +198,8 @@
       "feed_count_one": "フィード {{count}} 本",
       "feed_count_other": "フィード {{count}} 本",
       "col_coverage": "観測カバー率",
-      "coverage_sub": "予定便のうち"
+      "coverage_sub": "予定便のうち",
+      "basis": "期間 {{from}}〜{{to}} ・ この表のフィード全体で観測 {{n}} 件"
     },
     "method": {
       "eyebrow": "HOW WE KNOW ・ 計算方法",

@@ -80,6 +80,9 @@ export interface FeedRow {
   readonly lastUpdateSeconds: number;
 }
 
+/** The period and observation count behind every figure in the sample feed table. */
+export const FEED_TABLE_BASIS = { fromDate: "10/1", toDate: "10/31", observations: 412380 } as const;
+
 export const FEED_ROWS: readonly FeedRow[] = [
   { cityKey: "aomori", feeds: 1, freshnessSeconds: 14, freshnessBand: "ok", onTimePct: 88.4, coveragePct: 97, lastUpdateSeconds: 12 },
   { cityKey: "sendai", feeds: 2, freshnessSeconds: 22, freshnessBand: "ok", onTimePct: 83.1, coveragePct: 93, lastUpdateSeconds: 31 },

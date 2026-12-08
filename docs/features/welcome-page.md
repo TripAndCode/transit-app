@@ -34,9 +34,10 @@ large figures, the status bar and the drill-down example, use the stronger
 The page states what a delay is the same way the app does: the delay the feed
 last reported at each stop, a prediction rather than a measured departure. The
 drill-down example closes with the basis line every real figure carries
-(definition, period, number of observations). The feed table compares feeds
-without ranking them, and the page shows no letter grade, since grades stay on
-the admin pages.
+(definition, period, number of observations), and the feed table states its
+period and observation count above its on-time definition. The table compares
+feeds without ranking them, and the page shows no letter grade, since grades
+stay on the admin pages.
 
 The one link that leaves the page for a real destination is the Bus Town
 section's own CTA (`BusTownTeaser.tsx`): it goes straight to Bus Town for
