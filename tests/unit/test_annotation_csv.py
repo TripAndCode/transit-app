@@ -194,3 +194,12 @@ def test_annotations_read_for_two_routes_are_written_once_each():
         "メモ：工事（2026-07-21）",
         "メモ：迂回（2026-07-22）",
     ]
+
+
+def test_two_notes_a_reader_cannot_tell_apart_are_one_row_and_one_count():
+    d = date(2026, 7, 21)
+    first = Annotation("note", d, d, title="工事", body="北側", id=1)
+    second = Annotation("note", d, d, title="工事", body="南側", id=2)
+    rows = _footnotes([first, second])
+    assert rows[0] == LEAD_JA.format(count=1) + NO_ROUTE_JA
+    assert rows.count("メモ：工事（2026-07-21）") == 1
