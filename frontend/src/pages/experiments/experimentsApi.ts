@@ -128,6 +128,12 @@ export function useExperiments(): UseQueryResult<{ experiments: ExperimentSummar
   });
 }
 
+/** The comparison under `preset` as a workbook (`format=xlsx`). */
+export function experimentWorkbookPath(id: string, preset: Preset): string {
+  const params = new URLSearchParams({ preset, format: "xlsx" });
+  return `/api/experiments/${encodeURIComponent(id)}?${params.toString()}`;
+}
+
 export function useExperiment(id: string, preset: Preset): UseQueryResult<ExperimentResponse> {
   const params = new URLSearchParams({ preset });
   // The footnotes come in the request's language, so the cache keys on it.

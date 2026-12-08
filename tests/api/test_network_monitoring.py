@@ -250,3 +250,37 @@ async def test_the_hiroshima_list_holds_together(hiroshima, api):
     assert shared, "no place both operators serve is listed; the fixtures no longer test the merge"
     # The station is served all day by both; it is not a place to monitor.
     assert "広島駅" not in {p["name"] for p in places}
+
+
+async def test_a_preset_lays_out_the_list_and_an_unknown_one_is_refused(revised, api):
+    params = {"date": ON_B, "compare": ON_A, **BAND, "format": "xlsx"}
+    default = await api.get("/api/network/supply/monitoring", params=params)
+    preset = await api.get("/api/network/supply/monitoring", params={**params, "layout": "kotsu_kuhaku_monitoring"})
+    assert preset.status_code == 200
+    assert preset.headers["content-disposition"].endswith('_vs_2026-02-10_kotsu_kuhaku_monitoring.xlsx"')
+    rows = [tuple(c.value for c in r) for r in load_workbook(io.BytesIO(preset.content)).worksheets[0].iter_rows()]
+    assert ("様式", "交通空白 要モニタリング地点一覧") in [r[:2] for r in rows]
+    assert any(r[:3] == ("地点名", "地点ID", "緯度") for r in rows)
+    first = [tuple(c.value for c in r) for r in load_workbook(io.BytesIO(default.content)).worksheets[0].iter_rows()]
+    assert any(r[:3] == ("場所ID", "場所名", "緯度") for r in first)
+    assert "様式" not in [r[0] for r in first]
+    csv = await api.get(
+        "/api/network/supply/monitoring", params={**params, "format": "csv", "layout": "kotsu_kuhaku_monitoring"}
+    )
+    assert csv.status_code == 200 and "地点名,地点ID,緯度" in csv.text
+
+
+@pytest.mark.parametrize("key", ["kotsu_kuhaku_monitoring", "no_such_layout"])
+async def test_a_layout_with_the_json_response_is_a_400_whatever_its_key(key, api):
+    response = await api.get("/api/network/supply/monitoring", params={"date": ON_B, **BAND, "layout": key})
+    assert response.status_code == 400
+    assert response.json()["detail"] == "layout only applies to format=csv or xlsx"
+
+
+@pytest.mark.parametrize("key", ["no_such_layout", "keikaku_hyoka"])
+async def test_a_layout_that_is_not_a_monitoring_preset_is_a_422(key, api):
+    response = await api.get(
+        "/api/network/supply/monitoring", params={"date": ON_B, **BAND, "format": "xlsx", "layout": key}
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == f"no monitoring layout named {key!r}"

@@ -8,10 +8,10 @@ import { useAgencyId } from "../../api/useAgencyId";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { SkeletonTable } from "../../components/Skeleton";
-import { CsvLink } from "../../components/analysis/CsvLink";
+import { CsvLink, XlsxLink } from "../../components/analysis/CsvLink";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { EM_DASH, formatDate, formatNumber } from "../../utils/format";
-import { REVISION_DAY_TYPES, pickRevision, serviceClock } from "./revisionModel";
+import { DEFAULT_REVISION_BAND, REVISION_DAY_TYPES, pickRevision, revisionWorkbookPath, serviceClock } from "./revisionModel";
 import { RevisionNewGaps } from "./RevisionNewGaps";
 import { RevisionRoutes } from "./RevisionRoutes";
 import "../../styles/focusedAnalysis.css";
@@ -37,6 +37,7 @@ export function RevisionsView() {
   const [dayType, setDayType] = useState<RevisionDayType>("weekday");
   const diff = useTimetableRevisionDiff(revision ? id : null, revision?.first_day ?? "", dayType);
   const [showAll, setShowAll] = useState(false);
+  const [band, setBand] = useState(DEFAULT_REVISION_BAND);
 
   if (id == null) return null;
   if (list.isError) return <ErrorBanner error={list.error} onRetry={() => void list.refetch()} />;
@@ -69,6 +70,7 @@ export function RevisionsView() {
           </select>
         </label>
         <CsvLink href={apiUrl(`/api/${id}/timetable-revisions/diff?${csv.toString()}`)} />
+        <XlsxLink href={apiUrl(revisionWorkbookPath(id, revision.first_day, band))} />
       </div>
       <RevisionVersions revision={revision} />
       {diff.error instanceof ApiError && diff.error.status === 404 ? (
@@ -109,7 +111,7 @@ export function RevisionsView() {
               />
             </div>
           </section>
-          <RevisionNewGaps agencyId={id} on={revision.first_day} dayType={dayType} />
+          <RevisionNewGaps agencyId={id} on={revision.first_day} dayType={dayType} band={band} onBandChange={setBand} />
           <RevisionRoutes agencyId={id} on={revision.first_day} dayType={dayType} />
           <p className="focus-muted">{t("revisions.note")}</p>
         </>

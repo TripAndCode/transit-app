@@ -6,6 +6,8 @@ import type { ComparabilityThresholds } from "../../api/types";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { ExportMenu } from "../../components/ExportMenu";
+import { XlsxLink } from "../../components/analysis/CsvLink";
+import { apiUrl } from "../../api/client";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { fixedTenth, formatDate, formatDateRange, formatNumber } from "../../utils/format";
@@ -22,6 +24,7 @@ import {
 } from "./experimentModel";
 import {
   PRESETS,
+  experimentWorkbookPath,
   useExperiment,
   type ExperimentCell,
   type ExperimentOperator,
@@ -66,6 +69,7 @@ export function ExperimentPage() {
             ))}
           </select>
         </label>
+        <XlsxLink href={apiUrl(experimentWorkbookPath(experimentId, preset))} />
         <ExportMenu csv={null} />
       </div>
       {query.error ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}

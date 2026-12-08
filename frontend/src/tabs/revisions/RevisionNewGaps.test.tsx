@@ -1,9 +1,11 @@
+import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import type { RevisionNewGap, TimetableRevisionNewGaps } from "../../api/types";
 import { RevisionNewGaps } from "./RevisionNewGaps";
+import { DEFAULT_REVISION_BAND } from "./revisionModel";
 
 function gap(over: Partial<RevisionNewGap>): RevisionNewGap {
   return {
@@ -33,12 +35,18 @@ const GAPS: TimetableRevisionNewGaps = {
   stops: [gap({})],
 };
 
+/** The band lives with the page, which the workbook link reads it from. */
+function Harness() {
+  const [band, setBand] = useState(DEFAULT_REVISION_BAND);
+  return <RevisionNewGaps agencyId={9} on="2026-04-01" dayType="weekday" band={band} onBandChange={setBand} />;
+}
+
 function render(body: TimetableRevisionNewGaps) {
   const fetchMock = vi.fn((_url: string) =>
     Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } })),
   );
   vi.stubGlobal("fetch", fetchMock);
-  renderWithProviders(<RevisionNewGaps agencyId={9} on="2026-04-01" dayType="weekday" />);
+  renderWithProviders(<Harness />);
   return fetchMock;
 }
 

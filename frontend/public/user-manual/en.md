@@ -218,7 +218,7 @@ The table also leaves out route codes the current timetable no longer runs, and 
 
 The table shows the top 50 routes. When more qualify, the line under it says how many are shown (“Showing … of …”), and **Show all** lists the rest. Under the table, a line says what counted as on time (with the default conditions, “On time (industry standard) = no more than 5 min late and no more than 1 min early.”) and what the early-departure rate and “over 5 min” count.
 
-**Download CSV** downloads the rows the table shows, in the table’s order. Its last two columns are the past 90 days’ on-time rate and, where there is none, why.
+**Download CSV** downloads the rows the table shows, in the table’s order. Its last two columns are the past 90 days’ on-time rate and, where there is none, why. **Download Excel** saves the same rows as a workbook in the screen’s language, with the period, the conditions, how many routes are listed and the method version above the table, and a `definitions` sheet. A figure that is unknown or not shown is an empty cell, never 0, and a past-90-days rate that is not shown gives its reason in words.
 
 When the agency has set targets for its routes (on-time rate, excess wait, service delivered or vehicle-km delivered), “Minimum performance standard” follows the table under every sort. It gives each target’s actual figure and says “Meets standard” or “Below standard”. An on-time target is judged against the on-time rate the table shows, over the same period and filters and with the same definition of on time, which the panel names beneath it. A route observed fewer than 100 times, or one whose feed always reports zero delay, is not judged, and the panel says which, with the number of observations. A route’s own page shows its on-time rate from 21 observations, so it can show a rate its panel does not judge. Admins set the targets under **Agencies**.
 
@@ -487,6 +487,7 @@ For each day another timetable took effect (a revision), the timetables before a
 - The **Routes** table gives, for the day type chosen, each route's trips, last trip and longest gap at its main stop, before → after. **Change** sorts routes by their trips on that day type into Fewer trips, More trips, Same trips, New route and No trips left. Once a whole week after the revision is aggregated, it adds the on-time rate and mean delay over equal whole weeks on each side (up to four), and the same figures pooled by change. These come from the delays the operator's real-time feed predicted.
 - A day type with no day in force under one of the timetables shows a dash and is not compared.
 - **Download CSV** saves the changed stops, with the versions compared, their typical days and the data source in its notes: a draft of a monitoring list.
+- **Download Excel** saves the whole comparison as one workbook in the screen’s language: the day-type totals, the stops that changed, the new service gaps under the band chosen above, and every day type’s routes with their observed figures and a `definitions` sheet. A figure that is unknown is an empty cell, never 0.
 - Stop names are the current timetable’s; a stop it no longer has shows its ID. A trip’s last stop is not counted as a departure.
 
 ---

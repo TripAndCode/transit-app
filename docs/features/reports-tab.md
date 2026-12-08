@@ -303,8 +303,10 @@ The server writes both files from the council report's own JSON response,
 the shape a snapshot freezes, so a live file and a snapshot's file come from
 one code path. `GET /api/{agency_id}/reports/council_summary?format=xlsx` or
 `format=pptx` takes the report's usual query. The whole file is Japanese
-unless `lang=en` asks for English; the menu passes the UI's language. Any
-other report answers 400 to either format. A council snapshot's files come
+unless `lang=en` asks for English; the menu passes the UI's language. The
+route table also answers `format=xlsx`, and takes a 様式 preset as `layout=`
+([office-exports.md](office-exports.md)); any other report answers 400 to
+either format. A council snapshot's files come
 from `GET /api/snapshots/{id}/export?format=xlsx|pptx&lang=`
 ([snapshots.md](snapshots.md#office-files)). Both routes build the file off
 the event loop.
@@ -343,7 +345,9 @@ own layout (様式) changes there.
 - **Reasons.** A verdict's or a corridor place's reason quotes the thresholds
   the response carries, so a snapshot's file states the thresholds it was
   judged by.
-- **Slides** (python-pptx, its default template, 16:9 in neutral greys):
+- **Slides** (python-pptx, on the tracked template
+  `pipeline/reports/templates/council.pptx`, 16:9 in neutral greys;
+  [office-exports.md](office-exports.md#slide-template)):
   - the headline, its figures as tiles, and the comparison verdict as a tile;
   - the operator's figures at each corridor place (the first 10, labelled)
     with the section's notes under them, or the section's own words (the

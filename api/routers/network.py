@@ -13,7 +13,13 @@ from pydantic import BaseModel, Field
 
 from api.deps import get_ch, get_conn
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
-from api.office_files import OFFICE_MEDIA_TYPES, csv_response, workbook_response
+from api.office_files import (
+    LAYOUT_QUERY_DESCRIPTION,
+    OFFICE_MEDIA_TYPES,
+    csv_response,
+    resolve_layout,
+    workbook_response,
+)
 from api.range import RangeCtx, get_range_ctx
 from api.scope_applied import scope_applied
 from pipeline.agg_registry import METHOD_VERSION
@@ -28,6 +34,7 @@ from pipeline.reports.comparability import (
     ComparableReason,
 )
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
+from pipeline.reports.monitoring_layout import DEFAULT_LAYOUT as MONITORING_LAYOUT
 from pipeline.reports.monitoring_layout import monitoring_document
 from pipeline.reports.network import board_feed_quality, compute_network_summary, coverage_through
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC
@@ -394,7 +401,9 @@ class MonitoringResponse(BaseModel):
     timetables: list[MonitoringTimetable]
 
 
-async def _credits(conn: asyncpg.Connection, agency_ids: list[int], locale: str) -> list[str]:
+async def feed_credits(conn: asyncpg.Connection, agency_ids: list[int], locale: str) -> list[str]:
+    """The data-source credit of each of *agency_ids*' feeds in *locale*,
+    each once, for a file reading several operators."""
     rows = await conn.fetch(
         "SELECT feed_url FROM agencies WHERE agency_id = ANY($1::int[]) ORDER BY agency_id", agency_ids
     )
@@ -424,12 +433,17 @@ async def network_supply_monitoring(
     compare: date | None = Query(None),
     format: Literal["json", "csv", "xlsx"] = "json",
     lang: Literal["ja", "en"] | None = Query(None),
+    layout: str | None = Query(None, description=LAYOUT_QUERY_DESCRIPTION),
 ) -> Any:
     """The places to monitor (pipeline.reports.monitoring) over [from_hour,
     to_hour) of a typical day of *day_type*, from each operator's timetable
     version in force on *date* (today's service date by default) and, with
     *compare*, on that date too. A file is Japanese unless *lang* names
-    English; its columns are pipeline.reports.monitoring_layout's. Read-only."""
+    English; its columns are pipeline.reports.monitoring_layout's, or a
+    *layout* preset's. Read-only."""
+    if layout is not None and format == "json":
+        raise HTTPException(status_code=400, detail="layout only applies to format=csv or xlsx")
+    columns = resolve_layout(layout, "monitoring", MONITORING_LAYOUT)
     if to_hour <= from_hour:
         raise HTTPException(status_code=422, detail="to_hour must be after from_hour")
     if max_gap_min >= (to_hour - from_hour) * 60:
@@ -459,8 +473,8 @@ async def network_supply_monitoring(
         return JSONResponse(payload)
     locale = lang or "ja"
     read_ids = sorted({a["agency_id"] for _d, read in dated for a in read.agencies if a["status"] == "ok"})
-    credits = await _credits(conn, read_ids, locale)
-    document = await asyncio.to_thread(monitoring_document, payload, credits=credits, locale=locale)
+    credits = await feed_credits(conn, read_ids, locale)
+    document = await asyncio.to_thread(monitoring_document, payload, credits=credits, locale=locale, layout=columns)
     if format == "xlsx":
         return await workbook_response(document)
     return await csv_response(document, document.listing, document.notes, [document.by_operator, document.timetables])

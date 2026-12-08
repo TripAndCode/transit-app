@@ -403,7 +403,7 @@ The main endpoints are:
 | `GET /health/ready` | Readiness check: 200 when both databases answer, else 503 naming the one that does not |
 | `GET /api/agencies` | List agencies |
 | `GET /api/{agency_id}/delays/live` | Latest realtime delays |
-| `GET /api/{agency_id}/reports/{type}` | Report data or CSV; the council report also as `format=xlsx` or `pptx` ([guide](docs/features/reports-tab.md#excel-and-powerpoint)) |
+| `GET /api/{agency_id}/reports/{type}` | Report data or CSV; the council report also as `format=xlsx` or `pptx`, the route table as `format=xlsx` ([guide](docs/features/office-exports.md)) |
 | `GET /api/{agency_id}/delays/heatmap` | Delay heatmap data (API only; the SPA does not call it) |
 | `POST /api/{agency_id}/conversations/{cid}/messages` | Deterministic Ask tools |
 | `POST /api/{agency_id}/ask` | Natural-language Ask fallback |

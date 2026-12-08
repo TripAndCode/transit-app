@@ -24,7 +24,13 @@ from pydantic import BaseModel, Field
 from api.csv_cells import inert
 from api.deps import get_agency, get_agency_range_ctx, get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
-from api.office_files import OFFICE_FORMATS, office_response
+from api.office_files import (
+    LAYOUT_QUERY_DESCRIPTION,
+    OFFICE_FORMATS,
+    office_response,
+    resolve_layout,
+    workbook_response,
+)
 from api.range import RangeCtx, ctx_payload, get_range_ctx
 from api.routers.corridors import CouncilCorridors
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
@@ -94,6 +100,8 @@ from pipeline.reports.rankings import DEFAULT_PRESET, EARLY_ANY, EarlyTolerance,
 from pipeline.reports.reference import REFERENCE_MIN_SAMPLES, ReferenceReason
 from pipeline.reports.report_stamp import report_definition, scanned_schedule
 from pipeline.reports.route_table import RouteTableOrder, compute_route_references, route_references_for
+from pipeline.reports.route_table_layout import DEFAULT_LAYOUT as ROUTE_TABLE_LAYOUT
+from pipeline.reports.route_table_layout import route_table_document
 from pipeline.reports.service_delivered import DeliveredMissing
 from pipeline.route_catalog import (
     RETIRED,
@@ -1479,8 +1487,8 @@ async def get_report(
     format: str | None = Query(
         default=None,
         pattern="^(json|csv|xlsx|pptx)$",
-        description="json (the default) or csv for every report; xlsx (a workbook) and pptx (three slides) "
-        "for council_summary only.",
+        description="json (the default) or csv for every report; xlsx (a workbook) for council_summary and "
+        "route_table; pptx (three slides) for council_summary only.",
     ),
     preset: str | None = Query(
         default=None,
@@ -1559,6 +1567,9 @@ async def get_report(
         "than the app's, so the app sets it to its UI language. In a workbook or slides: the language of "
         "the whole file, Japanese unless it names English.",
     ),
+    layout: str | None = Query(
+        default=None, description=f"route_table with format=xlsx only. {LAYOUT_QUERY_DESCRIPTION}"
+    ),
     agency_id: int = Depends(get_agency),
     ctx: RangeCtx = Depends(get_agency_range_ctx),
     conn: asyncpg.Connection = Depends(get_conn),
@@ -1582,6 +1593,7 @@ async def get_report(
         order=order,
         sort=sort,
         lang=lang,
+        layout=layout,
         agency_id=agency_id,
         ctx=ctx,
         conn=conn,
@@ -1658,6 +1670,7 @@ async def render_report(
     order: str | None = None,
     sort: str | None = None,
     lang: str | None = None,
+    layout: str | None = None,
     corridors: dict | None = None,
 ) -> ReportResponse | Response:
     """``GET /reports/{report_type}``'s whole computation, for a caller that
@@ -1722,8 +1735,17 @@ async def render_report(
     if sort is not None and report_type != "route_table":
         raise HTTPException(status_code=400, detail="sort only applies to the route_table report")
     office = format in OFFICE_FORMATS
-    if office and report_type != "council_summary":
-        raise HTTPException(status_code=400, detail=f"format={format} only applies to the council_summary report")
+    route_workbook = report_type == "route_table" and format == "xlsx"
+    if office and report_type != "council_summary" and not route_workbook:
+        raise HTTPException(
+            status_code=400,
+            detail="format=xlsx only applies to the council_summary and route_table reports"
+            if format == "xlsx"
+            else f"format={format} only applies to the council_summary report",
+        )
+    if layout is not None and not route_workbook:
+        raise HTTPException(status_code=400, detail="layout only applies to the route_table report with format=xlsx")
+    columns = resolve_layout(layout, "routes", ROUTE_TABLE_LAYOUT)
     if lang is not None and format != "csv" and not office:
         raise HTTPException(status_code=400, detail="lang only applies to format=csv, xlsx or pptx")
 
@@ -2020,7 +2042,7 @@ async def render_report(
         return _csv_response(report_type, rows, ctx, definition, credit=credit, reference=reference)
 
     text = format_result(intent["query_type"], rows, intent, locale=locale)
-    return ReportResponse(
+    response = ReportResponse(
         report_type=report_type,
         rendered_at=datetime.now(timezone.utc),
         text=text,
@@ -2036,3 +2058,17 @@ async def render_report(
         order=table_order if report_type == "route_table" else None,
         reference=RouteReferences.model_validate(reference) if reference is not None else None,
     )
+    if route_workbook:
+        agency_name = await conn.fetchval("SELECT agency_name FROM agencies WHERE agency_id = $1", agency_id)
+        routes_document = route_table_document(
+            response.model_dump(mode="json", by_alias=True),
+            agency_name=agency_name or str(agency_id),
+            credit=credit,
+            min_samples=MIN_GROUP_SAMPLES if include_sparse else RANKING_MIN_SAMPLES,
+            include_retired=include_retired,
+            include_zero_delay=include_zero_delay,
+            locale=file_locale,
+            layout=columns,
+        )
+        return await workbook_response(routes_document)
+    return response

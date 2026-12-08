@@ -86,9 +86,14 @@ Public reads (`api/routers/experiments.py`):
 - `GET /api/experiments/{id}?preset=&from_hour=&to_hour=` reads one active
   experiment's comparison; `preset` is one of the on-time presets, the band is
   the gap time's.
-
-The payload is grouped by period, operator and route so a later Excel or
-PowerPoint export can lay it out without recomputing anything.
+- The same with `format=xlsx` (and `lang=`, `layout=`) writes the cached
+  comparison as a workbook (`pipeline/reports/experiment_layout.py`): a row
+  per route and period with every figure, its interval and its reason; the
+  differences, a withheld one empty with its reason, so a feed-based figure
+  across operators reads "not drawn" and never a number; the hub's gap time
+  with its unknown days by reason; one definitions sheet per operator; and
+  the comparability thresholds and rules ([office-exports.md](office-exports.md)).
+  The page links it.
 
 ## Screens
 
@@ -103,5 +108,5 @@ caveats as footnotes. Admins define experiments at `/admin/experiments`.
   aggregates do not keep; 広島バス 29 runs both its 矢賀 and 大内越峠 variants
   under one route_id;
 - a live monitoring card on Pulse, ridership columns, the 背景・内容・結果・課題
-  one-pager, the Excel and PowerPoint export, a CSV export, and auto-suggested
-  control routes.
+  one-pager, a PowerPoint export, a CSV export, and auto-suggested control
+  routes.

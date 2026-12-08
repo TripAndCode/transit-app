@@ -19,7 +19,7 @@ import { ReportTable } from "../components/ReportTable";
 import { DefinitionMetaBlock, OnTimeDefinition } from "../components/DefinitionMetaBlock";
 import { HeadwayQualityPanel } from "../components/HeadwayQualityPanel";
 import { PerformanceStandardPanel } from "../components/PerformanceStandardPanel";
-import { CsvLink } from "../components/analysis/CsvLink";
+import { CsvLink, XlsxLink } from "../components/analysis/CsvLink";
 import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
 import { useShowStatistics } from "../api/statisticsPref";
 import { LeftOutLine, RowsShown, SparseToggle } from "../components/analysis/RankingCoverage";
@@ -113,9 +113,12 @@ export function RouteTableScreen() {
         <div className="route-table__head">
           <h2>{t("routeTable.title")}</h2>
           {id != null && data && (
-            <CsvLink href={apiUrl(`/api/${id}/reports/route_table?${reportQueryString(ctx, options)}&format=csv`)} />
+            <>
+              <CsvLink href={apiUrl(`/api/${id}/reports/route_table?${reportQueryString(ctx, options)}&format=csv`)} />
+              <XlsxLink href={apiUrl(`/api/${id}/reports/route_table?${reportQueryString(ctx, options)}&format=xlsx`)} />
+            </>
           )}
-          {/* The table exports its own CSV and has no print view, so the
+          {/* The table exports its own files and has no print view, so the
               menu holds only the snapshot, which only an admin takes. */}
           {isAdmin && id != null && (
             <ExportMenu

@@ -211,6 +211,8 @@ describe("ExperimentPage", () => {
     const spy = stub(RESPONSE);
     renderPage("/experiments/4?preset=legacy_60s");
     expect(spy).toHaveBeenCalledWith("4", "legacy_60s");
+    const xlsx = screen.getByRole("link", { name: /Excel/ }).getAttribute("href") ?? "";
+    expect(xlsx).toContain("/api/experiments/4?preset=legacy_60s&format=xlsx");
   });
 });
 
