@@ -221,7 +221,7 @@ def slides_bytes(doc: CouncilDocument, template: Path | None = None) -> bytes:
     :attr:`CouncilDocument.footer`, written as a text box: a new slide takes
     no footer placeholder from its layout."""
     prs = Presentation(str(template or COUNCIL_TEMPLATE))
-    width, height = prs.slide_width, prs.slide_height
+    width, height = prs.slide_width or _REFERENCE_SIZE[0], prs.slide_height or _REFERENCE_SIZE[1]
 
     def x(emu: int) -> Emu:
         return Emu(int(emu * width / _REFERENCE_SIZE[0]))
