@@ -160,6 +160,23 @@ def _assert_agg_stop_daily(pattern: SyntheticPattern, pg_conn, agency_id) -> Non
     assert samples == exp["samples"], pattern.name
 
 
+def _assert_agg_route_stop_daily(pattern: SyntheticPattern, pg_conn, agency_id) -> None:
+    exp = pattern.expected["agg_route_stop_daily"]
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "SELECT time_band, delay_sum, samples, on_time_count, late5_count, early_count "
+            "FROM agg_route_stop_daily WHERE agency_id = %s AND route_code = %s AND stop_id = %s "
+            "AND date = %s AND service_type = %s",
+            (agency_id, pattern.route_code, pattern.stop_id, pattern.date, pattern.service_type),
+        )
+        row = cur.fetchone()
+    assert row is not None, f"{pattern.name}: no agg_route_stop_daily row"
+    time_band, *figures = row
+    assert time_band == pattern.time_band, pattern.name
+    names = ("delay_sum", "samples", "on_time_count", "late5_count", "early_count")
+    assert dict(zip(names, figures, strict=True)) == exp, pattern.name
+
+
 def _assert_agg_stop_routes(pattern: SyntheticPattern, pg_conn, agency_id) -> None:
     exp = pattern.expected["agg_stop_routes"]
     with pg_conn.cursor() as cur:
@@ -197,6 +214,7 @@ _ASSERTIONS = (
     _assert_agg_route_daily,
     _assert_agg_hour_daily,
     _assert_agg_stop_daily,
+    _assert_agg_route_stop_daily,
     _assert_agg_stop_routes,
     _assert_agg_feed_health,
 )

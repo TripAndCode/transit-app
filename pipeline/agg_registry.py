@@ -45,7 +45,7 @@ _VERSIONS: dict[str, int] = {
     "agg_route_hour": 6,
     "agg_route_hour_dow": 6,
     "agg_route_stats": 5,
-    "agg_route_stop_daily": 6,
+    "agg_route_stop_daily": 7,
     "agg_stop_daily": 6,
     "agg_stop_routes": 3,
     "route_delay_counts": 6,
@@ -485,6 +485,7 @@ METHOD_VERSIONS: tuple[MethodVersion, ...] = (
     MethodVersion("2026.11.22", {"agg_stop_departures_daily": 1}),
     MethodVersion("2026.12.0", {"agg_route_headway": 4, "agg_route_headway_daily": 8}),
     MethodVersion("2026.12.1", {"agg_route_headway": 5, "agg_route_headway_daily": 9}),
+    MethodVersion("2026.12.2", {"agg_route_stop_daily": 7}),
 )
 
 # The method every report, CSV and council document names beside its figures

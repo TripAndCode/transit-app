@@ -265,6 +265,13 @@ def uniform_delays() -> SyntheticPattern:
         },
         "agg_hour_daily": {"hour": 8, "avg_min": 0.5, "samples": n},
         "agg_stop_daily": {"delay_sum": n * delay_sec, "samples": n},
+        "agg_route_stop_daily": {
+            "delay_sum": n * delay_sec,
+            "samples": n,
+            "on_time_count": n,  # 30s <= 60s
+            "late5_count": 0,
+            "early_count": 0,
+        },
         "agg_stop_routes": {"route_codes": route_code},
         "agg_feed_health": {"raw_samples": n, "clamp_count": 0},
     }
@@ -349,6 +356,13 @@ def outlier_spike() -> SyntheticPattern:
         },
         "agg_hour_daily": {"hour": 8, "avg_min": 0.88, "samples": n},
         "agg_stop_daily": {"delay_sum": total_delay_sec, "samples": n},
+        "agg_route_stop_daily": {
+            "delay_sum": total_delay_sec,
+            "samples": n,
+            "on_time_count": n - 1,  # the 600s spike is the one departure past 60s
+            "late5_count": 1,  # and past 300s
+            "early_count": 0,
+        },
         "agg_stop_routes": {"route_codes": route_code},
         "agg_feed_health": {"raw_samples": n, "clamp_count": 0},
     }
@@ -441,6 +455,13 @@ def null_delays() -> SyntheticPattern:
         },
         "agg_hour_daily": {"hour": 8, "avg_min": 1.0, "samples": n_valid},
         "agg_stop_daily": {"delay_sum": n_valid * delay_sec, "samples": n_valid},
+        "agg_route_stop_daily": {
+            "delay_sum": n_valid * delay_sec,
+            "samples": n_valid,
+            "on_time_count": n_valid,  # 60s is on time: the late edge is inclusive
+            "late5_count": 0,
+            "early_count": 0,
+        },
         "agg_stop_routes": {"route_codes": route_code},
         "agg_feed_health": {"raw_samples": n_valid, "clamp_count": 0},
     }
