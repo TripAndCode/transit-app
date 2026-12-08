@@ -6,9 +6,13 @@ The CSV travels as the raw request body (``text/csv``), capped before it is
 read, with the import's provenance in the query string. Preview and commit
 are both stateless: the client sends the same file to each, and nothing of it
 is held between the two or after. Only the parsed aggregate rows are stored
-(pipeline.ridership_import has the k rule and the identifier refusal); the
-bytes never reach a log, an error or the audit row, whose ``after`` is the
-provenance row alone.
+(pipeline.ridership_import has the k rule and the identifier refusal, and
+what of the file is echoed back to the admin); the bytes never reach a log,
+an error or the audit row, whose ``after`` is the provenance row alone.
+
+Neither upload holds a pool connection while the body streams in or while the
+parse runs: the body is read first, a connection is borrowed for the
+timetable read, and the import borrows another only for its write.
 
 Every mutation checks the request's origin (``csrf_guard``) and writes its
 ``admin_audit`` row through ``api.admin_audit.record_admin_action`` in the
@@ -20,30 +24,29 @@ from __future__ import annotations
 
 import asyncio
 from datetime import date, datetime
-from typing import Any, Literal
+from typing import Any
 
 import asyncpg
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator
 
 from api.admin_audit import record_admin_action
 from api.deps import get_conn
 from api.security import User, csrf_guard, require_admin
-from pipeline.ridership_coverage import route_coverage
+from pipeline.ridership_coverage import route_coverage, served_stops
 from pipeline.ridership_import import (
     MAX_UPLOAD_BYTES,
     Catalog,
     ParseResult,
+    SourceKind,
     UploadError,
     parse_upload,
 )
 from pipeline.route_catalog import route_code_sql
 
 router = APIRouter(prefix="/api/admin/ridership", tags=["admin"])
-
-SourceKind = Literal["ic", "survey", "estimate"]
 
 _IMPORT_COLUMNS = (
     "i.id, i.agency_id, a.agency_name, i.source_kind, i.label, i.period_start, i.period_end, "
@@ -61,7 +64,8 @@ _PROVENANCE = (
 _OBSERVATION_COLUMNS = [
     "import_id",
     "agency_id",
-    "stop_id",
+    "stop_ids",
+    "stop_label",
     "route_code",
     "day_type",
     "band_start_min",
@@ -160,18 +164,17 @@ class _Provenance(BaseModel):
             raise ValueError("label must not be blank")
         return v.strip()
 
-    @model_validator(mode="after")
-    def _period(self) -> _Provenance:
-        if self.period_end < self.period_start or (self.period_end - self.period_start).days >= _MAX_PERIOD_DAYS:
-            raise ValueError(f"period must run forward and span at most {_MAX_PERIOD_DAYS} days")
-        return self
-
 
 def _provenance(request: Request) -> _Provenance:
     try:
-        return _Provenance.model_validate(dict(request.query_params))
+        p = _Provenance.model_validate(dict(request.query_params))
     except ValidationError as exc:
         raise RequestValidationError(exc.errors(include_url=False, include_context=False)) from None
+    if p.period_end < p.period_start:
+        raise _Refused(422, "bad_period", "the period ends before it starts")
+    if (p.period_end - p.period_start).days >= _MAX_PERIOD_DAYS:
+        raise _Refused(422, "period_too_long", f"the period spans more than {_MAX_PERIOD_DAYS} days")
+    return p
 
 
 def _client_ip(request: Request) -> str | None:
@@ -192,46 +195,63 @@ async def _read_body(request: Request) -> bytes:
     return bytes(chunks)
 
 
-async def _catalog(conn: asyncpg.Connection, agency_id: int) -> Catalog:
-    """The agency's loaded timetable to match against; 422 for an agency that
-    is unknown, soft-deleted, or has no timetable loaded."""
-    if await conn.fetchval("SELECT 1 FROM agencies WHERE agency_id = $1 AND deleted_at IS NULL", agency_id) is None:
-        raise HTTPException(status_code=422, detail="agency_id: unknown agency")
-    stops = await conn.fetch("SELECT stop_id, stop_name FROM static_stops WHERE agency_id = $1", agency_id)
-    if not stops:
+_STOPS_SQL = """
+    SELECT s.stop_id, s.stop_name, c.name_key, c.cluster_id
+    FROM static_stops s
+    LEFT JOIN stop_clusters c ON c.agency_id = s.agency_id AND c.stop_id = s.stop_id
+    WHERE s.agency_id = $1
+"""
+
+
+async def _catalog(request: Request, agency_id: int) -> Catalog:
+    """The agency's loaded timetable to match against, on a connection held
+    only for these reads; refused for an agency that is unknown or
+    soft-deleted, or that has no timetable loaded."""
+    async with request.app.state.pool.acquire() as conn:
+        live = await conn.fetchval("SELECT 1 FROM agencies WHERE agency_id = $1 AND deleted_at IS NULL", agency_id)
+        if live is None:
+            raise _Refused(422, "unknown_agency", "unknown agency")
+        stops = await conn.fetch(_STOPS_SQL, agency_id)
+        served = await served_stops(conn, agency_id)
+        routes = await conn.fetch(
+            f"SELECT DISTINCT {route_code_sql('route_id')} AS route_code, route_short_name, route_long_name "
+            "FROM static_routes WHERE agency_id = $1",
+            agency_id,
+        )
+    if not served:
         raise _Refused(422, "no_timetable", "the agency has no timetable loaded")
-    routes = await conn.fetch(
-        f"SELECT DISTINCT {route_code_sql('route_id')} AS route_code, route_short_name "
-        "FROM static_routes WHERE agency_id = $1",
-        agency_id,
-    )
     return Catalog.build(
-        stops=[(r["stop_id"], r["stop_name"]) for r in stops],
-        routes=[(r["route_code"], r["route_short_name"]) for r in routes],
+        stops=[
+            (r["stop_id"], r["stop_name"], None if r["cluster_id"] is None else (r["name_key"], r["cluster_id"]))
+            for r in stops
+        ],
+        served=served,
+        routes=[(r["route_code"], r["route_short_name"], r["route_long_name"]) for r in routes],
     )
 
 
-async def _parse(request: Request, conn: asyncpg.Connection, p: _Provenance) -> ParseResult:
+async def _parse(request: Request) -> tuple[_Provenance, ParseResult]:
+    """The provenance and the parsed upload, read in that order: a refusal
+    of the provenance answers before the body is read."""
+    p = _provenance(request)
     raw = await _read_body(request)
-    catalog = await _catalog(conn, p.agency_id)
+    catalog = await _catalog(request, p.agency_id)
     try:
-        return await asyncio.to_thread(parse_upload, raw, catalog, period_start=p.period_start, period_end=p.period_end)
+        result = await asyncio.to_thread(
+            parse_upload, raw, catalog, period_start=p.period_start, period_end=p.period_end
+        )
     except UploadError as exc:
         status = 413 if exc.code == "too_large" else 422
         raise _Refused(status, exc.code, f"upload refused: {exc.code}", exc.columns) from None
+    return p, result
 
 
 @router.post("/preview", response_model=PreviewOut)
-async def preview(
-    request: Request,
-    _admin: User = Depends(require_admin),
-    conn: asyncpg.Connection = Depends(get_conn),
-) -> Any:
+async def preview(request: Request, _admin: User = Depends(require_admin)) -> Any:
     """Parse the upload and say what a commit would store; writes nothing."""
     csrf_guard(request)
-    p = _provenance(request)
     try:
-        result = await _parse(request, conn, p)
+        _p, result = await _parse(request)
     except _Refused as exc:
         return exc.response()
     return PreviewOut(
@@ -245,21 +265,16 @@ async def preview(
 
 
 @router.post("/imports", response_model=ImportOut, status_code=201)
-async def commit(
-    request: Request,
-    admin: User = Depends(require_admin),
-    conn: asyncpg.Connection = Depends(get_conn),
-) -> Any:
+async def commit(request: Request, admin: User = Depends(require_admin)) -> Any:
     """Parse the upload again and store its rows as one import."""
     csrf_guard(request)
-    p = _provenance(request)
     try:
-        result = await _parse(request, conn, p)
+        p, result = await _parse(request)
         if not result.observations:
             raise _Refused(422, "nothing_to_import", "no row of the upload can be stored")
     except _Refused as exc:
         return exc.response()
-    async with conn.transaction():
+    async with request.app.state.pool.acquire() as conn, conn.transaction():
         provenance = await conn.fetchrow(
             "INSERT INTO ridership_imports (agency_id, source_kind, label, period_start, period_end, uploaded_by, "
             "accepted_rows, suppressed_rows, rejected_rows) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) "
@@ -277,11 +292,12 @@ async def commit(
         import_id = provenance["id"]
         await conn.copy_records_to_table(
             "ridership_observations",
-            records=[
+            records=(
                 (
                     import_id,
                     p.agency_id,
-                    o.stop_id,
+                    list(o.stop_ids),
+                    o.stop_label,
                     o.route_code,
                     o.day_type,
                     o.band_start_min,
@@ -292,7 +308,7 @@ async def commit(
                     o.alightings_suppressed,
                 )
                 for o in result.observations
-            ],
+            ),
             columns=_OBSERVATION_COLUMNS,
         )
         await record_admin_action(
@@ -304,7 +320,8 @@ async def commit(
             after=dict(provenance),
             ip=_client_ip(request),
         )
-    return dict(await conn.fetchrow(f"SELECT {_IMPORT_COLUMNS} {_IMPORT_FROM} WHERE i.id = $1", import_id))
+        created = await conn.fetchrow(f"SELECT {_IMPORT_COLUMNS} {_IMPORT_FROM} WHERE i.id = $1", import_id)
+    return dict(created)
 
 
 @router.get("/imports", response_model=list[ImportOut])

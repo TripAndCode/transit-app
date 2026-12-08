@@ -18,7 +18,19 @@ from pipeline.ridership_import import (
 
 _START, _END = date(2026, 6, 1), date(2026, 6, 30)
 
-_CATALOG = Catalog.build(
+
+def _build(stops, routes, served=None):
+    """A catalog from ``(stop_id, name[, group])`` and ``(code, short[, long])``
+    rows; unless *served* names the (route_code, stop_id) pairs, every stop is
+    served by every route."""
+    stop_rows = [(st[0], st[1], st[2] if len(st) > 2 else None) for st in stops]
+    route_rows = [(r[0], r[1], r[2] if len(r) > 2 else None) for r in routes]
+    if served is None:
+        served = [(r[0], st[0]) for r in route_rows for st in stop_rows] + [(None, st[0]) for st in stop_rows]
+    return Catalog.build(stops=stop_rows, served=served, routes=route_rows)
+
+
+_CATALOG = _build(
     stops=[
         ("S1", "広島駅"),
         ("S2", "八丁堀"),
@@ -51,7 +63,7 @@ def test_a_clean_row_becomes_one_observation():
     result = _parse(_HEADER + "S1,29,weekday,07:00,08:00,120,95\n")
     assert (result.accepted, result.suppressed, result.rejected) == (1, 0, 0)
     (obs,) = result.observations
-    assert (obs.stop_id, obs.route_code, obs.day_type) == ("S1", "29", "weekday")
+    assert (obs.stop_ids, obs.stop_label, obs.route_code, obs.day_type) == (("S1",), "S1", "29", "weekday")
     assert (obs.band_start_min, obs.band_end_min) == (420, 480)
     assert (obs.boardings, obs.alightings) == (120, 95)
     assert (obs.boardings_suppressed, obs.alightings_suppressed) == (False, False)
@@ -92,7 +104,26 @@ def test_the_alightings_column_is_optional():
 
 @pytest.mark.parametrize(
     "header",
-    ["card_id", "CardNo", "user_id", "member_no", "passenger_id", "IDm", "email", "氏名", "カード番号", "利用者ID"],
+    [
+        "card_id",
+        "CardNo",
+        "card number",
+        "user_id",
+        "member_no",
+        "passenger_id",
+        "IDm",
+        "email",
+        "phone",
+        "tel",
+        "address",
+        "home_address",
+        "氏名",
+        "カード番号",
+        "カードID",
+        "会員番号",
+        "利用者ID",
+        "生年月日",
+    ],
 )
 def test_a_person_level_identifier_column_refuses_the_whole_file(header):
     text = f"stop_id,day_type,band_start,band_end,boardings,{header}\nS1,weekday,07:00,08:00,50,x\n"
@@ -100,6 +131,16 @@ def test_a_person_level_identifier_column_refuses_the_whole_file(header):
         _parse(text)
     assert err.value.code == "identifier_column"
     assert err.value.columns == [header]
+
+
+@pytest.mark.parametrize(
+    "header", ["利用者数", "ICカード乗車人数", "会員数", "card_type", "カード種別", "stop_address"]
+)
+def test_a_column_about_cards_or_members_in_aggregate_is_not_an_identifier(header):
+    text = f"stop_id,day_type,band_start,band_end,boardings,{header}\nS1,weekday,07:00,08:00,50,x\n"
+    result = _parse(text)
+    assert result.accepted == 1
+    assert result.ignored_columns == [header]
 
 
 def test_an_unknown_harmless_column_is_ignored_and_named():
@@ -126,7 +167,7 @@ def test_cp932_is_read_including_the_characters_shift_jis_lacks():
         text.encode("shift_jis")
     result = _parse(text, encoding="cp932")
     assert result.encoding == "cp932"
-    assert [o.stop_id for o in result.observations] == ["S5"]
+    assert [o.stop_ids for o in result.observations] == [("S5",)]
 
 
 def test_bytes_neither_utf8_nor_cp932_are_refused():
@@ -138,7 +179,7 @@ def test_bytes_neither_utf8_nor_cp932_are_refused():
 def test_a_stop_name_matches_after_nfkc_folding():
     text = _BY_NAME + "ABC前,weekday,07:00,08:00,50\n 八丁堀 ,weekday,07:00,08:00,50\n"
     result = _parse(text)
-    assert [o.stop_id for o in result.observations] == ["S4", "S2"]
+    assert [o.stop_ids for o in result.observations] == [("S4",), ("S2",)]
 
 
 def test_search_key_folds_width_case_and_surrounding_space():
@@ -161,7 +202,7 @@ def test_an_unknown_stop_is_rejected_with_its_row():
 
 def test_a_stop_id_wins_over_a_stop_name_on_the_same_row():
     text = "stop_id,stop_name,day_type,band_start,band_end,boardings\nS3b,紙屋町,weekday,07:00,08:00,50\n"
-    assert [o.stop_id for o in _parse(text).observations] == ["S3b"]
+    assert [o.stop_ids for o in _parse(text).observations] == [("S3b",)]
 
 
 def test_a_route_matches_its_code_or_its_short_name_and_unknown_or_shared_names_are_rejected():
@@ -296,7 +337,7 @@ def test_too_many_bytes_are_refused():
     assert err.value.code == "too_large"
 
 
-_FOLDING = Catalog.build(
+_FOLDING = _build(
     stops=[("ｱ1", "甲"), ("1", "乙"), ("１", "丙")],
     routes=[("A1", None), ("a1", None), ("Ｂ2", None)],
 )
@@ -309,19 +350,133 @@ def _parse_folding(rows: str):
 
 def test_a_stop_id_matches_after_nfkc_folding_and_stores_the_feeds_own_id():
     result = _parse_folding("ア1,,weekday,07:00,08:00,50\n")
-    assert [o.stop_id for o in result.observations] == ["ｱ1"]
+    assert [o.stop_ids for o in result.observations] == [("ｱ1",)]
 
 
 def test_a_stop_id_spelled_exactly_wins_and_two_ids_folding_alike_are_otherwise_ambiguous():
     rows = "1,,weekday,07:00,08:00,50\n１,,weekday,08:00,09:00,50\n𝟏,,weekday,09:00,10:00,50\n"
-    assert [o.stop_id for o in _parse_folding(rows).observations] == ["1", "１", "1"]
-    catalog = Catalog.build(stops=[("ｱ1", "甲"), ("ｱ１", "乙")], routes=[])
+    assert [o.stop_ids for o in _parse_folding(rows).observations] == [("1",), ("１",), ("1",)]
+    catalog = _build(stops=[("ｱ1", "甲"), ("ｱ１", "乙")], routes=[])
     text = "stop_id,day_type,band_start,band_end,boardings\nｱ１,weekday,07:00,08:00,50\nア1,weekday,07:00,08:00,50\n"
     result = parse_upload(text.encode(), catalog, period_start=_START, period_end=_END)
-    assert [o.stop_id for o in result.observations] == ["ｱ１"]
+    assert [o.stop_ids for o in result.observations] == [("ｱ１",)]
     assert [(r.row, r.code, r.column) for r in result.rejections] == [(3, "ambiguous_stop", "stop_id")]
 
 
 def test_route_codes_differing_only_in_case_stay_distinct():
     rows = "1,a1,weekday,07:00,08:00,50\n1,A1,weekday,08:00,09:00,50\n1,B2,weekday,09:00,10:00,50\n"
     assert [o.route_code for o in _parse_folding(rows).observations] == ["a1", "A1", "Ｂ2"]
+
+
+# 広島駅 as GTFS often writes it: a parent station no trip calls at, and two
+# same-named poles that stop_clusters puts in one 停留所 group. 紙屋町's two
+# poles stand far apart, in two groups.
+_STATION = _build(
+    stops=[
+        ("P", "広島駅"),
+        ("P1", "広島駅", ("広島駅", 0)),
+        ("P2", "広島駅", ("広島駅", 0)),
+        ("K1", "紙屋町", ("紙屋町", 0)),
+        ("K2", "紙屋町", ("紙屋町", 1)),
+        ("H1", "八丁堀", ("八丁堀", 0)),
+        ("H2", "八丁堀"),
+        ("X", "旧停留所"),
+    ],
+    routes=[("29", "29号", "広島駅–横川線"), ("30", "30号", "広島駅–己斐線"), ("40", "40号", "広島駅–横川線")],
+    served=[("29", "P1"), ("30", "P2"), ("29", "K1"), ("30", "K2"), ("29", "H1"), ("29", "H2"), (None, "P1")],
+)
+
+
+def _parse_station(rows: str, header: str = _HEADER):
+    return parse_upload((header + rows).encode(), _STATION, period_start=_START, period_end=_END)
+
+
+def test_a_name_whose_poles_share_one_stop_group_stands_for_the_whole_group():
+    result = _parse_station("", header=_BY_NAME + "広島駅,weekday,07:00,08:00,50\n")
+    (obs,) = result.observations
+    assert (obs.stop_ids, obs.stop_label) == (("P1", "P2"), "広島駅")
+
+
+def test_a_name_whose_poles_lie_in_different_groups_or_none_stays_ambiguous():
+    result = _parse_station("", header=_BY_NAME + "紙屋町,weekday,07:00,08:00,50\n八丁堀,weekday,07:00,08:00,50\n")
+    assert _codes(result) == [(2, "ambiguous_stop"), (3, "ambiguous_stop")]
+
+
+def test_a_stop_no_trip_calls_at_is_refused_and_pointed_to_its_name():
+    result = _parse_station("P,,weekday,07:00,08:00,50,\nP1,,weekday,07:00,08:00,50,\n")
+    assert _codes(result) == [(2, "unserved_stop")]
+    assert [o.stop_ids for o in result.observations] == [("P1",)]
+
+
+def test_a_name_only_an_unserved_stop_carries_is_unknown():
+    assert _codes(_parse_station("", header=_BY_NAME + "旧停留所,weekday,07:00,08:00,50\n")) == [(2, "unknown_stop")]
+
+
+def test_a_route_must_serve_one_of_the_cells_poles():
+    rows = "P1,30,weekday,07:00,08:00,50,\nK1,29,weekday,07:00,08:00,50,\n"
+    result = _parse_station(rows)
+    assert _codes(result) == [(2, "route_not_at_stop")]
+    by_name = _parse_station(
+        "", header="stop_name,route,day_type,band_start,band_end,boardings\n広島駅,30,weekday,07:00,08:00,50\n"
+    )
+    assert [(o.stop_ids, o.route_code) for o in by_name.observations] == [(("P1", "P2"), "30")]
+
+
+def test_one_stop_named_by_id_and_by_name_is_one_cell():
+    text = (
+        "stop_id,stop_name,day_type,band_start,band_end,boardings\n"
+        "K1,,weekday,07:00,08:00,50\n"
+        ",紙屋町,weekday,07:00,08:00,50\n"
+    )
+    single = _build(stops=[("K1", "紙屋町")], routes=[])
+    result = parse_upload(text.encode(), single, period_start=_START, period_end=_END)
+    assert _codes(result) == [(3, "duplicate")]
+
+
+def test_a_route_matches_its_long_name_unless_another_route_shares_it():
+    rows = "P2,広島駅–己斐線,weekday,07:00,08:00,50,\nP1,広島駅–横川線,weekday,07:00,08:00,50,\n"
+    result = _parse_station(rows)
+    assert [o.route_code for o in result.observations] == ["30"]
+    assert _codes(result) == [(3, "ambiguous_route")]
+
+
+def test_japanese_headers_are_read():
+    header = "停留所名,系統,曜日区分,開始時刻,終了時刻,乗車人数,降車人数,備考\n"
+    result = parse_upload(
+        (header + "広島駅,29,平日,07:00,08:00,50,40,x\n").encode(), _CATALOG, period_start=_START, period_end=_END
+    )
+    (obs,) = result.observations
+    assert (obs.stop_ids, obs.route_code, obs.boardings, obs.alightings) == (("S1",), "29", 50, 40)
+    assert result.ignored_columns == ["備考"]
+    header = "停留所ID,路線,開始日,終了日,開始,終了,乗車\n"
+    result = parse_upload(
+        (header + "S1,29,2026-06-01,2026-06-30,07:00,08:00,50\n").encode(),
+        _CATALOG,
+        period_start=_START,
+        period_end=_END,
+    )
+    assert [(o.stop_ids, o.day_type) for o in result.observations] == [(("S1",), None)]
+
+
+def test_a_band_time_with_whole_seconds_is_read_and_other_seconds_are_refused():
+    result = _parse(_HEADER + "S1,29,weekday,07:00:00,08:00:00,50,\nS2,29,weekday,07:00:30,08:00,50,\n")
+    assert [o.band_start_min for o in result.observations] == [420]
+    assert _codes(result) == [(3, "bad_time")]
+
+
+def test_an_id_too_long_to_store_is_refused_rather_than_failing_the_write():
+    long_id = "S" * 300
+    catalog = _build(stops=[(long_id, "長い"), ("S1", "短い")], routes=[("R" * 300, None), ("29", None)])
+    text = _HEADER + f"{long_id},,weekday,07:00,08:00,50,\nS1,{'R' * 300},weekday,07:00,08:00,50,\n"
+    result = parse_upload(text.encode(), catalog, period_start=_START, period_end=_END)
+    assert _codes(result) == [(2, "id_too_long"), (3, "id_too_long")]
+
+
+def test_the_stop_label_is_the_stop_as_written_folded_trimmed_and_capped():
+    long_name = "長" * 300
+    catalog = _build(stops=[("S1", long_name), ("S4", "ＡＢＣ前")], routes=[])
+    text = _BY_NAME + f"{long_name},weekday,07:00,08:00,50\n ABC前 ,weekday,07:00,08:00,50\n"
+    labels = [
+        o.stop_label for o in parse_upload(text.encode(), catalog, period_start=_START, period_end=_END).observations
+    ]
+    assert labels == ["長" * 255, "ABC前"]

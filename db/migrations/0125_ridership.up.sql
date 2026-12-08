@@ -8,9 +8,13 @@
 -- so coverage can say the cell exists while its count is unknown, never 0. The
 -- checks below hold that line for any writer.
 --
--- stop_id and route_code carry no foreign key: static_stops and static_routes
--- are replaced wholesale on every timetable load, and an import outlives the
--- timetable it was matched against.
+-- A cell's stop is the poles it stands for (stop_ids): one pole, or every pole
+-- of a 停留所 group a shared stop name matched. stop_clusters is renumbered on
+-- every timetable load, so the poles are kept rather than a cluster id.
+-- stop_label is the stop as the file wrote it. Neither stop_ids nor route_code
+-- carries a foreign key: static_stops and static_routes are replaced wholesale
+-- on every timetable load, and an import outlives the timetable it was matched
+-- against.
 CREATE TABLE IF NOT EXISTS ridership_imports (
     id              SERIAL      PRIMARY KEY,
     agency_id       INTEGER     NOT NULL REFERENCES agencies(agency_id) ON DELETE CASCADE,
@@ -30,13 +34,28 @@ CREATE TABLE IF NOT EXISTS ridership_imports (
 
 CREATE INDEX IF NOT EXISTS idx_ridership_imports_agency ON ridership_imports (agency_id);
 
+-- A cell's poles: at least one, each 1-255 characters, strictly ascending in
+-- code-point order (the order Python's sorted() gives), so one set of poles has
+-- one spelling and the unique cell index below sees it as one.
+CREATE OR REPLACE FUNCTION ridership_stop_ids_ok(ids TEXT[]) RETURNS BOOLEAN
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT cardinality(ids) >= 1
+       AND NOT EXISTS (SELECT 1 FROM unnest(ids) AS x WHERE x IS NULL OR length(x) NOT BETWEEN 1 AND 255)
+       AND NOT EXISTS (
+           SELECT 1
+           FROM generate_subscripts(ids, 1) AS i
+           WHERE i > 1 AND NOT (ids[i - 1] COLLATE "C" < ids[i] COLLATE "C")
+       )
+$$;
+
 -- One cell: a stop, optionally one route, a day type or (NULL) the import's
 -- whole period, and a band in minutes on the timetable's clock (since 00:00 of
 -- the service date, past 1440 after midnight, as GTFS departure_time runs).
 CREATE TABLE IF NOT EXISTS ridership_observations (
     import_id             INTEGER  NOT NULL,
     agency_id             INTEGER  NOT NULL,
-    stop_id               TEXT     NOT NULL CHECK (length(stop_id) BETWEEN 1 AND 255),
+    stop_ids              TEXT[]   NOT NULL CHECK (ridership_stop_ids_ok(stop_ids)),
+    stop_label            TEXT     NOT NULL CHECK (length(btrim(stop_label)) BETWEEN 1 AND 255),
     route_code            TEXT     CHECK (length(route_code) BETWEEN 1 AND 255),
     day_type              TEXT     CHECK (day_type IN ('weekday', 'saturday', 'sunday_holiday', 'weekend_holiday')),
     band_start_min        SMALLINT NOT NULL,
@@ -55,5 +74,5 @@ CREATE TABLE IF NOT EXISTS ridership_observations (
 -- A repeated cell is refused rather than summed: two counts below k must not
 -- add up past it.
 CREATE UNIQUE INDEX IF NOT EXISTS uq_ridership_observations_cell ON ridership_observations (
-    import_id, stop_id, COALESCE(route_code, ''), COALESCE(day_type, ''), band_start_min, band_end_min
+    import_id, stop_ids, COALESCE(route_code, ''), COALESCE(day_type, ''), band_start_min, band_end_min
 );

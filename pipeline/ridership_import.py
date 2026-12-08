@@ -7,14 +7,23 @@ The import holds aggregate counts only. Three rules keep it that way:
 - A count below :data:`MIN_CELL_COUNT` (k) never leaves the parser as a
   number. Its row is kept with that count ``None`` and its ``*_suppressed``
   flag set, so coverage can say the cell exists while its count is unknown.
-- A file with a column that looks like a person-level identifier (a card id, a
-  user id, a name) is refused whole: such a file is a transaction log, not an
-  aggregate.
+- A file with a column that looks like a person-level identifier (a card or
+  member number, a name, a contact address) is refused whole: such a file is a
+  transaction log, not an aggregate.
 - A second row for a cell already read is refused rather than summed, since
   two counts below k could otherwise add up past it.
 
 The caller never stores the uploaded bytes; only :class:`Observation` rows
-leave this module.
+leave this module for storage. What goes back to the admin who uploaded the
+file is the names of the headers an ``identifier_column`` refusal concerns and,
+for each refused row, the offending cell's value as written. Neither reaches
+a log or the audit row.
+
+A cell is matched against the stops some trip of the loaded timetable calls
+at. A stop name several of those poles share stands for their 停留所 when
+``stop_clusters`` puts them all in one group, and the cell keeps every pole
+of it: an import outlives the timetable whose cluster numbering it was matched
+against.
 
 Band times are on the timetable's clock, as GTFS writes ``departure_time``:
 minutes since 00:00 of the service date, past 24:00 after midnight. A band
@@ -30,10 +39,10 @@ import csv
 import io
 import re
 import unicodedata
-from collections.abc import Iterable
+from collections.abc import Hashable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
-from typing import get_args
+from typing import Literal, get_args
 
 from pipeline.day_types import DayType
 from pipeline.service_day import SERVICE_DAY_CUTOVER_HOURS
@@ -42,7 +51,9 @@ MIN_CELL_COUNT = 10
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 MAX_DATA_ROWS = 100_000
 MAX_REJECTIONS_SHOWN = 50
-SOURCE_KINDS = ("ic", "survey", "estimate")
+#: The longest id or route code a cell stores, as the table's checks hold it.
+MAX_ID_LENGTH = 255
+SourceKind = Literal["ic", "survey", "estimate"]
 DAY_TYPES: tuple[str, ...] = get_args(DayType)
 
 _MAX_COUNT = 2**31 - 1
@@ -62,6 +73,33 @@ _COLUMNS = (
     "alightings",
 )
 
+# The headers a Japanese spreadsheet writes, folded by search_key.
+_HEADER_ALIASES: dict[str, str] = {
+    **{c: c for c in _COLUMNS},
+    "停留所id": "stop_id",
+    "停留所コード": "stop_id",
+    "停留所名": "stop_name",
+    "停留所": "stop_name",
+    "系統": "route",
+    "系統名": "route",
+    "路線": "route",
+    "日種別": "day_type",
+    "曜日": "day_type",
+    "曜日区分": "day_type",
+    "開始日": "date_from",
+    "終了日": "date_to",
+    "開始": "band_start",
+    "開始時刻": "band_start",
+    "終了": "band_end",
+    "終了時刻": "band_end",
+    "乗車人数": "boardings",
+    "乗車数": "boardings",
+    "乗車": "boardings",
+    "降車人数": "alightings",
+    "降車数": "alightings",
+    "降車": "alightings",
+}
+
 _DAY_TYPE_LABELS: dict[str, str] = {
     **{d: d for d in DAY_TYPES},
     "平日": "weekday",
@@ -70,16 +108,31 @@ _DAY_TYPE_LABELS: dict[str, str] = {
     "土日祝": "weekend_holiday",
 }
 
-# Header words that name a person or their card rather than a place and time.
-_IDENTIFIER_WORDS = re.compile(
-    r"card|idm|e-?mail|phone|birth|address|氏名|名前|会員|利用者|カード|個人|電話|メール|住所|生年月日"
+# Headers that name a person, their card or how to reach them, as against an
+# aggregate about cards or members (利用者数, カード種別, card_type), which is
+# not refused. Matched against the search_key-folded header.
+_PEOPLE = r"(user|member|customer|passenger|person|rider|account|client|traveller|traveler)"
+_IDENTIFIER = re.compile(
+    "|".join(
+        [
+            r"カード(番号|id)",
+            r"(会員|利用者)(id|番号)",
+            r"card[\s_-]?(id|no|num|number)",
+            r"(?<![a-z])idm(?![a-z])",
+            _PEOPLE + r"[\s_-]?(id|no|num|number|code)",
+            r"e-?mail",
+            r"phone",
+            r"(?<![a-z])tel([\s_-]?(no|number))?(?![a-z])",
+            r"birth",
+            r"電話|メール|氏名|名前|住所|生年月日",
+            r"^address$",
+            r"(home|postal|street|mailing|" + _PEOPLE[1:-1] + r")[\s_-]?address",
+            r"^(name|uid)$",
+        ]
+    )
 )
-_IDENTIFIER_IDS = re.compile(
-    r"(user|member|customer|passenger|person|rider|account|client|traveller|traveler)[\s_-]?(id|no|num|number|code)"
-)
-_IDENTIFIER_EXACT = frozenset({"name", "tel", "uid"})
 
-_TIME = re.compile(r"(\d{1,2}):([0-5]\d)")
+_TIME = re.compile(r"(\d{1,2}):([0-5]\d)(?::([0-5]\d))?")
 _COUNT = re.compile(r"\d{1,3}(?:,\d{3})+|\d+")
 _DATE = re.compile(r"(\d{4})[-/](\d{1,2})[-/](\d{1,2})")
 
@@ -107,34 +160,65 @@ class UploadError(Exception):
 
 @dataclass(frozen=True)
 class Catalog:
-    """An agency's current timetable, as the parser matches against it. Each
-    map's key is the folded spelling and its value every id spelled so."""
+    """An agency's loaded timetable, as the parser matches against it. Each
+    id map's key is the folded spelling and its value every id spelled so;
+    only stops some trip calls at are matched."""
 
     stop_ids: dict[str, frozenset[str]]
+    unserved_ids: frozenset[str]
     stops_by_name: dict[str, frozenset[str]]
+    stop_groups: dict[str, Hashable]
     route_codes: dict[str, frozenset[str]]
     routes_by_name: dict[str, frozenset[str]]
+    route_stops: dict[str, frozenset[str]]
 
     @classmethod
-    def build(cls, *, stops: Iterable[tuple[str, str | None]], routes: Iterable[tuple[str, str | None]]) -> Catalog:
-        """From ``(stop_id, stop_name)`` and ``(route_code, route_short_name)`` pairs."""
+    def build(
+        cls,
+        *,
+        stops: Iterable[tuple[str, str | None, Hashable | None]],
+        served: Iterable[tuple[str | None, str]],
+        routes: Iterable[tuple[str, str | None, str | None]],
+    ) -> Catalog:
+        """From ``(stop_id, stop_name, group)`` for every stop, where *group*
+        is its ``stop_clusters`` (name_key, cluster_id) or ``None``; the
+        ``(route_code, stop_id)`` pairs the trips call at, ``route_code``
+        ``None`` for a trip with no route; and ``(route_code, short_name,
+        long_name)``."""
+        route_stops: dict[str, set[str]] = {}
+        served_ids: set[str] = set()
+        for code, stop_id in served:
+            served_ids.add(stop_id)
+            if code is not None:
+                route_stops.setdefault(code, set()).add(stop_id)
         ids: dict[str, set[str]] = {}
+        unserved: set[str] = set()
         by_name: dict[str, set[str]] = {}
-        for stop_id, name in stops:
+        groups: dict[str, Hashable] = {}
+        for stop_id, name, group in stops:
+            if stop_id not in served_ids:
+                unserved.add(_fold_id(stop_id))
+                continue
             ids.setdefault(_fold_id(stop_id), set()).add(stop_id)
+            if group is not None:
+                groups[stop_id] = group
             if name:
                 by_name.setdefault(search_key(name), set()).add(stop_id)
         codes: dict[str, set[str]] = {}
         route_names: dict[str, set[str]] = {}
-        for code, short_name in routes:
+        for code, short_name, long_name in routes:
             codes.setdefault(search_key(code), set()).add(code)
-            if short_name:
-                route_names.setdefault(search_key(short_name), set()).add(code)
+            for name in (short_name, long_name):
+                if name:
+                    route_names.setdefault(search_key(name), set()).add(code)
         return cls(
             stop_ids=_frozen(ids),
+            unserved_ids=frozenset(unserved),
             stops_by_name=_frozen(by_name),
+            stop_groups=groups,
             route_codes=_frozen(codes),
             routes_by_name=_frozen(route_names),
+            route_stops=_frozen(route_stops),
         )
 
 
@@ -152,9 +236,13 @@ def _pick(raw: str, candidates: frozenset[str]) -> str | None:
     return next(iter(candidates)) if len(candidates) == 1 else None
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Observation:
-    stop_id: str
+    """One cell: *stop_ids* the sorted poles it stands for (one, or a 停留所
+    group's), *stop_label* the stop as the file wrote it."""
+
+    stop_ids: tuple[str, ...]
+    stop_label: str
     route_code: str | None
     day_type: str | None
     band_start_min: int
@@ -222,22 +310,21 @@ def _decode(raw: bytes) -> tuple[str, str]:
 
 
 def _looks_like_identifier(header: str) -> bool:
-    key = search_key(header)
-    return key in _IDENTIFIER_EXACT or bool(_IDENTIFIER_WORDS.search(key) or _IDENTIFIER_IDS.search(key))
+    return _IDENTIFIER.search(search_key(header)) is not None
 
 
 def _columns(header: list[str]) -> tuple[dict[str, int], list[str]]:
     """Each known column's index, and the headers ignored; refuses a file
     with an identifier column or without the columns a row needs."""
-    identifiers = [h for h in header if search_key(h) not in _COLUMNS and _looks_like_identifier(h)]
+    identifiers = [h for h in header if search_key(h) not in _HEADER_ALIASES and _looks_like_identifier(h)]
     if identifiers:
         raise UploadError("identifier_column", identifiers)
     index: dict[str, int] = {}
     ignored: list[str] = []
     for i, h in enumerate(header):
-        key = search_key(h)
-        if key in _COLUMNS and key not in index:
-            index[key] = i
+        column = _HEADER_ALIASES.get(search_key(h))
+        if column is not None and column not in index:
+            index[column] = i
         elif h.strip():
             ignored.append(h)
     missing = []
@@ -253,7 +340,7 @@ def _columns(header: list[str]) -> tuple[dict[str, int], list[str]]:
 
 def _minutes(value: str, column: str) -> int:
     m = _TIME.fullmatch(unicodedata.normalize("NFKC", value).strip())
-    if m is None:
+    if m is None or (m.group(3) is not None and m.group(3) != "00"):
         raise _RowError("bad_time", column, value)
     return int(m.group(1)) * 60 + int(m.group(2))
 
@@ -277,6 +364,10 @@ def _k_rule(n: int | None) -> tuple[int | None, bool]:
     return n, False
 
 
+def _label(text: str) -> str:
+    return _fold_id(text)[:MAX_ID_LENGTH]
+
+
 def _date(value: str, column: str) -> date:
     m = _DATE.fullmatch(unicodedata.normalize("NFKC", value).strip())
     try:
@@ -296,16 +387,19 @@ class _Reader:
         i = self.index.get(column)
         return cells[i] if i is not None and i < len(cells) else ""
 
-    def stop(self, cells: list[str]) -> str:
+    def stop(self, cells: list[str]) -> tuple[tuple[str, ...], str]:
+        """The poles the row's stop stands for, and its label."""
         raw_id = self.cell(cells, "stop_id")
         if raw_id.strip():
-            candidates = self.catalog.stop_ids.get(_fold_id(raw_id))
+            folded = _fold_id(raw_id)
+            candidates = self.catalog.stop_ids.get(folded)
             if not candidates:
-                raise _RowError("unknown_stop", "stop_id", raw_id)
+                code = "unserved_stop" if folded in self.catalog.unserved_ids else "unknown_stop"
+                raise _RowError(code, "stop_id", raw_id)
             stop_id = _pick(raw_id, candidates)
             if stop_id is None:
                 raise _RowError("ambiguous_stop", "stop_id", raw_id)
-            return stop_id
+            return (stop_id,), _label(raw_id)
         name = self.cell(cells, "stop_name")
         if not name.strip():
             raise _RowError("missing_stop", "stop_id" if "stop_id" in self.index else "stop_name")
@@ -313,8 +407,10 @@ class _Reader:
         if not matches:
             raise _RowError("unknown_stop", "stop_name", name)
         if len(matches) > 1:
-            raise _RowError("ambiguous_stop", "stop_name", name)
-        return next(iter(matches))
+            groups = {self.catalog.stop_groups.get(stop_id) for stop_id in matches}
+            if len(groups) != 1 or None in groups:
+                raise _RowError("ambiguous_stop", "stop_name", name)
+        return tuple(sorted(matches)), _label(name)
 
     def route(self, cells: list[str]) -> str | None:
         raw = self.cell(cells, "route")
@@ -361,18 +457,24 @@ class _Reader:
         return start, end
 
     def observation(self, row: int, cells: list[str]) -> Observation:
-        stop_id = self.stop(cells)
+        stop_ids, stop_label = self.stop(cells)
         route_code = self.route(cells)
+        if any(len(i) > MAX_ID_LENGTH for i in stop_ids) or (route_code and len(route_code) > MAX_ID_LENGTH):
+            raise _RowError("id_too_long", "route" if route_code and len(route_code) > MAX_ID_LENGTH else "stop_id")
+        if route_code is not None and self.catalog.route_stops.get(route_code, frozenset()).isdisjoint(stop_ids):
+            raise _RowError("route_not_at_stop", "route", self.cell(cells, "route"))
         day_type = self.day_type(cells)
         start, end = self.band(cells)
         boardings, b_suppressed = _k_rule(_count(self.cell(cells, "boardings"), "boardings"))
         raw_alightings = self.cell(cells, "alightings")
         alightings, a_suppressed = _k_rule(_count(raw_alightings, "alightings") if raw_alightings.strip() else None)
-        key = (stop_id, route_code, day_type, start, end)
+        key = (stop_ids, route_code, day_type, start, end)
         if key in self.seen:
             raise _RowError("duplicate", None, str(self.seen[key]))
         self.seen[key] = row
-        return Observation(stop_id, route_code, day_type, start, end, boardings, alightings, b_suppressed, a_suppressed)
+        return Observation(
+            stop_ids, stop_label, route_code, day_type, start, end, boardings, alightings, b_suppressed, a_suppressed
+        )
 
 
 def parse_upload(raw: bytes, catalog: Catalog, *, period_start: date, period_end: date) -> ParseResult:

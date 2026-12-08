@@ -58,15 +58,16 @@ def import_id(pg_conn) -> tuple[int, int]:
 
 
 _OBS = (
-    "INSERT INTO ridership_observations (import_id, agency_id, stop_id, route_code, day_type, "
+    "INSERT INTO ridership_observations (import_id, agency_id, stop_ids, stop_label, route_code, day_type, "
     "band_start_min, band_end_min, boardings, alightings, boardings_suppressed, alightings_suppressed) "
-    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
 )
 
 
 def _obs(import_id, agency_id, **overrides) -> tuple:
     row = {
-        "stop_id": "S1",
+        "stop_ids": ["S1"],
+        "stop_label": "S1",
         "route_code": "29",
         "day_type": "weekday",
         "start": 420,
@@ -93,12 +94,25 @@ def _obs(import_id, agency_id, **overrides) -> tuple:
         {"start": -1},
         {"end": 2881},
         {"day_type": "holiday"},
-        {"stop_id": ""},
+        {"stop_ids": []},
+        {"stop_ids": [""]},
+        {"stop_ids": ["S2", "S1"]},
+        {"stop_ids": ["S1", "S1"]},
+        {"stop_ids": ["S" * 256]},
+        {"stop_label": "  "},
     ],
 )
 def test_the_checks_refuse_an_observation_that_breaks_an_invariant(pg_conn, import_id, overrides):
     with pg_conn.cursor() as cur, pytest.raises(psycopg2.errors.CheckViolation):
         cur.execute(_OBS, _obs(*import_id, **overrides))
+
+
+def test_a_stop_groups_poles_in_code_point_order_are_one_cell(pg_conn, import_id):
+    # Code-point order puts "B" before "a"; a locale collation might not.
+    with pg_conn.cursor() as cur:
+        cur.execute(_OBS, _obs(*import_id, stop_ids=["B", "a"]))
+        with pytest.raises(psycopg2.errors.UniqueViolation):
+            cur.execute(_OBS, _obs(*import_id, stop_ids=["B", "a"]))
 
 
 def test_a_suppressed_count_is_stored_as_null_with_its_flag(pg_conn, import_id):

@@ -15,12 +15,13 @@ from tests.fixtures.users import seed_session
 _ORIGIN = {"Origin": "http://test", "Content-Type": "text/csv"}
 _HEADER_ONLY = "stop_id,day_type,band_start,band_end,boardings\n"
 _CSV = (
-    "stop_id,route,day_type,band_start,band_end,boardings,alightings\n"
-    "S1,29,weekday,07:00,08:00,120,95\n"
-    "S2,29,weekday,07:00,08:00,5,\n"
-    "S3,,weekday,08:00,09:00,40,\n"
-    "S4,29,weekday,08:00,09:00,30,\n"
-    "NOPE,29,weekday,07:00,08:00,50,\n"
+    "stop_id,stop_name,route,day_type,band_start,band_end,boardings,alightings\n"
+    ",広島駅,,weekday,07:00,08:00,120,95\n"
+    "S2,,29,weekday,07:00,08:00,5,\n"
+    "S3,,,weekday,08:00,09:00,40,\n"
+    "S4,,29,weekday,08:00,09:00,30,\n"
+    "NOPE,,29,weekday,07:00,08:00,50,\n"
+    "PS,,,weekday,07:00,08:00,50,\n"
 )
 
 
@@ -44,28 +45,37 @@ _STOP_TIME = "INSERT INTO static_stop_times (agency_id, trip_id, stop_sequence, 
 
 @pytest.fixture
 def agency_id(pg_conn) -> int:
-    """Route 29 runs S1–S2–S3, route 30 runs S3–S4, route 31 is in routes.txt
-    with no trip."""
+    """広島駅 is a parent station PS no trip calls at and two poles, S1 on
+    route 29 and S1b on route 30, in one stop_clusters group. Route 29 runs
+    S1–S2–S3, route 30 runs S1b–S3–S4, route 31 is in routes.txt with no
+    trip."""
     with pg_conn.cursor() as cur:
         cur.execute("INSERT INTO agencies (agency_name, feed_url) VALUES ('bus', 'http://bus/rt') RETURNING agency_id")
         aid = cur.fetchone()[0]
-        for stop_id, name in [("S1", "広島駅"), ("S2", "八丁堀"), ("S3", "紙屋町"), ("S4", "十日市")]:
+        stops = [
+            ("PS", "広島駅"),
+            ("S1", "広島駅"),
+            ("S1b", "広島駅"),
+            ("S2", "八丁堀"),
+            ("S3", "紙屋町"),
+            ("S4", "十日市"),
+        ]
+        for stop_id, name in stops:
             cur.execute(_STOP, (aid, stop_id, name))
-        for route_id, short in [("29", "29号"), ("30", "30号"), ("31", "31号")]:
+        for stop_id, name, cluster in [("S1", "広島駅", 0), ("S1b", "広島駅", 0), ("S3", "紙屋町", 0)]:
             cur.execute(
-                _ROUTE,
-                (aid, route_id, short),
+                "INSERT INTO stop_clusters (agency_id, stop_id, name_key, cluster_id) VALUES (%s, %s, %s, %s)",
+                (aid, stop_id, name, cluster),
             )
-        for trip_id, route_id, stops in [("T29", "29", ["S1", "S2", "S3"]), ("T30", "30", ["S3", "S4"])]:
+        for route_id, short in [("29", "29号"), ("30", "30号"), ("31", "31号")]:
+            cur.execute(_ROUTE, (aid, route_id, short))
+        for trip_id, route_id, trip_stops in [("T29", "29", ["S1", "S2", "S3"]), ("T30", "30", ["S1b", "S3", "S4"])]:
             cur.execute(
                 "INSERT INTO static_trips (agency_id, trip_id, route_id, static_version_id) VALUES (%s, %s, %s, 'v1')",
                 (aid, trip_id, route_id),
             )
-            for seq, stop_id in enumerate(stops, start=1):
-                cur.execute(
-                    _STOP_TIME,
-                    (aid, trip_id, seq, stop_id),
-                )
+            for seq, stop_id in enumerate(trip_stops, start=1):
+                cur.execute(_STOP_TIME, (aid, trip_id, seq, stop_id))
     pg_conn.commit()
     return aid
 
@@ -149,8 +159,12 @@ async def test_the_preview_counts_and_names_rejections_and_writes_nothing(client
     )
     assert r.status_code == 200, r.text
     body = r.json()
-    assert (body["accepted"], body["suppressed"], body["rejected"]) == (3, 1, 1)
-    assert body["rejections"] == [{"row": 6, "code": "unknown_stop", "column": "stop_id", "value": "NOPE"}]
+    assert (body["accepted"], body["suppressed"], body["rejected"]) == (2, 1, 3)
+    assert body["rejections"] == [
+        {"row": 5, "code": "route_not_at_stop", "column": "route", "value": "29"},
+        {"row": 6, "code": "unknown_stop", "column": "stop_id", "value": "NOPE"},
+        {"row": 7, "code": "unserved_stop", "column": "stop_id", "value": "PS"},
+    ]
     assert body["ignored_columns"] == []
     assert await aconn.fetchval("SELECT count(*) FROM ridership_imports") == 0
     assert await aconn.fetchval("SELECT count(*) FROM ridership_observations") == 0
@@ -162,17 +176,17 @@ async def test_committing_writes_the_rows_and_one_audit_row_without_the_rows_the
     r = await _commit(client, aconn, agency_id)
     assert r.status_code == 201, r.text
     out = r.json()
-    assert (out["accepted_rows"], out["suppressed_rows"], out["rejected_rows"]) == (3, 1, 1)
+    assert (out["accepted_rows"], out["suppressed_rows"], out["rejected_rows"]) == (2, 1, 3)
     assert (out["agency_id"], out["source_kind"], out["label"]) == (agency_id, "survey", "2026年6月 乗降調査")
     assert out["uploaded_by"] is not None
     rows = await aconn.fetch(
-        "SELECT stop_id, route_code, boardings, boardings_suppressed FROM ridership_observations ORDER BY stop_id"
+        "SELECT stop_ids, stop_label, route_code, boardings, boardings_suppressed "
+        "FROM ridership_observations ORDER BY stop_ids"
     )
     assert [tuple(r) for r in rows] == [
-        ("S1", "29", 120, False),
-        ("S2", "29", None, True),
-        ("S3", None, 40, False),
-        ("S4", "29", 30, False),
+        (["S1", "S1b"], "広島駅", None, 120, False),
+        (["S2"], "S2", "29", None, True),
+        (["S3"], "S3", None, 40, False),
     ]
     (audit,) = await _audit(aconn)
     assert (audit["action"], audit["target_type"], audit["target_id"]) == (
@@ -180,7 +194,7 @@ async def test_committing_writes_the_rows_and_one_audit_row_without_the_rows_the
         "ridership_import",
         str(out["id"]),
     )
-    assert audit["after"]["accepted_rows"] == 3
+    assert audit["after"]["accepted_rows"] == 2
     assert "S1" not in json.dumps(audit["after"])
 
 
@@ -221,11 +235,8 @@ async def test_an_agency_without_a_loaded_timetable_is_refused(client, aconn, pg
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "overrides",
-    [{"source_kind": "api"}, {"label": "  "}, {"period_end": "2026-05-01"}, {"agency_id": 999999}],
-)
-async def test_bad_provenance_is_refused(client, aconn, agency_id, overrides):
+@pytest.mark.parametrize("overrides", [{"source_kind": "api"}, {"label": "  "}, {"agency_id": "x"}])
+async def test_malformed_provenance_is_refused(client, aconn, agency_id, overrides):
     r = await client.post(
         "/api/admin/ridership/preview",
         params={**_params(agency_id), **overrides},
@@ -234,6 +245,29 @@ async def test_bad_provenance_is_refused(client, aconn, agency_id, overrides):
         headers=_ORIGIN,
     )
     assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("overrides", "code"),
+    [
+        ({"period_end": "2026-05-01"}, "bad_period"),
+        ({"period_start": "2026-01-01", "period_end": "2027-01-02"}, "period_too_long"),
+        ({"agency_id": 999999}, "unknown_agency"),
+    ],
+)
+async def test_a_period_or_agency_the_import_cannot_take_is_refused_with_a_code(
+    client, aconn, agency_id, overrides, code
+):
+    r = await client.post(
+        "/api/admin/ridership/preview",
+        params={**_params(agency_id), **overrides},
+        content=_CSV.encode(),
+        cookies={"sid": await _admin(aconn)},
+        headers=_ORIGIN,
+    )
+    assert r.status_code == 422
+    assert r.json()["code"] == code
 
 
 @pytest.mark.asyncio
@@ -249,7 +283,7 @@ async def test_imports_are_listed_newest_first_and_a_delete_cascades_and_is_audi
     gone = await client.delete(f"/api/admin/ridership/imports/{first['id']}", cookies={"sid": sid}, headers=_ORIGIN)
     assert gone.status_code == 204
     assert await aconn.fetchval("SELECT count(*) FROM ridership_observations WHERE import_id = $1", first["id"]) == 0
-    assert await aconn.fetchval("SELECT count(*) FROM ridership_observations WHERE import_id = $1", second["id"]) == 4
+    assert await aconn.fetchval("SELECT count(*) FROM ridership_observations WHERE import_id = $1", second["id"]) == 3
     audit = await _audit(aconn)
     assert [a["action"] for a in audit] == ["ridership.import", "ridership.import", "ridership.delete"]
     assert audit[-1]["before"]["id"] == first["id"]
@@ -278,8 +312,9 @@ async def test_coverage_counts_each_routes_stops_and_reads_a_cell_below_k_as_unk
     routes = {row["route_code"]: row for row in r.json()["routes"]}
     assert set(routes) == {"29", "30", "31"}
 
-    # S1 has a count; S2's only cell is below k, so its count is unknown, not 0
-    # and not missing; S3's route-less cell covers it for every route there.
+    # 広島駅's route-less cell covers S1 for route 29 and S1b for route 30; S2's
+    # only cell is below k, so its count is unknown, not 0 and not missing;
+    # S3's route-less cell covers it for both routes.
     r29 = routes["29"]
     assert r29["route_name"] == "29号"
     assert (r29["stops"], r29["stops_counted"], r29["stops_withheld"], r29["stops_without_data"]) == (3, 2, 1, 0)
@@ -289,10 +324,10 @@ async def test_coverage_counts_each_routes_stops_and_reads_a_cell_below_k_as_unk
         {"start_min": 480, "end_min": 540, "stops_counted": 1, "stops_withheld": 0},
     ]
 
-    # S4's cell names route 29, which does not run there, so route 30 has no data at S4.
+    # S4's row named route 29, which does not call there, and was refused.
     r30 = routes["30"]
-    assert (r30["stops"], r30["stops_counted"], r30["stops_withheld"], r30["stops_without_data"]) == (2, 1, 0, 1)
-    assert r30["share"] == pytest.approx(0.5)
+    assert (r30["stops"], r30["stops_counted"], r30["stops_withheld"], r30["stops_without_data"]) == (3, 2, 0, 1)
+    assert r30["share"] == pytest.approx(2 / 3)
 
     r31 = routes["31"]
     assert (r31["stops"], r31["share"], r31["bands"]) == (0, None, [])
