@@ -270,6 +270,16 @@ figures, while a route's page is several responses, not all of them reports.
     compared.
   - The Routes table's side panels (headway quality, performance standards)
     are drawn as stored and never compared.
+  - The council report's corridors match by persistent corridor id. A corridor
+    whose printed planned trips, own share, observed figures, interval or withheld
+    reason changed is marked; a changed place scope is marked too. Each changed,
+    added or removed corridor counts as one difference. Today's corridor tables
+    can be expanded alongside the stored tables, with their own timetable date
+    and definition. Display precision is shared with the place rows, so hidden
+    observations or extra decimals do not create a difference. An older snapshot
+    with no corridor section is distinct from an empty section. A section that
+    could not be read is not evidence of removed corridors; the comparison says
+    which figures it could not compare rather than claiming every figure matches.
   - Equal figures show nothing extra; a figure missing on one side counts as
     moved.
 - **Both sides named.** Above the figures, each side's method version, build
