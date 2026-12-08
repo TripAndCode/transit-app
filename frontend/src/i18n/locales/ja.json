@@ -33,7 +33,8 @@
     "bus-town": "バスタウン",
     "compare_short": "日種別・事業者",
     "places": "停留所（全事業者）",
-    "corridors": "路線軸（全事業者）"
+    "corridors": "路線軸（全事業者）",
+    "experiments": "実証運行の評価"
   },
   "compare": {
     "mode_periods": "平日と土日祝",
@@ -1842,7 +1843,8 @@
       "ask_ops": "Ask 運用",
       "usage": "利用状況",
       "transfers": "乗継ぎ",
-      "corridors": "路線軸"
+      "corridors": "路線軸",
+      "experiments": "実証運行"
     },
     "ops": {
       "title": "運用状況",
@@ -2473,6 +2475,52 @@
       "save": "保存",
       "save_error": "路線軸を保存できませんでした。",
       "dropped": "地点 {{positions}} はいま独自の場所として読めないため、このフォームから外しています。保存するとこれらの地点は削除されます。"
+    },
+    "experiments": {
+      "title": "実証運行",
+      "subtitle": "実証運行の期間、対象系統と対照系統、必要なら結節点を登録します。評価は誰でもログインせずに閲覧できます。",
+      "table_label": "実証運行の一覧",
+      "empty": "実証運行はまだありません。",
+      "col_name": "名称",
+      "col_period": "期間",
+      "col_routes": "系統",
+      "col_state": "状態",
+      "col_actions": "操作",
+      "route_treated": "{{route}}（対象）",
+      "route_control": "{{route}}（対照）",
+      "active": "公開中",
+      "inactive": "非公開",
+      "edit": "編集",
+      "delete": "削除",
+      "delete_confirm": "実証運行「{{name}}」を削除しますか？",
+      "delete_error": "実証運行を削除できませんでした。",
+      "new_title": "実証運行の登録",
+      "edit_title": "実証運行の編集",
+      "name": "名称",
+      "start_date": "開始日",
+      "end_date": "終了日",
+      "pre_days": "実証前の日数（7〜366）",
+      "post_days": "実証後の日数（なしは空欄）",
+      "routes_legend": "系統（対象を1つ以上、最大 {{max}}）",
+      "routes_label": "この実証運行の系統",
+      "no_routes": "系統はまだ追加されていません。",
+      "agency": "事業者",
+      "route": "系統",
+      "role": "役割",
+      "choose": "選択",
+      "add_route": "系統を追加",
+      "remove": "外す",
+      "remove_route": "{{route}}を外す",
+      "hub_legend": "結節点（任意）",
+      "no_hub": "結節点なし。",
+      "hub_search": "地点を検索",
+      "hits_label": "見つかった地点",
+      "choose_hub": "{{name}}を使う",
+      "save_error": "実証運行を保存できませんでした。",
+      "create": "登録",
+      "save": "保存",
+      "hub_lost": "結節点の停留所は現在どの地点にも属していません。結節点を選び直してください。",
+      "too_long": "実証期間は最長 {{max}} 日です。"
     }
   },
   "palette": {
@@ -3268,7 +3316,8 @@
       "note": "区間は、各事業者の時刻表のうち二つの停留所の間を直接結ぶ停留所の組から読みます。間の停留所に停まる事業者の区間は読みません。ここでの時刻表の値は観測された走行の便のものなので、典型的な日の全便から読む上の時刻表上の所要時間の中央値とは違うことがあります。",
       "no_runs_newest_week": "最新の週に観測された走行がありません。",
       "no_observed_runs": "この時間帯・曜日に、この二つの停留所の間を直接結ぶ停留所の組の走行は、これらの週に観測されていません。"
-    }
+    },
+    "experiments_link": "実証運行の評価（事業者をまたぐ比較）"
   },
   "annotations": {
     "kind": {
@@ -3355,5 +3404,93 @@
       "ACCESSIBILITY_ISSUE": "バリアフリー設備の支障"
     },
     "hover_alert_no_body": "{{kind}}: {{name}}（{{cause}}・{{effect}}、{{dates}}）"
+  },
+  "experiments": {
+    "eyebrow": "実証運行の評価",
+    "title": "実証運行の評価",
+    "subtitle": "実証期間 {{range}}：各系統の実証前・実証中・実証後を対照系統と並べて示します",
+    "list_eyebrow": "全事業者",
+    "list_title": "実証運行の評価",
+    "list_subtitle": "管理者が登録した実証運行ごとに、対象系統と対照系統を実証前・実証中・実証後で比べます。",
+    "list_none": "実証運行はまだ登録されていません。",
+    "list_link": "実証運行の一覧",
+    "preset_label": "定時の定義",
+    "periods_title": "期間",
+    "period": {
+      "pre": "実証前",
+      "during": "実証中",
+      "post": "実証後"
+    },
+    "period_line": "{{period}}：{{range}}（集計 {{days}} 日）",
+    "status": {
+      "partial": "継続中のため {{to}} までを集計しています。",
+      "not_started": "まだ始まっていないため集計していません。",
+      "not_started_short": "未開始"
+    },
+    "not_comparable": "比較できない",
+    "operator_title": "{{name}}",
+    "col_route": "系統",
+    "col_metric": "指標",
+    "col_pair": "対象と対照",
+    "role": {
+      "treated": "（対象）",
+      "control": "（対照）"
+    },
+    "metric": {
+      "on_time": "定時率",
+      "avg_delay": "平均遅延（分）",
+      "service_delivered": "運行実施率",
+      "planned": "計画便数（1日あたり）"
+    },
+    "samples_line": "観測した発車数：{{items}}。",
+    "samples_item": "{{route}} {{counts}}",
+    "item_separator": "／",
+    "differences_title": "対象系統の変化から対照系統の変化を引いた差",
+    "since_pre": "{{period}}−実証前",
+    "pair": "{{treated}} 対 {{control}}",
+    "difference": {
+      "on_time_pp": "定時率（ポイント）",
+      "avg_delay_min": "平均遅延（分）",
+      "service_delivered_pp": "運行実施率（ポイント）",
+      "planned_trips_per_day": "計画便数（1日あたり）"
+    },
+    "no_difference": {
+      "cross_operator": "事業者間では差を取りません",
+      "period_missing": "比べる期間がありません",
+      "not_comparable": "比較できない",
+      "no_interval": "区間を求められません（運行日{{days}}日未満）"
+    },
+    "no_control": "対照系統が登録されていないため、差は求めていません。",
+    "cross_operator_note": "定時率・平均遅延・運行実施率は、各事業者のフィードが伝える予測遅延と運休の報告にもとづきます。実際の運行とのずれはフィードごとに異なるため、ある事業者の系統の変化から別の事業者の系統の変化を引くことはしません。各系統の値は上の表に並べています。計画便数は各事業者が公表する時刻表から数え、フィードを使わないため、事業者をまたいで差を求めています。",
+    "difference_note": "差は、もとになる4つの値がすべて示せるときだけ求めます。区間は4つの値の95%信頼区間を組み合わせたものです（MOVER法）。",
+    "hub_title": "結節点の運行空白時間",
+    "hub_none": "この実証運行には結節点が登録されていません。",
+    "hub_lost": "結節点の停留所は現在どの地点にも属していません。",
+    "gap_line": "{{period}}：{{text}}",
+    "gap_value": "1日平均 {{hours}} 時間（{{days}} 日）",
+    "gap_unknown": "不明：{{days}} 日のうち {{reasons}}",
+    "gap_note": "運行空白時間は、{{from}}時から{{to}}時までのうち、結節点の停留所で全事業者の発車が{{min}}分を超えて途切れる時間の合計です。各日に有効な各事業者の時刻表から数えます。時刻表を読めない事業者がある日は0ではなく不明とします。",
+    "footnotes_title": "定義と注意",
+    "footnote_gate": "系統と期間ごとに、その系統の便だけで判定します。定時率と平均遅延は、観測カバー率 {{coverage}}% 以上、定時率の95%信頼区間 ±{{half}}ポイント以内、異常値 {{clamp}}% 以下のときだけ示し、それ以外は最初に満たさない条件とともに「比較できない」と示します。",
+    "footnote_intervals": "区間は95%信頼区間です。割合は便数を標本の大きさとするWilson法、平均遅延は運行日を標本の単位とする方法で求め、{{days}} 日未満では示しません。",
+    "reason": {
+      "zero_delay_feed": "フィードが遅延0のみを報告しています",
+      "no_plan": "この期間の計画がありません",
+      "route_plan_unknown": "系統別の計画がない日があります",
+      "too_few_planned_trips": "計画便数が少なすぎます",
+      "too_few_observations": "観測数が少なすぎます",
+      "feed_cannot_report": "フィードが運休を報告できません",
+      "feed_unverified": "フィードの運休報告が未確認です",
+      "feed_reports_no_cancellations": "フィードが運休を一度も報告していません",
+      "unreadable": "計画を読めませんでした",
+      "unknown": "不明"
+    },
+    "footnote_own": "{{name}}：{{lines}}",
+    "gap_unknown_reason": {
+      "no_timetable": "有効な時刻表のない事業者がある日 {{count}} 日",
+      "not_built": "運行本数の集計が未作成の事業者がある日 {{count}} 日",
+      "unknown_day": "曜日区分の代表日を決められない事業者がある日 {{count}} 日",
+      "not_served": "時刻表に結節点のその事業者の停留所がどれも含まれない事業者がある日 {{count}} 日"
+    }
   }
 }

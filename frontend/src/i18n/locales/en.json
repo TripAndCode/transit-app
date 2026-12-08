@@ -33,7 +33,8 @@
     "bus-town": "Bus Town",
     "compare_short": "Days & agencies",
     "places": "Places",
-    "corridors": "Corridors"
+    "corridors": "Corridors",
+    "experiments": "Pilot evaluations"
   },
   "compare": {
     "mode_periods": "Weekdays and weekends/holidays",
@@ -1842,7 +1843,8 @@
       "ask_ops": "Ask ops",
       "usage": "Usage",
       "transfers": "Transfers",
-      "corridors": "Corridors"
+      "corridors": "Corridors",
+      "experiments": "Pilot evaluations"
     },
     "ops": {
       "title": "Ops",
@@ -2473,6 +2475,52 @@
       "save": "Save",
       "save_error": "The corridor could not be saved.",
       "dropped": "Points {{positions}} no longer read as a place of their own and are left out of this form; saving drops them."
+    },
+    "experiments": {
+      "title": "Pilot evaluations",
+      "subtitle": "Define a pilot's period, its treated and control routes and an optional hub. Readers see the evaluation without signing in.",
+      "table_label": "Pilots",
+      "empty": "No pilot yet.",
+      "col_name": "Name",
+      "col_period": "Period",
+      "col_routes": "Routes",
+      "col_state": "State",
+      "col_actions": "Actions",
+      "route_treated": "{{route}} (treated)",
+      "route_control": "{{route}} (control)",
+      "active": "Shown to readers",
+      "inactive": "Hidden",
+      "edit": "Edit",
+      "delete": "Delete",
+      "delete_confirm": "Delete the pilot \"{{name}}\"?",
+      "delete_error": "The pilot could not be deleted.",
+      "new_title": "New pilot",
+      "edit_title": "Edit pilot",
+      "name": "Name",
+      "start_date": "First day",
+      "end_date": "Last day",
+      "pre_days": "Days before (7–366)",
+      "post_days": "Days after (blank for none)",
+      "routes_legend": "Routes (at least one treated, up to {{max}})",
+      "routes_label": "Routes in this pilot",
+      "no_routes": "No route added yet.",
+      "agency": "Operator",
+      "route": "Route",
+      "role": "Role",
+      "choose": "Choose",
+      "add_route": "Add route",
+      "remove": "Remove",
+      "remove_route": "Remove {{route}}",
+      "hub_legend": "Hub (optional)",
+      "no_hub": "No hub.",
+      "hub_search": "Search places",
+      "hits_label": "Places found",
+      "choose_hub": "Use {{name}}",
+      "save_error": "The pilot could not be saved.",
+      "create": "Create",
+      "save": "Save",
+      "hub_lost": "The hub's stops are no longer in a place. Choose the hub again.",
+      "too_long": "A pilot period is at most {{max}} days."
     }
   },
   "palette": {
@@ -3268,7 +3316,8 @@
       "note": "A stretch is read from the stop pairs of each operator's timetable that run directly between the two places; an operator whose trips call at a stop between them is not read there. The timetable figure here is that of the runs observed, so it can differ from the planned median above, which reads every trip of the typical day.",
       "no_runs_newest_week": "No run observed in the newest week.",
       "no_observed_runs": "No run observed in these weeks on a stop pair running directly between these places, in this band and on these days."
-    }
+    },
+    "experiments_link": "Pilot evaluations across operators"
   },
   "annotations": {
     "kind": {
@@ -3355,5 +3404,93 @@
       "ACCESSIBILITY_ISSUE": "accessibility issue"
     },
     "hover_alert_no_body": "{{kind}}: {{name}} ({{cause}} · {{effect}}; {{dates}})"
+  },
+  "experiments": {
+    "eyebrow": "Pilot evaluation",
+    "title": "Pilot evaluation",
+    "subtitle": "Pilot period {{range}}: each route before, during and after, against its control routes",
+    "list_eyebrow": "All operators",
+    "list_title": "Pilot evaluations",
+    "list_subtitle": "Each pilot an administrator has defined: its treated and control routes before, during and after the pilot.",
+    "list_none": "No pilot has been defined yet.",
+    "list_link": "All pilot evaluations",
+    "preset_label": "On-time definition",
+    "periods_title": "Periods",
+    "period": {
+      "pre": "Before",
+      "during": "During",
+      "post": "After"
+    },
+    "period_line": "{{period}}: {{range}} ({{days}} days read)",
+    "status": {
+      "partial": "Still running: read through {{to}}.",
+      "not_started": "Not started yet: nothing is read.",
+      "not_started_short": "Not started"
+    },
+    "not_comparable": "Not comparable",
+    "operator_title": "{{name}}",
+    "col_route": "Route",
+    "col_metric": "Figure",
+    "col_pair": "Treated and control",
+    "role": {
+      "treated": "(treated)",
+      "control": "(control)"
+    },
+    "metric": {
+      "on_time": "On time %",
+      "avg_delay": "Mean delay (min)",
+      "service_delivered": "Service delivered %",
+      "planned": "Planned trips per day"
+    },
+    "samples_line": "Departures observed: {{items}}.",
+    "samples_item": "{{route}} {{counts}}",
+    "item_separator": "; ",
+    "differences_title": "Change on the treated route minus change on the control route",
+    "since_pre": "{{period}} vs before",
+    "pair": "{{treated}} against {{control}}",
+    "difference": {
+      "on_time_pp": "On time (points)",
+      "avg_delay_min": "Mean delay (min)",
+      "service_delivered_pp": "Service delivered (points)",
+      "planned_trips_per_day": "Planned trips per day"
+    },
+    "no_difference": {
+      "cross_operator": "Not drawn across operators",
+      "period_missing": "No period to compare",
+      "not_comparable": "Not comparable",
+      "no_interval": "No interval (fewer than {{days}} service days)"
+    },
+    "no_control": "No control route is defined, so no difference is drawn.",
+    "cross_operator_note": "On time, mean delay and service delivered rest on what each operator's feed reports: its predicted delays and the trips it reports as not run. How far those differ from the buses' actual running differs by feed, so a change on one operator's route is never subtracted from a change on another operator's. Each route's own figures stand side by side above. Planned trips are counted from each operator's published timetable without the feed, so their difference is drawn across operators.",
+    "difference_note": "A difference is drawn only when all four figures behind it are shown. Its interval combines the four figures' 95% intervals (MOVER).",
+    "hub_title": "Gap time at the hub",
+    "hub_none": "No hub is defined for this pilot.",
+    "hub_lost": "The hub's stops are no longer in a place.",
+    "gap_line": "{{period}}: {{text}}",
+    "gap_value": "{{hours}} h a day on average over {{days}} days",
+    "gap_unknown": "Unknown: {{reasons}} of {{days}} days",
+    "gap_note": "Gap time is the time between {{from}}:00 and {{to}}:00 inside stretches longer than {{min}} minutes without a departure at the hub's stops, every operator's departures together, from each operator's timetable in force on each date. An operator whose timetable cannot be read leaves the day unknown, never zero.",
+    "footnotes_title": "Definitions and caveats",
+    "footnote_gate": "Each route and period is judged on its own trips: on time and mean delay are shown only with observation coverage of at least {{coverage}}%, an on-time interval no wider than ±{{half}} points and implausible readings no more than {{clamp}}%. Otherwise the cell reads \"Not comparable\" with the first check it fails.",
+    "footnote_intervals": "Intervals are 95%: shares by the Wilson method with trips as the sample size; mean delay with service days as the sampling units, none under {{days}} days.",
+    "reason": {
+      "zero_delay_feed": "The feed reports zero delay only",
+      "no_plan": "No timetable plans these days",
+      "route_plan_unknown": "The plan is not split by route on every day",
+      "too_few_planned_trips": "Too few planned trips",
+      "too_few_observations": "Too few observations",
+      "feed_cannot_report": "The feed cannot report trips not run",
+      "feed_unverified": "The feed's reporting of trips not run is unverified",
+      "feed_reports_no_cancellations": "The feed has reported no trip not run",
+      "unreadable": "The plan could not be read",
+      "unknown": "Unknown"
+    },
+    "footnote_own": "{{name}}: {{lines}}",
+    "gap_unknown_reason": {
+      "no_timetable": "{{count}} days with an operator without a timetable in force",
+      "not_built": "{{count}} days with an operator's supply not yet built",
+      "unknown_day": "{{count}} days with an operator whose timetable has no typical day of the day type",
+      "not_served": "{{count}} days with an operator whose timetable holds none of its hub stops"
+    }
   }
 }

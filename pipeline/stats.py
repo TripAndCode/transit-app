@@ -1,16 +1,21 @@
 """Pure statistical helpers with no DB/I/O dependency.
 
-Kept separate from ``api.triage``'s ``LOW_CONFIDENCE_SAMPLES`` (a flat
-sample-count floor): a proportion's actual sampling uncertainty depends on
-*both* the sample count and how close the proportion sits to 50% (variance
-peaks at p=0.5 and shrinks toward 0%/100% for the same n), so two
-percentages can clear the same raw sample-count floor and still carry very
-different confidence. These helpers answer that narrower question for a
-single binomial proportion (e.g. an on-time or late-5-minute rate).
+The binomial helpers answer how certain a single proportion is (an on-time
+or late-5-minute rate). Kept separate from ``api.triage``'s
+``LOW_CONFIDENCE_SAMPLES`` (a flat sample-count floor): a proportion's actual
+sampling uncertainty depends on *both* the sample count and how close the
+proportion sits to 50% (variance peaks at p=0.5 and shrinks toward 0%/100%
+for the same n), so two percentages can clear the same raw sample-count floor
+and still carry very different confidence.
 
 It also holds the day-clustered intervals for a route's excess waiting time
 and bunching rate: a delete-one-day jackknife read at the Student t quantile,
 with a design effect carrying the days' spread into a Wilson interval.
+
+:func:`ratio_mean_interval` gives a mean pooled from clusters (a delay mean
+from each service day's count and sum) its interval, with the clusters as the
+sampling units; :func:`combined_interval` combines independent estimates'
+intervals into one for their sum or difference.
 """
 
 from __future__ import annotations
@@ -88,7 +93,7 @@ def jackknife_variance(leave_one_out: Sequence[float]) -> float:
     return (k - 1) / k * sum((v - mean) ** 2 for v in leave_one_out)
 
 
-def _outward_tenths(low: float, high: float) -> tuple[float, float]:
+def outward_tenths(low: float, high: float) -> tuple[float, float]:
     """The bounds rounded outward to one decimal; the inner round drops float
     noise, so an exact tenth stays put."""
     return (math.floor(round(low * 10, 9)) / 10, math.ceil(round(high * 10, 9)) / 10)
@@ -176,7 +181,7 @@ def ewt_interval_min(days: Sequence[Mapping]) -> tuple[float, float] | None:
             return None
         loo.append(value)
     half = t_quantile_95(k - 1) * math.sqrt(jackknife_variance(loo))
-    low, high = _outward_tenths((theta - half) / 60, (theta + half) / 60)
+    low, high = outward_tenths((theta - half) / 60, (theta + half) / 60)
     return (low, high)
 
 
@@ -207,7 +212,7 @@ def bunching_interval_pct(days: Sequence[tuple[int | None, int | None]]) -> tupl
     var_binom = p * (1 - p) / judged
     deff = 1.0 if var_binom == 0 else max(1.0, var_cluster / var_binom)
     low, high = wilson_interval_of_size(p, judged / deff, t_quantile_95(k - 1))
-    return _outward_tenths(low * 100, high * 100)
+    return outward_tenths(low * 100, high * 100)
 
 
 def pct_is_uncertain(successes: int, n: int, max_half_width_pp: float = 5.0) -> bool:
@@ -282,3 +287,46 @@ def _successes(pct: float, samples: int) -> int:
     """The on-time count behind a percentage rounded from it, clamped to the
     observations it came from."""
     return max(0, min(samples, round(pct / 100 * samples)))
+
+
+def ratio_mean_interval(clusters: Sequence[tuple[int, float]], *, min_clusters: int) -> tuple[float, float] | None:
+    """The 95% interval of a mean pooled from *clusters*, each a count of
+    observations and the sum of their values, with the clusters as the
+    sampling units: ``mean ± t · se`` at the 95% Student t quantile for
+    k - 1 degrees of freedom over k clusters, where se is the linearized standard
+    error of the ratio estimator Σsum / Σcount,
+    ``se² = k / (k - 1) · Σ (sum_i - mean · count_i)² / (Σ count_i)²``.
+
+    Observations within one cluster move together (a service day's delays
+    share its traffic and weather), so counting them as independent would
+    claim an interval far too narrow; the clusters are the independent draws.
+    Fewer than *min_clusters* clusters with an observation give None, as does
+    no observation at all."""
+    kept = [(n, s) for n, s in clusters if n > 0]
+    k = len(kept)
+    if k < max(min_clusters, 2):
+        return None
+    total = sum(n for n, _s in kept)
+    mean = sum(s for _n, s in kept) / total
+    variance = k / (k - 1) * sum((s - mean * n) ** 2 for n, s in kept) / total**2
+    margin = t_quantile_95(k - 1) * math.sqrt(variance)
+    return (mean - margin, mean + margin)
+
+
+def combined_interval(
+    terms: Sequence[tuple[int, float, float, float]],
+) -> tuple[float, float, float]:
+    """A linear combination Σ cᵢ·xᵢ of independent estimates and its interval
+    by the method of variance estimates recovery (MOVER; Zou & Donner 2008),
+    from each estimate's own interval. Each term is ``(c, x, low, high)``
+    with c ±1. Returns ``(estimate, low, high)``.
+
+    The lower bound takes, for each term, the side of its interval that moves
+    the combination down: ``x - low`` for c = +1, ``high - x`` for c = -1,
+    and the upper bound the other side. It keeps each interval's own
+    asymmetry, so Wilson intervals near 0% or 100% combine without the
+    normal approximation they avoid."""
+    estimate = sum(c * x for c, x, _low, _high in terms)
+    down = math.sqrt(sum(((x - low) if c > 0 else (high - x)) ** 2 for c, x, low, high in terms))
+    up = math.sqrt(sum(((high - x) if c > 0 else (x - low)) ** 2 for c, x, low, high in terms))
+    return (estimate, estimate - down, estimate + up)

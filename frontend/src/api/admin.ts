@@ -1157,3 +1157,63 @@ export function useDeleteCorridor() {
     },
   });
 }
+
+export type ExperimentRouteInput = { agency_id: number; route_code: string; role: "treated" | "control" };
+
+/** An experiment's whole definition, as an admin writes it. */
+export type ExperimentInput = {
+  name: string;
+  start_date: string;
+  end_date: string;
+  pre_days: number;
+  post_days: number | null;
+  hub_place_id: string | null;
+  routes: ExperimentRouteInput[];
+  active: boolean;
+  /** A replacement only: read the named hub's stops again even under the id
+   *  last written, rather than keep the stops kept then. */
+  refresh_hub?: boolean;
+};
+
+export type AdminExperiment = ExperimentInput & {
+  id: number;
+  created_at: string;
+  updated_at: string;
+  /** The place holding most of the hub's kept stops now (null fields when
+   *  none does); `hub_place_id` is the place as last written. */
+  hub: { place_id: string | null; name: string | null } | null;
+};
+
+/** Every experiment, inactive ones included. */
+export function useAdminExperiments() {
+  return useQuery({
+    queryKey: ["adminExperiments"],
+    queryFn: ({ signal }) => apiGet<AdminExperiment[]>("/api/admin/experiments", { signal }),
+  });
+}
+
+function invalidateExperiments(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["adminExperiments"] });
+  qc.invalidateQueries({ queryKey: ["experiments"] });
+  qc.invalidateQueries({ queryKey: ["experiment"] });
+}
+
+/** Mutation: create an experiment, or replace one's whole definition when `id` is set. */
+export function useSaveExperiment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number | null; body: ExperimentInput }) =>
+      id == null
+        ? apiPost<AdminExperiment>("/api/admin/experiments", body)
+        : apiPatch<AdminExperiment>(`/api/admin/experiments/${id}`, body),
+    onSuccess: () => invalidateExperiments(qc),
+  });
+}
+
+export function useDeleteExperiment() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: { id: number }) => apiDelete(`/api/admin/experiments/${id}`),
+    onSuccess: () => invalidateExperiments(qc),
+  });
+}

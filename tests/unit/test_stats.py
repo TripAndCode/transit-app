@@ -5,13 +5,13 @@ import math
 import pytest
 
 from pipeline.stats import (
-    _outward_tenths,
     annotate_on_time_pct_confidence,
     bunching_interval_pct,
     ewt_interval_min,
     ewt_sec_of_days,
     jackknife_variance,
     on_time_pct_margin_pp,
+    outward_tenths,
     pct_is_uncertain,
     t_quantile_95,
     wilson_interval,
@@ -173,9 +173,9 @@ def test_jackknife_variance():
 
 
 def test_outward_rounding_keeps_an_exact_tenth_and_widens_anything_else():
-    assert _outward_tenths(0.3, 0.7000000000000001) == (0.3, 0.7)
-    assert _outward_tenths(0.31, 0.71) == (0.3, 0.8)
-    assert _outward_tenths(-0.31, 0.2) == (-0.4, 0.2)
+    assert outward_tenths(0.3, 0.7000000000000001) == (0.3, 0.7)
+    assert outward_tenths(0.31, 0.71) == (0.3, 0.8)
+    assert outward_tenths(-0.31, 0.2) == (-0.4, 0.2)
 
 
 def _day(actual_q, sched=(4800.0, 2304000.0), n=10, actual_s=4800.0):
