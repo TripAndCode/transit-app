@@ -31,13 +31,16 @@ naming those columns, so an extract that carries a card number, a member id, a
 name or anything else about a person cannot be imported until those columns are
 deleted. The check is an allow-list rather than a list of identifier patterns:
 no list of the ways a spreadsheet names a person or a card is ever complete. An
-empty header cell (a trailing comma) is no column.
+empty header cell (a trailing comma) is no column, but a value under one refuses
+the file too, naming the column by its position (`#6`).
 
 A second row for a cell already read is refused rather than summed, so two
 counts below 10 cannot add up past the threshold. The rule holds per cell: the
 import does not check whether two stored cells that overlap (two bands that
-overlap, or a stop-level row beside per-route rows at the same stop) differ by
-less than 10. Deleting an import deletes all of its rows.
+overlap, a stop-level row beside per-route rows at the same stop, a 停留所
+cell beside one of its poles, `weekend_holiday` beside `saturday` and
+`sunday_holiday`, or a whole-period row beside day-typed rows) differ by less
+than 10. Deleting an import deletes all of its rows.
 
 ## CSV format
 

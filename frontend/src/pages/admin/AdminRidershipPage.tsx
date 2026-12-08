@@ -4,7 +4,7 @@ import type { TFunction } from "i18next";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { DataTable, type DataTableColumn } from "../../components/admin/DataTable";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { apiErrorField, formatApiError } from "../../api/client";
+import { ApiError, apiErrorField, formatApiError } from "../../api/client";
 import { useAgencies } from "../../api/hooks";
 import {
   useCommitRidershipImport,
@@ -54,7 +54,7 @@ function clock(minutes: number): string {
 
 /** A refused upload's reason, from the server's machine code where it gives one. */
 function uploadError(t: TFunction, err: unknown, fallback: string): string {
-  const code = apiErrorField(err, "code");
+  const code = apiErrorField(err, "code") ?? (err instanceof ApiError && err.status === 413 ? "too_large" : null);
   if (code) return t(`admin.ridership.error.${code}`, { columns: apiErrorField(err, "columns") ?? "", defaultValue: fallback });
   return formatApiError(err) || fallback;
 }

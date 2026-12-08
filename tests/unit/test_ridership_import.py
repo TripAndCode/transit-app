@@ -186,6 +186,13 @@ def test_an_empty_header_cell_is_no_column():
     assert result.accepted == 1
 
 
+def test_data_under_an_empty_header_cell_refuses_the_file_naming_its_position():
+    # Deleting a column's header, not the column, must not carry it past the allow-list.
+    with pytest.raises(UploadError) as exc:
+        _parse("stop_id,day_type,band_start,band_end,boardings,\nS1,weekday,07:00,08:00,50,4111111111111111\n")
+    assert (exc.value.code, exc.value.columns) == ("unknown_columns", ["#6"])
+
+
 def test_utf8_with_a_bom_is_read():
     result = parse_upload(
         ("﻿" + _HEADER + "S1,29,weekday,07:00,08:00,120,95\n").encode("utf-8"),

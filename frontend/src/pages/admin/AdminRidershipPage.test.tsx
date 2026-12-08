@@ -179,6 +179,14 @@ describe("AdminRidershipPage", () => {
     );
   });
 
+  it("reads a 413 without a code, as a proxy in front of the API answers, as a file too large", async () => {
+    stub({ preview: { status: 413, body: "<html>Request Entity Too Large</html>" } });
+    open();
+    const form = await fillForm();
+    fireEvent.click(within(form).getByRole("button", { name: "Check" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The file is too large to import.");
+  });
+
   it("reads a stop whose every count is below 10 as unknown, never as zero or as no data", async () => {
     stub();
     open();

@@ -8,7 +8,8 @@ The import holds aggregate counts only. Three rules keep it that way:
   number. Its row is kept with that count ``None`` and its ``*_suppressed``
   flag set, so coverage can say the cell exists while its count is unknown.
 - Only the columns a stop × band count needs are read, and a file with any
-  other column is refused whole (``unknown_columns``). An allow-list rather
+  other column, including a value under an empty header cell, is refused
+  whole (``unknown_columns``). An allow-list rather
   than a list of identifier patterns, since no list of the ways a spreadsheet
   can name a person, a card or a member number is ever complete.
 - A second row for a cell already read is refused rather than summed, since
@@ -16,7 +17,8 @@ The import holds aggregate counts only. Three rules keep it that way:
 
 The caller never stores the uploaded bytes; only :class:`Observation` rows
 leave this module for storage. What goes back to the admin who uploaded the
-file is the names of the headers an ``unknown_columns`` refusal concerns and,
+file is the headers (or, for an unnamed column, its position) an
+``unknown_columns`` refusal concerns and,
 for each refused row, the offending cell's value as written. Neither reaches
 a log or the audit row.
 
@@ -466,6 +468,7 @@ def parse_upload(raw: bytes, catalog: Catalog, *, period_start: date, period_end
         if not header or not any(h.strip() for h in header):
             raise UploadError("empty")
         index = _columns(header)
+        unnamed = [i for i, h in enumerate(header) if not search_key(h)]
         result = ParseResult(encoding=encoding)
         reader = _Reader(catalog, index, (period_start, period_end))
         data_rows = 0
@@ -478,6 +481,10 @@ def parse_upload(raw: bytes, catalog: Catalog, *, period_start: date, period_end
             if len(cells) > len(header):
                 result.reject(Rejection(row, "malformed_row"))
                 continue
+            # A column whose header was deleted is still a column the allow-list never read.
+            filled = [f"#{i + 1}" for i in unnamed if i < len(cells) and cells[i].strip()]
+            if filled:
+                raise UploadError("unknown_columns", filled)
             try:
                 result.observations.append(reader.observation(row, cells))
             except _RowError as exc:
