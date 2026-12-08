@@ -336,6 +336,19 @@ async def test_a_hub_none_of_whose_stops_is_in_a_place_lists_as_unresolved(clien
 
 
 @pytest.mark.asyncio
+async def test_a_hub_whose_operators_are_all_soft_deleted_lists_as_unresolved(client, aconn, setup):
+    # The public screen reads the hub at live operators only, so the admin
+    # list names no place either.
+    sid = await _admin(aconn)
+    await client.post("/api/admin/experiments", json=_body(setup), cookies={"sid": sid}, headers=_ORIGIN)
+    await aconn.execute(
+        "UPDATE agencies SET deleted_at = now() WHERE agency_id = ANY($1::int[])", [setup["bus"], setup["tram"]]
+    )
+    listed = (await client.get("/api/admin/experiments", cookies={"sid": sid})).json()
+    assert listed[0]["hub"] == {"place_id": None, "name": None}
+
+
+@pytest.mark.asyncio
 async def test_a_soft_deleted_operators_route_stays_listed_but_cannot_be_written(client, aconn, setup):
     sid = await _admin(aconn)
     created = (

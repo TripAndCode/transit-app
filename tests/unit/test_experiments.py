@@ -226,9 +226,10 @@ def test_a_day_with_an_unreadable_operator_or_no_departure_at_the_hub_is_unknown
 def test_the_ratio_mean_interval_by_hand():
     # Three days: (10, 100), (10, 200), (20, 300). Mean 600 / 40 = 15.
     # Residuals: 100 - 150, 200 - 150, 300 - 300 = -50, 50, 0.
-    # se² = 3/2 · 5000 / 1600 = 4.6875.
+    # se² = 3/2 · 5000 / 1600 = 4.6875. Three days leave two degrees of
+    # freedom, so the margin is t₂ = 4.3027 standard errors, not z's 1.96.
     low, high = ratio_mean_interval([(10, 100.0), (10, 200.0), (20, 300.0)], min_clusters=3)
-    margin = 1.959964 * math.sqrt(4.6875)
+    margin = 4.3027 * math.sqrt(4.6875)
     assert (low, high) == pytest.approx((15 - margin, 15 + margin))
     assert ratio_mean_interval([(10, 100.0), (10, 200.0), (0, 0.0)], min_clusters=3) is None
 

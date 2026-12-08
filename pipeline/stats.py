@@ -93,7 +93,7 @@ def jackknife_variance(leave_one_out: Sequence[float]) -> float:
     return (k - 1) / k * sum((v - mean) ** 2 for v in leave_one_out)
 
 
-def _outward_tenths(low: float, high: float) -> tuple[float, float]:
+def outward_tenths(low: float, high: float) -> tuple[float, float]:
     """The bounds rounded outward to one decimal; the inner round drops float
     noise, so an exact tenth stays put."""
     return (math.floor(round(low * 10, 9)) / 10, math.ceil(round(high * 10, 9)) / 10)
@@ -181,7 +181,7 @@ def ewt_interval_min(days: Sequence[Mapping]) -> tuple[float, float] | None:
             return None
         loo.append(value)
     half = t_quantile_95(k - 1) * math.sqrt(jackknife_variance(loo))
-    low, high = _outward_tenths((theta - half) / 60, (theta + half) / 60)
+    low, high = outward_tenths((theta - half) / 60, (theta + half) / 60)
     return (low, high)
 
 
@@ -212,7 +212,7 @@ def bunching_interval_pct(days: Sequence[tuple[int | None, int | None]]) -> tupl
     var_binom = p * (1 - p) / judged
     deff = 1.0 if var_binom == 0 else max(1.0, var_cluster / var_binom)
     low, high = wilson_interval_of_size(p, judged / deff, t_quantile_95(k - 1))
-    return _outward_tenths(low * 100, high * 100)
+    return outward_tenths(low * 100, high * 100)
 
 
 def pct_is_uncertain(successes: int, n: int, max_half_width_pp: float = 5.0) -> bool:
@@ -289,21 +289,19 @@ def _successes(pct: float, samples: int) -> int:
     return max(0, min(samples, round(pct / 100 * samples)))
 
 
-def ratio_mean_interval(
-    clusters: Sequence[tuple[int, float]], *, min_clusters: int, z: float = _Z95
-) -> tuple[float, float] | None:
+def ratio_mean_interval(clusters: Sequence[tuple[int, float]], *, min_clusters: int) -> tuple[float, float] | None:
     """The 95% interval of a mean pooled from *clusters*, each a count of
     observations and the sum of their values, with the clusters as the
-    sampling units: ``mean ± z · se``, where se is the linearized standard
+    sampling units: ``mean ± t · se`` at the 95% Student t quantile for
+    k - 1 degrees of freedom over k clusters, where se is the linearized standard
     error of the ratio estimator Σsum / Σcount,
     ``se² = k / (k - 1) · Σ (sum_i - mean · count_i)² / (Σ count_i)²``.
 
     Observations within one cluster move together (a service day's delays
     share its traffic and weather), so counting them as independent would
     claim an interval far too narrow; the clusters are the independent draws.
-    The normal approximation needs enough of them, so fewer than
-    *min_clusters* clusters with an observation give None, as does no
-    observation at all."""
+    Fewer than *min_clusters* clusters with an observation give None, as does
+    no observation at all."""
     kept = [(n, s) for n, s in clusters if n > 0]
     k = len(kept)
     if k < max(min_clusters, 2):
@@ -311,7 +309,7 @@ def ratio_mean_interval(
     total = sum(n for n, _s in kept)
     mean = sum(s for _n, s in kept) / total
     variance = k / (k - 1) * sum((s - mean * n) ** 2 for n, s in kept) / total**2
-    margin = z * math.sqrt(variance)
+    margin = t_quantile_95(k - 1) * math.sqrt(variance)
     return (mean - margin, mean + margin)
 
 

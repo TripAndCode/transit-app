@@ -184,7 +184,7 @@ describe("ExperimentPage", () => {
     expect(screen.getByText(/Not started yet/)).toBeInTheDocument();
     expect(
       screen.getByText(
-        "During: Unknown: 2 days with an operator's supply not yet built, 1 days with an operator whose timetable departs from none of its hub stops of 7 days",
+        "During: Unknown: 2 days with an operator's supply not yet built, 1 days with an operator whose timetable holds none of its hub stops of 7 days",
       ),
     ).toBeInTheDocument();
     expect(screen.getByText("Before: 0.00 h a day on average over 7 days")).toBeInTheDocument();

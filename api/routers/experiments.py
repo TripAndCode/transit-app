@@ -238,6 +238,6 @@ async def experiment(
         from_hour=from_hour,
         to_hour=to_hour,
         gap_threshold_min=report.GAP_THRESHOLD_SEC // 60,
-        min_interval_days=report.MIN_INTERVAL_DAYS,
+        min_interval_days=report.MIN_DELAY_INTERVAL_DAYS,
         **result,
     )

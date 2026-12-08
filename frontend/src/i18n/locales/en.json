@@ -3490,7 +3490,7 @@
       "no_timetable": "{{count}} days with an operator without a timetable in force",
       "not_built": "{{count}} days with an operator's supply not yet built",
       "unknown_day": "{{count}} days with an operator whose timetable has no typical day of the day type",
-      "not_served": "{{count}} days with an operator whose timetable departs from none of its hub stops"
+      "not_served": "{{count}} days with an operator whose timetable holds none of its hub stops"
     }
   }
 }

@@ -51,7 +51,6 @@ The definitions a reader sees are in docs/methodology.md (実証運行の評価)
 
 from __future__ import annotations
 
-import math
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -72,16 +71,17 @@ from pipeline.reports.places import feed_counts, figures_shown
 from pipeline.reports.service_delivered import DeliveredMissing, RouteDelivered, compute_service_delivered_by_route
 from pipeline.reports.stop_supply import in_force, version_on
 from pipeline.route_catalog import route_code_sql, zero_delay_route_codes
-from pipeline.stats import combined_interval, ratio_mean_interval
+from pipeline.stats import combined_interval, outward_tenths, ratio_mean_interval
 from pipeline.stop_supply import HourCell
 
 PeriodKey = Literal["pre", "during", "post"]
 Role = Literal["treated", "control"]
 PeriodStatus = Literal["ok", "partial", "not_started"]
 
-#: Fewer service days than this give a mean delay no interval: the normal
-#: approximation over days needs about a week of them.
-MIN_INTERVAL_DAYS = 7
+#: Fewer service days than this give a mean delay no interval: a week holds
+#: each day of the week once, so the day-to-day spread the interval rests on
+#: includes the weekly cycle rather than whichever days happened to be read.
+MIN_DELAY_INTERVAL_DAYS = 7
 
 #: A stretch without a departure counts as gap time when it is longer than
 #: this: the places-to-monitor list's shortest gap threshold, the one the
@@ -102,9 +102,10 @@ DiffReason = Literal["cross_operator", "period_missing", "not_comparable", "no_i
 
 #: Why a gap-time figure is unknown on a day: an operator at the hub has no
 #: timetable in force, its supply is not built, or its timetable cannot tell
-#: the day type's typical day (the values of stop_supply.AgencyStatus); or an
-#: operator's timetable departs from none of its kept stops on any day type,
-#: which may only mean the timetable knows them by other ids.
+#: the day type's typical day (the values of stop_supply.AgencyStatus); or
+#: none of an operator's kept stops is in its version's stop times at all,
+#: which may only mean the timetable knows them by other ids. A kept stop
+#: where every trip ends departs nothing and is not this.
 GapUnknown = Literal["no_timetable", "not_built", "unknown_day", "not_served"]
 
 
@@ -156,16 +157,6 @@ def _quantize(value: Decimal | float, step: str) -> float:
     return float(Decimal(str(value)).quantize(Decimal(step), rounding=ROUND_HALF_UP))
 
 
-def _outward(low: float, high: float, step: float = 0.1) -> tuple[float, float]:
-    """An interval's bounds rounded outward to *step*, so the printed interval
-    never reads narrower than the computed one. The inner round drops float
-    noise, so an exact step stays put."""
-    return (
-        round(math.floor(round(low / step, 9)) * step, 10),
-        round(math.ceil(round(high / step, 9)) * step, 10),
-    )
-
-
 def observed_cell(
     *,
     ingest_strategy: str | None,
@@ -197,9 +188,9 @@ def observed_cell(
     if shown and zero_delay:
         shown, reason = False, "zero_delay_feed"
     delay_interval = ratio_mean_interval(
-        [(d.samples, d.sum_delay_sec / 60) for d in days.values()], min_clusters=MIN_INTERVAL_DAYS
+        [(d.samples, d.sum_delay_sec / 60) for d in days.values()], min_clusters=MIN_DELAY_INTERVAL_DAYS
     )
-    delay_low, delay_high = (None, None) if delay_interval is None else _outward(*delay_interval)
+    delay_low, delay_high = (None, None) if delay_interval is None else outward_tenths(*delay_interval)
     return {
         "samples": samples,
         "days_observed": sum(1 for d in days.values() if d.samples > 0),
@@ -382,7 +373,7 @@ def difference(
             (sign, x[field], x[low_field], x[high_field]) for sign, x in zip((1, -1, -1, 1), (a, b, c, d), strict=True)
         ]
         value, low, high = combined_interval(terms)
-        low, high = _outward(low, high)
+        low, high = outward_tenths(low, high)
         out[name] = {"value": round(value, 1), "ci_low": low, "ci_high": high, "reason": None}
     return out
 
@@ -564,11 +555,12 @@ _MEMBERS_SQL = """
     ORDER BY r.agency_id, r.role DESC, r.route_code
 """
 
-# For each experiment, the place holding most of its hub's kept stops now,
-# ties to the lowest id.
+# For each experiment, the place holding most of its hub's kept stops at
+# live operators now, ties to the lowest id: the hub the public screen reads.
 HUBS_NOW_SQL = """
     SELECT DISTINCT ON (h.experiment_id) h.experiment_id, p.place_id, p.name_ja
     FROM experiment_hub_stops h
+    JOIN agencies a ON a.agency_id = h.agency_id AND a.deleted_at IS NULL
     JOIN stop_place_members m ON m.agency_id = h.agency_id AND m.stop_id = h.stop_id
     JOIN stop_places p ON p.place_id = m.place_id
     WHERE h.experiment_id = ANY($1::int[])
