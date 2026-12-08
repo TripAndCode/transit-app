@@ -16,10 +16,11 @@ unknown, which a file writes as an empty cell, never as 0.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from pipeline.reports.columns import Column, FieldFn, Layout, columns_table, default_layout
 from pipeline.reports.council_layout import Cell, Sheet, Table, Trusted, jst_text
 
 _LABELS: dict[tuple[str, str], str] = {
@@ -236,45 +237,68 @@ def _tripped(reading: dict[str, Any], locale: str) -> str | None:
 
 #: A place's reading on one date, as the JSON response states it.
 ReadingJson = dict[str, Any]
-#: A column of a reading: its label's key and its cell, from the reading.
-_ReadingColumn = tuple[str, Callable[[ReadingJson, str], Cell]]
 
-_READING_COLUMNS: tuple[_ReadingColumn, ...] = (
-    ("status", lambda r, loc: label(f"status_{r['status']}", loc)),
-    ("tripped", lambda r, loc: _tripped(r, loc)),
-    ("per_hour", lambda r, _loc: r["per_hour"]),
-    ("departures", lambda r, _loc: r["departures"]),
-    ("longest_gap", lambda r, _loc: r["longest_gap_min"]),
-    ("first", lambda r, _loc: Trusted(t) if (t := service_clock(r["first_sec"])) else None),
-    ("last", lambda r, _loc: Trusted(t) if (t := service_clock(r["last_sec"])) else None),
-    ("excluded", lambda r, loc: _excluded(r["excluded"], loc)),
-)
+_READING_FIELDS: dict[str, FieldFn] = {
+    "status": lambda r, loc: label(f"status_{r['status']}", loc),
+    "tripped": lambda r, loc: _tripped(r, loc),
+    "per_hour": lambda r, _loc: r["per_hour"],
+    "departures": lambda r, _loc: r["departures"],
+    "longest_gap": lambda r, _loc: r["longest_gap_min"],
+    "first": lambda r, _loc: Trusted(t) if (t := service_clock(r["first_sec"])) else None,
+    "last": lambda r, _loc: Trusted(t) if (t := service_clock(r["last_sec"])) else None,
+    "excluded": lambda r, loc: _excluded(r["excluded"], loc),
+}
 
-
-def list_columns(compare: bool, locale: str) -> list[str]:
-    """The list's column headings, the comparison date's after the date's."""
-    names = ["place_id", "place_name", "lat", "lon", "operators"] + [key for key, _ in _READING_COLUMNS]
-    out = [label(key, locale) for key in names]
-    if compare:
-        out += [label("compare_prefix", locale, label=label(key, locale)) for key, _ in _READING_COLUMNS]
-        out.append(label("change", locale))
-    return out
+_PLACE_FIELDS: dict[str, FieldFn] = {
+    "place_id": lambda p, _loc: Trusted(p["place_id"]),
+    "place_name": lambda p, _loc: p["name"],
+    "lat": lambda p, _loc: p["lat"],
+    "lon": lambda p, _loc: p["lon"],
+    "operators": lambda p, loc: _names([o["agency_name"] for o in p["operators"]], loc),
+}
 
 
-def list_row(place: dict[str, Any], compare: bool, locale: str) -> list[Cell]:
-    row: list[Cell] = [
-        Trusted(place["place_id"]),
-        place["name"],
-        place["lat"],
-        place["lon"],
-        _names([o["agency_name"] for o in place["operators"]], locale),
-    ]
-    row += [cell(place, locale) for _key, cell in _READING_COLUMNS]
-    if compare:
-        before = place["compare"]
-        row += [cell(before, locale) for _key, cell in _READING_COLUMNS]
-        row.append(None if place["change"] is None else label(f"change_{place['change']}", locale))
-    return row
+def _on_compare(cell: FieldFn) -> FieldFn:
+    return lambda p, loc: cell(p["compare"], loc)
+
+
+#: The fields only a list with a comparison date has: the comparison date's
+#: reading of each place, and the change between the two.
+COMPARE_FIELDS: frozenset[str] = frozenset({*(f"compare_{key}" for key in _READING_FIELDS), "change"})
+
+#: Every field a list's column can name, read from one place of the JSON
+#: response.
+FIELDS: dict[str, FieldFn] = {
+    **_PLACE_FIELDS,
+    **_READING_FIELDS,
+    **{f"compare_{key}": _on_compare(cell) for key, cell in _READING_FIELDS.items()},
+    "change": lambda p, loc: None if p["change"] is None else label(f"change_{p['change']}", loc),
+}
+
+
+def _default_column(key: str) -> Column:
+    if key.startswith("compare_"):
+        base = key.removeprefix("compare_")
+        return Column(
+            key,
+            label("compare_prefix", "ja", label=label(base, "ja")),
+            label("compare_prefix", "en", label=label(base, "en")),
+        )
+    return Column(key, label(key, "ja"), label(key, "en"))
+
+
+#: The list's own columns: each place, its reading on the date, then on the
+#: comparison date and the change.
+DEFAULT_LAYOUT: Layout = default_layout("monitoring", (_default_column(key) for key in FIELDS))
+
+
+def _keep(compare: bool):
+    return lambda column: compare or column.field not in COMPARE_FIELDS
+
+
+def list_columns(compare: bool, locale: str, layout: Layout = DEFAULT_LAYOUT) -> list[str]:
+    """The list's column headings, the comparison date's only with one."""
+    return [c.header(locale) for c in layout.columns if _keep(compare)(c)]
 
 
 def _operator_rows(place: dict[str, Any], reading: ReadingJson, day: str, locale: str) -> list[list[Cell]]:
@@ -327,9 +351,11 @@ class MonitoringDocument:
         ]
 
 
-def monitoring_document(payload: dict[str, Any], *, credits: Sequence[str], locale: str) -> MonitoringDocument:
-    """The list *payload* (its JSON response) laid out in *locale*, crediting
-    every source of the timetables it read."""
+def monitoring_document(
+    payload: dict[str, Any], *, credits: Sequence[str], locale: str, layout: Layout = DEFAULT_LAYOUT
+) -> MonitoringDocument:
+    """The list *payload* (its JSON response) laid out in *locale* in
+    *layout*'s columns, crediting every source of the timetables it read."""
     locale = "en" if locale == "en" else "ja"
     compare = payload["compare"]
     header: list[tuple[str, Cell]] = [
@@ -361,16 +387,16 @@ def monitoring_document(payload: dict[str, Any], *, credits: Sequence[str], loca
         if t["status"] != "ok"
     ]
     header += [(label("credit", locale), credit) for credit in credits]
+    header += layout.header_rows(locale)
     notes = [
         label(key, locale)
         for key in ("note_layout", "note_place", "note_blank", "note_gap_blank", "note_unknown", "note_municipality")
     ]
     if compare is not None:
         notes.append(label("note_members", locale))
+    notes += layout.notes(locale)
     places = payload["places"]
-    listing = Table(
-        list_columns(compare is not None, locale), [list_row(p, compare is not None, locale) for p in places]
-    )
+    listing = columns_table(layout, FIELDS, places, locale, keep=_keep(compare is not None))
     operator_rows = []
     for place in places:
         operator_rows += _operator_rows(place, place, payload["date"], locale)
@@ -418,5 +444,5 @@ def monitoring_document(payload: dict[str, Any], *, credits: Sequence[str], loca
         timetables=timetables,
         sheet_names=(label("sheet_list", locale), label("sheet_operators", locale), label("sheet_timetables", locale)),
         notes_heading=label("notes", locale),
-        file_stem=stem,
+        file_stem=layout.stem(stem),
     )

@@ -1,0 +1,62 @@
+# 地域公共交通計画の評価表に載せる、系統別の定時性の列。
+document = "routes"
+title_ja = "地域公共交通計画 評価表（系統別の定時性）"
+title_en = "Regional public transport plan: evaluation table (punctuality by route)"
+notes_ja = [
+  "この列の対応はこのアプリ独自のもので、国や自治体が公表した様式ではありません。評価表の目標値の列は、計画で定めた値を書き込んでください。",
+]
+notes_en = [
+  "This column mapping is the app's own, not a form published by the ministry or a municipality. Enter the plan's targets beside these figures.",
+]
+
+[[columns]]
+field = "route_code"
+header_ja = "系統"
+header_en = "Route"
+
+[[columns]]
+field = "on_time_pct"
+header_ja = "定時率（実績、％）"
+header_en = "On-time rate (actual, %)"
+number_format = "0.0"
+
+[[columns]]
+field = "margin_pp"
+header_ja = "誤差（±ポイント）"
+header_en = "Margin (± points)"
+number_format = "0.0"
+
+[[columns]]
+field = "reference_on_time_pct"
+header_ja = "前期間の定時率（％）"
+header_en = "On-time rate, previous period (%)"
+number_format = "0.0"
+
+[[columns]]
+field = "reference_reason"
+header_ja = "前期間の値がない理由"
+header_en = "Why no previous-period figure"
+
+[[columns]]
+field = "avg_delay_min"
+header_ja = "平均遅延（分）"
+header_en = "Average delay (min)"
+number_format = "0.0"
+
+[[columns]]
+field = "late5_pct"
+header_ja = "5分を超える遅延の割合（％）"
+header_en = "Share over 5 min late (%)"
+number_format = "0.0"
+
+[[columns]]
+field = "early_pct"
+header_ja = "早発率（％）"
+header_en = "Early-departure rate (%)"
+number_format = "0.0"
+
+[[columns]]
+field = "observations"
+header_ja = "観測数"
+header_en = "Observations"
+number_format = "#,##0"

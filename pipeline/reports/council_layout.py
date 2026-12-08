@@ -21,7 +21,7 @@ which a file writes as an empty cell, never as 0.
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -284,12 +284,15 @@ def label(key: str, locale: str, **values: Any) -> str:
 @dataclass(frozen=True)
 class Table:
     """A block of cells: an optional title row, a column header, its rows,
-    and the notes printed under it."""
+    and the notes printed under it. ``formats`` names a column's number
+    format (:data:`pipeline.reports.columns.NUMBER_FORMAT`); a column with
+    None, or a table with none, keeps the workbook's own."""
 
     header: list[str]
     rows: list[list[Cell]]
     title: str | None = None
     notes: list[str] = field(default_factory=list)
+    formats: list[str | None] | None = None
 
 
 @dataclass(frozen=True)
@@ -381,7 +384,7 @@ def _text_parts(text: str) -> tuple[list[str], list[str], list[str], list[str]]:
     return prose, notes, section, section_notes
 
 
-def _scope_text(ctx: dict[str, Any], applied: dict[str, bool], locale: str) -> str:
+def scope_text(ctx: dict[str, Any], applied: dict[str, bool], locale: str) -> str:
     """The filter fields the report was asked with and applied
     (``scope_applied``), by their parameter names and values, or a word
     saying there was none: a field the report does not honour shaped no
@@ -399,11 +402,11 @@ def _yes_no(value: bool | None, locale: str) -> str | None:
     return None if value is None else label("yes" if value else "no", locale)
 
 
-def _capped(table: Table, locale: str) -> Table:
+def capped(table: Table, locale: str) -> Table:
     if len(table.rows) <= MAX_TABLE_ROWS:
         return table
     note = label("rows_capped", locale, shown=MAX_TABLE_ROWS, total=len(table.rows))
-    return Table(table.header, table.rows[:MAX_TABLE_ROWS], table.title, [*table.notes, note])
+    return replace(table, rows=table.rows[:MAX_TABLE_ROWS], notes=[*table.notes, note])
 
 
 def _agency_wide(report: dict[str, Any]) -> bool:
@@ -488,7 +491,7 @@ def _comparability_sheet(report: dict[str, Any], locale: str) -> Sheet:
     )
 
 
-def _definitions_sheet(definition: DefinitionMeta, locale: str) -> Sheet:
+def definitions_sheet(definition: DefinitionMeta, locale: str) -> Sheet:
     sec = label("unit_sec", locale)
     if definition.source == "live":
         built: Cell = label("built_live", locale)
@@ -612,8 +615,8 @@ def _corridors(
         "corridors",
         [
             section_lines[:1],
-            _capped(Table(planned_header, planned), locale),
-            _capped(Table(observed_header, observed, notes=notes), locale),
+            capped(Table(planned_header, planned), locale),
+            capped(Table(observed_header, observed, notes=notes), locale),
         ],
     )
     if not observed:
@@ -665,7 +668,7 @@ def council_document(
         (label("document", locale), label("title", locale)),
         (label("agency", locale), agency_name),
         (label("period", locale), label("period_value", locale, from_date=ctx.get("from"), to_date=ctx.get("to"))),
-        (label("scope", locale), _scope_text(ctx, report.get("scope_applied") or {}, locale)),
+        (label("scope", locale), scope_text(ctx, report.get("scope_applied") or {}, locale)),
         (label("method_version", locale), method),
     ]
     if snapshot is not None:
@@ -700,7 +703,7 @@ def council_document(
     sheets = [summary]
     if corridor_sheet is not None:
         sheets.append(corridor_sheet)
-    sheets += [_definitions_sheet(definition, locale), _comparability_sheet(report, locale)]
+    sheets += [definitions_sheet(definition, locale), _comparability_sheet(report, locale)]
 
     verdict_lines, verdict_tile = _verdict(report, definition, locale)
     tiles = [Tile(name, display_figure(value, unit)) for key, name, value, unit in figures if key in _TILES]

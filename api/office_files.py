@@ -26,7 +26,7 @@ import csv
 import io
 import re
 from collections.abc import Sequence
-from typing import Literal, Protocol
+from typing import Any, Literal, Protocol
 
 import xlsxwriter
 from fastapi.responses import Response
@@ -92,10 +92,18 @@ class _Sheet:
         self.head = wb.add_format({"bold": True, "text_wrap": True, "valign": "top", "bg_color": _HEADER_FILL})
         self.count = wb.add_format({"num_format": "#,##0", "valign": "top"})
         self.decimal = wb.add_format({"num_format": "0.0####", "valign": "top"})
+        self.wb = wb
+        self.numbers: dict[str, Any] = {}
 
-    def write(self, row: int, column: int, value: Cell, style=None) -> None:
-        """A number as a number, None as an empty cell, and text as a string,
-        inert unless the server minted it."""
+    def number_style(self, number_format: str):
+        if number_format not in self.numbers:
+            self.numbers[number_format] = self.wb.add_format({"num_format": number_format, "valign": "top"})
+        return self.numbers[number_format]
+
+    def write(self, row: int, column: int, value: Cell, style=None, number_format: str | None = None) -> None:
+        """A number as a number, in *number_format* when one is named, None as
+        an empty cell, and text as a string, inert unless the server minted
+        it."""
         if value is None:
             if style is not None:
                 self.ws.write_blank(row, column, None, style)
@@ -103,6 +111,9 @@ class _Sheet:
         if isinstance(value, bool):
             raise TypeError("a workbook cell takes words for a yes/no, not a bool")
         if isinstance(value, int | float):
+            if number_format is not None:
+                self.ws.write_number(row, column, value, self.number_style(number_format))
+                return
             self.ws.write_number(row, column, value, self.count if isinstance(value, int) else self.decimal)
             return
         text = _clean(str(value))
@@ -115,9 +126,10 @@ class _Sheet:
         for column, name in enumerate(table.header):
             self.write(row, column, name, self.head)
         row += 1
+        formats = table.formats or []
         for cells in table.rows:
             for column, value in enumerate(cells):
-                self.write(row, column, value)
+                self.write(row, column, value, number_format=formats[column] if column < len(formats) else None)
             row += 1
         for note in table.notes:
             self.write(row, 0, note)
