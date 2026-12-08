@@ -156,5 +156,8 @@
   "2026.12.1": {
     "agg_route_headway": 5,
     "agg_route_headway_daily": 9
+  },
+  "2026.12.2": {
+    "agg_route_stop_daily": 7
   }
 }

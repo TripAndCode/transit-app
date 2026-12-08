@@ -12,11 +12,12 @@ archive is, so this is also how a store gets them.
 
 Every statement is CREATE TABLE IF NOT EXISTS, so re-applying is idempotent
 and there is no migration chain. It creates a missing table and leaves an
-existing one as it is. The one change it makes to existing tables is the
-nullable-column self-heal below, and that reaches only the tables with
-`updates`' columns (_UPDATES_SHAPED_TABLES); any other change to an existing
-table's shape is a deliberate manual step, like the type migration described
-next.
+existing one as it is. The changes it makes to existing tables are the
+nullable-column self-heals below: one reaches the tables with `updates`'
+columns (_UPDATES_SHAPED_TABLES), the other the aggregates that gained a
+column after they were first created (_NEW_AGGREGATE_COLUMNS). Any other
+change to an existing table's shape is a deliberate manual step, like the
+type migration described next.
 
 NOTE: the live dev ClickHouse instance (a large, real-data `updates` table)
 predates the trip_id/scheduled_time LowCardinality change in schema.sql and
@@ -56,6 +57,13 @@ an INSERT's entire batch (not just the unrecognized field) if any named
 column doesn't exist on the target table, so a schema.sql column added after
 `updates` was first created must reach every existing table, not just
 brand-new ones.
+
+An aggregate column added the same way follows the same rule for the same
+reason: pipeline.ch_aggregates builds its work table `AS` the live one and
+inserts by its spec's column names, so the live table must already carry
+every column the spec names. Such a column is Nullable. A row built before
+the column existed reads NULL, which a reader takes as "not counted", never
+as zero.
 """
 
 import pathlib
@@ -79,6 +87,18 @@ _NEW_NULLABLE_COLUMNS = [
 ]
 
 
+# Columns added to an aggregate table after it was first created, per table.
+# schema.sql's CREATE declares them too. The table's registry version moved
+# with the column, so analyze rebuilds the rows that read NULL here.
+_NEW_AGGREGATE_COLUMNS = {
+    "agg_route_stop_daily": [
+        ("on_time_count", "Nullable(Int64)"),
+        ("late5_count", "Nullable(Int64)"),
+        ("early_count", "Nullable(Int64)"),
+    ],
+}
+
+
 # The tables with every `updates` column: the observation tables, and
 # `updates_filed`, which keeps each beside its filed ones. A column added to
 # `updates` reaches each.
@@ -88,16 +108,19 @@ _UPDATES_SHAPED_TABLES = ("updates", "updates_live", "updates_filed")
 def apply_schema(client) -> None:
     """Run every `;`-separated statement in schema.sql against *client*, then
     ensure every column in _NEW_NULLABLE_COLUMNS exists on each of
-    _UPDATES_SHAPED_TABLES. `updates_live` is created `AS updates`, so it
-    inherits whatever shape `updates` has at that moment, and `updates_filed`
-    declares the columns `updates` had when it was added; both need the same
-    self-healing step
-    (see module docstring for why that step runs even when CREATE TABLE IF NOT
-    EXISTS is a no-op).
+    _UPDATES_SHAPED_TABLES, and every column in _NEW_AGGREGATE_COLUMNS on its
+    table. `updates_live` is created `AS updates`, so it inherits whatever
+    shape `updates` has at that moment, and `updates_filed` declares the
+    columns `updates` had when it was added; both need the same self-healing
+    step (see module docstring for why that step runs even when CREATE TABLE
+    IF NOT EXISTS is a no-op).
     """
     sql = SCHEMA_PATH.read_text()
     for statement in filter(None, (s.strip() for s in sql.split(";"))):
         client.command(statement)
     for table in _UPDATES_SHAPED_TABLES:
         for column, col_type in _NEW_NULLABLE_COLUMNS:
+            client.command(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {col_type}")
+    for table, columns in _NEW_AGGREGATE_COLUMNS.items():
+        for column, col_type in columns:
             client.command(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {col_type}")

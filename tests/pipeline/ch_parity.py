@@ -3,7 +3,8 @@
 Each SQL below is the builder pipeline/analyze.py ran for that table before it
 moved to ClickHouse, copied verbatim, but for agg_route_band_daily,
 agg_stop_hour_daily and agg_stop_departures_daily, which were built in ClickHouse
-from the start: their SQL states the same rows in the legacy builders' terms.
+from the start, and agg_route_stop_daily's on-time, late and early counts, which
+were added there: their SQL states the same rows in the legacy builders' terms.
 Never edit one to make a parity test pass: a parity test asks whether the
 ClickHouse build reproduces exactly this.
 
@@ -237,7 +238,10 @@ LEGACY_SQL = {
                     %(agency_id)s, d.route_code, sst.stop_id, d.date,
                     COALESCE(d.service_type, '') AS service_type,
                     {band_case} AS time_band,
-                    SUM(d.dep_delay)::bigint, COUNT(*)
+                    SUM(d.dep_delay)::bigint, COUNT(*),
+                    COUNT(*) FILTER (WHERE d.dep_delay <= {on_time_thr}),
+                    COUNT(*) FILTER (WHERE d.dep_delay > {late_thr}),
+                    COUNT(*) FILTER (WHERE d.dep_delay < -{ch_aggregates.STOP_HOUR_EARLY_SEC})
                 FROM deduped d
                 JOIN static_stop_times sst
                   ON sst.agency_id = %(agency_id)s

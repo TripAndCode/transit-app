@@ -369,8 +369,8 @@ def _stop_daily(source: str) -> str:
 # at face value before the cutover (00:40) is the same night's hour 24, as the
 # planned departures it is set beside count it (pipeline.timetable_sampling).
 _SERVICE_DAY_HOUR = f"toInt16(intDiv(assumeNotNull({service_day_offset_ch(_SEC)}), 3600))"
-# agg_stop_hour_daily's early_count counts departures more than this many
-# seconds early: the default on-time window's early edge
+# agg_stop_hour_daily's and agg_route_stop_daily's early_count count departures
+# more than this many seconds early: the default on-time window's early edge
 # (pipeline.reports.rankings), which a read takes from the stored counts with
 # pipeline.histogram.on_time_from_columns. pipeline.reports imports this module,
 # so the edge is restated here rather than read from there.
@@ -419,11 +419,15 @@ def _stop_departures_daily(source: str) -> str:
 def _route_stop_daily(source: str) -> str:
     return f"""
         SELECT toInt32({{agency_id:UInt16}}) AS agency_id, route_code, stop_id, date, service_type, time_band,
-               s AS delay_sum, toInt64(n) AS samples
+               s AS delay_sum, toInt64(n) AS samples, toInt64(on_time) AS on_time_count,
+               toInt64(late5) AS late5_count, toInt64(early) AS early_count
         FROM (
             SELECT assumeNotNull(d.route_code) AS route_code, st.stop_id AS stop_id, d.date AS date,
                    ifNull(d.service_type, '') AS service_type, {_TIME_BAND} AS time_band,
-                   sum(assumeNotNull(d.dep_delay)) AS s, count() AS n
+                   sum(assumeNotNull(d.dep_delay)) AS s, count() AS n,
+                   countIf(assumeNotNull(d.dep_delay) <= {LEGACY_ON_TIME_LATE_TOLERANCE_SEC}) AS on_time,
+                   countIf(assumeNotNull(d.dep_delay) > {LEGACY_SEVERE_LATE_TOLERANCE_SEC}) AS late5,
+                   countIf(assumeNotNull(d.dep_delay) < -{STOP_HOUR_EARLY_SEC}) AS early
             FROM ({_with_join_content(source)}) AS d
             {_STATIC_JOIN}
             WHERE d.route_code IS NOT NULL
@@ -627,7 +631,19 @@ _SPECS: dict[str, _Spec] = {
         scheduled_sec=True,
     ),
     "agg_route_stop_daily": _Spec(
-        ("agency_id", "route_code", "stop_id", "date", "service_type", "time_band", "delay_sum", "samples"),
+        (
+            "agency_id",
+            "route_code",
+            "stop_id",
+            "date",
+            "service_type",
+            "time_band",
+            "delay_sum",
+            "samples",
+            "on_time_count",
+            "late5_count",
+            "early_count",
+        ),
         _route_stop_daily,
         _DELAY_SUM_FIGURES,
         scheduled_sec=True,

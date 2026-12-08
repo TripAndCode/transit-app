@@ -131,14 +131,17 @@ PARTITION BY (agency_id, toYYYYMM(date))
 ORDER BY (agency_id, stop_id, date, service_type, time_band);
 
 CREATE TABLE IF NOT EXISTS agg_route_stop_daily (
-    agency_id    Int32,
-    route_code   String,
-    stop_id      String,
-    date         Date,
-    service_type String,
-    time_band    String,
-    delay_sum    Int64,
-    samples      Int64
+    agency_id     Int32,
+    route_code    String,
+    stop_id       String,
+    date          Date,
+    service_type  String,
+    time_band     String,
+    delay_sum     Int64,
+    samples       Int64,
+    on_time_count Nullable(Int64),
+    late5_count   Nullable(Int64),
+    early_count   Nullable(Int64)
 ) ENGINE = MergeTree
 PARTITION BY (agency_id, toYYYYMM(date))
 ORDER BY (agency_id, route_code, stop_id, date, service_type, time_band);
