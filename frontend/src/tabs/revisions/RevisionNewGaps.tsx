@@ -8,7 +8,8 @@ import { SkeletonTable } from "../../components/Skeleton";
 import { CsvLink } from "../../components/analysis/CsvLink";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { formatDuration, formatNumber } from "../../utils/format";
-import { DEFAULT_BAND, DEFAULT_GAP_MIN, FIRST_HOUR, GAP_THRESHOLDS_MIN, LAST_HOUR, hourLabel } from "../supply/supplyModel";
+import { FIRST_HOUR, GAP_THRESHOLDS_MIN, LAST_HOUR, hourLabel } from "../supply/supplyModel";
+import { bandProblem, type RevisionBand } from "./revisionModel";
 
 /** How many stops the table lists before "show all". */
 const TABLE_ROWS = 50;
@@ -22,13 +23,25 @@ const FIELD: CSSProperties = { display: "flex", flexDirection: "column", gap: 2,
  *  service-day hours, the longest stretch with no departure was at most the
  *  threshold before it and exceeds it after, the band and threshold read as
  *  the supply map reads them. */
-export function RevisionNewGaps({ agencyId, on, dayType }: { agencyId: number; on: string; dayType: RevisionDayType }) {
+export function RevisionNewGaps({
+  agencyId,
+  on,
+  dayType,
+  band: revisionBand,
+  onBandChange,
+}: {
+  agencyId: number;
+  on: string;
+  dayType: RevisionDayType;
+  band: RevisionBand;
+  onBandChange: (band: RevisionBand) => void;
+}) {
   const { t } = useTranslation();
-  const [fromHour, setFromHour] = useState<number>(DEFAULT_BAND.fromHour);
-  const [toHour, setToHour] = useState<number>(DEFAULT_BAND.toHour);
-  const [gapMin, setGapMin] = useState<number>(DEFAULT_GAP_MIN);
-  // No gap exceeds the band, so a threshold the band does not exceed asks nothing.
-  const problem = toHour <= fromHour ? "band_invalid" : gapMin >= (toHour - fromHour) * 60 ? "gap_too_long" : null;
+  const { fromHour, toHour, gapMin } = revisionBand;
+  const setFromHour = (value: number) => onBandChange({ ...revisionBand, fromHour: value });
+  const setToHour = (value: number) => onBandChange({ ...revisionBand, toHour: value });
+  const setGapMin = (value: number) => onBandChange({ ...revisionBand, gapMin: value });
+  const problem = bandProblem(revisionBand);
   const query = useTimetableRevisionNewGaps(problem == null ? agencyId : null, on, dayType, { fromHour, toHour, gapMin });
   const band = { from_hour: String(fromHour), to_hour: String(toHour), gap_min: String(gapMin) };
   const csv = new URLSearchParams({ on, ...band, format: "csv" });

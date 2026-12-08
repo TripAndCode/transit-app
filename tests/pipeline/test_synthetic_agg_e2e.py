@@ -14,12 +14,17 @@ the hand-computed `expected` dict shipped with each pattern in
 display check and the live-LLM numeric eval also assert against.
 """
 
+from pipeline import agg_sql, scheduled_headways, static_archive, static_headways
+from pipeline.headways import frequency_inputs
 from tests.fixtures.synthetic_gtfs import (
     ALL_PATTERNS,
     SyntheticPattern,
+    high_frequency_timetable,
+    load_timetable,
     null_delays,
     outlier_spike,
     run_pattern,
+    run_timetable,
     uniform_delays,
 )
 from tests.pipeline.ch_agg_helpers import normalized
@@ -229,3 +234,80 @@ def test_all_named_patterns_are_registered_in_all_patterns():
     omission fails loudly instead."""
     names = {pattern_fn().name for pattern_fn in ALL_PATTERNS}
     assert names == {"uniform_delays", "outlier_spike", "null_delays"}
+
+
+def test_every_path_gives_each_route_its_hand_computed_median_and_high_frequency_class(
+    tmp_path, pg_conn, agency_id, ch_client
+):
+    """The timetable loaded now (agg_route_headway), the day judged by the
+    timetable archived for it (agg_route_headway_daily, read in ClickHouse)
+    and the timetable kept by its content (route_headway_by_content) class
+    each route alike: a morning burst and a route frequent only at night
+    are not high-frequency, though their median gap is 12 minutes, nor a
+    route frequent for a two-hour rush; one frequent for three hours over
+    most of its span is."""
+    timetable = high_frequency_timetable()
+    run_timetable(timetable, tmp_path, pg_conn, agency_id, ch_client)
+    expected = {
+        route: (figures["median_sec"], figures["is_high_frequency"]) for route, figures in timetable.expected.items()
+    }
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "SELECT route_code, scheduled_headway_median_sec, is_high_frequency FROM agg_route_headway "
+            "WHERE agency_id = %s",
+            (agency_id,),
+        )
+        loaded = {route: (median, high_frequency) for route, median, high_frequency in cur.fetchall()}
+        cur.execute(
+            "SELECT route_code, scheduled_headway_median_sec, is_high_frequency, scheduled_headway_sum_sec, "
+            "scheduled_headway_sumsq_sec2 FROM agg_route_headway_daily WHERE agency_id = %s AND date = %s",
+            (agency_id, timetable.date),
+        )
+        day = {route: figures for route, *figures in cur.fetchall()}
+        cur.execute(
+            "SELECT route_code, scheduled_headway_median_sec, is_high_frequency, scheduled_headway_sum_sec, "
+            "scheduled_headway_sumsq_sec2 FROM route_headway_by_content WHERE agency_id = %s AND logic_version = %s",
+            (agency_id, static_headways.logic_version()),
+        )
+        kept = {route: figures for route, *figures in cur.fetchall()}
+    with_sums = {
+        route: [figures["median_sec"], figures["is_high_frequency"], figures["sum_sec"], figures["sumsq_sec2"]]
+        for route, figures in timetable.expected.items()
+    }
+    assert loaded == expected
+    assert day == with_sums
+    assert kept == with_sums
+
+
+def test_both_engines_read_the_high_frequency_inputs_the_timetable_gives(tmp_path, pg_conn, agency_id, ch_client):
+    """ClickHouse, reading the archived timetable, and Postgres, reading the
+    loaded one, give each route the hand-computed figures and test inputs:
+    each trip's terminus left out, two trips at one second one departure, a
+    time written below the 04:00 cutover read a day later, hours past 24
+    kept, a stop with one departure counted toward the median run."""
+    timetable = high_frequency_timetable()
+    load_timetable(timetable, tmp_path, pg_conn, agency_id, ch_client)
+    reference = {
+        route: (figures["median_sec"], figures["sum_sec"], figures["sumsq_sec2"], figures["frequency"])
+        for route, figures in timetable.expected.items()
+    }
+
+    # A load archives the timetable it replaces; this one is archived the way analyze archives it.
+    content = static_archive.archive_loaded(pg_conn, ch_client, agency_id)
+    assert content is not None
+    services = frozenset({"WD"})
+    archived = scheduled_headways.read_headways(ch_client, agency_id, content, [services])
+    clickhouse = {
+        route: (kept.median_sec, kept.sum_sec, kept.sumsq_sec2, kept.frequency)
+        for (_services, route), kept in archived.items()
+    }
+    with pg_conn.cursor() as cur:
+        cur.execute(agg_sql.route_headway_sql(all_routes=True), {"agency_id": agency_id})
+        postgres = {
+            route: (median, total, squares, frequency_inputs(departures))
+            for route, median, total, squares, departures in cur.fetchall()
+        }
+    pg_conn.rollback()
+
+    assert clickhouse == reference
+    assert postgres == reference

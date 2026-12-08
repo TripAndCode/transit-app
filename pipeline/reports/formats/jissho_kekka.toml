@@ -1,0 +1,95 @@
+# 実証運行の結果表に載せる、系統と期間ごとの列。
+document = "experiment"
+title_ja = "実証運行 結果表"
+title_en = "Pilot results table"
+notes_ja = [
+  "この列の対応はこのアプリ独自のもので、国の実証事業の報告様式ではありません。利用者数・アンケートなど、フィードと時刻表から分からない項目は書き込んでください。",
+]
+notes_en = [
+  "This column mapping is the app's own, not a ministry pilot-report form. Enter what the feeds and timetables cannot tell, such as ridership and survey results.",
+]
+
+[[columns]]
+field = "operator"
+header_ja = "事業者"
+header_en = "Operator"
+
+[[columns]]
+field = "route_code"
+header_ja = "系統"
+header_en = "Route"
+
+[[columns]]
+field = "route_name"
+header_ja = "系統名"
+header_en = "Route name"
+
+[[columns]]
+field = "role"
+header_ja = "対象／対照"
+header_en = "Treated or control"
+
+[[columns]]
+field = "period"
+header_ja = "期間"
+header_en = "Period"
+
+[[columns]]
+field = "period_from"
+header_ja = "開始日"
+header_en = "From"
+
+[[columns]]
+field = "period_to"
+header_ja = "集計した最終日"
+header_en = "Last day read"
+
+[[columns]]
+field = "period_status"
+header_ja = "期間の状態"
+header_en = "Period status"
+
+[[columns]]
+field = "planned_trips_per_day"
+header_ja = "計画便数（1日あたり）"
+header_en = "Planned trips per day"
+number_format = "0.0"
+
+[[columns]]
+field = "planned_reason"
+header_ja = "計画便数を示さない理由"
+header_en = "Why no planned trips"
+
+[[columns]]
+field = "service_delivered_pct"
+header_ja = "運行実施率（％）"
+header_en = "Service delivered (%)"
+number_format = "0.0"
+
+[[columns]]
+field = "service_delivered_reason"
+header_ja = "運行実施率を示さない理由"
+header_en = "Why no service-delivered share"
+
+[[columns]]
+field = "on_time_pct"
+header_ja = "定時率（％）"
+header_en = "On time (%)"
+number_format = "0.0"
+
+[[columns]]
+field = "avg_delay_min"
+header_ja = "平均遅延（分）"
+header_en = "Mean delay (min)"
+number_format = "0.0"
+
+[[columns]]
+field = "observations"
+header_ja = "観測数"
+header_en = "Observations"
+number_format = "#,##0"
+
+[[columns]]
+field = "reason"
+header_ja = "定時率・平均遅延を示さない理由"
+header_en = "Why no on-time or delay figure"

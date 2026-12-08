@@ -160,6 +160,9 @@ describe("RouteTableScreen", () => {
     expect(csvHref()).toMatch(/[?&]sort=late5_share(&|$)/);
     expect(csvHref()).toMatch(/[?&]order=best(&|$)/);
     expect(csvHref()).toMatch(/[?&]lang=en(&|$)/);
+    const xlsx = screen.getByRole("link", { name: /Excel/ }).getAttribute("href") ?? "";
+    expect(xlsx).toMatch(/[?&]format=xlsx(&|$)/);
+    expect(xlsx).toMatch(/[?&]sort=late5_share(&|$)/);
   });
 
   it("turns the order around and back", async () => {

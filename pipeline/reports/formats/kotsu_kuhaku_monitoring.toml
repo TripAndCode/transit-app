@@ -1,0 +1,88 @@
+# 交通空白の要モニタリング地点一覧に載せる列。比較日の列は比較日を指定したときだけ載る。
+document = "monitoring"
+title_ja = "交通空白 要モニタリング地点一覧"
+title_en = "Transport gaps: places to monitor"
+notes_ja = [
+  "この列の対応はこのアプリ独自のもので、国の「交通空白」リストアップ調査の様式ではありません。地区名・人口など、計画の運行本数からは分からない項目は書き込んでください。",
+]
+notes_en = [
+  "This column mapping is the app's own, not the ministry's 交通空白 listing survey form. Enter what planned departures cannot tell, such as the district and its population.",
+]
+
+[[columns]]
+field = "place_name"
+header_ja = "地点名"
+header_en = "Place"
+
+[[columns]]
+field = "place_id"
+header_ja = "地点ID"
+header_en = "Place ID"
+
+[[columns]]
+field = "lat"
+header_ja = "緯度"
+header_en = "Latitude"
+
+[[columns]]
+field = "lon"
+header_ja = "経度"
+header_en = "Longitude"
+
+[[columns]]
+field = "operators"
+header_ja = "運行事業者"
+header_en = "Operators"
+
+[[columns]]
+field = "status"
+header_ja = "判定"
+header_en = "Status"
+
+[[columns]]
+field = "tripped"
+header_ja = "該当した基準"
+header_en = "Tests tripped"
+
+[[columns]]
+field = "per_hour"
+header_ja = "1時間あたり本数"
+header_en = "Departures an hour"
+number_format = "0.0"
+
+[[columns]]
+field = "longest_gap"
+header_ja = "最長間隔（分）"
+header_en = "Longest gap (min)"
+number_format = "0"
+
+[[columns]]
+field = "first"
+header_ja = "始発"
+header_en = "First departure"
+
+[[columns]]
+field = "last"
+header_ja = "終発"
+header_en = "Last departure"
+
+[[columns]]
+field = "excluded"
+header_ja = "判定から除いた事業者"
+header_en = "Operators excluded"
+
+[[columns]]
+field = "compare_status"
+header_ja = "前回の判定"
+header_en = "Status on the comparison date"
+
+[[columns]]
+field = "compare_longest_gap"
+header_ja = "前回の最長間隔（分）"
+header_en = "Longest gap on the comparison date (min)"
+number_format = "0"
+
+[[columns]]
+field = "change"
+header_ja = "経年変化"
+header_en = "Change over time"

@@ -47,7 +47,9 @@ from api.routers.admin_agencies import router as admin_agencies_router
 from api.routers.admin_annotations import router as admin_annotations_router
 from api.routers.admin_ask import router as admin_ask_router
 from api.routers.admin_corridors import router as admin_corridors_router
+from api.routers.admin_experiments import router as admin_experiments_router
 from api.routers.admin_flags import router as admin_flags_router
+from api.routers.admin_ridership import router as admin_ridership_router
 from api.routers.admin_transfers import router as admin_transfers_router
 from api.routers.agencies import router as agencies_router
 from api.routers.annotations import router as annotations_router
@@ -57,6 +59,7 @@ from api.routers.auth import seed_local_admin
 from api.routers.conversations import router as conversations_router
 from api.routers.corridors import router as corridors_router
 from api.routers.debug import router as debug_router
+from api.routers.experiments import router as experiments_router
 from api.routers.internal import collector_router
 from api.routers.internal import router as internal_router
 from api.routers.map import router as map_router
@@ -382,7 +385,9 @@ app.include_router(admin_annotations_router)
 app.include_router(admin_ask_router)
 app.include_router(admin_flags_router)
 app.include_router(admin_corridors_router)
+app.include_router(admin_experiments_router)
 app.include_router(admin_transfers_router)
+app.include_router(admin_ridership_router)
 app.include_router(admin_snapshots_router)
 app.include_router(admin_report_cards_router)
 app.include_router(agencies_router)
@@ -398,6 +403,7 @@ app.include_router(network_router)
 app.include_router(overview_router)
 app.include_router(places_router)
 app.include_router(corridors_router)
+app.include_router(experiments_router)
 app.include_router(replay_router)
 app.include_router(reports_router)
 app.include_router(scope_summary_router)

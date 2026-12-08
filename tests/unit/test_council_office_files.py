@@ -277,14 +277,20 @@ def test_the_deck_has_three_slides_each_with_the_method_version_in_its_footer():
     deck = _deck(_document())
     assert len(deck.slides) == 3
     for slide in deck.slides:
-        assert any(METHOD_VERSION in text for text in _slide_text(slide))
+        assert "スナップショットID" not in _footer(slide)
         assert not any("スナップショットID" in text for text in _slide_text(slide))
+
+
+def _footer(slide, locale="ja") -> str:
+    """The slide's footer: the one text that opens with the method version."""
+    opening = f"{'Method version' if locale == 'en' else '算出方法'}: {METHOD_VERSION}"
+    (footer,) = [text for text in _slide_text(slide) if text.startswith(opening)]
+    return footer
 
 
 def test_a_snapshots_deck_names_its_id_in_every_footer():
     for slide in _deck(_document(snapshot=_STAMP)).slides:
-        footer = [text for text in _slide_text(slide) if METHOD_VERSION in text]
-        assert footer and _STAMP.snapshot_id in footer[0]
+        assert _STAMP.snapshot_id in _footer(slide)
 
 
 @pytest.mark.parametrize("locale", ["ja", "en"])
@@ -292,7 +298,7 @@ def test_every_footer_carries_the_whole_credit_and_its_licence(locale):
     credit = credit_line("https://aomoricitybus.com/TripUpdate.pb", locale)
     doc = _document(_report(locale), locale=locale, snapshot=_STAMP, credit=credit)
     for slide in _deck(doc).slides:
-        footer = next(text for text in _slide_text(slide) if METHOD_VERSION in text)
+        footer = _footer(slide, locale)
         assert _STAMP.snapshot_id in footer
         assert credit in footer
         assert "https://creativecommons.org/licenses/by/4.0/" in footer

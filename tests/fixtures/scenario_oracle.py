@@ -102,8 +102,14 @@ method version ``2026.11.0``):
   the day's type, run or not. The day's scheduled headway is their median.
 - The median is the middle value, or the mean of the middle two of an even
   count.
-- A route is high-frequency on a service day when that day's scheduled
-  headway is at most ``HIGH_FREQUENCY_MAX_HEADWAY_SEC``.
+- A route is high-frequency on a service day when both hold of that day's
+  scheduled departures. Its scheduled gaps of at most ``FREQUENT_GAP_MAX_SEC``
+  add up to ``FREQUENT_GAP_MIN_SHARE`` of all its scheduled gap time or more.
+  And over its stops, each counting the most consecutive hours of the
+  service day (24:00 and after continuing it) in which it has
+  ``FREQUENT_HOUR_MIN_DEPARTURES`` scheduled departures or more, the median
+  stop counts ``FREQUENT_SPAN_MIN_HOURS`` or more; a stop with no such hour
+  counts 0. The day's scheduled headway classes nothing.
 - A long gap is an actual gap longer than ``LONG_GAP_FACTOR`` times the day's
   scheduled headway. A day the timetable gives no headway has no long gap.
 - A bunched gap is an actual gap shorter than ``BUNCHING_FACTOR`` times the
@@ -275,7 +281,7 @@ from collections.abc import Callable, Hashable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
-from itertools import pairwise
+from itertools import count, pairwise, takewhile
 from typing import Literal
 
 from tests.fixtures.scenario import (
@@ -305,8 +311,12 @@ MAX_CLAMP_PCT = 5
 SERVICE_DAY_CUTOVER_HOUR = 4
 # "The median and 95th percentile" of the message age.
 MESSAGE_AGE_QUANTILES = (Fraction(1, 2), Fraction(19, 20))
-# "A route whose median scheduled headway is 12 minutes or less is high-frequency."
-HIGH_FREQUENCY_MAX_HEADWAY_SEC = 12 * 60
+# "Gaps of 12 minutes or less cover half of the scheduled gap time or more."
+FREQUENT_GAP_MAX_SEC = 12 * 60
+FREQUENT_GAP_MIN_SHARE = Fraction(1, 2)
+# "At the median stop, five departures an hour or more for three hours in a row or more."
+FREQUENT_HOUR_MIN_DEPARTURES = 5
+FREQUENT_SPAN_MIN_HOURS = 3
 # "The share of gaps longer than 1.75 times the scheduled headway."
 LONG_GAP_FACTOR = Fraction(7, 4)
 # "A gap shorter than a quarter of the scheduled headway is bunched."
@@ -412,15 +422,36 @@ class Service:
 @dataclass(frozen=True)
 class Plan:
     """A route's scheduled headways on one service day: every scheduled
-    gap, pooled over its stops in ascending order, and the day's scheduled
-    headway, None when there is no gap."""
+    gap at every stop but each trip's last, pooled over its stops in
+    ascending order, the day's scheduled headway, None when there is no
+    gap, and those stops' scheduled departures, each stop's in order."""
 
     gaps: tuple[int, ...]
     headway_sec: Fraction | None
+    departures: tuple[tuple[int, ...], ...]
 
     @property
     def high_frequency(self) -> bool:
-        return self.headway_sec is not None and self.headway_sec <= HIGH_FREQUENCY_MAX_HEADWAY_SEC
+        total = sum(self.gaps)
+        if not total:
+            return False
+        frequent = sum(g for g in self.gaps if g <= FREQUENT_GAP_MAX_SEC)
+        span = median(frequent_hours_in_a_row(times) for times in self.departures)
+        return (
+            Fraction(frequent, total) >= FREQUENT_GAP_MIN_SHARE and span is not None and span >= FREQUENT_SPAN_MIN_HOURS
+        )
+
+
+def frequent_hours_in_a_row(times: Sequence[int]) -> int:
+    """The most consecutive service-day hours each holding
+    ``FREQUENT_HOUR_MIN_DEPARTURES`` of *times* or more, 0 for none."""
+    frequent = {
+        hour
+        for hour in {t // 3600 for t in times}
+        if sum(t // 3600 == hour for t in times) >= FREQUENT_HOUR_MIN_DEPARTURES
+    }
+    starts = [hour for hour in frequent if hour - 1 not in frequent]
+    return max((len(list(takewhile(frequent.__contains__, count(start)))) for start in starts), default=0)
 
 
 @dataclass(frozen=True)
@@ -649,7 +680,7 @@ def departures(scenario: Scenario, sent: Sequence[Poll], captured: Sequence[Poll
     out = []
     for run in scenario.runs:
         trip = scenario.trip(run.trip_id, run.service_date)
-        stops = scenario.route(trip.route_id).stops
+        stops = scenario.stops_of(trip)
         for seq, (stop, scheduled, actual) in enumerate(
             zip(stops, trip.scheduled_sec, run.actual_sec, strict=True), start=1
         ):
@@ -827,18 +858,27 @@ def _gaps(times_by_stop: Mapping[str, list[int]], label: str) -> tuple[int, ...]
 
 
 def plans(scenario: Scenario) -> dict[tuple[str, date], Plan]:
-    """Per (route, service date), the scheduled headways of the timetable in
-    force that day, for every route it schedules a trip on."""
+    """Per (route, service date), the scheduled headways of the trips the
+    timetable in force runs that day, under every service it runs, for every
+    route it schedules a trip on. A trip leaves no one from its last stop, so
+    that stop's visit is no departure to wait for, though another trip may
+    leave the same stop mid-route."""
     out = {}
     for day in scenario.days:
         times: dict[str, dict[str, list[int]]] = defaultdict(lambda: defaultdict(list))
         for trip in scenario.scheduled(day.date):
-            for stop, sec in zip(scenario.route(trip.route_id).stops, trip.scheduled_sec, strict=True):
+            visits = list(zip(scenario.stops_of(trip), trip.scheduled_sec, strict=True))
+            for stop, sec in visits[:-1]:
                 times[trip.route_id][stop.stop_id].append(sec)
         for route_id, by_stop in times.items():
             gaps = _gaps(by_stop, f"{route_id} {day.date} timetable")
-            out[(route_id, day.date)] = Plan(gaps, median(gaps))
+            out[(route_id, day.date)] = Plan(gaps, median(gaps), stop_departures(by_stop))
     return out
+
+
+def stop_departures(times_by_stop: Mapping[str, list[int]]) -> tuple[tuple[int, ...], ...]:
+    """Each stop's departures in order, the stops by id."""
+    return tuple(tuple(sorted(times)) for _stop_id, times in sorted(times_by_stop.items()))
 
 
 def outcome(scenario: Scenario) -> Outcome:

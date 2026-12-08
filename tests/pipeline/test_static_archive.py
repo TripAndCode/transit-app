@@ -11,7 +11,9 @@ from tests.pipeline.test_analyze import _seed_route_headway_schedule
 
 
 def _seed(pg_conn, agency_id, stem="gtfs_static_20261025"):
-    _seed_route_headway_schedule(pg_conn, agency_id, "R1", "WD", "s1", ["08:00:00", "08:10:00", "08:20:00"])
+    _seed_route_headway_schedule(
+        pg_conn, agency_id, "R1", "WD", "s1", ["08:00:00", "08:10:00", "08:20:00"], terminus=False
+    )
     with pg_conn.cursor() as cur:
         cur.execute("UPDATE static_trips SET static_version_id = %s WHERE agency_id = %s", (stem, agency_id))
     pg_conn.commit()

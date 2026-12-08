@@ -17,7 +17,7 @@ reply. `tests/unit/test_agency_feed_quality.py` holds every response carrying a
 - The card: the route's own page (`frontend/src/components/reportCard/RouteReportCard.tsx`,
   rendered by `RouteAnalysisTab`). It picks a closed month (`card_month`, the
   newest closed month when unset), shows the grade, every figure with its
-  letter and its 95% interval (excess wait and bunching have none), the last three months, what would raise the grade and
+  letter and its 95% interval (excess wait and bunching need at least five pooled days), the last three months, what would raise the grade and
   the definition stamp. "Print card" prints the card alone on one page.
 - The list: **Routes** → "Report cards" (`by=report_cards`, the lazy
   `frontend/src/tabs/reportCards/ReportCardsView.tsx`), one row per route with
@@ -135,11 +135,30 @@ median. A day without that median, a row built before the columns, and a day
 before the retention floor (never rebuilt) keep NULL counts, and a month with
 one such pooled day shows bunching as not measured.
 
-Bunching carries no interval. It pools only the days the route is
-high-frequency on and of its dominant day type, and the trips behind those days
-are not counted apart from the month's, so counting the month's trips would
-print an interval narrower than the figure supports. Excess wait has none
-because the pooled sums it comes from cannot give its spread.
+Excess wait and bunching take the days they pool as the resampling unit, not
+the gaps or the month's trips: one late bus bunches the next within a day, so
+counting gaps would claim far more precision than the days give. The clusters
+are exactly the pooled days (after the day-type filter) the figure is read from,
+read at the Student t quantile on `k - 1` degrees of freedom
+(`pipeline.stats.t_quantile_95`: a table through 30, the Cornish-Fisher
+expansion beyond).
+
+- **Excess wait**: a delete-one-day jackknife of the route's excess wait in
+  seconds, the same formula over the days without one day. No interval when the
+  figure or any leave-one-out figure is unknown. It may be negative and is not
+  clamped.
+- **Bunching**: the clusters are the pooled days with gaps judged. The
+  jackknife variance of the bunched share, over its binomial variance
+  `p(1-p)/J`, is the design effect (at least 1). A Wilson interval at the
+  effective size `J / deff` keeps the bounds within 0 to 100, handles a month
+  with no bunched gap, and is never narrower than a Wilson interval on the gap
+  count. No interval when a day lacks counts or one day holds every gap judged.
+- Under five pooled days (`MIN_INTERVAL_DAYS`) neither has an interval: the
+  day-to-day spread of fewer days cannot bound the figure. The card shows none.
+- Bounds round outward to a tenth, so the printed interval never reads
+  narrower than the computed one and always holds the printed figure.
+
+The intervals are display-only: no interval's width gates or changes a grade.
 
 ## Thresholds and sources
 
@@ -153,6 +172,10 @@ judged as printed, to a tenth.
 | On-time rate, `standard_m1_p5` (low-frequency) | ≥ 90% | ≥ 80% | ≥ 70% | ≥ 60% | < 60% | Bus Turnaround's 75% target falls in C, TfL's 86% in B |
 | Early-departure rate (low-frequency) | ≤ 1% | ≤ 2% | ≤ 5% | ≤ 10% | > 10% | this app's own; no public scheme grades it separately |
 | Service delivered (any class) | ≥ 95%: no cap | | | < 95%: D at best | < 90% | adapted from Bus Turnaround's dropped-trips ("truancy") fail |
+
+A route's class is the high-frequency rule, `pipeline.headways.is_high_frequency`
+(the methodology's "Headway metrics" states it, with its trunk-and-branch
+limit), on the timetable in force each day of the month.
 
 The B, C and D edges of excess wait, bunching and on-time split the span
 between the A and F edges evenly. A high-frequency route takes the worse of its

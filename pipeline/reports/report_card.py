@@ -48,12 +48,12 @@ than graded on punctuality.
 Intervals are 95% Wilson intervals with the route's trips as the sample size
 (:func:`pipeline.reports.comparability.trip_interval`): stop events move
 together within a trip, so counting them would claim an interval several times
-too narrow. Excess waiting time has no interval: it is a difference of two
-length-biased means, and the pooled sums it comes from cannot give its spread.
-Bunching has none either: it pools only the days the route is high-frequency
-on and of its dominant day type, and the trips behind those days are not
-counted apart from the month's, so the month's trips would claim an interval
-narrower than the figure supports.
+too narrow. Excess waiting time and bunching take the days they pool as the
+resampling unit instead (:func:`pipeline.stats.ewt_interval_min`,
+:func:`pipeline.stats.bunching_interval_pct`): gaps within a day move together,
+and the month's trips are not counted apart for the days a route is
+high-frequency on. Under :data:`pipeline.stats.MIN_INTERVAL_DAYS` pooled days
+neither has an interval. No interval gates or moves a grade.
 """
 
 from __future__ import annotations
@@ -241,7 +241,9 @@ async def compute_report_cards(agency_id: int, month: date, conn) -> dict[str, R
         # A route a gate stops has no letter anywhere on its card: a letter
         # beside its figures would grade what the gate says cannot be graded.
         letters = verdict.letters if not_graded in (None, "not_judged") else {}
-        subscores = _subscores(frequency, figures, reasons, letters, gate, trips, route)
+        subscores = _subscores(
+            frequency, figures, reasons, letters, gate, trips, route, headways.intervals.get(code, {})
+        )
         graded = not_graded is None
         cards[code] = RouteCard(
             route_code=code,
@@ -300,18 +302,20 @@ def _subscores(
     gate: Assessment,
     trips: int | None,
     route: RouteDelivered | None,
+    headway_intervals: dict[str, tuple[float, float] | None],
 ) -> tuple[SubScore, ...]:
     """Every figure on the card, with its interval and its letter from
     *letters* (:func:`pipeline.route_grade.grade_route`), whether or not the
-    route's class is graded on it."""
+    route's class is graded on it. *headway_intervals* are the headway quality
+    report's day-clustered intervals for excess wait and bunching."""
     graded = {*CLASS_METRICS[frequency], "service_delivered_pct"}
     early = figures["early_pct"]
     delivered = figures["service_delivered_pct"]
     intervals: dict[Metric, tuple[float | None, float | None]] = {
         "on_time_pct": (gate.ci_low, gate.ci_high),
         "early_pct": (None, None) if early is None else trip_interval(early, 100, trips),
-        "ewt_min": (None, None),
-        "bunching_pct": (None, None),
+        "ewt_min": headway_intervals.get("ewt_min") or (None, None),
+        "bunching_pct": headway_intervals.get("bunching_pct") or (None, None),
         "service_delivered_pct": (
             (None, None) if delivered is None or route is None else trip_interval(delivered, 100, route.planned_trips)
         ),

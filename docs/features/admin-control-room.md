@@ -402,6 +402,62 @@ an `admin_audit` entry in its own transaction (`corridor.create`, `.update`,
 corridors through `/api/corridors` (`api/routers/corridors.py`,
 `pipeline/reports/corridors.py`).
 
+## Pilot evaluations
+
+Route: `/admin/experiments`, backed by `AdminExperimentsPage`.
+
+Endpoints:
+- `GET /api/admin/experiments` — every experiment, inactive ones included,
+  with its routes.
+- `POST /api/admin/experiments` — create an experiment; refused with 409 past
+  `MAX_EXPERIMENTS`.
+- `PATCH /api/admin/experiments/{id}` — replace an experiment's whole
+  definition.
+- `DELETE /api/admin/experiments/{id}` — delete an experiment.
+
+An experiment names a period of at most 365 days (`api.range.MAX_RANGE_DAYS`), a pre-period of 7 to 366
+days, an optional post-period, one to twenty routes with at least one treated,
+and an optional hub place. A write is refused with 422 for an unknown operator
+or a hub place with no stop, naming it ([experiments.md](experiments.md)). An
+edit that names the hub as last written keeps the stops kept then, so it
+stands after a rebuild of the places moved the place's id; `refresh_hub`,
+which the form sends when the hub is picked from the search, reads them again.
+The list and every write's response show the place holding those stops now,
+and the form flags a hub none of whose stops is in a place.
+
+Tables: reads and writes `experiments`, `experiment_routes` and
+`experiment_hub_stops`. Every write records an `admin_audit` entry in its own
+transaction (`experiment.create`, `.update`, `.delete`, with the row and its
+routes before and after). A soft-deleted operator's routes stay listed so an
+admin can remove them, but a write naming one is refused.
+
+## Ridership data
+
+Route: `/admin/ridership`, backed by `AdminRidershipPage`.
+
+Endpoints:
+- `POST /api/admin/ridership/preview` — parse an upload and report what an
+  import would store; writes nothing.
+- `POST /api/admin/ridership/imports` — parse the same upload again and store
+  its rows as one import.
+- `GET /api/admin/ridership/imports` — every import, newest first.
+- `DELETE /api/admin/ridership/imports/{id}` — delete an import and its rows.
+- `GET /api/admin/ridership/imports/{id}/coverage` — each route's coverage by
+  one import.
+
+Both POSTs take the CSV as the raw `text/csv` body, capped before it is read, and
+the provenance (`agency_id`, `source_kind`, `label`, `period_start`,
+`period_end`) as query parameters. A whole-file refusal, a period that runs
+backwards or past 366 days, or an unknown operator answers 422 (413 for size)
+with a machine `code` and the `columns` concerned, which the page renders in the
+reader's language. [ridership.md](ridership.md) has the CSV format, what
+is stored and the k ≥ 10 rule.
+
+Tables: reads and writes `ridership_imports` and `ridership_observations`.
+An import and a delete each record an `admin_audit` entry in their own
+transaction (`ridership.import`, `ridership.delete`, with the import's
+provenance row and never its observations).
+
 ## Annotations
 
 No page of its own: an admin clicks a day on Time's trend chart, or presses

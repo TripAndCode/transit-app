@@ -111,6 +111,12 @@ export async function apiPatch<T>(path: string, body: unknown, opts?: { signal?:
   }) as Promise<T>;
 }
 
+/** POST a file as the raw request body under its own content type (a CSV
+ *  upload), with the same credentials, timeout and language as any request. */
+export async function apiPostFile<T>(path: string, file: Blob, contentType: string): Promise<T> {
+  return requestMaybeEmpty<T>(path, { method: "POST", body: file }, contentType) as Promise<T>;
+}
+
 /** DELETE — handles 204 No Content (returns undefined when no JSON body). */
 export async function apiDelete<T = void>(path: string, opts?: { signal?: AbortSignal }): Promise<T | undefined> {
   return requestMaybeEmpty<T>(path, { method: "DELETE", signal: opts?.signal });
@@ -195,8 +201,12 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
   return parseJsonBody<T>(r);
 }
 
-async function requestMaybeEmpty<T>(path: string, init: RequestInit): Promise<T | undefined> {
-  const r = await rawFetch(path, init);
+async function requestMaybeEmpty<T>(
+  path: string,
+  init: RequestInit,
+  contentType = "application/json",
+): Promise<T | undefined> {
+  const r = await rawFetch(path, init, contentType);
   if (!r.ok) {
     const text = await r.text().catch(() => "");
     throw new ApiError(r.status, text);
@@ -235,11 +245,11 @@ function anySignal(signals: AbortSignal[]): AbortSignal {
 // credentials:'include' sends the sid cookie cross-origin too (Vite dev :5173 →
 // :8000). Accept-Language follows the UI language so server-rendered text
 // matches it.
-async function rawFetch(path: string, init: RequestInit): Promise<Response> {
+async function rawFetch(path: string, init: RequestInit, contentType = "application/json"): Promise<Response> {
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const signal = init.signal ? anySignal([init.signal, timeout]) : timeout;
   const headers: Record<string, string> = {
-    "Content-Type": "application/json",
+    "Content-Type": contentType,
     "Accept-Language": requestLanguage(i18n),
   };
   return fetch(apiUrl(path), { ...init, headers, credentials: "include", signal });

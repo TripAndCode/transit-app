@@ -29,10 +29,8 @@ that cannot be read; one that fails to load is reported, and the next tried,
 as is each agency left after one that fails. This mode
 writes nothing to ClickHouse: it reads it through a read-only session, never
 archives or maps, and leaves the archive, the map and its mirror as they were.
-Each agency whose headways it writes has the states of the tables built from
-the kept headways cleared (pipeline.static_headways.kept_headway_readers), so
-its next analyze rebuilds those, judging each day again by its timetable's
-headways, and leaves its other tables standing. Without --agency it takes every
+No table is built from the kept headways, which the headway report reads as it
+answers, so it clears no table's state. Without --agency it takes every
 agency the map names, reporting and skipping one the target does not hold,
 which --agency naming it refuses. A mapped content with no kept zip that loads
 and reproduces it keeps what it had, and is reported. --apply then exits 1, and
@@ -45,11 +43,13 @@ name's content: one archived before calendars were kept. A replaced timetable's
 calendar cannot be read from Postgres again, so the name's kept zip is loaded
 into the scratch, as for --headways, and its calendar is kept only when the zip
 reproduces the mapped content; a zip whose span is not the one recorded, or
-that cannot be read, is not loaded. It writes only the calendar archive, and
-reads Postgres's target only to check the agency; a name with no kept zip is
-reported and keeps none, and --apply exits 1 when a zip it loads does not give
-its calendar. Days planned by a timetable whose calendar is kept can then have
-their stop events filled (scripts/fill_planned_stop_events.py).
+that cannot be read, is not loaded. It writes only the calendar archive and,
+in Postgres's target, clears the states of the tables judged by each date's
+kept calendar (pipeline.scheduled_headways.readers) for each agency it kept one
+for, so its next analyze judges again the days it left not judged; a name with
+no kept zip is reported and keeps none, and --apply exits 1 when a zip it loads
+does not give its calendar. Days planned by a timetable whose calendar is kept
+can then have their stop events filled (scripts/fill_planned_stop_events.py).
 
 The target is the environment's DATABASE_URL and CLICKHOUSE_*, as for every
 pipeline command. The scratch is --scratch-database-url: a throwaway Postgres,
@@ -73,7 +73,7 @@ import clickhouse_connect
 import psycopg2
 import psycopg2.extras
 
-from pipeline import static_archive, static_headways
+from pipeline import scheduled_headways, static_archive, static_headways
 from pipeline.clickhouse import UPDATES_TABLE, ch_conn_kwargs, get_client
 from pipeline.service_day import service_date_ch
 from pipeline.static_content import STATIC_DEPENDENCY_COLUMNS, static_parts
@@ -195,12 +195,14 @@ def _ensure_agency(scratch_conn, agency_id: int, row: tuple) -> None:
 
 # Every column route_headway_by_content keeps of a route, beside its key.
 _KEPT_COLUMNS = (
-    "route_code, logic_version, scheduled_headway_median_sec, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2"
+    "route_code, logic_version, scheduled_headway_median_sec, scheduled_headway_sum_sec, scheduled_headway_sumsq_sec2, "
+    "is_high_frequency"
 )
 
 
 def copy_medians(scratch_conn, target_conn, agency_id: int, key: str) -> int:
-    """Copy content *key*'s kept headways, medians and sums, from the scratch to the target; the rows inserted."""
+    """Copy content *key*'s kept headways, medians, sums and classes, from the scratch to the target; the rows
+    inserted."""
     with scratch_conn.cursor() as cur:
         cur.execute(
             f"SELECT {_KEPT_COLUMNS} FROM {static_headways.TABLE} "
@@ -302,20 +304,20 @@ def _archived_contents(ch, agency_id: int) -> set[str]:
     return {row[0] for row in rows}
 
 
-# The columns a timetable's kept sums are written to (migration 0098).
-_SUM_COLUMNS = ("scheduled_headway_sum_sec", "scheduled_headway_sumsq_sec2")
+# The columns a timetable's kept sums (migration 0098) and classes (migration 0123) are written to.
+_RECORDED_COLUMNS = ("scheduled_headway_sum_sec", "scheduled_headway_sumsq_sec2", "is_high_frequency")
 
 
-def _has_sums(conn) -> bool:
+def _has_recorded_columns(conn) -> bool:
     with conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) FROM information_schema.columns "
             "WHERE table_schema = current_schema() AND table_name = %s AND column_name = ANY(%s)",
-            (static_headways.TABLE, list(_SUM_COLUMNS)),
+            (static_headways.TABLE, list(_RECORDED_COLUMNS)),
         )
         found = cur.fetchone()[0]
     conn.rollback()
-    return found == len(_SUM_COLUMNS)
+    return found == len(_RECORDED_COLUMNS)
 
 
 def _names(archived: Archived) -> str:
@@ -395,37 +397,24 @@ def _record_in_scratch(scratch_conn, ch, agency_id: int, path: Path, content: st
 def _rerecord(agency_id: int, target_conn, ch, scratch_conn, chosen: list[Archived], done: list[str]) -> None:
     """Record each of *chosen*'s headways from the first of its zips that reproduces its content, copy them
     to the target, and add the content to *done*. A zip that cannot be loaded is reported, and the next one
-    tried. The states of the tables built from the kept headways are cleared before the first copy, so a
-    run stopped after it still rebuilds them, and again at the end, past any analyze that ran in between."""
-    readers = static_headways.kept_headway_readers()
-    cleared = False
-    try:
-        for archived in chosen:
-            for path in archived.zips:
-                try:
-                    failed = _record_in_scratch(scratch_conn, ch, agency_id, path, archived.content)
-                except Exception as why:
-                    _rollback(scratch_conn)
-                    print(f"  could not load {path}: {why}")
-                    continue
-                if failed:
-                    print(f"  {path}: {failed}")
-                    continue
-                if not cleared:
-                    static_archive.clear_states(target_conn, agency_id, readers)
-                    cleared = True
-                copied = copy_medians(scratch_conn, target_conn, agency_id, archived.content)
-                done.append(archived.content)
-                print(f"re-recorded {archived.content} from {path.stem}: {copied} route(s)")
-                break
-            if archived.content not in done:
-                print(f"  {archived.content}: not re-recorded; it keeps the headways it had")
-    finally:
-        if cleared:
-            # A statement that failed leaves the target's transaction aborted, which would refuse the
-            # clear and put its own error in place of the failure's.
-            _rollback(target_conn)
-            static_archive.clear_states(target_conn, agency_id, readers)
+    tried."""
+    for archived in chosen:
+        for path in archived.zips:
+            try:
+                failed = _record_in_scratch(scratch_conn, ch, agency_id, path, archived.content)
+            except Exception as why:
+                _rollback(scratch_conn)
+                print(f"  could not load {path}: {why}")
+                continue
+            if failed:
+                print(f"  {path}: {failed}")
+                continue
+            copied = copy_medians(scratch_conn, target_conn, agency_id, archived.content)
+            done.append(archived.content)
+            print(f"re-recorded {archived.content} from {path.stem}: {copied} route(s)")
+            break
+        if archived.content not in done:
+            print(f"  {archived.content}: not re-recorded; it keeps the headways it had")
 
 
 def _headways(args, ch, target_conn, scratch_conn) -> int:
@@ -449,22 +438,27 @@ def _headways(args, ch, target_conn, scratch_conn) -> int:
         plans[agency] = _plan_headways(target_conn, ch, agency, args.static_dir)
     chosen = {agency: [archived for archived in plan if archived.zips] for agency, plan in plans.items()}
     total = sum(map(len, chosen.values()))
-    without_sums = [
-        which for which, conn in (("target", target_conn), ("scratch", scratch_conn)) if not _has_sums(conn)
+    unmigrated = [
+        which for which, conn in (("target", target_conn), ("scratch", scratch_conn)) if not _has_recorded_columns(conn)
     ]
     if not total:
         print("nothing to re-record")
     elif not args.apply:
-        for which in without_sums:
-            print(f"note: the {which} database keeps no scheduled-gap sums; --apply refuses until `make migrate`")
+        for which in unmigrated:
+            print(
+                f"note: the {which} database keeps no scheduled-gap sums or classes; --apply refuses until "
+                "`make migrate`"
+            )
         print(
             f"dry run: {total} timetable(s) would be re-recorded; --apply loads each kept zip and re-records the "
             "timetable it reproduces"
         )
     if not args.apply:
         return 0
-    if total and without_sums:
-        raise Refusal(f"the {' and '.join(without_sums)} database keeps no scheduled-gap sums; run `make migrate`")
+    if total and unmigrated:
+        raise Refusal(
+            f"the {' and '.join(unmigrated)} database keeps no scheduled-gap sums or classes; run `make migrate`"
+        )
     if total:
         try:
             static_archive.require_mirror(scratch_conn)
@@ -472,25 +466,17 @@ def _headways(args, ch, target_conn, scratch_conn) -> int:
             raise Refusal(f"the scratch database: {why}") from why
         scratch_conn.rollback()
     done: dict[int, list[str]] = {}
-    try:
-        for agency, archived in chosen.items():
-            if not archived:
-                continue
-            done[agency] = []
-            try:
-                _ensure_agency(scratch_conn, agency, rows[agency])
-                _rerecord(agency, target_conn, ch, scratch_conn, archived, done[agency])
-            except Exception as why:
-                _rollback(target_conn)
-                _rollback(scratch_conn)
-                print(f"agency {agency}: stopped, {why}", file=sys.stderr)
-    finally:
-        written = [agency for agency, contents in done.items() if contents]
-        if written:
-            print(
-                f"next: analyze agencies {', '.join(map(str, written))}; "
-                f"{', '.join(static_headways.kept_headway_readers())} rebuild in full"
-            )
+    for agency, archived in chosen.items():
+        if not archived:
+            continue
+        done[agency] = []
+        try:
+            _ensure_agency(scratch_conn, agency, rows[agency])
+            _rerecord(agency, target_conn, ch, scratch_conn, archived, done[agency])
+        except Exception as why:
+            _rollback(target_conn)
+            _rollback(scratch_conn)
+            print(f"agency {agency}: stopped, {why}", file=sys.stderr)
     left = sum(map(len, plans.values())) - sum(map(len, done.values()))
     if left:
         print(f"{left} timetable(s) not re-recorded; each keeps the headways it had", file=sys.stderr)
@@ -591,6 +577,7 @@ def _calendars(args, ch, target_conn, scratch_conn) -> int:
     scratch_conn.rollback()
     ch_write = get_client()
     failed = 0
+    kept: list[int] = []
     try:
         for agency, names in chosen.items():
             if not names:
@@ -607,8 +594,18 @@ def _calendars(args, ch, target_conn, scratch_conn) -> int:
                     print(f"  {path}: {failure}; no calendar archived")
                 else:
                     print(f"archived {name.stem}'s calendar as {name.content}")
+                    if agency not in kept:
+                        kept.append(agency)
     finally:
         ch_write.close()
+        # Also when a later agency fails: the calendars already kept judge their days only once these rebuild.
+        for agency in kept:
+            static_archive.clear_states(target_conn, agency, scheduled_headways.readers())
+        if kept:
+            print(
+                f"next: analyze agencies {', '.join(map(str, kept))}; "
+                f"{', '.join(scheduled_headways.readers())} rebuild in full"
+            )
     if failed:
         print(f"{failed} calendar(s) not archived", file=sys.stderr)
         return 1
