@@ -199,8 +199,8 @@ combined CSV always carries it.
 - On the live screen, an admin also sees each route's grade for the newest
   issued month the period reaches
   ([route-report-card.md](route-report-card.md#the-council-reports-route-grades)).
-  It is admin-only until the grades are published, and stays out of the
-  print, snapshots and the Excel and PowerPoint files.
+  It is admin-only, and stays out of the print, snapshots and the Excel
+  and PowerPoint files.
 - The document is called 協議会向け報告 / "Council report" wherever it is
   named: its tab, its subtitle, the report row and the printed header.
 - An admin's print of the council report takes a frozen snapshot of it and

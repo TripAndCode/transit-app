@@ -309,8 +309,8 @@ async def test_the_list_downloads_as_csv_with_the_reports_preamble(card_client):
 
 
 async def test_only_an_admin_reads_a_grade(card_client):
-    """A grade waits on the publication process: a signed-in user who is not
-    an admin, or no one, gets none."""
+    """A grade is shown to admins only: a signed-in user who is not an admin,
+    or no one, gets none."""
     from api.main import app
 
     _client, aid, pool = card_client

@@ -25,7 +25,7 @@ ADMIN_ROUTES_OUTSIDE_THE_ADMIN_NAMESPACE = {
     ("POST", "/api/agencies/{agency_id}/restore"),
     ("POST", "/api/debug/perf/reset"),
     ("GET", "/api/ml/evaluations"),
-    # Route report cards: a grade is for admins until the publication process.
+    # Route report cards: a grade is shown to admins only.
     ("GET", "/api/{agency_id}/report-cards"),
     ("GET", "/api/{agency_id}/report-cards/council"),
     ("GET", "/api/{agency_id}/routes/{route}/report-card"),

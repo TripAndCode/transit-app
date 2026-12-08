@@ -212,8 +212,7 @@ export function RouteAnalysisTab() {
     {notice && <span role="status">{notice}</span>}
     <ScopeBar applied={scopeApplied} actions={false} />
     {route && <RouteSummaryStrip agencyId={id} route={route} ctx={ctx} />}
-    {/* A grade is shown to admins only until operators have had notice and a
-        right of reply (docs/methodology.md, "Publication process"). */}
+    {/* A grade is shown to admins only (docs/methodology.en.md, "Route report card"). */}
     {route && isAdmin && <RouteReportCard agencyId={id} route={route} />}
     {route && <PerformanceStandardPanel aid={id} ctx={ctx} route={route} />}
     {!route ? <EmptyState title={t("choose")} /> : <AsyncSection loading={query.isPending} error={query.error} onRetry={() => void query.refetch()} data={query.data} hasContent={(d) => d.stops.length > 0} empty={<EmptyState title={t("empty")}

@@ -160,8 +160,7 @@ diagnostics endpoint computes the grade from the stored figures as it reads them
 (`pipeline/feed_quality_grade.py`); the thresholds are in `docs/methodology.md`.
 No other endpoint carries the grade: `tests/unit/test_agency_feed_quality.py`
 fails if any other route's declared `response_model` schema has a grade, or if
-that route stops requiring an admin. It stays admin-only
-until operators have had the methodology's advance notice and right of reply.
+that route stops requiring an admin.
 
 Below the other figures, the newest month states the daily GTFS-RT validator's
 counts: the days validated of the month's window, the days the validator could

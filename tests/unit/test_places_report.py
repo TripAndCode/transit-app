@@ -15,15 +15,27 @@ from pipeline.reports.places import (
     observed_figures,
     planned_by_day,
 )
+from pipeline.stop_supply import hour_cells
 
 
 def test_planned_departures_add_up_across_operators_with_the_average_interval():
     hours = combined_hours({1: {6: 4, 7: 4}, 2: {7: 2, 8: 0}})
     assert hours == [
-        {"hour": 6, "departures": 4, "interval_min": Decimal("15.0")},
-        {"hour": 7, "departures": 6, "interval_min": Decimal("10.0")},
+        {"hour": 6, "departures": 4, "interval_min": Decimal("15.0"), "longest_gap_min": None},
+        {"hour": 7, "departures": 6, "interval_min": Decimal("10.0"), "longest_gap_min": None},
     ]
     assert combined_hours({1: {7: 7}})[0]["interval_min"] == Decimal("8.6")
+
+
+def test_the_longest_wait_is_read_from_the_operators_merged_departure_times():
+    # 07:00, 07:02 and 07:50 from one operator, 07:05 from the other: four
+    # departures fifteen minutes apart on average, but a 45-minute wait after 07:05.
+    merged = hour_cells([7 * 3600 + 60 * m for m in (0, 2, 50, 5)] + [8 * 3600])
+    hours = combined_hours({1: {7: 3, 8: 1}, 2: {7: 1}}, merged)
+    assert [(h["hour"], h["interval_min"], h["longest_gap_min"]) for h in hours] == [
+        (7, Decimal("15.0"), Decimal("45.0")),
+        (8, Decimal("60.0"), None),
+    ]
 
 
 @pytest.mark.parametrize(

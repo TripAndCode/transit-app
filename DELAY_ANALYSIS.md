@@ -317,8 +317,7 @@ completeness and the message-age quantiles are shown beside the grade but decide
 it: stop events count only the days whose stop plan was saved, and a quantile hides a
 frozen run shorter than its tail. The grade is recomputed under the current thresholds
 whenever it is read, so it is not part of the method version. It is shown to admins
-only; publishing it to operators waits on the methodology's advance notice and right of
-reply (`docs/methodology.md`, "Publication process").
+only.
 
 ## Service delivered per route
 
