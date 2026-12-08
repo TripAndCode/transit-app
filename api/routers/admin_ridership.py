@@ -6,7 +6,7 @@ The CSV travels as the raw request body (``text/csv``), capped before it is
 read, with the import's provenance in the query string. Preview and commit
 are both stateless: the client sends the same file to each, and nothing of it
 is held between the two or after. Only the parsed aggregate rows are stored
-(pipeline.ridership_import has the k rule and the identifier refusal, and
+(pipeline.ridership_import has the k rule and the column allow-list, and
 what of the file is echoed back to the admin); the bytes never reach a log,
 an error or the audit row, whose ``after`` is the provenance row alone.
 
@@ -91,7 +91,6 @@ class PreviewOut(BaseModel):
     suppressed: int
     rejected: int
     rejections: list[RejectionOut]
-    ignored_columns: list[str]
 
 
 class ImportOut(BaseModel):
@@ -260,7 +259,6 @@ async def preview(request: Request, _admin: User = Depends(require_admin)) -> An
         suppressed=result.suppressed,
         rejected=result.rejected,
         rejections=[RejectionOut(**vars(r)) for r in result.rejections],
-        ignored_columns=result.ignored_columns,
     )
 
 

@@ -90,9 +90,6 @@ function PreviewPanel({
         })}
       </p>
       <p style={NOTE}>{t("admin.ridership.preview_encoding", { encoding: preview.encoding })}</p>
-      {preview.ignored_columns.length > 0 && (
-        <p style={NOTE}>{t("admin.ridership.ignored_columns", { columns: preview.ignored_columns.join(", ") })}</p>
-      )}
       {preview.rejections.length > 0 && (
         <>
           <DataTable

@@ -27,7 +27,6 @@ const PREVIEW: RidershipPreview = {
   suppressed: 1,
   rejected: 1,
   rejections: [{ row: 6, code: "ambiguous_stop", column: "stop_name", value: "Kamiyacho" }],
-  ignored_columns: ["note"],
 };
 
 const COVERAGE: RidershipCoverage = {
@@ -128,7 +127,6 @@ describe("AdminRidershipPage", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Check" }));
     const preview = await screen.findByRole("region", { name: "Check before importing" });
     expect(preview).toHaveTextContent("3 rows ready, 1 with a count withheld (below 10), 1 refused.");
-    expect(preview).toHaveTextContent("Columns not read: note");
     const refused = within(preview).getByRole("grid", { name: "Refused rows" });
     expect(refused).toHaveTextContent("6");
     expect(refused).toHaveTextContent("Kamiyacho");
@@ -172,12 +170,12 @@ describe("AdminRidershipPage", () => {
   });
 
   it("names a refused file's reason in the reader's language", async () => {
-    stub({ preview: { status: 422, body: { detail: "upload refused", code: "identifier_column", columns: "card_id" } } });
+    stub({ preview: { status: 422, body: { detail: "upload refused", code: "unknown_columns", columns: "card_id, 備考" } } });
     open();
     const form = await fillForm();
     fireEvent.click(within(form).getByRole("button", { name: "Check" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "The file has a column that looks like a personal identifier (card_id).",
+      "The file has columns the import does not read: card_id, 備考. Delete them and upload the file again; the import takes only aggregate counts by stop and time band.",
     );
   });
 

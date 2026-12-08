@@ -165,7 +165,6 @@ async def test_the_preview_counts_and_names_rejections_and_writes_nothing(client
         {"row": 6, "code": "unknown_stop", "column": "stop_id", "value": "NOPE"},
         {"row": 7, "code": "unserved_stop", "column": "stop_id", "value": "PS"},
     ]
-    assert body["ignored_columns"] == []
     assert await aconn.fetchval("SELECT count(*) FROM ridership_imports") == 0
     assert await aconn.fetchval("SELECT count(*) FROM ridership_observations") == 0
     assert await _audit(aconn) == []
@@ -199,11 +198,11 @@ async def test_committing_writes_the_rows_and_one_audit_row_without_the_rows_the
 
 
 @pytest.mark.asyncio
-async def test_an_identifier_column_refuses_the_file_with_its_code(client, aconn, agency_id):
+async def test_a_column_the_import_does_not_read_refuses_the_file_with_its_code(client, aconn, agency_id):
     csv = "stop_id,day_type,band_start,band_end,boardings,card_id\nS1,weekday,07:00,08:00,50,123\n"
     r = await _commit(client, aconn, agency_id, csv=csv)
     assert r.status_code == 422
-    assert (r.json()["code"], r.json()["columns"]) == ("identifier_column", "card_id")
+    assert (r.json()["code"], r.json()["columns"]) == ("unknown_columns", "card_id")
     assert await aconn.fetchval("SELECT count(*) FROM ridership_imports") == 0
 
 
@@ -331,6 +330,22 @@ async def test_coverage_counts_each_routes_stops_and_reads_a_cell_below_k_as_unk
 
     r31 = routes["31"]
     assert (r31["stops"], r31["share"], r31["bands"]) == (0, None, [])
+
+
+@pytest.mark.asyncio
+async def test_a_cell_naming_a_route_the_timetable_no_longer_has_adds_no_route(client, aconn, agency_id):
+    # A timetable reload can retire a route an import named when it was matched.
+    sid = await _admin(aconn)
+    out = (await _commit(client, aconn, agency_id, sid)).json()
+    await aconn.execute(
+        "INSERT INTO ridership_observations (import_id, agency_id, stop_ids, stop_label, route_code, "
+        "band_start_min, band_end_min, boardings) VALUES ($1, $2, '{S2}', 'S2', '99', 420, 480, 50)",
+        out["id"],
+        agency_id,
+    )
+    r = await client.get(f"/api/admin/ridership/imports/{out['id']}/coverage", cookies={"sid": sid})
+    assert r.status_code == 200, r.text
+    assert [row["route_code"] for row in r.json()["routes"]] == ["29", "30", "31"]
 
 
 @pytest.mark.asyncio

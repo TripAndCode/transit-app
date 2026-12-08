@@ -102,52 +102,88 @@ def test_the_alightings_column_is_optional():
     assert (obs.route_code, obs.alightings, obs.alightings_suppressed) == (None, None, False)
 
 
+# The headers the import reads, in English and as a Japanese spreadsheet writes
+# them; written out here rather than read from the module, so a dropped alias
+# fails.
+_ALIASES = [
+    ("停留所ID", "stop_id"),
+    ("停留所コード", "stop_id"),
+    ("停留所名", "stop_name"),
+    ("停留所", "stop_name"),
+    ("系統", "route"),
+    ("系統名", "route"),
+    ("路線", "route"),
+    ("日種別", "day_type"),
+    ("曜日", "day_type"),
+    ("曜日区分", "day_type"),
+    ("開始日", "date_from"),
+    ("終了日", "date_to"),
+    ("開始", "band_start"),
+    ("開始時刻", "band_start"),
+    ("終了", "band_end"),
+    ("終了時刻", "band_end"),
+    ("乗車人数", "boardings"),
+    ("乗車数", "boardings"),
+    ("乗車", "boardings"),
+    ("乗車人員", "boardings"),
+    ("降車人数", "alightings"),
+    ("降車数", "alightings"),
+    ("降車", "alightings"),
+    ("降車人員", "alightings"),
+    ("STOP_ID", "stop_id"),
+    ("Ｒｏｕｔｅ", "route"),
+]
+
+_FULL = {
+    "stop_id": "S1",
+    "route": "29",
+    "day_type": "weekday",
+    "date_from": "",
+    "date_to": "",
+    "band_start": "07:00",
+    "band_end": "08:00",
+    "boardings": "50",
+    "alightings": "40",
+}
+
+
+@pytest.mark.parametrize(("alias", "column"), _ALIASES)
+def test_every_alias_names_its_column(alias, column):
+    cells = dict(_FULL)
+    if column == "stop_name":
+        del cells["stop_id"]
+        cells[alias] = "広島駅"
+    else:
+        cells[alias] = cells.pop(column)
+    text = ",".join(cells) + "\n" + ",".join(cells.values()) + "\n"
+    result = _parse(text)
+    assert (result.accepted, result.rejected) == (1, 0)
+    (obs,) = result.observations
+    assert (obs.stop_ids, obs.route_code, obs.boardings, obs.alightings) == (("S1",), "29", 50, 40)
+
+
 @pytest.mark.parametrize(
     "header",
-    [
-        "card_id",
-        "CardNo",
-        "card number",
-        "user_id",
-        "member_no",
-        "passenger_id",
-        "IDm",
-        "email",
-        "phone",
-        "tel",
-        "address",
-        "home_address",
-        "氏名",
-        "カード番号",
-        "カードID",
-        "会員番号",
-        "利用者ID",
-        "生年月日",
-    ],
+    ["個人番号", "カードNo", "会員コード", "顧客ID", "利用者名", "full_name", "card_id", "email", "停留所住所", "備考"],
 )
-def test_a_person_level_identifier_column_refuses_the_whole_file(header):
+def test_any_column_the_import_does_not_read_refuses_the_whole_file(header):
     text = f"stop_id,day_type,band_start,band_end,boardings,{header}\nS1,weekday,07:00,08:00,50,x\n"
     with pytest.raises(UploadError) as err:
         _parse(text)
-    assert err.value.code == "identifier_column"
+    assert err.value.code == "unknown_columns"
     assert err.value.columns == [header]
 
 
-@pytest.mark.parametrize(
-    "header", ["利用者数", "ICカード乗車人数", "会員数", "card_type", "カード種別", "stop_address"]
-)
-def test_a_column_about_cards_or_members_in_aggregate_is_not_an_identifier(header):
-    text = f"stop_id,day_type,band_start,band_end,boardings,{header}\nS1,weekday,07:00,08:00,50,x\n"
-    result = _parse(text)
-    assert result.accepted == 1
-    assert result.ignored_columns == [header]
+def test_every_unread_column_is_named_and_a_repeated_column_is_one_of_them():
+    text = "stop_id,氏名,day_type,band_start,band_end,乗車,乗車人数,email\nS1,x,weekday,07:00,08:00,50,50,x\n"
+    with pytest.raises(UploadError) as err:
+        _parse(text)
+    assert (err.value.code, err.value.columns) == ("unknown_columns", ["氏名", "乗車人数", "email"])
 
 
-def test_an_unknown_harmless_column_is_ignored_and_named():
-    text = "stop_id,day_type,band_start,band_end,boardings,備考\nS1,weekday,07:00,08:00,50,晴れ\n"
-    result = _parse(text)
+def test_an_empty_header_cell_is_no_column():
+    result = _parse("stop_id,day_type,band_start,band_end,boardings,, \nS1,weekday,07:00,08:00,50,,\n")
     assert result.accepted == 1
-    assert result.ignored_columns == ["備考"]
 
 
 def test_utf8_with_a_bom_is_read():
@@ -161,8 +197,8 @@ def test_utf8_with_a_bom_is_read():
 
 
 def test_cp932_is_read_including_the_characters_shift_jis_lacks():
-    # 髙 and ① exist in CP932 (the NEC/IBM extensions) but not in plain Shift_JIS.
-    text = "stop_name,day_type,band_start,band_end,boardings,備考\n髙須,平日,07:00,08:00,50,①\n"
+    # 髙 exists in CP932 (the NEC/IBM extensions) but not in plain Shift_JIS.
+    text = "stop_name,day_type,band_start,band_end,boardings\n髙須,平日,07:00,08:00,50\n"
     with pytest.raises(UnicodeEncodeError):
         text.encode("shift_jis")
     result = _parse(text, encoding="cp932")
@@ -441,13 +477,12 @@ def test_a_route_matches_its_long_name_unless_another_route_shares_it():
 
 
 def test_japanese_headers_are_read():
-    header = "停留所名,系統,曜日区分,開始時刻,終了時刻,乗車人数,降車人数,備考\n"
+    header = "停留所名,系統,曜日区分,開始時刻,終了時刻,乗車人員,降車人員\n"
     result = parse_upload(
-        (header + "広島駅,29,平日,07:00,08:00,50,40,x\n").encode(), _CATALOG, period_start=_START, period_end=_END
+        (header + "広島駅,29,平日,07:00,08:00,50,40\n").encode(), _CATALOG, period_start=_START, period_end=_END
     )
     (obs,) = result.observations
     assert (obs.stop_ids, obs.route_code, obs.boardings, obs.alightings) == (("S1",), "29", 50, 40)
-    assert result.ignored_columns == ["備考"]
     header = "停留所ID,路線,開始日,終了日,開始,終了,乗車\n"
     result = parse_upload(
         (header + "S1,29,2026-06-01,2026-06-30,07:00,08:00,50\n").encode(),

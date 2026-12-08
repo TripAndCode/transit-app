@@ -7,15 +7,16 @@ The import holds aggregate counts only. Three rules keep it that way:
 - A count below :data:`MIN_CELL_COUNT` (k) never leaves the parser as a
   number. Its row is kept with that count ``None`` and its ``*_suppressed``
   flag set, so coverage can say the cell exists while its count is unknown.
-- A file with a column that looks like a person-level identifier (a card or
-  member number, a name, a contact address) is refused whole: such a file is a
-  transaction log, not an aggregate.
+- Only the columns a stop × band count needs are read, and a file with any
+  other column is refused whole (``unknown_columns``). An allow-list rather
+  than a list of identifier patterns, since no list of the ways a spreadsheet
+  can name a person, a card or a member number is ever complete.
 - A second row for a cell already read is refused rather than summed, since
   two counts below k could otherwise add up past it.
 
 The caller never stores the uploaded bytes; only :class:`Observation` rows
 leave this module for storage. What goes back to the admin who uploaded the
-file is the names of the headers an ``identifier_column`` refusal concerns and,
+file is the names of the headers an ``unknown_columns`` refusal concerns and,
 for each refused row, the offending cell's value as written. Neither reaches
 a log or the audit row.
 
@@ -95,9 +96,11 @@ _HEADER_ALIASES: dict[str, str] = {
     "乗車人数": "boardings",
     "乗車数": "boardings",
     "乗車": "boardings",
+    "乗車人員": "boardings",
     "降車人数": "alightings",
     "降車数": "alightings",
     "降車": "alightings",
+    "降車人員": "alightings",
 }
 
 _DAY_TYPE_LABELS: dict[str, str] = {
@@ -107,30 +110,6 @@ _DAY_TYPE_LABELS: dict[str, str] = {
     "日祝": "sunday_holiday",
     "土日祝": "weekend_holiday",
 }
-
-# Headers that name a person, their card or how to reach them, as against an
-# aggregate about cards or members (利用者数, カード種別, card_type), which is
-# not refused. Matched against the search_key-folded header.
-_PEOPLE = r"(user|member|customer|passenger|person|rider|account|client|traveller|traveler)"
-_IDENTIFIER = re.compile(
-    "|".join(
-        [
-            r"カード(番号|id)",
-            r"(会員|利用者)(id|番号)",
-            r"card[\s_-]?(id|no|num|number)",
-            r"(?<![a-z])idm(?![a-z])",
-            _PEOPLE + r"[\s_-]?(id|no|num|number|code)",
-            r"e-?mail",
-            r"phone",
-            r"(?<![a-z])tel([\s_-]?(no|number))?(?![a-z])",
-            r"birth",
-            r"電話|メール|氏名|名前|住所|生年月日",
-            r"^address$",
-            r"(home|postal|street|mailing|" + _PEOPLE[1:-1] + r")[\s_-]?address",
-            r"^(name|uid)$",
-        ]
-    )
-)
 
 _TIME = re.compile(r"(\d{1,2}):([0-5]\d)(?::([0-5]\d))?")
 _COUNT = re.compile(r"\d{1,3}(?:,\d{3})+|\d+")
@@ -273,7 +252,6 @@ class ParseResult:
     observations: list[Observation] = field(default_factory=list)
     rejections: list[Rejection] = field(default_factory=list)
     rejected: int = 0
-    ignored_columns: list[str] = field(default_factory=list)
 
     @property
     def accepted(self) -> int:
@@ -309,24 +287,23 @@ def _decode(raw: bytes) -> tuple[str, str]:
         raise UploadError("encoding") from exc
 
 
-def _looks_like_identifier(header: str) -> bool:
-    return _IDENTIFIER.search(search_key(header)) is not None
-
-
-def _columns(header: list[str]) -> tuple[dict[str, int], list[str]]:
-    """Each known column's index, and the headers ignored; refuses a file
-    with an identifier column or without the columns a row needs."""
-    identifiers = [h for h in header if search_key(h) not in _HEADER_ALIASES and _looks_like_identifier(h)]
-    if identifiers:
-        raise UploadError("identifier_column", identifiers)
+def _columns(header: list[str]) -> dict[str, int]:
+    """Each column's index; refuses a file with a header the import does not
+    read (a repeat of a column among them) or without the columns a row
+    needs. An empty header cell is no column."""
     index: dict[str, int] = {}
-    ignored: list[str] = []
+    unknown: list[str] = []
     for i, h in enumerate(header):
-        column = _HEADER_ALIASES.get(search_key(h))
-        if column is not None and column not in index:
+        key = search_key(h)
+        if not key:
+            continue
+        column = _HEADER_ALIASES.get(key)
+        if column is None or column in index:
+            unknown.append(h)
+        else:
             index[column] = i
-        elif h.strip():
-            ignored.append(h)
+    if unknown:
+        raise UploadError("unknown_columns", unknown)
     missing = []
     if "stop_id" not in index and "stop_name" not in index:
         missing.append("stop_id")
@@ -335,7 +312,7 @@ def _columns(header: list[str]) -> tuple[dict[str, int], list[str]]:
     missing += [c for c in ("band_start", "band_end", "boardings") if c not in index]
     if missing:
         raise UploadError("missing_columns", missing)
-    return index, ignored
+    return index
 
 
 def _minutes(value: str, column: str) -> int:
@@ -488,8 +465,8 @@ def parse_upload(raw: bytes, catalog: Catalog, *, period_start: date, period_end
         header = next(records, None)
         if not header or not any(h.strip() for h in header):
             raise UploadError("empty")
-        index, ignored = _columns(header)
-        result = ParseResult(encoding=encoding, ignored_columns=ignored)
+        index = _columns(header)
+        result = ParseResult(encoding=encoding)
         reader = _Reader(catalog, index, (period_start, period_end))
         data_rows = 0
         for row, cells in enumerate(records, start=2):

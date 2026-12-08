@@ -18,20 +18,20 @@ for, and the stop as the file wrote it), optionally a route, a day type or the
 whole period, a time band, and the boardings and alightings counted there. The
 uploaded file itself is never stored or logged; only those parsed rows are. What
 goes back to the admin who uploaded it is the names of the headers a refused file
-was refused for, and, for each refused row, the value of the cell at fault.
+was refused for (the columns it does not read), and, for each refused row, the
+value of the cell at fault.
 
 A count below **k = 10** never enters the database. Its row is kept with that
 count empty and flagged as withheld, so coverage can say the cell exists while
 its count is unknown, never zero. A database check refuses any stored count
 below 10, whatever writes it.
 
-A file with a column that looks like a person-level identifier is refused whole,
-since such a file is a transaction log rather than an aggregate. The column names
-a card or member by number (カード番号, カードID, 会員番号, 利用者ID, `card_id`,
-`IDm`, `user_id`, `member_no`), a person (氏名, 名前, 生年月日), or a way to reach
-them (an email address, a phone number, a home address). A column about cards or
-members in aggregate (利用者数, ICカード乗車人数, カード種別, `card_type`) or about
-a stop (`stop_address`) is not.
+Only the columns below are read. A file with any other column is refused whole,
+naming those columns, so an extract that carries a card number, a member id, a
+name or anything else about a person cannot be imported until those columns are
+deleted. The check is an allow-list rather than a list of identifier patterns:
+no list of the ways a spreadsheet names a person or a card is ever complete. An
+empty header cell (a trailing comma) is no column.
 
 A second row for a cell already read is refused rather than summed, so two
 counts below 10 cannot add up past the threshold. The rule holds per cell: the
@@ -42,7 +42,8 @@ less than 10. Deleting an import deletes all of its rows.
 ## CSV format
 
 One header row, then one row per cell. Header names are matched without regard
-to width or case, in English or in the Japanese a spreadsheet writes.
+to width or case, in English or in the Japanese a spreadsheet writes. These are
+the only columns a file may have; each may appear once.
 
 | Column | Japanese headers | Required | Content |
 |---|---|---|---|
@@ -50,8 +51,8 @@ to width or case, in English or in the Japanese a spreadsheet writes.
 | `route` | 系統, 系統名, 路線 | no | A route code, short name or long name; a name several routes share is refused. Without one, the count is the stop's, whichever route serves it. A route that calls at none of the stop's poles is refused. |
 | `day_type`, or `date_from` and `date_to` | 日種別, 曜日, 曜日区分 / 開始日, 終了日 | one of them | `平日`, `土曜`, `日祝`, `土日祝` (or `weekday`, `saturday`, `sunday_holiday`, `weekend_holiday`). Dates instead of a day type must equal the import's period: the row then covers every day in it. |
 | `band_start`, `band_end` | 開始, 開始時刻 / 終了, 終了時刻 | yes | `HH:MM` (or `HH:MM:00`) on the timetable's clock: after midnight is written `24:30`, as GTFS writes it. A band lies inside one service day, from 04:00 to 28:00. |
-| `boardings` | 乗車人数, 乗車数, 乗車 | yes | A whole number of people; `1,234` is read. |
-| `alightings` | 降車人数, 降車数, 降車 | no | Same as `boardings`; blank means not counted. |
+| `boardings` | 乗車人数, 乗車人員, 乗車数, 乗車 | yes | A whole number of people; `1,234` is read. |
+| `alightings` | 降車人数, 降車人員, 降車数, 降車 | no | Same as `boardings`; blank means not counted. |
 
 Stops are matched against the poles some trip of the operator's loaded timetable
 calls at:
@@ -68,8 +69,7 @@ calls at:
 The file is read as UTF-8 (with or without a BOM) or CP932 (Windows Shift_JIS). A
 file over `MAX_UPLOAD_BYTES` or `MAX_DATA_ROWS` is refused whole, and so is a
 period that runs backwards or spans more than 366 days. A refused row is named by
-its spreadsheet row number, the header being row 1. Any other column is not read,
-and the preview names it.
+its spreadsheet row number, the header being row 1.
 
 ## Preview, import and coverage
 

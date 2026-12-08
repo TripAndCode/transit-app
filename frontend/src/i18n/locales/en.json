@@ -2528,7 +2528,7 @@
       "title": "Ridership data",
       "subtitle": "Aggregate boardings and alightings by stop and time band, from IC-card extracts, boarding surveys or estimates. A count below 10 is never stored, and the uploaded file itself is not kept.",
       "upload_title": "Upload a CSV",
-      "format_hint": "Columns (English or Japanese headers): stop_id (停留所ID) or stop_name (停留所名); route (系統, optional), as a route code, short name or long name; day_type (日種別: 平日, 土曜, 日祝, 土日祝, or weekday, saturday, sunday_holiday, weekend_holiday) or date_from and date_to (開始日, 終了日) equal to the period; band_start and band_end (開始時刻, 終了時刻) as HH:MM or HH:MM:00, after midnight as 24:30; boardings (乗車人数); alightings (降車人数, optional). A stop name several poles share stands for that 停留所. UTF-8 or Shift_JIS. Aggregate counts only: a column identifying a person or card refuses the file.",
+      "format_hint": "Columns (English or Japanese headers): stop_id (停留所ID) or stop_name (停留所名); route (系統, optional), as a route code, short name or long name; day_type (日種別: 平日, 土曜, 日祝, 土日祝, or weekday, saturday, sunday_holiday, weekend_holiday) or date_from and date_to (開始日, 終了日) equal to the period; band_start and band_end (開始時刻, 終了時刻) as HH:MM or HH:MM:00, after midnight as 24:30; boardings (乗車人数, 乗車人員); alightings (降車人数, 降車人員, optional). A stop name several poles share stands for that 停留所. UTF-8 or Shift_JIS. Aggregate counts only: a file with any other column is refused, so delete other columns before uploading.",
       "agency": "Operator",
       "choose_agency": "Choose an operator",
       "source_kind": "Source",
@@ -2546,7 +2546,6 @@
       "preview_title": "Check before importing",
       "preview_counts": "{{accepted}} rows ready, {{suppressed}} with a count withheld (below 10), {{rejected}} refused.",
       "preview_encoding": "Read as {{encoding}}.",
-      "ignored_columns": "Columns not read: {{columns}}",
       "rejections_caption": "Refused rows",
       "rejections_more": "Showing the first {{shown}} of {{total}}.",
       "col_row": "Row",
@@ -2576,7 +2575,6 @@
         "id_too_long": "The stop id or route code is too long to store."
       },
       "error": {
-        "identifier_column": "The file has a column that looks like a personal identifier ({{columns}}). Only aggregate counts can be imported; remove the column.",
         "missing_columns": "Required columns are missing: {{columns}}.",
         "encoding": "The file is neither UTF-8 nor Shift_JIS.",
         "empty": "The file is empty.",
@@ -2587,7 +2585,8 @@
         "nothing_to_import": "No row of the file can be imported.",
         "bad_period": "The period ends before it starts.",
         "period_too_long": "The period spans more than 366 days.",
-        "unknown_agency": "The operator is not known or has been removed."
+        "unknown_agency": "The operator is not known or has been removed.",
+        "unknown_columns": "The file has columns the import does not read: {{columns}}. Delete them and upload the file again; the import takes only aggregate counts by stop and time band."
       },
       "imports_title": "Imports",
       "table_label": "Ridership imports",

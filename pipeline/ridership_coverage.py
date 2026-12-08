@@ -81,9 +81,10 @@ async def route_coverage(conn, agency_id: int, import_id: int) -> list[dict[str,
         if cell["route_code"] is not None:
             routes = {cell["route_code"]}
         else:
-            routes = set().union(*(routes_at[p] for p in poles))
+            routes = set().union(*(routes_at.get(p, set()) for p in poles))
         for code in routes:
-            at = poles & stops[code]
+            # .get: a route the cell names may be gone from the reloaded timetable.
+            at = poles & stops.get(code, set())
             seen[code] |= at
             band_seen[code][band] |= at
             if cell["counted"]:

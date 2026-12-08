@@ -1240,7 +1240,6 @@ export type RidershipPreview = {
   rejected: number;
   /** The first rejections only; `rejected` is the full count. */
   rejections: RidershipRejection[];
-  ignored_columns: string[];
 };
 
 export type RidershipImport = RidershipProvenance & {
