@@ -109,10 +109,36 @@ describe("LandingPage", () => {
       expect(section, id).toBeTruthy();
       expect(within(section as HTMLElement).getByText("Sample data"), id).toBeTruthy();
     }
-    // The council report figure carries its own badge instead, in the fictional wording.
-    const councils = container.querySelector("#councils");
-    expect(councils, "councils").toBeTruthy();
-    expect(within(councils as HTMLElement).getByText("Sample (fictional values)", { selector: ".landing-report__badge" })).toBeTruthy();
+    // The drill-down figure is invented outright, so it carries the fictional wording.
+    const explore = container.querySelector("#explore");
+    expect(explore, "explore").toBeTruthy();
+    expect(within(explore as HTMLElement).getByText("Sample (fictional values)")).toBeTruthy();
+  });
+
+  it("shows no letter grade, since grades stay on the admin pages", () => {
+    const { container } = renderLanding();
+    expect(container.querySelector("[class*='grade']")).toBeNull();
+    expect(container.textContent).not.toMatch(/\bgrade/i);
+    for (const cell of container.querySelectorAll("#observatory [role='cell']")) {
+      for (const node of cell.querySelectorAll("*")) expect(node.textContent?.trim()).not.toMatch(/^[A-F][+-]?$/);
+    }
+  });
+
+  it("states the period and the amount of data behind the sample feed table", () => {
+    const { container } = renderLanding();
+    const foot = container.querySelector("#observatory .landing-section__notes");
+    expect(foot).toBeTruthy();
+    expect(foot!.textContent).toContain("10/1–10/31");
+    expect(foot!.textContent).toContain("412,380 observations");
+  });
+
+  it("closes the drill-down sample with the basis every real figure carries", () => {
+    const { container } = renderLanding();
+    const basis = container.querySelector("#explore figcaption");
+    expect(basis).toBeTruthy();
+    expect(basis!.textContent).toContain("a prediction, not a measured departure");
+    expect(basis!.textContent).toContain("10/1–10/31");
+    expect(basis!.textContent).toContain("18,240 observations");
   });
 
   it("every in-page nav/door anchor points at a section id that actually exists on the page", () => {
@@ -160,18 +186,17 @@ describe("LandingPage", () => {
       const late = `${late_sec / 60} min late`;
       const text = container.textContent ?? "";
       expect(text).not.toMatch(/90\s*(s|sec)/i);
-      for (const selector of [".landing-status", "#observatory", "#method", ".landing-report__footnote"]) {
+      for (const selector of ["#observatory", "#method"]) {
         const node = container.querySelector(selector);
         expect(node, selector).toBeTruthy();
         expect(node!.textContent, selector).toContain(early);
         expect(node!.textContent, selector).toContain(late);
       }
-      expect(container.querySelector(".landing-report")!.textContent).toContain(`Up to ${early}, ${late}`);
     });
 
     it("labels the large sample figures as fictional values", () => {
       const { container } = renderLanding();
-      for (const selector of [".landing-status", ".landing-report"]) {
+      for (const selector of [".landing-status", "#explore"]) {
         expect(within(container.querySelector(selector) as HTMLElement).getByText("Sample (fictional values)"), selector).toBeTruthy();
       }
     });

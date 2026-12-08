@@ -18,23 +18,33 @@ Signed-in users still reach the page.
 
 ## Every figure is a labelled sample, never a live read
 
-The page walks a visitor through what the product shows — a nationwide
-real-time observatory, a council-ready report, graded feed quality, a Bus
-Town day replayed stop by stop, and the calculation method behind every
-number — using only static fixture data from
+The page is written for the reader `docs/features/audience.md` names: someone
+interested in transit or data who compares feeds nationwide and digs into delay
+patterns. It walks them through what the product shows: a nationwide real-time
+observatory, feeds compared side by side, one figure followed down from Pulse
+through Routes and Time to Why, a Bus Town day replayed stop by stop, and the
+calculation method behind every number. It draws only static fixture data from
 `frontend/src/pages/landing/welcomeSample.ts`. Nothing on `/welcome` calls the
 API for its figures, so a signed-out visitor is never shown a real agency's
 numbers. Every figure, table, chart and the map carries a visible "Sample"
-label (`SampleTag`, or the council report's own badge), so it reads as
-illustrative rather than live. The two large figures, the status bar and the
-council report, use the stronger `landing.sample_label` wording, サンプル（架空の値）.
+label (`SampleTag`), so it reads as illustrative rather than live. The two
+large figures, the status bar and the drill-down example, use the stronger
+`landing.sample_label` wording, サンプル（架空の値）.
+
+The page states what a delay is the same way the app does: the delay the feed
+last reported at each stop, a prediction rather than a measured departure. The
+drill-down example closes with the basis line every real figure carries
+(definition, period, number of observations), and the feed table states its
+period and observation count above its on-time definition. The table compares
+feeds without ranking them, and the page shows no letter grade, since grades
+stay on the admin pages.
 
 The one link that leaves the page for a real destination is the Bus Town
 section's own CTA (`BusTownTeaser.tsx`): it goes straight to Bus Town for
 the visitor's last-chosen agency (`readLastAgency`), or to `/` to choose one
 when none is stored yet, signed in or not (`busTownLink.ts`). Every other link on the page — the header nav, the three
 "who it's for" cards, each section's own in-page link — points at an anchor
-(`#councils`, `#observatory`, `#bus-town`, `#method`) on this same page, never
+(`#observatory`, `#explore`, `#bus-town`, `#method`) on this same page, never
 a destination the product doesn't have.
 
 ## Motion pauses from one control
@@ -93,10 +103,10 @@ other `/api/me/*` route refuses a signed-out caller.
 | `frontend/src/pages/landing/CtaLink.tsx` | Renders that CTA, used in both places |
 | `frontend/src/pages/landing/WelcomeHero.tsx` | Headline, lead, CTAs, and the observatory stage |
 | `frontend/src/pages/landing/ObservatoryStage.tsx` | The hero's dark dotted map of Japan |
-| `frontend/src/pages/landing/StatusBar.tsx` | The fixture figures under the hero (feeds, buses tracked, on-time rate) |
+| `frontend/src/pages/landing/StatusBar.tsx` | The fixture figures under the hero (feeds monitored, trips observed today, feeds responding) |
 | `frontend/src/pages/landing/AudienceCards.tsx` | "Who it's for": three in-page links into the sections below |
-| `frontend/src/pages/landing/FeedTable.tsx` | Sample A–F feed-quality grading table |
-| `frontend/src/pages/landing/CouncilSample.tsx` | Sample council quarterly report figure |
+| `frontend/src/pages/landing/FeedTable.tsx` | Sample feed comparison table: freshness, observation coverage, on-time rate |
+| `frontend/src/pages/landing/ExploreSection.tsx` | One sample figure followed down through Pulse, Routes, Time and Why, with its basis line |
 | `frontend/src/pages/landing/MethodSteps.tsx` | Collect/compare/publish pipeline and the "what we don't hide" honesty list |
 | `frontend/src/pages/landing/BusTownTeaser.tsx` | Bus Town mini map and its one real CTA (`busTownLink.ts`) |
 | `frontend/src/pages/landing/PauseToggle.tsx` | The page's one motion control |
@@ -109,8 +119,7 @@ other `/api/me/*` route refuses a signed-out caller.
 Every visible string on the page lives under `landing.*`
 (`frontend/src/i18n/locales/{ja,en}.json`), one sub-key per section
 (`landing.hero.*`, `landing.stage.*`, `landing.status.*`, `landing.doors.*`,
-`landing.observatory.*`, `landing.councils.*`, `landing.report.*`,
-`landing.method.*`, `landing.bustown.*`, `landing.pause_toggle.*`,
+`landing.observatory.*`, `landing.explore.*`, `landing.method.*`, `landing.bustown.*`, `landing.pause_toggle.*`,
 `landing.footer.*`), plus `landing.nav.*` for the header's in-page links and
 `landing.sample_tag` for the shared "Sample data" label. The page reuses
 three strings that already exist for the rest of the app rather than

@@ -1,9 +1,9 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { FEED_ROWS, STATUS, ON_TIME_WINDOW_MIN, onTimeRateBand } from "./welcomeSample";
+import { FEED_ROWS, FEED_TABLE_BASIS, STATUS, ON_TIME_WINDOW_MIN, onTimeRateBand } from "./welcomeSample";
 import { LANDING_BAND_FILL } from "./severityStyle";
 import { SampleTag } from "./SampleTag";
-import { fixedTenth } from "../../utils/format";
+import { fixedTenth, formatNumber } from "../../utils/format";
 
 function formatFreshness(seconds: number | null, t: TFunction): string {
   if (seconds == null) return t("landing.observatory.offline");
@@ -21,8 +21,9 @@ function formatAgo(seconds: number, t: TFunction): string {
     : t("landing.observatory.ago_minutes", { n: Math.round(seconds / 60) });
 }
 
-/** The OBSERVATORY section: a sample grading table for a handful of the
- *  (fixture) feeds the stage's status bar counts. Built with ARIA grid
+/** The OBSERVATORY section: a sample comparison table for a handful of the
+ *  (fixture) feeds the stage's status bar counts. It compares feeds side by
+ *  side and does not rank or grade them. Built with ARIA grid
  *  roles rather than a native `<table>` so narrow widths can collapse rows
  *  into a card layout in CSS without changing the semantics. */
 export function FeedTable() {
@@ -46,7 +47,7 @@ export function FeedTable() {
             <span role="columnheader">{t("landing.observatory.col_city")}</span>
             <span role="columnheader">{t("landing.observatory.col_freshness")}</span>
             <span role="columnheader">{t("landing.observatory.col_ontime")}</span>
-            <span role="columnheader">{t("landing.observatory.col_grade")}</span>
+            <span role="columnheader">{t("landing.observatory.col_coverage")}</span>
             <span role="columnheader">{t("landing.observatory.col_updated")}</span>
           </div>
           {FEED_ROWS.map((row) => {
@@ -73,9 +74,9 @@ export function FeedTable() {
                     </>
                   )}
                 </span>
-                <span role="cell" className="landing-table__grade">
-                  <span className={`landing-grade landing-grade--${row.gradeBand}`}>{row.grade}</span>
-                  <span className="landing-muted">{t("landing.observatory.coverage_label", { pct: row.coveragePct })}</span>
+                <span role="cell" className="landing-table__coverage">
+                  <span className="landing-table__coverage-value">{row.coveragePct}%</span>
+                  <span className="landing-muted">{t("landing.observatory.coverage_sub")}</span>
                 </span>
                 <span role="cell" className="landing-muted">
                   {formatAgo(row.lastUpdateSeconds, t)}
@@ -86,7 +87,16 @@ export function FeedTable() {
         </div>
       </div>
       <div className="landing-section__foot">
-        <span>{t("landing.observatory.footnote", ON_TIME_WINDOW_MIN)}</span>
+        <span className="landing-section__notes">
+          <span>
+            {t("landing.observatory.basis", {
+              from: FEED_TABLE_BASIS.fromDate,
+              to: FEED_TABLE_BASIS.toDate,
+              n: formatNumber(FEED_TABLE_BASIS.observations),
+            })}
+          </span>
+          <span>{t("landing.observatory.footnote", ON_TIME_WINDOW_MIN)}</span>
+        </span>
         <a href="#method" className="landing-section__foot-link">
           {t("landing.observatory.see_all_link", { total: STATUS.feeds })} →
         </a>
