@@ -217,12 +217,49 @@ async def test_the_csv_lists_the_slow_zones_as_feed_based_estimates(client, acon
     assert data[-1] == "28.0"
 
 
+async def _notes(conn, agency_id, day: date) -> None:
+    await conn.executemany(
+        "INSERT INTO annotations (agency_id, scope, scope_id, start_date, end_date, title, body) "
+        "VALUES ($1, $2, $3, $4, $4, $5, '')",
+        [(agency_id, "agency", None, day, "祭り 交通規制"), (agency_id, "route", "R1", day, "R1 迂回")],
+    )
+
+
+@pytest.mark.asyncio
+async def test_the_csv_lists_the_agency_annotations_of_its_weeks_before_the_credit(client, aconn, aagency_id):
+    await _trusted(aconn, aagency_id)
+    await _stops(aconn, aagency_id)
+    weeks = await _seed_recent_slow_zone(aconn, aagency_id)
+    window = window_weeks(jst_today() - timedelta(days=1))
+    await _notes(aconn, aagency_id, weeks[-1])
+
+    r = await client.get(f"/api/{aagency_id}/segments/slow-zones?format=csv")
+
+    rows = [row[0] for row in csv.reader(io.StringIO(r.text.lstrip("\ufeff"))) if row]
+    header = rows.index("始点停留所ID")
+    definition = next(i for i, row in enumerate(rows) if row.startswith("値の根拠="))
+    lead = next(i for i, row in enumerate(rows) if row.startswith("注釈："))
+    assert definition < lead < header
+    assert rows[lead].startswith(
+        f"注釈：{window[0].isoformat()}〜{(window[-1] + timedelta(days=6)).isoformat()}に重なる出来事"
+    )
+    # Every route's segments are listed, so no one route's notes are; the list reads one day type and band.
+    assert rows[lead].endswith(
+        "系統ごとのメモ・運行情報は含みません。曜日・時間帯などの絞り込みにかかわらず、期間内の日付で選んでいます。"
+    )
+    assert f"メモ：祭り 交通規制（{weeks[-1].isoformat()}）" in rows[lead:header]
+    assert not any("R1 迂回" in row for row in rows)
+
+
 @pytest.mark.asyncio
 async def test_the_csv_of_an_untrusted_feed_says_why(client, aconn, aagency_id):
+    await _notes(aconn, aagency_id, jst_today() - timedelta(days=2))
     r = await client.get(f"/api/{aagency_id}/segments/slow-zones?format=csv&lang=en")
 
     assert r.status_code == 200
     assert UNAVAILABLE_CSV["en"] in r.text
+    # Nothing is listed, so nothing is annotated.
+    assert "注釈" not in r.text
 
 
 @pytest.mark.asyncio

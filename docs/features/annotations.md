@@ -299,11 +299,34 @@ the rows.
 - **The council report** gains none, in its CSV or its print: it is frozen
   (`docs/features/audience.md`).
 
+Two other monitoring lists write the same rows in their preambles through
+`format_annotation_footnotes`, after their own description lines and before
+the source credit:
+
+- **Slow zones** (`GET /api/{agency_id}/segments/slow-zones?format=csv`,
+  `api/routers/segments.py`): the agency's own annotations over the eight
+  weeks the list reads, Monday of the first to Sunday of the last. The list
+  spans every route, so no route's notes or alerts are read, and the lead says
+  so. A list the agency's arrivals cannot support carries none.
+- **A transfer pair** (`GET /api/{agency_id}/transfer-pairs/{id}/reliability?format=csv`,
+  `api/routers/transfers.py`): over the pair's window, one block per operator,
+  each with the notes and alerts of that operator's routes on the pair. A
+  block's lead names its operator when the pair spans two. An operator running
+  both sides is read once per route, and a row both reads return is written
+  once.
+
+Both lists read one day type (and the slow zones one band of hours), so their
+lead rows say the annotations are chosen by date alone.
+
+The other "Download CSV" files carry none. The timetable-revision CSVs
+(`/timetable-revisions/diff` and `/new-gaps`) compare two timetables and read
+no observed period. Route report cards, pilot evaluations and the office files,
+the route workbook (xlsx) and the places-to-monitor list among them, are frozen
+(`docs/features/audience.md`, `docs/features/office-exports.md`).
+
 ## Not in this slice
 
 These are deferred to a later slice:
 
 - corridor and place scope, for notes and for alerts naming stops;
-- annotations in the CSVs other endpoints write (route report cards,
-  segments, transfers) and in the route workbook (xlsx);
 - importing public events (city events, home-game schedules).
