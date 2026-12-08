@@ -98,6 +98,9 @@ const AdminCorridorsPage = lazy(() =>
 const AdminExperimentsPage = lazy(() =>
   import("./pages/admin/AdminExperimentsPage").then((m) => ({ default: m.AdminExperimentsPage })),
 );
+const AdminRidershipPage = lazy(() =>
+  import("./pages/admin/AdminRidershipPage").then((m) => ({ default: m.AdminRidershipPage })),
+);
 const AdminTransfersPage = lazy(() =>
   import("./pages/admin/AdminTransfersPage").then((m) => ({ default: m.AdminTransfersPage }))
 );
@@ -215,6 +218,7 @@ const router = createBrowserRouter([
           { path: "transfers", element: <AdminTransfersPage /> },
           { path: "corridors", element: <AdminCorridorsPage /> },
           { path: "experiments", element: <AdminExperimentsPage /> },
+          { path: "ridership", element: <AdminRidershipPage /> },
         ],
       },
       { path: "*", element: <Navigate to="/" replace /> },

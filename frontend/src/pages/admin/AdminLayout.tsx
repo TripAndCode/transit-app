@@ -14,6 +14,7 @@ import {
   ToggleLeft,
   ArrowLeftRight,
   FlaskConical,
+  Ticket,
   type LucideIcon,
 } from "lucide-react";
 import { usePendingApprovalCount } from "./pendingApprovals";
@@ -37,6 +38,7 @@ const NAV_GROUPS: readonly { groupKey: string; items: readonly NavItem[] }[] = [
       { to: "/admin/transfers", labelKey: "admin.nav.transfers", Icon: ArrowLeftRight },
       { to: "/admin/corridors", labelKey: "admin.nav.corridors", Icon: Route },
       { to: "/admin/experiments", labelKey: "admin.nav.experiments", Icon: FlaskConical },
+      { to: "/admin/ridership", labelKey: "admin.nav.ridership", Icon: Ticket },
     ],
   },
   {

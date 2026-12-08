@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiDelete, apiGet, apiPatch, apiPost } from "./client";
+import { apiDelete, apiGet, apiPatch, apiPost, apiPostFile } from "./client";
 
 /** What `admin_audit.before`/`after` can hold: one row's column map, or the
  *  rows of a policy table replaced wholesale. Both shapes are stored. */
@@ -1215,5 +1215,116 @@ export function useDeleteExperiment() {
   return useMutation({
     mutationFn: ({ id }: { id: number }) => apiDelete(`/api/admin/experiments/${id}`),
     onSuccess: () => invalidateExperiments(qc),
+  });
+}
+
+export type RidershipSourceKind = "ic" | "survey" | "estimate";
+
+/** What an upload says about itself: whose counts, from what source, over which days. */
+export type RidershipProvenance = {
+  agency_id: number;
+  source_kind: RidershipSourceKind;
+  label: string;
+  period_start: string;
+  period_end: string;
+};
+
+/** One refused row; `row` is its spreadsheet row, the header being row 1. */
+export type RidershipRejection = { row: number; code: string; column: string | null; value: string | null };
+
+export type RidershipPreview = {
+  encoding: string;
+  accepted: number;
+  /** Rows kept with a count below k withheld as unknown. */
+  suppressed: number;
+  rejected: number;
+  /** The first rejections only; `rejected` is the full count. */
+  rejections: RidershipRejection[];
+  ignored_columns: string[];
+};
+
+export type RidershipImport = RidershipProvenance & {
+  id: number;
+  agency_name: string;
+  uploaded_by: number | null;
+  uploaded_by_name: string | null;
+  uploaded_at: string;
+  accepted_rows: number;
+  suppressed_rows: number;
+  rejected_rows: number;
+};
+
+export type RidershipBandCoverage = { start_min: number; end_min: number; stops_counted: number; stops_withheld: number };
+
+/** A route's stops, each counted, withheld (every count below k, so unknown)
+ *  or without data. `share` is counted / stops, null for a route with no stops. */
+export type RidershipRouteCoverage = {
+  route_code: string;
+  route_name: string | null;
+  stops: number;
+  stops_counted: number;
+  stops_withheld: number;
+  stops_without_data: number;
+  share: number | null;
+  bands: RidershipBandCoverage[];
+};
+
+export type RidershipCoverage = { import_id: number; agency_id: number; routes: RidershipRouteCoverage[] };
+
+type RidershipUpload = { provenance: RidershipProvenance; file: Blob };
+
+function ridershipQuery(p: RidershipProvenance): string {
+  return new URLSearchParams({
+    agency_id: String(p.agency_id),
+    source_kind: p.source_kind,
+    label: p.label,
+    period_start: p.period_start,
+    period_end: p.period_end,
+  }).toString();
+}
+
+/** Mutation: a dry run of an upload, which stores nothing. */
+export function useRidershipPreview() {
+  return useMutation({
+    mutationFn: ({ provenance, file }: RidershipUpload) =>
+      apiPostFile<RidershipPreview>(`/api/admin/ridership/preview?${ridershipQuery(provenance)}`, file, "text/csv"),
+  });
+}
+
+/** Mutation: store an upload's rows as one import. */
+export function useCommitRidershipImport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ provenance, file }: RidershipUpload) =>
+      apiPostFile<RidershipImport>(`/api/admin/ridership/imports?${ridershipQuery(provenance)}`, file, "text/csv"),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["adminRidershipImports"] }),
+  });
+}
+
+/** Every import, newest first. */
+export function useRidershipImports() {
+  return useQuery({
+    queryKey: ["adminRidershipImports"],
+    queryFn: ({ signal }) => apiGet<RidershipImport[]>("/api/admin/ridership/imports", { signal }),
+  });
+}
+
+export function useDeleteRidershipImport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: { id: number }) => apiDelete(`/api/admin/ridership/imports/${id}`),
+    onSuccess: (_data, { id }) => {
+      qc.invalidateQueries({ queryKey: ["adminRidershipImports"] });
+      qc.removeQueries({ queryKey: ["adminRidershipCoverage", id] });
+    },
+  });
+}
+
+/** Each route's coverage by one import; idle while no import is chosen. */
+export function useRidershipCoverage(importId: number | null) {
+  return useQuery({
+    queryKey: ["adminRidershipCoverage", importId],
+    queryFn: ({ signal }) => apiGet<RidershipCoverage>(`/api/admin/ridership/imports/${importId}/coverage`, { signal }),
+    enabled: importId != null,
   });
 }
