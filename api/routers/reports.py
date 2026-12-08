@@ -40,6 +40,7 @@ from pipeline.data_sources import credit_line
 from pipeline.day_types import DayType
 from pipeline.flags import aflag
 from pipeline.query.formatter import (
+    format_annotation_footnotes,
     format_council_corridors,
     format_council_corridors_csv,
     format_council_summary_footnotes,
@@ -81,6 +82,7 @@ from pipeline.reports import (
     sort_route_table,
     stamp_build,
 )
+from pipeline.reports.annotations import read_annotations
 from pipeline.reports.comparability import ComparableReason
 from pipeline.reports.corridors import MIN_CONSECUTIVE_PLACES, council_corridors
 from pipeline.reports.council import DELIVERED_HONOURS as COUNCIL_DELIVERED_HONOURS
@@ -1367,6 +1369,26 @@ def _reference_csv_cells(reference: dict, route_code: str) -> list:
 _CSV_FILE_STEMS: dict[str, str] = {"delay_certificate": "delay_record"}
 
 
+async def _csv_annotation_rows(conn: asyncpg.Connection, agency_id: int, ctx: RangeCtx) -> list[str]:
+    """The CSV preamble's annotation rows for the request's period
+    (``pipeline.query.formatter.format_annotation_footnotes``), Japanese like
+    the definition line. A route's own notes and alerts come only when the
+    request selects exactly that one route."""
+    route = ctx.routes[0] if len(ctx.routes) == 1 else None
+    found, failed = await read_annotations(conn, agency_id, ctx.from_date, ctx.to_date, route)
+    filtered = (
+        ctx.dow != "all"
+        or ctx.time_band != "all"
+        or ctx.service != "all"
+        or ctx.hour is not None
+        or ctx.stop is not None
+        or ctx.direction is not None
+    )
+    return format_annotation_footnotes(
+        found, failed, from_date=ctx.from_date, to_date=ctx.to_date, route=route, filtered=filtered, locale="ja"
+    )
+
+
 def _csv_response(
     report_type: str,
     rows: list,
@@ -1374,6 +1396,7 @@ def _csv_response(
     definition: DefinitionMeta,
     *,
     credit: str | None,
+    annotations: list[str],
     unavailable_message: str | None = None,
     extra_footnotes: list[str] | None = None,
     reference: dict | None = None,
@@ -1393,6 +1416,11 @@ def _csv_response(
     Japanese-only here (like the definition-metadata line itself) rather
     than locale-switched, matching this CSV export's existing operator-facing
     convention.
+
+    `annotations` follow, one row each, written inert since they carry note
+    titles and operator alert text: what happened on the period's days
+    (:func:`_csv_annotation_rows`). Required, so no export can leave them
+    out; empty adds no row.
 
     `credit` is the last preamble row, right before the column header: the
     open-data credit for the agency's feed (``pipeline.data_sources``), in
@@ -1423,7 +1451,7 @@ def _csv_response(
     buf.write("﻿")  # BOM
     w = csv.writer(buf)
     w.writerow([format_definition_csv_line(definition)])
-    for line in extra_footnotes or []:
+    for line in [*(extra_footnotes or []), *annotations]:
         w.writerow([inert(line)])
     if credit is not None:
         w.writerow([credit])
@@ -1772,6 +1800,10 @@ async def render_report(
         if format == "csv" or office
         else None
     )
+    # The council report is frozen: its CSV gains no rows.
+    annotations = (
+        await _csv_annotation_rows(conn, agency_id, ctx) if format == "csv" and report_type != "council_summary" else []
+    )
 
     n = limit or 100
     intent: dict = {}
@@ -1885,7 +1917,7 @@ async def render_report(
         dow_band = hourly_cells_to_dow_band(hourly, locale=locale)
         days = series["days"]
         if format == "csv":
-            return _csv_response(report_type, days, ctx, definition, credit=credit)
+            return _csv_response(report_type, days, ctx, definition, credit=credit, annotations=annotations)
         text = format_trend_text(days, ctx.from_date, ctx.to_date, locale=locale)
         return ReportResponse(
             report_type=report_type,
@@ -1911,8 +1943,18 @@ async def render_report(
                 or not payload.get("time_band_supported", True)
                 or payload["unavailable_reason"]
             ):
-                return _csv_response(report_type, [], ctx, definition, unavailable_message=text, credit=credit)
-            return _csv_response(report_type, payload["routes"], ctx, definition, credit=credit)
+                return _csv_response(
+                    report_type,
+                    [],
+                    ctx,
+                    definition,
+                    unavailable_message=text,
+                    credit=credit,
+                    annotations=annotations,
+                )
+            return _csv_response(
+                report_type, payload["routes"], ctx, definition, credit=credit, annotations=annotations
+            )
         return ReportResponse(
             report_type=report_type,
             rendered_at=datetime.now(timezone.utc),
@@ -1975,6 +2017,7 @@ async def render_report(
                 definition,
                 extra_footnotes=footnotes,
                 credit=credit,
+                annotations=annotations,
                 after_rows=format_council_corridors_csv(corridors, locale="ja"),
             )
         text_locale = file_locale if office else locale
@@ -2011,7 +2054,15 @@ async def render_report(
         )
         if format == "csv":
             footnotes = format_delay_certificate_footnotes(threshold, len(rows), rows_total, locale="ja")
-            return _csv_response(report_type, rows, ctx, definition, extra_footnotes=footnotes, credit=credit)
+            return _csv_response(
+                report_type,
+                rows,
+                ctx,
+                definition,
+                extra_footnotes=footnotes,
+                credit=credit,
+                annotations=annotations,
+            )
         observed: bool | None = True
         if rows_total == 0:
             # Only tells an empty list's two causes apart, so a failed probe
@@ -2039,7 +2090,9 @@ async def render_report(
         raise HTTPException(status_code=500, detail="unreachable")
 
     if format == "csv":
-        return _csv_response(report_type, rows, ctx, definition, credit=credit, reference=reference)
+        return _csv_response(
+            report_type, rows, ctx, definition, credit=credit, annotations=annotations, reference=reference
+        )
 
     text = format_result(intent["query_type"], rows, intent, locale=locale)
     response = ReportResponse(

@@ -271,10 +271,39 @@ rather than explaining the day:
 The strings are client-side `t()` keys, so no server sentence (`_LOCALES`) is
 involved.
 
+## In a report CSV
+
+A report CSV (`GET /api/{agency_id}/reports/{report_type}?format=csv`) lists
+the period's annotations in its preamble, after the definition line and any
+caveats and before the source credit. A reader citing the file then sees the
+days the chart marks. `api/routers/reports.py`'s `_csv_annotation_rows` reads
+them and `pipeline/query/formatter.py`'s `format_annotation_footnotes` writes
+the rows.
+
+- **Read:** the same `read_annotations` as the endpoint, over the request's
+  `from`/`to`, with the route's own notes and alerts when exactly one route is
+  selected. Annotations are chosen by date alone, so the lead row says so when
+  the request also narrows the day of week, hours, service, stop or direction.
+- **Rows:** a lead row gives the count and says the figures neither leave
+  these days out nor adjust for them. Then one row per annotation in date
+  order, the chart's hover sentence with ISO dates; a run of consecutive
+  live-sampled days is one row. Then the rule behind each kind listed, the
+  weather source when heavy rain is listed, and the kinds whose read failed.
+- **Wording:** the names and sentences are the chart's, read from the
+  frontend's `annotations.*` locale keys (`pipeline/reports/annotation_text.py`
+  through `pipeline/frontend_locales.py`), not copied. Like the definition
+  line, the rows are in Japanese; the credit stays the one row in the UI's
+  language.
+- **Cap:** past `ANNOTATION_ROWS_MAX` (50) rows, notes and alerts are kept
+  before the automatic kinds, and one row names the rest by count and kind.
+- **The council report** gains none, in its CSV or its print: it is frozen
+  (`docs/features/audience.md`).
+
 ## Not in this slice
 
 These are deferred to a later slice:
 
 - corridor and place scope, for notes and for alerts naming stops;
-- notes in the CSV preamble and the council report;
+- annotations in the CSVs other endpoints write (route report cards,
+  segments, transfers) and in the route workbook (xlsx);
 - importing public events (city events, home-game schedules).

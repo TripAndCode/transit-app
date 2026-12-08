@@ -3,8 +3,6 @@ the route's own on-time rate, average delay and share more than five minutes
 late over the reference window before the period, under the table's scope and
 on-time window, or a stated reason it has none."""
 
-import csv
-import io
 from datetime import date, timedelta
 
 import pytest
@@ -17,6 +15,7 @@ from tests.api.test_reports import (  # noqa: F401 -- reports_app/reports_client
     reports_app,
     reports_client,
 )
+from tests.fixtures.report_csv import read_report_csv
 from tests.fixtures.route_dist import seed_route_dist_day
 
 PERIOD_FROM = date(2026, 5, 18)
@@ -256,10 +255,9 @@ async def test_the_csv_names_each_routes_reference_and_why_one_is_missing(report
         f"/api/{agency_id}/reports/route_table?from={PERIOD_FROM}&to={PERIOD_TO}&sort=on_time&format=csv"
     )
     assert resp.status_code == 200
-    lines = list(csv.reader(io.StringIO(resp.text.lstrip("﻿"))))
-    header = lines[1]
+    _, header, rows = read_report_csv(resp.text)
     assert header[-2:] == ["過去90日(2026-02-17〜2026-05-17)の定時率(%)", "過去90日の定時率を示さない理由"]
-    by_code = {line[0]: line for line in lines[2:]}
+    by_code = {line[0]: line for line in rows}
     assert by_code["A"][-2:] == ["60.0", ""]
     assert by_code["NEW"][-2:] == ["", "観測なし"]
 

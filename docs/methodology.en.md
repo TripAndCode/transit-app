@@ -499,6 +499,8 @@ The stamp appears in the places below. The CSV preambles and the footnotes also 
 
 CSVs a screen builds on the spot from its export menu or "CSV" button (the route page's stops, the Reports screen's period summary, Live and the Notebook) and chart images carry neither the stamp nor the credit. Quote figures from a stamped export or a snapshot.
 
+The preamble of each CSV fetched with "Download CSV", except the council report's, also lists by date the annotations overlapping its period: public holidays, heavy rain, schedule changes, partly collected days, live-sampled days, admins' notes and operator alerts, the same ones the charts mark. The figures neither leave these days out nor adjust for them. A route's own notes and alerts are listed when one route is selected.
+
 ## Snapshots
 
 A snapshot freezes the figures a screen showed, together with their stamp. Its link shows the same figures after any later rebuild. A figure that is quoted is kept as a snapshot.

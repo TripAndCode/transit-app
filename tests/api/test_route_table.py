@@ -2,7 +2,6 @@
 early-departure rate and share of departures over five minutes late, sorted by
 whichever the reader picks."""
 
-import csv
 import io
 from datetime import date
 
@@ -17,6 +16,7 @@ from tests.api.test_reports import (  # noqa: F401 -- reports_app/reports_client
     reports_client,
 )
 from tests.fixtures.observed_route import seed_observed_route
+from tests.fixtures.report_csv import read_report_csv
 
 DAY = "2026-05-14"
 
@@ -233,8 +233,8 @@ async def test_the_csv_holds_every_figure_and_marks_a_wide_margin(reports_client
     resp = await client.get(_url(agency_id, "", "&format=csv"))
     assert resp.status_code == 200
     assert resp.headers["content-disposition"] == f'attachment; filename="route_table_{DAY}_{DAY}.csv"'
-    lines = list(csv.reader(io.StringIO(resp.text.lstrip("﻿"))))
-    assert lines[1] == [
+    exported = read_report_csv(resp.text)
+    assert exported.header == [
         "系統コード",
         "平均遅延(分)",
         "定時率(%)",
@@ -249,8 +249,8 @@ async def test_the_csv_holds_every_figure_and_marks_a_wide_margin(reports_client
     ]
     # A 60% rate over 100 observations has a 95% interval wider than ±5 points;
     # the 90 days before the day hold no observation of the route.
-    assert lines[2] == ["W1", "2.67", "60.0", "40.0", "40", "100", "0.0", "誤差大", "9.5", "", "観測なし"]
-    assert "早発率=60秒を超える早発の割合" in lines[0][0]
+    assert exported.rows[0] == ["W1", "2.67", "60.0", "40.0", "40", "100", "0.0", "誤差大", "9.5", "", "観測なし"]
+    assert "早発率=60秒を超える早発の割合" in exported.preamble[0]
 
 
 @pytest.mark.asyncio
