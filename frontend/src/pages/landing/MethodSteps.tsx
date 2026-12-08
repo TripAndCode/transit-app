@@ -56,8 +56,8 @@ export function MethodSteps() {
           <div className="landing-method__viz landing-method__compare">
             <span>{t("landing.method.step2_scheduled")}</span>
             <span className="landing-method__compare-value">{COMPARE_SAMPLE.scheduled}</span>
-            <span>{t("landing.method.step2_observed")}</span>
-            <span className="landing-method__compare-value">{COMPARE_SAMPLE.observed}</span>
+            <span>{t("landing.method.step2_reported")}</span>
+            <span className="landing-method__compare-value">{COMPARE_SAMPLE.lastReported}</span>
             <span>{t("landing.method.step2_difference")}</span>
             <span>
               <span className="landing-method__delta">

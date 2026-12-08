@@ -430,14 +430,6 @@
   font-weight: 600;
   line-height: 1.3;
 }
-.landing-status__fig-value--ok {
-  color: var(--delay-text-ok);
-}
-.landing-status__fig-sub {
-  display: block;
-  font-size: var(--text-xs);
-  color: var(--text-tertiary);
-}
 
 /* ---- Audience cards ------------------------------------------------------ */
 
@@ -536,11 +528,19 @@
   flex-direction: column;
   line-height: 1.45;
 }
-.landing-table__freshness,
-.landing-table__grade {
+.landing-table__freshness {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+.landing-table__coverage {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.landing-table__coverage-value {
+  font-family: var(--font-num);
+  font-weight: 600;
 }
 .landing-table__ontime {
   display: flex;
@@ -564,36 +564,6 @@
 .landing-bar__fill {
   display: block;
   height: 100%;
-}
-
-.landing-grade {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 28px;
-  border-radius: var(--radius);
-  font-weight: 700;
-  font-size: var(--text-base);
-  font-family: var(--font-num);
-}
-/* A tier badge is its own text tone on a 12% tint of that tone over the
-   surface, which keeps the tone above AA. These tiers grade a rate, not
-   minutes of delay, so they never borrow the delay ramp. */
-.landing-grade--ok {
-  background: color-mix(in srgb, var(--delay-text-ok) 12%, var(--bg-surface));
-  color: var(--delay-text-ok);
-}
-.landing-grade--mild {
-  background: color-mix(in srgb, var(--delay-text-mild) 12%, var(--bg-surface));
-  color: var(--delay-text-mild);
-}
-.landing-grade--moderate {
-  background: color-mix(in srgb, var(--delay-text-moderate) 12%, var(--bg-surface));
-  color: var(--delay-text-moderate);
-}
-.landing-grade--severe {
-  background: color-mix(in srgb, var(--delay-severe) 12%, var(--bg-surface));
-  color: var(--delay-severe);
 }
 
 .landing-section__foot {
@@ -635,25 +605,20 @@
   margin-top: 96px;
 }
 
-/* ---- Council sample report --------------------------------------------- */
+/* ---- Explore: one figure followed down -------------------------------- */
 
-.landing-councils {
+.landing-explore {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 56px;
 }
-.landing-councils__text {
+.landing-explore__text {
   flex: 1 1 380px;
   min-width: 0;
 }
-.landing-councils__chips {
-  margin-top: 4px;
-}
-.landing-councils__disclaimer {
-  margin: 14px 0 0;
-  font-size: var(--text-xs);
-  color: var(--text-tertiary);
+.landing-explore__chips {
+  margin-top: 20px;
 }
 
 .landing-checks {
@@ -663,141 +628,60 @@
   margin-top: 20px;
 }
 
-.landing-report-figure {
-  flex: 1 1 460px;
+.landing-drill {
+  flex: 1 1 440px;
   min-width: 0;
+  margin: 0;
+  padding: 24px 26px;
+}
+.landing-drill__head {
   display: flex;
-  justify-content: center;
-  padding: 16px 0;
-}
-.landing-report-figure__frame {
-  position: relative;
-  width: min(440px, 100%);
-}
-.landing-report-figure__backdrop {
-  position: absolute;
-  inset: 0;
-  background: var(--bg-surface);
-  border-radius: var(--radius);
-  box-shadow: var(--el-2);
-  transform: rotate(2.5deg) translate(10px, 6px);
-}
-
-.landing-report {
-  position: relative;
-  box-sizing: border-box;
-  min-height: 600px;
-  padding: 30px 32px;
-  background: var(--bg-surface);
-  border-radius: var(--radius);
-  border: 1px solid var(--border-subtle);
-  box-shadow: var(--el-3);
-  transform: rotate(-2deg);
-  font-size: var(--text-xs);
-  line-height: 1.6;
-  color: var(--text-primary);
-  transition:
-    transform var(--dur-2) var(--ease-out),
-    box-shadow var(--dur-2) var(--ease-out);
-}
-.landing-report:hover {
-  transform: rotate(-1deg) translateY(-4px);
-}
-
-.landing-report__head {
-  display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
   align-items: center;
-  color: var(--text-tertiary);
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
 }
-.landing-report__badge {
-  flex: none;
-  white-space: nowrap;
-  border: 1.5px solid var(--text-tertiary);
-  border-radius: var(--radius);
-  padding: 0 8px;
-  font-weight: 700;
-  color: var(--text-secondary);
+.landing-drill__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.landing-report__title {
-  font-size: var(--text-lg);
-  font-weight: 700;
-  line-height: 1.45;
-  margin-top: 2px;
-}
-.landing-report__kpis {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-  padding-top: 16px;
+.landing-drill__step {
+  display: grid;
+  grid-template-columns: 4.5em 1fr;
+  column-gap: 14px;
+  row-gap: 2px;
+  padding: 14px 0;
   border-top: 1px solid var(--border-soft);
 }
-.landing-report__kpi {
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 10px 12px;
-  border-radius: var(--radius);
-  background: var(--bg-soft);
+.landing-drill__step:first-child {
+  border-top: 0;
 }
-.landing-report__kpi-value {
-  font-family: var(--font-num);
-  white-space: nowrap;
-  font-size: var(--text-xl);
-  font-weight: 700;
-  line-height: 1.25;
-}
-.landing-report__bars-head {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 18px;
-}
-.landing-report__bars {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  margin-top: 8px;
-}
-.landing-report__target-line {
-  position: absolute;
-  top: -4px;
-  bottom: -4px;
-  border-left: 1.5px dashed var(--text-secondary);
-}
-.landing-report__bar-row {
-  display: grid;
-  align-items: center;
-  gap: 8px;
+.landing-drill__screen {
+  grid-row: 1 / span 3;
   font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+  padding-top: 2px;
 }
-.landing-report__bar {
-  height: 12px;
-  border-radius: 3px;
-  background: var(--accent-strong);
+.landing-drill__question {
+  color: var(--text-secondary);
 }
-.landing-report__bar--below {
-  background: var(--text-tertiary);
+.landing-drill__value {
+  font-family: var(--font-num);
+  font-size: var(--text-lg);
+  font-weight: 600;
+  line-height: 1.35;
 }
-.landing-report__below-target {
+.landing-drill__basis {
   margin-top: 6px;
-  color: var(--delay-text-moderate);
-}
-.landing-report__footnote {
-  margin: 16px 0 0;
   padding-top: 12px;
   border-top: 1px solid var(--border-soft);
-  color: var(--text-secondary);
-}
-.landing-report__foot {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin-top: 12px;
+  font-size: var(--text-xs);
   color: var(--text-tertiary);
-}
-.landing-report__foot > :last-child {
-  flex: none;
-  white-space: nowrap;
+  line-height: 1.5;
 }
 
 /* ---- Method steps -------------------------------------------------------- */
@@ -1204,24 +1088,6 @@
     height: 1px;
     overflow: hidden;
     clip-path: inset(50%);
-  }
-  .landing-report-figure {
-    padding: 16px 0 0;
-  }
-  /* Less tilt, so the rotated corners stay inside the 16px gutter. */
-  .landing-report-figure__backdrop {
-    transform: rotate(1deg) translate(4px, 4px);
-  }
-  .landing-report,
-  .landing-report:hover {
-    transform: rotate(-1deg);
-  }
-  .landing-report {
-    min-height: 0;
-    padding: 22px 18px;
-  }
-  .landing-report__kpis {
-    flex-direction: column;
   }
   .landing-hero__cta {
     flex: 1 1 100%;

@@ -21,8 +21,9 @@ function formatAgo(seconds: number, t: TFunction): string {
     : t("landing.observatory.ago_minutes", { n: Math.round(seconds / 60) });
 }
 
-/** The OBSERVATORY section: a sample grading table for a handful of the
- *  (fixture) feeds the stage's status bar counts. Built with ARIA grid
+/** The OBSERVATORY section: a sample comparison table for a handful of the
+ *  (fixture) feeds the stage's status bar counts. It compares feeds side by
+ *  side and does not rank or grade them. Built with ARIA grid
  *  roles rather than a native `<table>` so narrow widths can collapse rows
  *  into a card layout in CSS without changing the semantics. */
 export function FeedTable() {
@@ -46,7 +47,7 @@ export function FeedTable() {
             <span role="columnheader">{t("landing.observatory.col_city")}</span>
             <span role="columnheader">{t("landing.observatory.col_freshness")}</span>
             <span role="columnheader">{t("landing.observatory.col_ontime")}</span>
-            <span role="columnheader">{t("landing.observatory.col_grade")}</span>
+            <span role="columnheader">{t("landing.observatory.col_coverage")}</span>
             <span role="columnheader">{t("landing.observatory.col_updated")}</span>
           </div>
           {FEED_ROWS.map((row) => {
@@ -73,9 +74,9 @@ export function FeedTable() {
                     </>
                   )}
                 </span>
-                <span role="cell" className="landing-table__grade">
-                  <span className={`landing-grade landing-grade--${row.gradeBand}`}>{row.grade}</span>
-                  <span className="landing-muted">{t("landing.observatory.coverage_label", { pct: row.coveragePct })}</span>
+                <span role="cell" className="landing-table__coverage">
+                  <span className="landing-table__coverage-value">{row.coveragePct}%</span>
+                  <span className="landing-muted">{t("landing.observatory.coverage_sub")}</span>
                 </span>
                 <span role="cell" className="landing-muted">
                   {formatAgo(row.lastUpdateSeconds, t)}

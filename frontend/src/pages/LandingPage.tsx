@@ -8,21 +8,21 @@ import { WelcomeHero } from "./landing/WelcomeHero";
 import { StatusBar } from "./landing/StatusBar";
 import { AudienceCards } from "./landing/AudienceCards";
 import { FeedTable } from "./landing/FeedTable";
-import { CouncilSample } from "./landing/CouncilSample";
+import { ExploreSection } from "./landing/ExploreSection";
 import { MethodSteps } from "./landing/MethodSteps";
 import { BusTownTeaser } from "./landing/BusTownTeaser";
 import "./LandingPage.css";
 
 const NAV_LINKS = [
-  { href: "#councils", key: "landing.nav.councils" },
   { href: "#observatory", key: "landing.nav.feeds" },
+  { href: "#explore", key: "landing.nav.explore" },
   { href: "#bus-town", key: "nav.bus-town" },
   { href: "#method", key: "landing.nav.method" },
 ] as const;
 
 /** The welcome page: a structured walk through what the product actually
- *  shows (nationwide observatory, council reports, feed grades, Bus Town
- *  playback, the calculation method), every figure a labelled sample
+ *  shows (the nationwide feeds side by side, how one figure breaks down into
+ *  routes, hours and stops, Bus Town playback, the calculation method), every figure a labelled sample
  *  fixture, never a live read. It stays reachable after sign-in and from the
  *  app's "about" link, so its CTA wording follows the visitor's session --
  *  see useCtaKind. The pause toggle is the one control for every looping
@@ -54,7 +54,7 @@ export function LandingPage() {
       <StatusBar />
       <AudienceCards />
       <FeedTable />
-      <CouncilSample />
+      <ExploreSection />
       <MethodSteps />
       <BusTownTeaser />
       <footer className="landing-footer">

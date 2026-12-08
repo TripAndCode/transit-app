@@ -92,8 +92,8 @@
       "open_dashboard": "ダッシュボードを開く",
       "view_dashboard": "ダッシュボードを見る（ログイン不要）",
       "live_badge": "全国の公開バスフィードを毎分観測しています",
-      "title": "そのバスは、時刻表どおりに走ったか。",
-      "lead": "全国の公開 GTFS-RT（リアルタイム運行情報）を毎分収集し、時刻表と 1 便ずつ突き合わせます。事業者との契約に頼らない、第三者の記録です。",
+      "title": "全国のバスは、どれだけ時刻表どおりに走っているか。",
+      "lead": "全国の公開 GTFS-RT（リアルタイム運行情報）を毎分読み取り、各便が報告する遅れを公開時刻表と突き合わせます。フィードや地域を横に並べて比べられ、どの数字にも定義・期間・根拠となるデータ量が付きます。",
       "check_public_data": "公開データのみを使用",
       "check_published_formula": "定義と計算式を公開",
       "check_unobserved_flagged": "観測できなかった便も明示",
@@ -101,9 +101,9 @@
     },
     "nav": {
       "aria_label": "メイン",
-      "councils": "自治体・協議会の方へ",
       "feeds": "全国フィード",
-      "method": "計算方法"
+      "method": "計算方法",
+      "explore": "掘り下げ"
     },
     "status": {
       "aria_label": "現在の観測状況",
@@ -111,11 +111,10 @@
       "cadence": "毎分更新",
       "feeds_label": "監視中のフィード",
       "feeds_value": "{{feeds}} 本 ・ {{cities}} 都市",
-      "buses_label": "今日追跡したバス",
-      "buses_value": "{{count}} 台",
-      "ontime_label": "全国の定時率",
-      "ontime_value": "{{pct}}%",
-      "ontime_window": "早発{{early}}分・遅れ{{late}}分まで"
+      "trips_label": "今日観測した便",
+      "trips_value": "{{count}} 便",
+      "responding_label": "いま応答中のフィード",
+      "responding_value": "{{live}} / {{feeds}} 本"
     },
     "sample_tag": "サンプルデータ",
     "stage": {
@@ -140,20 +139,6 @@
       "okinawa_inset": "沖縄"
     },
     "doors": {
-      "councils": {
-        "who": "自治体・地域公共交通協議会",
-        "title": "監査レポート",
-        "body": "補助・委託路線が計画どおりに運行されたか。系統別の運行確認率と定時率を、四半期の協議会資料の形にまとめます。",
-        "cta": "レポートの見本を見る →"
-      },
-      "operators": {
-        "who": "バス事業者・データ担当",
-        "title": "データ品質",
-        "body": "GTFS-RT フィードの鮮度とカバー率を毎月 A〜F で評価。どの系統・時間帯で欠けているかが分かります。",
-        "cta": "全国のフィード評価を見る →",
-        "chip_monthly": "月次評価",
-        "chip_gaps": "欠測の内訳"
-      },
       "everyone": {
         "who": "市民・どなたでも",
         "body": "ある街の実際の 1 日を、動くバスで再生します。朝夕のラッシュで遅れが広がる様子が、色でひと目で分かります。",
@@ -161,31 +146,44 @@
         "chip_no_signup": "登録不要",
         "chip_mobile": "スマホ対応"
       },
-      "eyebrow": "WHO IT'S FOR ・ 3 つの入口",
-      "heading": "同じデータを、3 つの立場から。"
+      "eyebrow": "WHO IT'S FOR ・ 想定する読み手",
+      "heading": "同じデータに、3 つの入口。",
+      "explore": {
+        "who": "研究者・学生・記者・交通好きの方",
+        "title": "比べて、掘り下げる",
+        "body": "フィードや地域をまたいでバスの定時性を比べ、ひとつの数字から、その裏にある路線・時間帯・停留所まで掘り下げられます。",
+        "cta": "掘り下げ方を見る →",
+        "chip_method": "算出方法を公開"
+      },
+      "feeds": {
+        "who": "GTFS データに関わる方",
+        "title": "フィードの品質",
+        "body": "各 GTFS-RT フィードがどれだけ揃っているか。鮮度、時刻表に対する観測カバー率、どこで便が欠けるかが分かります。",
+        "cta": "全国のフィードを見る →",
+        "chip_coverage": "観測カバー率",
+        "chip_gaps": "欠測の内訳"
+      }
     },
     "chips": {
-      "pdf": "PDF",
       "csv": "CSV",
-      "print": "印刷"
+      "png": "PNG",
+      "link": "リンク"
     },
     "observatory": {
       "eyebrow": "OBSERVATORY ・ 全国 GTFS-RT 観測所",
-      "heading": "日本のリアルタイムバスフィードを、毎月採点。",
-      "lead": "公開されているリアルタイムのバスフィードをすべて監視しています。事業者との契約は不要です。鮮度とカバー率から、毎月 A〜F の評価を付けます。",
+      "heading": "全国のリアルタイムバスフィードを、横に並べて。",
+      "lead": "見つけられる限りの公開リアルタイムバスフィードを監視しています。事業者との取り決めは要りません。フィードごとに、鮮度、時刻表に対する観測カバー率、報告された遅れと時刻表との差を並べます。",
       "shown_count": "{{total}} 本中 {{shown}} 本を表示",
       "table_aria": "都市別のフィード状況",
       "col_city": "都市",
       "col_freshness": "フィード鮮度（中央値）",
       "col_ontime": "定時率",
-      "col_grade": "月次評価",
       "col_updated": "最終受信",
-      "coverage_label": "カバー率 {{pct}}%",
       "no_data": "データ不足",
       "offline": "停止中",
       "ago_seconds": "{{n}} 秒前",
       "ago_minutes": "{{n}} 分前",
-      "footnote": "定時率は、予定時刻より早発{{early}}分・遅れ{{late}}分までで発車した便の割合です。月次評価はフィードそのものの品質で、運行の良し悪しとは別の指標です。",
+      "footnote": "定時率は、観測した停留所の発車のうち、フィードが最後に報告した遅れが早発{{early}}分・遅れ{{late}}分以内だった割合で、フィード自身の予測にもとづく数字です。カバー率は、予定便のうちフィードが報告した便の割合です。この表はフィードを比べるもので、順位は付けません。",
       "rows": {
         "aomori": "青森市",
         "sendai": "仙台市",
@@ -198,41 +196,9 @@
       },
       "see_all_link": "全 {{total}} 本のフィードを見る",
       "feed_count_one": "フィード {{count}} 本",
-      "feed_count_other": "フィード {{count}} 本"
-    },
-    "councils": {
-      "eyebrow": "FOR COUNCILS ・ 自治体・協議会の方へ",
-      "heading": "協議会資料に、そのまま綴じられる報告書。",
-      "lead": "補助・委託路線が計画どおりに運行されたかを、第三者の数字でまとめます。出典・定義・時刻表の版は脚注に自動で記載されます。",
-      "check_rates": "系統別の運行確認率・定時率・観測カバー率",
-      "check_unobserved": "観測できなかった便は別表で明示",
-      "check_print": "A4 縦、白黒印刷でも読める配色",
-      "disclaimer": "見本は架空の自治体のサンプルデータです。"
-    },
-    "report": {
-      "aria_label": "四半期報告書の見本",
-      "addressee": "〇〇市地域公共交通協議会 御中",
-      "title": "補助対象路線の運行実績",
-      "period": "{{year}}年度 第{{quarter}}四半期（{{from}}〜{{to}}）・ 対象 {{routes}} 系統",
-      "kpi_confirmed_label": "運行確認率",
-      "kpi_confirmed_sub": "{{total}} 便中 {{confirmed}} 便",
-      "kpi_ontime_label": "定時率",
-      "kpi_ontime_sub": "早発{{early}}分・遅れ{{late}}分まで",
-      "kpi_coverage_label": "観測カバー率",
-      "kpi_coverage_sub": "未観測は別表 A",
-      "route_bars_heading": "系統別 定時率",
-      "target_note": "┆ 協議会目標 {{pct}}%",
-      "routes": {
-        "loop": "市内循環線",
-        "north": "北部団地線",
-        "eastwest": "東西線",
-        "south": "南部線",
-        "mountain": "山間地域線"
-      },
-      "below_target": "{{routes}}は目標未達（薄い棒）",
-      "footnote": "※ 出典：各事業者が公開する GTFS-RT（毎分取得）と GTFS 時刻表（{{timetableDate}} 版）を、本サービスが独自に突合・集計。定時は早発{{early}}分・遅れ{{late}}分まで（定義 v{{version}}）。未観測の {{unobserved}} 便は分母から除き、別表 A に列挙。",
-      "generated_line": "作成 {{date}} ・ 再計算 ID {{id}}",
-      "page_indicator": "{{page}} / {{total}}"
+      "feed_count_other": "フィード {{count}} 本",
+      "col_coverage": "観測カバー率",
+      "coverage_sub": "予定便のうち"
     },
     "method": {
       "eyebrow": "HOW WE KNOW ・ 計算方法",
@@ -244,9 +210,8 @@
       "step1_gap_caption": "欠測 {{minutes}} 分（灰色）",
       "step2_label": "02 ・ Compare",
       "step2_title": "照合",
-      "step2_body": "各便が停留所を通過した時刻を、GTFS 時刻表の予定と 1 停留所ずつ比べます。",
+      "step2_body": "各停留所について、フィードが最後に報告した遅れを、GTFS 時刻表の予定と 1 停留所ずつ比べます。実測の発車時刻ではなく、フィードの予測値です。",
       "step2_scheduled": "予定",
-      "step2_observed": "観測",
       "step2_difference": "差",
       "step2_delta": "+{{delta}} ・ やや遅れ",
       "step3_label": "03 ・ Publish",
@@ -259,12 +224,13 @@
       "honesty_coverage": "観測カバー率を必ず併記",
       "honesty_unobserved_stops": "未観測の停留所 {{n}} か所も一覧に",
       "honesty_gaps": "欠測した時間帯は灰色で表示",
-      "honesty_changelog": "定義の変更履歴を公開"
+      "honesty_changelog": "定義の変更履歴を公開",
+      "step2_reported": "最終報告"
     },
     "bustown": {
       "eyebrow": "BUS TOWN ・ 市民の方へ",
       "heading": "街の 1 日を、動くバスで見る。",
-      "body": "実際に走ったバスの記録を、路線図の上で再生します。緑は時刻どおり、黄から橙は遅れ。ラッシュで色が変わる様子が見えます。",
+      "body": "過去の 1 日を、各フィードが報告したとおりに路線図の上で再生します。緑は時刻どおり、黄から橙は遅れ。ラッシュで色が変わる様子が見えます。",
       "map_alt": "ある街の路線図上を動くバスの再生、サンプル",
       "caption": "{{city}} ・ {{date}} の記録を再生",
       "cta": "{{name}} を開く"
@@ -276,7 +242,34 @@
       "disclaimer": "各事業者が公開するデータを独自に集計したもので、事業者の公式情報ではありません。このページの数値はサンプルです。",
       "copyright": "© {{year}} {{name}}"
     },
-    "sample_label": "サンプル（架空の値）"
+    "sample_label": "サンプル（架空の値）",
+    "explore": {
+      "eyebrow": "DIG IN ・ 掘り下げる",
+      "heading": "ひとつの数字から、その裏の停留所まで。",
+      "lead": "ある事業者の期間の数字から始めて、どの路線・どの時間帯・どの区間がそれを生んでいるかをたどります。どの段階でも期間と定義は同じです。",
+      "check_basis": "どの数字にも定義・期間・観測数を併記",
+      "check_csv": "CSV の冒頭に定義と出典",
+      "check_cite": "図の画像と、同じ画面を開き直せるリンク。引用には算出方法の版を",
+      "figure_aria": "ある事業者の期間の数字から、その裏の区間までをたどる見本",
+      "agency": "サンプル交通",
+      "pulse_screen": "概況",
+      "pulse_question": "期間の平均遅れ",
+      "pulse_note": "直前 90 日より {{diff}} 長い",
+      "routes_screen": "路線",
+      "routes_question": "5分超の遅れが最も多い路線",
+      "routes_value": "12 系統",
+      "routes_note": "5分超の遅れ {{count}} 回（その系統の観測の {{pct}}%）",
+      "time_screen": "時間",
+      "time_question": "その路線で平日に最も遅れる時間帯",
+      "time_value": "{{from}}〜{{to}}時",
+      "time_note": "平均遅れ +{{delay}}",
+      "why_screen": "要因",
+      "why_question": "その路線で時間がどこにかかるか",
+      "why_value": "{{pct}}% が停留所間の走行",
+      "why_note": "最も遅い区間：{{segment}}（時刻表より {{delay}} 長くかかる）",
+      "why_segment": "中央駅 → 市民病院",
+      "basis": "遅れ＝各停留所でフィードが最後に報告した値（予測値であり実測ではありません）・ {{from}}〜{{to}} ・ 観測 {{n}} 件"
+    }
   },
   "tour": {
     "step_of": "{{step}} / {{total}} ステップ",
