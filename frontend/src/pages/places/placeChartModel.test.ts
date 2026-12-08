@@ -20,8 +20,8 @@ function operator(id: number, hours: [number, number][] | null): PlaceOperator {
 function placeOf(operators: PlaceOperator[]): PlaceResponse {
   const total = new Map<number, number>();
   for (const o of operators) for (const h of o.planned.hours ?? []) total.set(h.hour, (total.get(h.hour) ?? 0) + h.departures);
-  const hours = [...total].sort(([a], [b]) => a - b).map(([hour, departures]) => ({ hour, departures, interval_min: 60 / departures }));
-  return { operators, combined: { hours, excluded: [] } } as unknown as PlaceResponse;
+  const hours = [...total].sort(([a], [b]) => a - b).map(([hour, departures]) => ({ hour, departures, interval_min: 60 / departures, longest_gap_min: null }));
+  return { operators, combined: { hours, excluded: [], gaps_unread: [] } } as unknown as PlaceResponse;
 }
 
 describe("operatorSeries", () => {

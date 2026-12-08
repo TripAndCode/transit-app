@@ -116,6 +116,15 @@ class CombinedHour(BaseModel):
     hour: int
     departures: int
     interval_min: float
+    # Between two consecutive departures of the hour, every operator's
+    # departure times together; None with one departure, or while any
+    # readable operator's departure times are unread.
+    longest_gap_min: float | None
+
+
+class GapsUnread(BaseModel):
+    agency_id: int
+    reason: Literal["read_failed", "calendar_missing"]
 
 
 class PlaceCombined(BaseModel):
@@ -123,6 +132,9 @@ class PlaceCombined(BaseModel):
     # Operators whose timetable cannot be read for the date and day type,
     # left out of the combined hours rather than counted as zero.
     excluded: list[int]
+    # Readable operators whose departure times could not be read, so no
+    # hour's longest wait is told.
+    gaps_unread: list[GapsUnread]
 
 
 class PlaceResponse(BaseModel):

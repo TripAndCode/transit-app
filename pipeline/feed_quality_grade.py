@@ -3,8 +3,7 @@
 
 The grade is recomputed from the stored figures under the thresholds below
 whenever it is read, and only the admin API reads it: it is shown to admins
-only until operators have had the methodology's advance notice and right of
-reply (docs/methodology.md, "Publication process").
+only (docs/methodology.en.md, "Feed quality").
 
 Each criterion passes or fails on its own figure as the scorecard states it.
 Each threshold is inclusive, but for field coverage's arr_delay band, which

@@ -58,6 +58,15 @@ class AgencyStatus(str, Enum):
     UNKNOWN_DAY = "unknown_day"
 
 
+#: The status of a readable operator whose timetable reading failed: left out
+#: of every combined figure, like an unreadable one, and named, so one
+#: operator's failure leaves the others standing.
+READ_FAILED = "read_failed"
+#: The status of a readable operator whose version keeps no calendar, so the
+#: services its typical day runs cannot be told.
+CALENDAR_MISSING = "calendar_missing"
+
+
 @async_lru_cache(maxsize=64, ttl_seconds=300, agency_arg="agency_id")
 async def in_force(ch, agency_id: int) -> list[tuple[date, date, str, str]]:
     join = await static_archive.schedule_join_async(ch, agency_id, None, by_service_date=True)

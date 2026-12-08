@@ -5,9 +5,15 @@ date, read on its typical day of a day type (agg_stop_supply_hourly, as the
 supply map reads them), summed over the operator's stops at the place. They
 are a count of the timetable, so the operators' counts may be added: the
 combined count, and the average interval it gives in each hour, are every
-operator's departures together. An operator whose timetable cannot be read
-for the date and day type is listed beside the combined figures and never
-counted as zero.
+operator's departures together. The longest wait in each hour is read from
+those departures' times in the timetables themselves, merged across the
+operators under the rule the count follows (pipeline.timetable_sampling),
+since an average flatters departures leaving close together. Like the count,
+it takes departures in any direction and on any route. An operator whose
+timetable cannot be read for the date and day type is listed beside the
+combined figures and never counted as zero; one whose departure times alone
+cannot be read leaves every hour's longest wait unknown, since its departures
+could fall inside any gap.
 
 Observed figures are each operator's alone, over a period, from its stops'
 departures (agg_stop_hour_daily), and are never pooled across operators.
@@ -39,18 +45,31 @@ the value basis and its prediction validation instead. Read at a place:
 
 from __future__ import annotations
 
+import asyncio
+import logging
 from collections.abc import Iterable, Mapping
 from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, NamedTuple
 
+from pipeline import static_archive
 from pipeline.day_types import fallback_day_type, public_holidays_between
 from pipeline.histogram import on_time_from_columns
 from pipeline.reports import comparability
 from pipeline.reports.comparability import Assessment, ComparableReason, assess, ci_half_width_as_printed
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC, _pct1
-from pipeline.reports.stop_supply import AgencyStatus, agency_statuses, in_force, version_on
-from pipeline.stop_supply import SupplyDayType
+from pipeline.reports.stop_supply import (
+    CALENDAR_MISSING,
+    READ_FAILED,
+    AgencyStatus,
+    agency_statuses,
+    in_force,
+    version_on,
+)
+from pipeline.stop_supply import HourCell, SupplyDayType, hour_cells
+from pipeline.timetable_sampling import DAY_TYPES, service_calendar, stop_departures
+
+logger = logging.getLogger(__name__)
 
 #: The most places a name search returns.
 SEARCH_LIMIT = 20
@@ -118,6 +137,8 @@ _DAILY_PLANS_SQL = """
     GROUP BY d.static_version_id, d.content_hash, d.day_type, d.typical_day
 """
 
+_DEPARTURES_AT_SQL = f"SELECT sec FROM ({stop_departures(at_stops=True)})"
+
 _OBSERVED_SQL = """
     SELECT date, SUM(samples)::int, SUM(sum_delay_sec)::bigint, SUM(on_time_count)::int,
            SUM(late5_count)::int, SUM(early_count)::int
@@ -167,19 +188,63 @@ def _tenth(numerator: int, denominator: int) -> Decimal:
     return (Decimal(numerator) / denominator).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
 
 
-def combined_hours(planned: Mapping[int, Mapping[int, int]]) -> list[dict[str, Any]]:
+def combined_hours(
+    planned: Mapping[int, Mapping[int, int]], merged: Mapping[int, HourCell] | None = None
+) -> list[dict[str, Any]]:
     """Each hour any of the operators' *planned* {agency_id: {hour:
     departures}} plans a departure: the departures of every operator
-    together, and the average interval between them in minutes, sixty over
-    their count. The average assumes even spacing, so departures leaving
-    close together make the real wait longer than it reads."""
+    together, the average interval between them in minutes, sixty over
+    their count, and the longest wait in minutes between two of the hour's
+    departures in *merged*, the operators' departure times together by
+    hour (:func:`pipeline.stop_supply.hour_cells`). The average assumes even
+    spacing, so departures leaving close together make the real wait longer
+    than it reads; the longest wait says by how much. It is None with one
+    departure in the hour, and every hour's is None without *merged*."""
     total: dict[int, int] = {}
     for hours in planned.values():
         for hour, departures in hours.items():
             total[hour] = total.get(hour, 0) + departures
+    cells = merged or {}
     return [
-        {"hour": hour, "departures": n, "interval_min": _tenth(60, n)} for hour, n in sorted(total.items()) if n > 0
+        {
+            "hour": hour,
+            "departures": n,
+            "interval_min": _tenth(60, n),
+            "longest_gap_min": _longest_gap_min(cells.get(hour)),
+        }
+        for hour, n in sorted(total.items())
+        if n > 0
     ]
+
+
+def _longest_gap_min(cell: HourCell | None) -> Decimal | None:
+    return None if cell is None or cell.max_gap_sec is None else _tenth(cell.max_gap_sec, 60)
+
+
+async def departure_secs(
+    ch, agency_id: int, version: tuple[str, str], typical_day: date, day_type: SupplyDayType, stops: list[str]
+) -> list[int] | str:
+    """The service-day seconds of every departure *version* plans at the
+    operator's *stops* on *typical_day*, its typical day of *day_type*, as
+    agg_stop_supply_hourly counts them; or CALENDAR_MISSING when the version
+    keeps no calendar to tell the services that day runs, or READ_FAILED."""
+    try:
+        kept = await static_archive.archived_calendar_async(ch, agency_id, *version)
+        if kept is None:
+            return CALENDAR_MISSING
+        running = sorted(service_calendar(kept).running(typical_day))
+        if not running or not stops:
+            return []
+        parameters = {
+            "agency": agency_id,
+            "content": version[1],
+            "services": [running if dt == day_type else [] for dt in DAY_TYPES],
+            "stops": sorted(stops),
+        }
+        return [int(row[0]) for row in (await ch.query(_DEPARTURES_AT_SQL, parameters=parameters)).result_rows]
+    except Exception:
+        logger.exception(f"agency {agency_id}'s departure times at a place could not be read")
+        return READ_FAILED
 
 
 def _hour_rows(hours: Mapping[int, int]) -> list[dict[str, int]]:
@@ -386,6 +451,20 @@ async def read_place(
     through = await observed_through(conn, agency_ids, first, last)
     # One connection runs one query at a time, so the operators are read in turn.
     observed = [await observed_at(conn, ch, a, strategies.get(a), stops[a], first, last, through) for a in agency_ids]
+    timelines = dict(
+        zip(
+            readable,
+            await asyncio.gather(
+                *(
+                    departure_secs(ch, a, version, date.fromisoformat(status_of[a]["typical_day"]), day_type, stops[a])
+                    for a, version in readable.items()
+                )
+            ),
+            strict=True,
+        )
+    )
+    merged = [sec for found in timelines.values() if not isinstance(found, str) for sec in found]
+    gaps_unread = [{"agency_id": a, "reason": found} for a in agency_ids if isinstance(found := timelines.get(a), str)]
     planned: dict[int, dict[int, int]] = {}
     operators = []
     for agency_id, seen in zip(agency_ids, observed, strict=True):
@@ -437,7 +516,8 @@ async def read_place(
         ],
         "operators": operators,
         "combined": {
-            "hours": combined_hours(planned),
+            "hours": combined_hours(planned, None if gaps_unread else hour_cells(merged)),
             "excluded": [o["agency_id"] for o in operators if o["planned"]["status"] != AgencyStatus.OK.value],
+            "gaps_unread": gaps_unread,
         },
     }

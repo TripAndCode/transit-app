@@ -73,7 +73,11 @@ const place: PlaceResponse = {
       definition: null,
     },
   ],
-  combined: { hours: [{ hour: 6, departures: 4, interval_min: 15 }, { hour: 7, departures: 6, interval_min: 10 }], excluded: [3] },
+  combined: {
+    hours: [{ hour: 6, departures: 4, interval_min: 15, longest_gap_min: 15 }, { hour: 7, departures: 6, interval_min: 10, longest_gap_min: 25 }],
+    excluded: [3],
+    gaps_unread: [],
+  },
   comparability: { min_coverage_pct: 70, max_ci_half_width_pp: 3, max_clamp_pct: 5 },
 };
 
@@ -104,7 +108,11 @@ function soloPlace(): PlaceResponse {
     ...place,
     members: place.members.slice(0, 1),
     operators: [a],
-    combined: { hours: [{ hour: 6, departures: 4, interval_min: 15 }, { hour: 7, departures: 4, interval_min: 15 }], excluded: [] },
+    combined: {
+      hours: [{ hour: 6, departures: 4, interval_min: 15, longest_gap_min: 15 }, { hour: 7, departures: 4, interval_min: 15, longest_gap_min: 15 }],
+      excluded: [],
+      gaps_unread: [],
+    },
   };
 }
 
@@ -136,11 +144,23 @@ describe("PlacePage", () => {
     renderPage();
     const table = screen.getByRole("table", { name: /planned departures on a typical day/ });
     const rows = within(table).getAllByRole("row");
-    expect(rows[0]).toHaveTextContent("HourA交通B電鉄All operatorsAverage interval (min)");
-    expect(rows[1]).toHaveTextContent("6:0040415.0");
-    expect(rows[2]).toHaveTextContent("7:0042610.0");
+    expect(rows[0]).toHaveTextContent("HourA交通B電鉄All operatorsAverage interval (min)Longest wait (min)");
+    expect(rows[1]).toHaveTextContent("6:0040415.015.0");
+    // Departures leaving close together: ten minutes apart on average, a 25-minute wait at worst.
+    expect(rows[2]).toHaveTextContent("7:0042610.025.0");
     // An operator whose timetable cannot be read is named, never counted as zero.
     expect(screen.getByText("C観光: this timetable has not been computed yet")).toBeInTheDocument();
+    expect(screen.queryByTestId("place-gaps-unread")).not.toBeInTheDocument();
+  });
+
+  it("shows no longest wait while an operator's departure times are unread, and names it", () => {
+    const hours = place.combined.hours.map((h) => ({ ...h, longest_gap_min: null }));
+    stubPlace({ ...place, combined: { hours, excluded: [3], gaps_unread: [{ agency_id: 2, reason: "read_failed" }] } });
+    renderPage();
+    const rows = within(screen.getByRole("table", { name: /planned departures on a typical day/ })).getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("6:0040415.0—");
+    expect(rows[2]).toHaveTextContent("7:0042610.0—");
+    expect(within(screen.getByTestId("place-gaps-unread")).getByText("B電鉄: its departure times could not be read just now, so no longest wait is shown")).toBeInTheDocument();
   });
 
   it("lists each operator's own figures by name and withholds those a check fails", () => {
@@ -186,7 +206,7 @@ describe("PlacePage", () => {
   });
 
   it("says when the timetables read plan no departure on the day type", () => {
-    stubPlace({ ...place, combined: { hours: [], excluded: [3] } });
+    stubPlace({ ...place, combined: { hours: [], excluded: [3], gaps_unread: [] } });
     renderPage();
     expect(screen.getByText("The timetables read plan no departure here on this day type.")).toBeInTheDocument();
   });
@@ -196,7 +216,7 @@ describe("PlacePage", () => {
       ...o,
       planned: { status: "no_timetable" as const, static_version_id: null, typical_day: null, departures: null, hours: null },
     }));
-    stubPlace({ ...place, operators: unread, combined: { hours: [], excluded: [1, 2, 3] } });
+    stubPlace({ ...place, operators: unread, combined: { hours: [], excluded: [1, 2, 3], gaps_unread: [] } });
     renderPage();
     expect(screen.getByText("No operator's timetable here could be read for this date and day type.")).toBeInTheDocument();
     expect(screen.queryByText(/plan no departure/)).not.toBeInTheDocument();
@@ -300,7 +320,11 @@ describe("PlacePage", () => {
     const gap = {
       ...place,
       operators: [{ ...a, planned: { ...a.planned, hours: [{ hour: 6, departures: 4 }, { hour: 9, departures: 2 }] } }, b, c],
-      combined: { hours: [{ hour: 6, departures: 4, interval_min: 15 }, { hour: 9, departures: 2, interval_min: 30 }], excluded: [3] },
+      combined: {
+        hours: [{ hour: 6, departures: 4, interval_min: 15, longest_gap_min: 15 }, { hour: 9, departures: 2, interval_min: 30, longest_gap_min: 30 }],
+        excluded: [3],
+        gaps_unread: [],
+      },
     };
     stubPlace(gap);
     renderPage();
@@ -323,13 +347,13 @@ describe("PlacePage", () => {
     expect(screen.queryByRole("list", { name: "Operators" })).not.toBeInTheDocument();
     expect(screen.getAllByTestId("place-bar")[0].querySelector(".place-seg--single")).not.toBeNull();
     const table = screen.getByRole("table", { name: /Planned departures on a typical day/ });
-    expect(within(table).getAllByRole("row")[0]).toHaveTextContent("HourA交通Average interval (min)");
+    expect(within(table).getAllByRole("row")[0]).toHaveTextContent("HourA交通Average interval (min)Longest wait (min)");
     expect(within(table).queryByText("All operators")).not.toBeInTheDocument();
   });
 
   it("drops the all-operators column whenever one timetable alone was read", () => {
     const [a, b, c] = place.operators;
-    stubPlace({ ...place, operators: [a, { ...b, planned: { ...b.planned, status: "no_timetable" as const, hours: null } }, c], combined: { hours: place.combined.hours, excluded: [2, 3] } });
+    stubPlace({ ...place, operators: [a, { ...b, planned: { ...b.planned, status: "no_timetable" as const, hours: null } }, c], combined: { ...place.combined, excluded: [2, 3] } });
     renderPage();
     expect(screen.queryByText("All operators", { selector: "th" })).not.toBeInTheDocument();
   });
@@ -337,7 +361,7 @@ describe("PlacePage", () => {
   it("folds operators beyond the validated slots into one neutral series", () => {
     const base = place.operators[0];
     const many = [1, 2, 3, 4, 5].map((id) => ({ ...base, agency_id: id, agency_name: `O${id}`, planned: { ...base.planned, hours: [{ hour: 7, departures: id }] } }));
-    stubPlace({ ...place, operators: many, combined: { hours: [{ hour: 7, departures: 15, interval_min: 4 }], excluded: [] } });
+    stubPlace({ ...place, operators: many, combined: { hours: [{ hour: 7, departures: 15, interval_min: 4, longest_gap_min: 9 }], excluded: [], gaps_unread: [] } });
     renderPage();
     const items = within(screen.getByRole("list", { name: "Operators" })).getAllByRole("listitem");
     expect(items.map((li) => li.textContent)).toEqual(["O1", "O2", "O3", "Other (2 operators)"]);

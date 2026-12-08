@@ -13,8 +13,7 @@ const ReportCardsView = lazy(loadReportCardsView);
 
 /** The Routes list: every route in one sortable table, each row of which
  *  opens its route, or by `by=report_cards` every route's monthly grade,
- *  which only an admin sees until operators have had notice of the grades
- *  (docs/methodology.md, "Publication process"). */
+ *  which only an admin sees (docs/methodology.en.md, "Route report card"). */
 export function RoutesIndex() {
   const { t } = useTranslation();
   const id = useAgencyId();
