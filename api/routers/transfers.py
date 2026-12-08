@@ -24,6 +24,8 @@ from api.deps import get_agency, get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
 from api.range import DAY_TYPE_SERVICE, last_closed_jst_day
 from pipeline.data_sources import credit_line
+from pipeline.query.formatter import format_annotation_footnotes
+from pipeline.reports.annotations import Annotation, AnnotationKind, read_annotations
 from pipeline.reports.definition import DefinitionMeta, format_definition_csv_line, resolve_definition_meta
 from pipeline.reports.rankings import MIN_GROUP_SAMPLES
 from pipeline.reports.transfers import (
@@ -275,6 +277,37 @@ def _csv_lines(pair: TransferPairSummary, r: Reliability, start: date, end: date
     return lines
 
 
+async def _annotation_rows(conn: asyncpg.Connection, pair: TransferPairSummary, start: date, end: date) -> list[str]:
+    """The preamble's annotation rows for the window, one block per operator
+    of the pair with the notes and alerts of its routes on the pair. The
+    connections are counted on the pair's day type, which the annotations,
+    chosen by date, do not follow."""
+    routes: dict[int, list[str]] = {}
+    names: dict[int, str] = {}
+    for side in (pair.arriving, pair.departing):
+        names[side.agency_id] = side.agency_name
+        if side.route_code not in routes.setdefault(side.agency_id, []):
+            routes[side.agency_id].append(side.route_code)
+    lines: list[str] = []
+    for agency_id, codes in routes.items():
+        found: list[Annotation] = []
+        failed: list[AnnotationKind] = []
+        for code in codes:
+            read = await read_annotations(conn, agency_id, start, end, route=code)
+            found += read.annotations
+            failed += [k for k in read.failed if k not in failed]
+        lines += format_annotation_footnotes(
+            found,
+            failed,
+            from_date=start,
+            to_date=end,
+            route="・".join(codes),
+            filtered=True,
+            agency=names[agency_id] if len(routes) > 1 else None,
+        )
+    return lines
+
+
 def csv_text(preamble: list[str], rows: list[list]) -> str:
     """The monitoring list: a BOM, so Excel reads the file as UTF-8, one
     preamble line per row, then the columns and a row per day."""
@@ -346,7 +379,12 @@ async def transfer_reliability(
     if format == "csv":
         locale = lang or get_locale(request)
         credits = [c for c in dict.fromkeys(credit_line(row[f"{s}_feed_url"], locale) for s in ("from", "to")) if c]
-        preamble = [format_definition_csv_line(definition), *_csv_lines(pair, result, start, end, chosen), *credits]
+        preamble = [
+            format_definition_csv_line(definition),
+            *_csv_lines(pair, result, start, end, chosen),
+            *await _annotation_rows(conn, pair, start, end),
+            *credits,
+        ]
         rows = [
             [
                 d.isoformat(),

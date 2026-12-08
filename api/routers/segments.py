@@ -13,7 +13,7 @@ recommended running time.
 
 import csv
 import io
-from datetime import date
+from datetime import date, timedelta
 from typing import Literal
 
 import asyncpg
@@ -22,12 +22,15 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
+from api.csv_cells import inert
 from api.deps import get_agency, get_agency_range_ctx, get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
 from api.range import DAY_TYPE_SERVICE, TIME_BAND_RANGES, RangeCtx, last_closed_jst_day
 from api.scope_applied import scope_applied
 from pipeline.agg_registry import METHOD_VERSION
 from pipeline.data_sources import credit_line
+from pipeline.query.formatter import format_annotation_footnotes
+from pipeline.reports.annotations import read_annotations
 from pipeline.reports.definition import METHODOLOGY_URLS, DefinitionMeta, value_basis_text
 from pipeline.reports.report_stamp import report_definition
 from pipeline.reports.segment_runtime import compute_segment_runtime
@@ -225,12 +228,28 @@ def _preamble(result: SlowZones) -> list[str]:
     ]
 
 
-def _csv_response(result: SlowZones, credit: str | None, message: str | None) -> StreamingResponse:
+async def _annotation_rows(conn: asyncpg.Connection, agency_id: int, result: SlowZones) -> list[str]:
+    """The preamble's annotation rows for the weeks the list reads, agency-wide:
+    the list spans every route, so a single route's notes and alerts are left out."""
+    if not result.available:
+        return []
+    from_date, to_date = result.weeks[0], result.weeks[-1] + timedelta(days=6)
+    found, failed = await read_annotations(conn, agency_id, from_date, to_date)
+    return format_annotation_footnotes(
+        found, failed, from_date=from_date, to_date=to_date, route=None, route_choice=False, filtered=True
+    )
+
+
+def _csv_response(
+    result: SlowZones, annotations: list[str], credit: str | None, message: str | None
+) -> StreamingResponse:
     buf = io.StringIO()
     buf.write("﻿")  # BOM, so Excel reads the file as UTF-8
     w = csv.writer(buf)
     for line in _preamble(result):
         w.writerow([line])
+    for line in annotations:
+        w.writerow([inert(line)])
     if credit is not None:
         w.writerow([credit])
     w.writerow(_CSV_COLUMNS)
@@ -274,7 +293,7 @@ async def slow_zones(
         locale = lang or get_locale(request)
         credit = credit_line(await conn.fetchval("SELECT feed_url FROM agencies WHERE agency_id=$1", agency_id), locale)
         message = None if result.available else UNAVAILABLE_CSV["en" if locale == "en" else "ja"]
-        return _csv_response(result, credit, message)
+        return _csv_response(result, await _annotation_rows(conn, agency_id, result), credit, message)
     return SlowZonesResponse(
         available=result.available,
         unavailable_reason=result.unavailable_reason,

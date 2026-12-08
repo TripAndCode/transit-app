@@ -166,3 +166,31 @@ def test_the_rows_read_in_english_too():
         "selected.",
         "Public holiday: 海の日 (2026-07-20)",
     ]
+
+
+def test_a_file_spanning_every_route_says_route_notes_are_left_out():
+    holiday = Annotation("holiday", date(2026, 7, 20), date(2026, 7, 20), title="海の日")
+    lead = _footnotes([holiday], route_choice=False)[0]
+    assert lead == LEAD_JA.format(count=1) + "系統ごとのメモ・運行情報は含みません。"
+
+
+def test_the_lead_names_the_operator_when_the_file_spans_two():
+    holiday = Annotation("holiday", date(2026, 7, 20), date(2026, 7, 20), title="海の日")
+    lead = _footnotes([holiday], route="R1", agency="市電")[0]
+    assert lead.startswith("注釈（市電）：2026-07-01〜2026-07-31に重なる出来事1件（日付順）。")
+    assert lead.endswith("系統R1のメモ・運行情報を含みます。")
+
+
+def test_annotations_read_for_two_routes_are_written_once_each():
+    holiday = Annotation("holiday", date(2026, 7, 20), date(2026, 7, 20), title="海の日")
+    note_a = Annotation("note", date(2026, 7, 21), date(2026, 7, 21), scope="route", scope_id="R1", title="工事")
+    note_b = Annotation("note", date(2026, 7, 22), date(2026, 7, 22), scope="route", scope_id="R2", title="迂回")
+    live = [Annotation("live_sampled_day", d, d) for d in (date(2026, 7, 1), date(2026, 7, 2))]
+    rows = _footnotes([holiday, *live, note_a, holiday, *live, note_b], route="R1・R2")
+    assert rows[:5] == [
+        LEAD_JA.format(count=4) + "系統R1・R2のメモ・運行情報を含みます。",
+        "ライブ取得の日：ライブ取得の日（2026-07-01〜2026-07-02）",
+        "祝日：海の日（2026-07-20）",
+        "メモ：工事（2026-07-21）",
+        "メモ：迂回（2026-07-22）",
+    ]
