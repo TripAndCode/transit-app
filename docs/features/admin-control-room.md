@@ -431,6 +431,32 @@ transaction (`experiment.create`, `.update`, `.delete`, with the row and its
 routes before and after). A soft-deleted operator's routes stay listed so an
 admin can remove them, but a write naming one is refused.
 
+## Ridership data
+
+Route: `/admin/ridership`, backed by `AdminRidershipPage`.
+
+Endpoints:
+- `POST /api/admin/ridership/preview` — parse an upload and report what an
+  import would store; writes nothing.
+- `POST /api/admin/ridership/imports` — parse the same upload again and store
+  its rows as one import.
+- `GET /api/admin/ridership/imports` — every import, newest first.
+- `DELETE /api/admin/ridership/imports/{id}` — delete an import and its rows.
+- `GET /api/admin/ridership/imports/{id}/coverage` — each route's coverage by
+  one import.
+
+Both POSTs take the CSV as the raw `text/csv` body, capped before it is read, and
+the provenance (`agency_id`, `source_kind`, `label`, `period_start`,
+`period_end`) as query parameters. A whole-file refusal answers 422 (413 for
+size) with a machine `code` and the `columns` concerned, which the page renders
+in the reader's language. [ridership.md](ridership.md) has the CSV format, what
+is stored and the k ≥ 10 rule.
+
+Tables: reads and writes `ridership_imports` and `ridership_observations`.
+An import and a delete each record an `admin_audit` entry in their own
+transaction (`ridership.import`, `ridership.delete`, with the import's
+provenance row and never its observations).
+
 ## Annotations
 
 No page of its own: an admin clicks a day on Time's trend chart, or presses

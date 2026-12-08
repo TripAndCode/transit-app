@@ -418,6 +418,7 @@ The main endpoints are:
 | `GET /api/places`, `GET /api/places/of-stop`, `GET /api/places/{place_id}` | Places: one stop across every operator serving it, by name or from an operator's stop ([guide](docs/features/places.md)) |
 | `GET /api/corridors`, `GET /api/corridors/{id}`, `/api/admin/corridors*` | Corridors: an admin-defined run of places read across every operator running along it ([guide](docs/features/corridors.md)) |
 | `GET /api/experiments`, `GET /api/experiments/{id}`, `/api/admin/experiments*` | Pilot evaluations: an admin-defined pilot's treated and control routes read before, during and after it ([guide](docs/features/experiments.md)) |
+| `/api/admin/ridership*` | Ridership data: admin-uploaded aggregate boardings per stop and time band, with each route's coverage; counts below 10 are never stored ([guide](docs/features/ridership.md)) |
 | `GET /api/{agency_id}/annotations`, `/api/admin/annotations*` | Annotations on the trend charts: holidays, timetable versions, heavy rain, feed gaps and live-sampled days read from their sources, plus admins' notes ([guide](docs/features/annotations.md)) |
 | `/api/admin/ask/*` | Ask query log and funnel |
 | `/api/admin/architecture/*` | Serves `docs/features/*.md` to the in-product architecture page |

@@ -1254,7 +1254,7 @@ export type RidershipImport = RidershipProvenance & {
   rejected_rows: number;
 };
 
-export type RidershipBandCoverage = { start_min: number; end_min: number; stops_counted: number; stops_withheld: number };
+type RidershipBandCoverage = { start_min: number; end_min: number; stops_counted: number; stops_withheld: number };
 
 /** A route's stops, each counted, withheld (every count below k, so unknown)
  *  or without data. `share` is counted / stops, null for a route with no stops. */
