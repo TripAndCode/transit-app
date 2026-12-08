@@ -24,7 +24,7 @@ below 10, whatever writes it. A file with a column that looks like a
 person-level identifier (a card number, a user or member id, a name, an email
 address or a phone number) is refused whole, since such a file is a transaction
 log rather than an aggregate. A second row for a cell already read is refused
-rather than summed, so two counts below 10 cannot add up past the threshold.
+rather than summed, so two counts below 10 cannot add up past the threshold. The rule holds per cell: the import does not check whether two stored cells that overlap (two bands that overlap, or a stop-level row beside per-route rows at the same stop) differ by less than 10.
 Deleting an import deletes all of its rows.
 
 ## CSV format
@@ -34,7 +34,7 @@ to width or case.
 
 | Column | Required | Content |
 |---|---|---|
-| `stop_id` or `stop_name` | one of them | The stop. A `stop_id` is matched exactly; a `stop_name` after NFKC folding, as every search box folds. A name that several stops share is refused, so give the `stop_id`. |
+| `stop_id` or `stop_name` | one of them | The stop. A `stop_id` is matched after NFKC folding with its case kept, the feed's own spelling winning when several ids fold alike; a `stop_name` after NFKC folding and lowercasing, as every search box folds. A name that several stops share is refused, so give the `stop_id`. |
 | `route` | no | A route code or route short name. Without one, the count is the stop's, whichever route serves it. |
 | `day_type`, or `date_from` and `date_to` | one of them | `平日`, `土曜`, `日祝`, `土日祝` (or `weekday`, `saturday`, `sunday_holiday`, `weekend_holiday`). Dates instead of a day type must equal the import's period: the row then covers every day in it. |
 | `band_start`, `band_end` | yes | `HH:MM` on the timetable's clock: after midnight is written `24:30`, as GTFS writes it. A band lies inside one service day, from 04:00 to 28:00. |

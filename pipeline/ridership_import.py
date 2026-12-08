@@ -107,34 +107,49 @@ class UploadError(Exception):
 
 @dataclass(frozen=True)
 class Catalog:
-    """An agency's current timetable, as the parser matches against it."""
+    """An agency's current timetable, as the parser matches against it. Each
+    map's key is the folded spelling and its value every id spelled so."""
 
-    stop_ids: frozenset[str]
+    stop_ids: dict[str, frozenset[str]]
     stops_by_name: dict[str, frozenset[str]]
-    route_codes: dict[str, str]
+    route_codes: dict[str, frozenset[str]]
     routes_by_name: dict[str, frozenset[str]]
 
     @classmethod
     def build(cls, *, stops: Iterable[tuple[str, str | None]], routes: Iterable[tuple[str, str | None]]) -> Catalog:
         """From ``(stop_id, stop_name)`` and ``(route_code, route_short_name)`` pairs."""
+        ids: dict[str, set[str]] = {}
         by_name: dict[str, set[str]] = {}
-        ids = set()
         for stop_id, name in stops:
-            ids.add(stop_id)
+            ids.setdefault(_fold_id(stop_id), set()).add(stop_id)
             if name:
                 by_name.setdefault(search_key(name), set()).add(stop_id)
-        codes: dict[str, str] = {}
+        codes: dict[str, set[str]] = {}
         route_names: dict[str, set[str]] = {}
         for code, short_name in routes:
-            codes[search_key(code)] = code
+            codes.setdefault(search_key(code), set()).add(code)
             if short_name:
                 route_names.setdefault(search_key(short_name), set()).add(code)
         return cls(
-            stop_ids=frozenset(ids),
-            stops_by_name={k: frozenset(v) for k, v in by_name.items()},
-            route_codes=codes,
-            routes_by_name={k: frozenset(v) for k, v in route_names.items()},
+            stop_ids=_frozen(ids),
+            stops_by_name=_frozen(by_name),
+            route_codes=_frozen(codes),
+            routes_by_name=_frozen(route_names),
         )
+
+
+def _frozen(groups: dict[str, set[str]]) -> dict[str, frozenset[str]]:
+    return {k: frozenset(v) for k, v in groups.items()}
+
+
+def _pick(raw: str, candidates: frozenset[str]) -> str | None:
+    """The one id *raw* names among those folding alike: the one spelled as
+    *raw*, else as its NFKC fold, else the only one; ``None`` while several
+    remain."""
+    for spelling in (raw.strip(), _fold_id(raw)):
+        if spelling in candidates:
+            return spelling
+    return next(iter(candidates)) if len(candidates) == 1 else None
 
 
 @dataclass(frozen=True)
@@ -284,9 +299,12 @@ class _Reader:
     def stop(self, cells: list[str]) -> str:
         raw_id = self.cell(cells, "stop_id")
         if raw_id.strip():
-            stop_id = _fold_id(raw_id)
-            if stop_id not in self.catalog.stop_ids:
+            candidates = self.catalog.stop_ids.get(_fold_id(raw_id))
+            if not candidates:
                 raise _RowError("unknown_stop", "stop_id", raw_id)
+            stop_id = _pick(raw_id, candidates)
+            if stop_id is None:
+                raise _RowError("ambiguous_stop", "stop_id", raw_id)
             return stop_id
         name = self.cell(cells, "stop_name")
         if not name.strip():
@@ -304,7 +322,10 @@ class _Reader:
             return None
         key = search_key(raw)
         if key in self.catalog.route_codes:
-            return self.catalog.route_codes[key]
+            code = _pick(raw, self.catalog.route_codes[key])
+            if code is None:
+                raise _RowError("ambiguous_route", "route", raw)
+            return code
         matches = self.catalog.routes_by_name.get(key, frozenset())
         if not matches:
             raise _RowError("unknown_route", "route", raw)

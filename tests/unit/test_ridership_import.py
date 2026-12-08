@@ -294,3 +294,34 @@ def test_too_many_bytes_are_refused():
     with pytest.raises(UploadError) as err:
         parse_upload(b"x" * (MAX_UPLOAD_BYTES + 1), _CATALOG, period_start=_START, period_end=_END)
     assert err.value.code == "too_large"
+
+
+_FOLDING = Catalog.build(
+    stops=[("ｱ1", "甲"), ("1", "乙"), ("１", "丙")],
+    routes=[("A1", None), ("a1", None), ("Ｂ2", None)],
+)
+
+
+def _parse_folding(rows: str):
+    header = "stop_id,route,day_type,band_start,band_end,boardings\n"
+    return parse_upload((header + rows).encode(), _FOLDING, period_start=_START, period_end=_END)
+
+
+def test_a_stop_id_matches_after_nfkc_folding_and_stores_the_feeds_own_id():
+    result = _parse_folding("ア1,,weekday,07:00,08:00,50\n")
+    assert [o.stop_id for o in result.observations] == ["ｱ1"]
+
+
+def test_a_stop_id_spelled_exactly_wins_and_two_ids_folding_alike_are_otherwise_ambiguous():
+    rows = "1,,weekday,07:00,08:00,50\n１,,weekday,08:00,09:00,50\n𝟏,,weekday,09:00,10:00,50\n"
+    assert [o.stop_id for o in _parse_folding(rows).observations] == ["1", "１", "1"]
+    catalog = Catalog.build(stops=[("ｱ1", "甲"), ("ｱ１", "乙")], routes=[])
+    text = "stop_id,day_type,band_start,band_end,boardings\nｱ１,weekday,07:00,08:00,50\nア1,weekday,07:00,08:00,50\n"
+    result = parse_upload(text.encode(), catalog, period_start=_START, period_end=_END)
+    assert [o.stop_id for o in result.observations] == ["ｱ１"]
+    assert [(r.row, r.code, r.column) for r in result.rejections] == [(3, "ambiguous_stop", "stop_id")]
+
+
+def test_route_codes_differing_only_in_case_stay_distinct():
+    rows = "1,a1,weekday,07:00,08:00,50\n1,A1,weekday,08:00,09:00,50\n1,B2,weekday,09:00,10:00,50\n"
+    assert [o.route_code for o in _parse_folding(rows).observations] == ["a1", "A1", "Ｂ2"]

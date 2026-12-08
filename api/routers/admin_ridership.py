@@ -23,9 +23,10 @@ from datetime import date, datetime
 from typing import Any, Literal
 
 import asyncpg
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
 from api.admin_audit import record_admin_action
 from api.deps import get_conn
@@ -142,31 +143,35 @@ class _Refused(Exception):
 
 
 class _Provenance(BaseModel):
+    """An upload's provenance, from the query string. Read inside the handler
+    after ``csrf_guard``, so a cross-site request is refused before anything
+    about it is parsed."""
+
     agency_id: int
     source_kind: SourceKind
-    label: str
+    label: str = Field(min_length=1, max_length=120)
     period_start: date
     period_end: date
 
+    @field_validator("label")
+    @classmethod
+    def _label_not_blank(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("label must not be blank")
+        return v.strip()
 
-def _provenance(
-    agency_id: int = Query(),
-    source_kind: SourceKind = Query(),
-    label: str = Query(min_length=1, max_length=120),
-    period_start: date = Query(),
-    period_end: date = Query(),
-) -> _Provenance:
-    if not label.strip():
-        raise HTTPException(status_code=422, detail="label must not be blank")
-    if period_end < period_start or (period_end - period_start).days >= _MAX_PERIOD_DAYS:
-        raise HTTPException(status_code=422, detail=f"period must run forward and span at most {_MAX_PERIOD_DAYS} days")
-    return _Provenance(
-        agency_id=agency_id,
-        source_kind=source_kind,
-        label=label.strip(),
-        period_start=period_start,
-        period_end=period_end,
-    )
+    @model_validator(mode="after")
+    def _period(self) -> _Provenance:
+        if self.period_end < self.period_start or (self.period_end - self.period_start).days >= _MAX_PERIOD_DAYS:
+            raise ValueError(f"period must run forward and span at most {_MAX_PERIOD_DAYS} days")
+        return self
+
+
+def _provenance(request: Request) -> _Provenance:
+    try:
+        return _Provenance.model_validate(dict(request.query_params))
+    except ValidationError as exc:
+        raise RequestValidationError(exc.errors(include_url=False, include_context=False)) from None
 
 
 def _client_ip(request: Request) -> str | None:
@@ -220,11 +225,11 @@ async def _parse(request: Request, conn: asyncpg.Connection, p: _Provenance) -> 
 async def preview(
     request: Request,
     _admin: User = Depends(require_admin),
-    p: _Provenance = Depends(_provenance),
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> Any:
     """Parse the upload and say what a commit would store; writes nothing."""
     csrf_guard(request)
+    p = _provenance(request)
     try:
         result = await _parse(request, conn, p)
     except _Refused as exc:
@@ -243,11 +248,11 @@ async def preview(
 async def commit(
     request: Request,
     admin: User = Depends(require_admin),
-    p: _Provenance = Depends(_provenance),
     conn: asyncpg.Connection = Depends(get_conn),
 ) -> Any:
     """Parse the upload again and store its rows as one import."""
     csrf_guard(request)
+    p = _provenance(request)
     try:
         result = await _parse(request, conn, p)
         if not result.observations:
