@@ -8,6 +8,7 @@ import {
   apiErrorField,
   apiGet,
   apiPatch,
+  apiPostFile,
   apiUrl,
   formatApiError,
   isAggregateNotReady,
@@ -71,6 +72,24 @@ describe("apiPatch", () => {
     expect(sent.aborted).toBe(false);
     controller.abort();
     expect(sent.aborted).toBe(true);
+  });
+});
+
+describe("apiPostFile", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends the file itself as the body, with its own content type and the session cookie", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 1 }), { status: 201 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const file = new Blob(["stop_id\nS1\n"]);
+
+    expect(await apiPostFile("/api/admin/ridership/imports?agency_id=1", file, "text/csv")).toEqual({ id: 1 });
+
+    const init = fetchMock.mock.calls[0]?.[1] as RequestInit;
+    expect(init.method).toBe("POST");
+    expect(init.body).toBe(file);
+    expect(init.credentials).toBe("include");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("text/csv");
   });
 });
 

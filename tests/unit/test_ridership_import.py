@@ -39,6 +39,7 @@ def _codes(result) -> list[tuple[int, str]]:
     return [(r.row, r.code) for r in result.rejections]
 
 
+_BY_NAME = "stop_name,day_type,band_start,band_end,boardings\n"
 _HEADER = "stop_id,route,day_type,band_start,band_end,boardings,alightings\n"
 
 
@@ -135,7 +136,7 @@ def test_bytes_neither_utf8_nor_cp932_are_refused():
 
 
 def test_a_stop_name_matches_after_nfkc_folding():
-    text = "stop_name,day_type,band_start,band_end,boardings\nABC前,weekday,07:00,08:00,50\n 八丁堀 ,weekday,07:00,08:00,50\n"
+    text = _BY_NAME + "ABC前,weekday,07:00,08:00,50\n 八丁堀 ,weekday,07:00,08:00,50\n"
     result = _parse(text)
     assert [o.stop_id for o in result.observations] == ["S4", "S2"]
 
@@ -145,7 +146,7 @@ def test_search_key_folds_width_case_and_surrounding_space():
 
 
 def test_a_name_two_stops_share_is_rejected_as_ambiguous_with_its_row():
-    text = "stop_name,day_type,band_start,band_end,boardings\n広島駅,weekday,07:00,08:00,50\n紙屋町,weekday,07:00,08:00,50\n"
+    text = _BY_NAME + "広島駅,weekday,07:00,08:00,50\n紙屋町,weekday,07:00,08:00,50\n"
     result = _parse(text)
     assert _codes(result) == [(3, "ambiguous_stop")]
     assert result.rejections[0].column == "stop_name"
@@ -214,7 +215,16 @@ def test_a_thousands_separator_is_read():
     assert obs.boardings == 1234
 
 
-@pytest.mark.parametrize(("label", "day_type"), [("平日", "weekday"), ("土曜", "saturday"), ("日祝", "sunday_holiday"), ("土日祝", "weekend_holiday"), ("saturday", "saturday")])
+@pytest.mark.parametrize(
+    ("label", "day_type"),
+    [
+        ("平日", "weekday"),
+        ("土曜", "saturday"),
+        ("日祝", "sunday_holiday"),
+        ("土日祝", "weekend_holiday"),
+        ("saturday", "saturday"),
+    ],
+)
 def test_a_day_type_reads_the_apps_vocabulary_in_either_language(label, day_type):
     (obs,) = _parse(_HEADER + f"S1,29,{label},07:00,08:00,50,\n").observations
     assert obs.day_type == day_type
@@ -225,7 +235,11 @@ def test_an_unknown_day_type_is_rejected():
 
 
 def test_a_date_range_equal_to_the_imports_period_covers_the_whole_period():
-    text = "stop_id,date_from,date_to,band_start,band_end,boardings\nS1,2026-06-01,2026-06-30,07:00,08:00,50\nS1,2026/06/01,2026/06/15,08:00,09:00,50\n"
+    text = (
+        "stop_id,date_from,date_to,band_start,band_end,boardings\n"
+        "S1,2026-06-01,2026-06-30,07:00,08:00,50\n"
+        "S1,2026/06/01,2026/06/15,08:00,09:00,50\n"
+    )
     result = _parse(text)
     assert [(o.day_type, o.band_start_min) for o in result.observations] == [(None, 420)]
     assert _codes(result) == [(3, "period_mismatch")]

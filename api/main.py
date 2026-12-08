@@ -49,6 +49,7 @@ from api.routers.admin_ask import router as admin_ask_router
 from api.routers.admin_corridors import router as admin_corridors_router
 from api.routers.admin_experiments import router as admin_experiments_router
 from api.routers.admin_flags import router as admin_flags_router
+from api.routers.admin_ridership import router as admin_ridership_router
 from api.routers.admin_transfers import router as admin_transfers_router
 from api.routers.agencies import router as agencies_router
 from api.routers.annotations import router as annotations_router
@@ -386,6 +387,7 @@ app.include_router(admin_flags_router)
 app.include_router(admin_corridors_router)
 app.include_router(admin_experiments_router)
 app.include_router(admin_transfers_router)
+app.include_router(admin_ridership_router)
 app.include_router(admin_snapshots_router)
 app.include_router(admin_report_cards_router)
 app.include_router(agencies_router)
