@@ -410,13 +410,15 @@ _LOCALES: dict[tuple[str, str], str] = {
         "Only the earliest {shown} of {count} matching trips are listed. Narrow the date range to export the rest."
     ),
     ("csv_annotation_lead", "ja"): (
-        "注釈：{from_date}〜{to_date}に重なる出来事{count}件（日付順）。"
+        "注釈{agency}：{from_date}〜{to_date}に重なる出来事{count}件（日付順）。"
         "数値はこれらの日を除いたり補正したりしていません。{scope}{filtered}"
     ),
     ("csv_annotation_lead", "en"): (
-        "Annotations overlapping {from_date} to {to_date}: {count}, listed by date. "
+        "Annotations{agency} overlapping {from_date} to {to_date}: {count}, listed by date. "
         "The figures neither leave these days out nor adjust for them.{scope}{filtered}"
     ),
+    ("csv_annotation_agency", "ja"): "（{agency}）",
+    ("csv_annotation_agency", "en"): " for {agency}",
     ("csv_annotation_route", "ja"): "系統{route}のメモ・運行情報を含みます。",
     ("csv_annotation_route", "en"): " Route {route}'s notes and operator alerts are included.",
     ("csv_annotation_no_route", "ja"): "系統ごとのメモ・運行情報は、系統を1つ選んだときに載ります。",
@@ -424,6 +426,8 @@ _LOCALES: dict[tuple[str, str], str] = {
         "csv_annotation_no_route",
         "en",
     ): " A route's own notes and operator alerts are listed when one route is selected.",
+    ("csv_annotation_agency_only", "ja"): "系統ごとのメモ・運行情報は含みません。",
+    ("csv_annotation_agency_only", "en"): " Notes and operator alerts for single routes are not included.",
     ("csv_annotation_filtered", "ja"): "曜日・時間帯などの絞り込みにかかわらず、期間内の日付で選んでいます。",
     ("csv_annotation_filtered", "en"): (
         " They are chosen by date within the period, whatever the day-of-week, time or other filters."
@@ -1201,6 +1205,8 @@ def format_annotation_footnotes(
     to_date: date,
     route: str | None,
     filtered: bool,
+    route_choice: bool = True,
+    agency: str | None = None,
     locale: str = "ja",
     limit: int = ANNOTATION_ROWS_MAX,
 ) -> list[str]:
@@ -1215,32 +1221,44 @@ def format_annotation_footnotes(
     sentence with ISO dates. Past *limit*, the typed kinds (notes, alerts) are
     kept before the automatic ones and the rest are named by count and kind.
     Then the rule behind each kind listed, the weather source when heavy rain
-    is listed, and the kinds whose read failed. *route* is the one route the
-    request selects, whose own notes and alerts *annotations* includes;
-    *filtered* says the request narrows the days or hours some other way,
-    which the annotations, chosen by date, do not follow.
+    is listed, and the kinds whose read failed. Rows that read the same are
+    written once: annotations read for two routes both carry the agency's own.
+
+    *route* names the routes whose own notes and alerts *annotations*
+    includes. With none, the lead says how to include them when the export
+    lets its reader select one route (*route_choice*), and that they are left
+    out when it does not. *filtered* says the request narrows the days or
+    hours some other way, which the annotations, chosen by date, do not
+    follow. *agency* names the operator in the lead, for a file whose figures
+    span more than one.
     """
     if not annotations and not failed:
         return []
-    items = _with_runs_merged(annotations)
-    kept = sorted(sorted(range(len(items)), key=lambda i: KIND_ORDER.index(items[i].kind))[:limit])
-    shown = [items[i] for i in kept]
-    left_out = [items[i] for i in sorted(set(range(len(items))) - set(kept))]
 
     def dates(a: Annotation) -> str:
         start, end = a.start_date.isoformat(), a.end_date.isoformat()
         return start if start == end else _t("csv_annotation_days", locale, start=start, end=end)
 
+    distinct: dict[str, Annotation] = {}
+    for a in _with_runs_merged(annotations):
+        distinct.setdefault(annotation_line(a, dates(a), locale), a)
+    items = list(distinct.values())
+    kept = sorted(sorted(range(len(items)), key=lambda i: KIND_ORDER.index(items[i].kind))[:limit])
+    shown = [items[i] for i in kept]
+    left_out = [items[i] for i in sorted(set(range(len(items))) - set(kept))]
+    if route is not None:
+        scope = _t("csv_annotation_route", locale, route=route)
+    else:
+        scope = _t("csv_annotation_no_route" if route_choice else "csv_annotation_agency_only", locale)
     lines = [
         _t(
             "csv_annotation_lead",
             locale,
+            agency=_t("csv_annotation_agency", locale, agency=agency) if agency is not None else "",
             count=len(items),
             from_date=from_date.isoformat(),
             to_date=to_date.isoformat(),
-            scope=_t("csv_annotation_route", locale, route=route)
-            if route is not None
-            else _t("csv_annotation_no_route", locale),
+            scope=scope,
             filtered=_t("csv_annotation_filtered", locale) if filtered else "",
         ),
         *(annotation_line(a, dates(a), locale) for a in shown),

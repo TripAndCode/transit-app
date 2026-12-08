@@ -499,7 +499,7 @@ The stamp appears in the places below. The CSV preambles and the footnotes also 
 
 CSVs a screen builds on the spot from its export menu or "CSV" button (the route page's stops, the Reports screen's period summary, Live and the Notebook) and chart images carry neither the stamp nor the credit. Quote figures from a stamped export or a snapshot.
 
-The preamble of each CSV fetched with "Download CSV", except the council report's, also lists by date the annotations overlapping its period: public holidays, heavy rain, schedule changes, partly collected days, live-sampled days, admins' notes and operator alerts, the same ones the charts mark. The figures neither leave these days out nor adjust for them. A route's own notes and alerts are listed when one route is selected.
+The preamble of each CSV fetched with "Download CSV" also lists by date the annotations overlapping its period: public holidays, heavy rain, schedule changes, partly collected days, live-sampled days, admins' notes and operator alerts, the same ones the charts mark. The figures neither leave these days out nor adjust for them. In a report's CSV, a route's own notes and alerts are listed when one route is selected. The slow-zones list covers every route, so it lists only the agency-wide annotations overlapping the eight weeks it reads. A transfer pair's CSV lists those overlapping its period for each operator, with the notes and alerts of the pair's routes. Both choose them by date, whatever the day type (and, for the slow zones, the band of hours). The CSVs of the council report, route report cards and pilot evaluations carry none, nor do the timetable-revision CSVs, which compare two timetables rather than read an observed period.
 
 ## Snapshots
 

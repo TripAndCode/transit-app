@@ -9,6 +9,7 @@ from datetime import timedelta
 import pytest
 
 from api.range import jst_today
+from pipeline.data_sources import credit_line
 from pipeline.day_types import fallback_day_type
 from pipeline.reports.definition import METHODOLOGY_URLS
 from pipeline.reports.transfers import days_of_type
@@ -366,6 +367,65 @@ async def test_the_csv_carries_the_report_preamble_and_a_row_per_day(client, hub
     header = [r[0] for r in rows].index("日付")
     assert rows[header + 1][:5] == [DAY.isoformat(), "4", "2", "1", "1"]
     assert any("当日中に乗り継ぐ便が計画されていない到着 0" in r[0] for r in rows[:header])
+
+
+def _notes(pg_conn, notes: list[tuple[int, str | None, str]]) -> None:
+    """One note on ``DAY`` per (agency, route or None for the agency's own, title)."""
+    with pg_conn.cursor() as cur:
+        cur.executemany(
+            "INSERT INTO annotations (agency_id, scope, scope_id, start_date, end_date, title, body) "
+            "VALUES (%s, %s, %s, %s, %s, %s, '')",
+            [(a, "agency" if r is None else "route", r, DAY, DAY, title) for a, r, title in notes],
+        )
+    pg_conn.commit()
+
+
+def _preamble(text: str) -> list[str]:
+    rows = [r[0] for r in csv.reader(io.StringIO(text.lstrip("\ufeff"))) if r]
+    return rows[: rows.index("日付")]
+
+
+ROUTES_AND_FILTER = "のメモ・運行情報を含みます。曜日・時間帯などの絞り込みにかかわらず、期間内の日付で選んでいます。"
+
+
+@pytest.mark.asyncio
+async def test_the_csv_annotates_the_window_once_per_operator_with_its_routes_notes(client, hub, pg_conn, transfer_app):
+    bus, tram, pair_id = hub
+    _notes(pg_conn, [(bus, "29", "29 工事"), (bus, "99", "99 迂回"), (tram, None, "電車 運休"), (tram, "2", "2 遅れ")])
+
+    preamble = _preamble((await client.get(_url(bus, pair_id, format="csv"))).text)
+
+    leads = [i for i, row in enumerate(preamble) if row.startswith("注釈（")]
+    assert [preamble[i][: preamble[i].index("：")] for i in leads] == ["注釈（広島バス）", "注釈（広島電鉄）"]
+    assert preamble[leads[0]].endswith("系統29" + ROUTES_AND_FILTER)
+    assert preamble[leads[1]].endswith("系統2" + ROUTES_AND_FILTER)
+    day = DAY.isoformat()
+    assert f"メモ：29 工事（{day}）" in preamble[leads[0] : leads[1]]
+    assert {f"メモ：電車 運休（{day}）", f"メモ：2 遅れ（{day}）"} <= set(preamble[leads[1] :])
+    assert not any("99 迂回" in row for row in preamble)
+    # After the pair's own lines, before the source credits.
+    assert any(row.startswith("期間：") for row in preamble[: leads[0]])
+    feeds = [f"https://ajt-mobusta-gtfs.mcapps.jp/realtime/{n}/trip_updates.bin" for n in (9, 8)]
+    credits = list(dict.fromkeys(credit_line(feed, "ja") for feed in feeds))
+    assert preamble[-len(credits) :] == credits
+    assert preamble.index(credits[0]) > max(i for i, row in enumerate(preamble) if row.startswith("注釈の基準"))
+
+
+@pytest.mark.asyncio
+async def test_a_one_operator_pair_annotates_both_routes_in_one_block(client, one_operator_hub, pg_conn, transfer_app):
+    agency, _same, pair_id = one_operator_hub
+    _notes(pg_conn, [(agency, None, "全線 運休"), (agency, "29", "29 工事"), (agency, "2", "2 遅れ")])
+
+    preamble = _preamble((await client.get(_url(agency, pair_id, format="csv"))).text)
+
+    [lead] = [i for i, row in enumerate(preamble) if row.startswith(("注釈：", "注釈（"))]
+    assert preamble[lead].startswith(f"注釈：{DAY.isoformat()}〜{DAY.isoformat()}に重なる出来事")
+    assert preamble[lead].endswith("系統29・2" + ROUTES_AND_FILTER)
+    day = DAY.isoformat()
+    rows = preamble[lead:]
+    # The operator's own note is read with each route's and written once.
+    assert rows.count(f"メモ：全線 運休（{day}）") == 1
+    assert {f"メモ：29 工事（{day}）", f"メモ：2 遅れ（{day}）"} <= set(rows)
 
 
 @pytest.mark.asyncio
