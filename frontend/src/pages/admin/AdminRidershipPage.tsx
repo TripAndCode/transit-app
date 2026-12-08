@@ -31,8 +31,19 @@ const EMPTY: Draft = { agency_id: "", source_kind: "survey", label: "", period_s
 const FIELD = { display: "grid", gap: 4, fontSize: "var(--text-sm)", color: "var(--text-secondary)" } as const;
 const NOTE = { margin: 0, fontSize: "var(--text-sm)", color: "var(--text-secondary)" } as const;
 
+/** The API's longest period, the server's bound on an import. */
+const MAX_PERIOD_DAYS = 366;
+
+/** Why the period cannot be sent, as the server's refusal code would name it. */
+function periodProblem(d: Draft): "bad_period" | "period_too_long" | null {
+  if (!d.period_start || !d.period_end) return null;
+  const days = Math.round((Date.parse(d.period_end) - Date.parse(d.period_start)) / 86_400_000) + 1;
+  if (days <= 0) return "bad_period";
+  return days > MAX_PERIOD_DAYS ? "period_too_long" : null;
+}
+
 function toProvenance(d: Draft): RidershipProvenance | null {
-  if (!d.agency_id || !d.label.trim() || !d.period_start || !d.period_end) return null;
+  if (!d.agency_id || !d.label.trim() || !d.period_start || !d.period_end || periodProblem(d) != null) return null;
   return { ...d, agency_id: Number(d.agency_id), label: d.label.trim() };
 }
 
@@ -175,6 +186,7 @@ export function AdminRidershipPage() {
   const [fileInputKey, setFileInputKey] = useState(0);
   const [shownId, setShownId] = useState<number | null>(null);
   const provenance = toProvenance(draft);
+  const period = periodProblem(draft);
   const shown = (imports.data ?? []).find((i) => i.id === shownId) ?? null;
 
   const changed = () => {
@@ -308,6 +320,11 @@ export function AdminRidershipPage() {
             />
           </label>
         </div>
+        {period != null && (
+          <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-warning-text)" }}>
+            {t(`admin.ridership.error.${period}`)}
+          </p>
+        )}
         {preview.error != null && (
           <p role="alert" style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--color-warning-text)" }}>
             {uploadError(t, preview.error, t("admin.ridership.preview_error"))}

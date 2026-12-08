@@ -447,9 +447,10 @@ Endpoints:
 
 Both POSTs take the CSV as the raw `text/csv` body, capped before it is read, and
 the provenance (`agency_id`, `source_kind`, `label`, `period_start`,
-`period_end`) as query parameters. A whole-file refusal answers 422 (413 for
-size) with a machine `code` and the `columns` concerned, which the page renders
-in the reader's language. [ridership.md](ridership.md) has the CSV format, what
+`period_end`) as query parameters. A whole-file refusal, a period that runs
+backwards or past 366 days, or an unknown operator answers 422 (413 for size)
+with a machine `code` and the `columns` concerned, which the page renders in the
+reader's language. [ridership.md](ridership.md) has the CSV format, what
 is stored and the k ≥ 10 rule.
 
 Tables: reads and writes `ridership_imports` and `ridership_observations`.

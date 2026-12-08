@@ -2528,7 +2528,7 @@
       "title": "乗降データ",
       "subtitle": "停留所×時間帯の乗車・降車人数の集計（ICカード、乗降調査、推計）を取り込みます。10人未満の人数は保存せず、アップロードしたファイル自体も保持しません。",
       "upload_title": "CSVを取り込む",
-      "format_hint": "列: stop_id または stop_name、route（任意）、day_type（平日・土曜・日祝・土日祝、または weekday・saturday・sunday_holiday・weekend_holiday）または対象期間と同じ date_from と date_to、band_start と band_end（HH:MM、深夜は 24:30 のように表記）、boardings、alightings（任意）。文字コードは UTF-8 または Shift_JIS。取り込めるのは集計した人数だけで、個人やカードを識別する列があるファイルは取り込めません。",
+      "format_hint": "列（英語または日本語の見出し）: stop_id（停留所ID）または stop_name（停留所名）、route（系統、任意。系統コード・系統名・正式名称）、day_type（日種別: 平日・土曜・日祝・土日祝、または weekday・saturday・sunday_holiday・weekend_holiday）または対象期間と同じ date_from と date_to（開始日・終了日）、band_start と band_end（開始時刻・終了時刻。HH:MM または HH:MM:00、深夜は 24:30 のように表記）、boardings（乗車人数）、alightings（降車人数、任意）。複数の標柱が同じ名称の場合は、その停留所全体として扱います。文字コードは UTF-8 または Shift_JIS。取り込めるのは集計した人数だけで、個人やカードを識別する列があるファイルは取り込めません。",
       "agency": "事業者",
       "choose_agency": "事業者を選択",
       "source_kind": "データの種類",
@@ -2570,7 +2570,10 @@
         "band_after_service_day": "時間帯が運行日の終わり（28:00）より後に終わっています。",
         "bad_count": "人数（0以上の整数）として読めません。",
         "duplicate": "{{value}}行目と同じ停留所・系統・日種別・時間帯です。",
-        "malformed_row": "見出しより列が多い行です。"
+        "malformed_row": "見出しより列が多い行です。",
+        "unserved_stop": "この停留所IDに停車する便がありません（親停留所や使われていない標柱）。停留所名で指定してください。",
+        "route_not_at_stop": "この系統はこの停留所に停車しません。",
+        "id_too_long": "停留所IDまたは系統コードが長すぎるため保存できません。"
       },
       "error": {
         "identifier_column": "個人を識別しうる列（{{columns}}）があります。取り込めるのは集計した人数だけです。この列を削除してください。",
@@ -2581,7 +2584,10 @@
         "too_many_rows": "行数が多すぎるため取り込めません。",
         "malformed_csv": "CSVとして読めません。",
         "no_timetable": "停留所を照合する時刻表が読み込まれていません。",
-        "nothing_to_import": "取り込める行がありません。"
+        "nothing_to_import": "取り込める行がありません。",
+        "bad_period": "対象期間の終了が開始より前です。",
+        "period_too_long": "対象期間が366日を超えています。",
+        "unknown_agency": "事業者が見つからないか、削除されています。"
       },
       "imports_title": "取り込み済みデータ",
       "table_label": "乗降データの取り込み一覧",

@@ -155,6 +155,22 @@ describe("AdminRidershipPage", () => {
     expect(await screen.findByRole("grid", { name: "Coverage by route" })).toBeInTheDocument();
   });
 
+  it("checks the period before sending anything", async () => {
+    const calls = stub();
+    open();
+    const form = await fillForm();
+    fireEvent.change(within(form).getByLabelText("Period to"), { target: { value: "2026-05-01" } });
+    expect(within(form).getByRole("button", { name: "Check" })).toBeDisabled();
+    expect(within(form).getByText("The period ends before it starts.")).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText("Period from"), { target: { value: "2025-01-01" } });
+    fireEvent.change(within(form).getByLabelText("Period to"), { target: { value: "2026-01-02" } });
+    expect(within(form).getByRole("button", { name: "Check" })).toBeDisabled();
+    expect(within(form).getByText("The period spans more than 366 days.")).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText("Period to"), { target: { value: "2026-01-01" } });
+    expect(within(form).getByRole("button", { name: "Check" })).toBeEnabled();
+    expect(calls.some((c) => c.url.includes("/preview"))).toBe(false);
+  });
+
   it("names a refused file's reason in the reader's language", async () => {
     stub({ preview: { status: 422, body: { detail: "upload refused", code: "identifier_column", columns: "card_id" } } });
     open();
