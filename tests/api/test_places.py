@@ -151,11 +151,16 @@ async def test_the_place_plans_each_operators_departures_and_combines_them(two_o
     a_row, b_row = place["operators"]
     assert (a_row["agency_id"], b_row["agency_id"]) == (a, b)
     assert a_row["planned"]["departures"] == 60 and b_row["planned"]["departures"] == 30
-    combined = {h["hour"]: (h["departures"], h["interval_min"]) for h in place["combined"]["hours"]}
-    # Hour 6 is A's alone, four departures; from 7, A's four and B's two.
-    assert combined[6] == (4, 15.0)
-    assert combined[7] == (6, 10.0)
-    assert place["combined"]["excluded"] == []
+    combined = {
+        h["hour"]: (h["departures"], h["interval_min"], h["longest_gap_min"]) for h in place["combined"]["hours"]
+    }
+    # Hour 6 is A's alone, four departures; from 7, A's four and B's two. B
+    # leaves with A on the hour and the half, so the wait is as long as A's own.
+    assert combined[6] == (4, 15.0, 15.0)
+    assert combined[7] == (6, 10.0, 15.0)
+    # A's last trip leaves at 20:45, so the 21 o'clock hour is B's two.
+    assert combined[21] == (2, 30.0, 30.0)
+    assert place["combined"]["excluded"] == [] and place["combined"]["gaps_unread"] == []
 
 
 async def test_each_operators_figures_stand_alone_and_none_are_pooled(two_operators, pg_conn, api):
@@ -172,7 +177,7 @@ async def test_each_operators_figures_stand_alone_and_none_are_pooled(two_operat
     assert b_seen["samples"] == 30 * len(_weekdays())
     assert (b_seen["on_time"], b_seen["on_time_pct"], b_seen["avg_delay_min"], b_seen["ci_low"]) == (None,) * 4
     # Nothing sets the operators' delays together.
-    assert set(place["combined"]) == {"hours", "excluded"}
+    assert set(place["combined"]) == {"hours", "excluded", "gaps_unread"}
     assert not {"on_time", "on_time_pct", "avg_delay_min", "samples"} & set(place)
 
 
@@ -205,7 +210,49 @@ async def test_an_operator_without_a_timetable_is_left_out_of_the_combined_count
     found = await api.get("/api/places/of-stop", params={"agency_id": a, "stop_id": "K1"})
     place = (await api.get(f"/api/places/{found.json()['place_id']}", params=params)).json()
     assert [o["planned"]["status"] for o in place["operators"]] == ["no_timetable", "no_timetable"]
-    assert place["combined"] == {"hours": [], "excluded": [a, b]}
+    assert place["combined"] == {"hours": [], "excluded": [a, b], "gaps_unread": []}
+
+
+@pytest.mark.parametrize(("failure", "reason"), [("raise", "read_failed"), ("none", "calendar_missing")])
+async def test_one_operators_unread_departure_times_leave_every_longest_wait_unknown(
+    two_operators, api, monkeypatch, failure, reason
+):
+    a, b = two_operators
+    real = static_archive.archived_calendar_async
+
+    async def unreadable_for_b(ch, agency_id, *args):
+        if agency_id == b:
+            if failure == "raise":
+                raise RuntimeError("archive unavailable")
+            return None
+        return await real(ch, agency_id, *args)
+
+    monkeypatch.setattr(static_archive, "archived_calendar_async", unreadable_for_b)
+    place = await _place(api, a, "K1")
+    # B's departures could fall inside any of A's gaps, so no hour's longest
+    # wait is told; the counts come from the built plan and stand.
+    assert place["combined"]["gaps_unread"] == [{"agency_id": b, "reason": reason}]
+    combined = {h["hour"]: (h["departures"], h["longest_gap_min"]) for h in place["combined"]["hours"]}
+    assert combined[7] == (6, None)
+    assert all(h["longest_gap_min"] is None for h in place["combined"]["hours"])
+    assert place["combined"]["excluded"] == []
+
+
+async def test_a_place_reads_a_departure_after_midnight_in_its_service_days_hour(pg_conn, ch_client, tmp_path, api):
+    # A trip every twenty minutes from 23:30, the last two written 24:10 and
+    # 24:30, ending at a stop of its own, which departs nowhere.
+    c = _new_agency(pg_conn, "C観光", "static_join")
+    pg_conn.commit()
+    lat, lon = KAMIYACHO
+    stops = [("C1", "深夜町", lat + 0.05, lon), ("C2", "終点", lat + 0.06, lon)]
+    load_static(_zip(tmp_path, "gtfs_static_c", stops, 23 * 60 + 30, 20, 4), c, pg_conn, ch_client=ch_client)
+    static_archive.archive_loaded(pg_conn, ch_client, c)
+    stop_supply.rebuild(pg_conn, ch_client, c, full=True)
+    stop_places.rebuild(pg_conn)
+    pg_conn.commit()
+    place = await _place(api, c, "C1")
+    combined = [(h["hour"], h["departures"], h["longest_gap_min"]) for h in place["combined"]["hours"]]
+    assert combined == [(23, 2, 20.0), (24, 2, 20.0)]
 
 
 async def test_a_stop_a_timetable_load_removed_reads_as_out_of_the_timetable(two_operators, pg_conn, api):

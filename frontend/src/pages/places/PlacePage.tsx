@@ -130,6 +130,7 @@ function Planned({
   const readable = place.operators.filter((o) => o.planned.hours != null);
   const byOperator = new Map(readable.map((o) => [o.agency_id, new Map(o.planned.hours?.map((h) => [h.hour, h.departures]))]));
   const excluded = place.operators.filter((o) => place.combined.excluded.includes(o.agency_id));
+  const nameOf = new Map(place.operators.map((o) => [o.agency_id, o.agency_name]));
   const bars = hourBars(place);
   const summary = serviceSummary(bars);
   // With one operator read, "all operators" repeats its column.
@@ -179,10 +180,11 @@ function Planned({
                   ))}
                   {showAll && <th style={th({ align: "right" })}>{t("places.planned.col_all")}</th>}
                   <th style={th({ align: "right" })}>{t("places.planned.col_interval")}</th>
+                  <th style={th({ align: "right" })}>{t("places.planned.col_longest")}</th>
                 </tr>
               </thead>
               <tbody>
-                {place.combined.hours.map(({ hour, departures, interval_min }) => (
+                {place.combined.hours.map(({ hour, departures, interval_min, longest_gap_min }) => (
                   <tr key={hour}>
                     <td style={td()}>{hourLabel(hour)}</td>
                     {readable.map((o) => (
@@ -192,6 +194,7 @@ function Planned({
                     ))}
                     {showAll && <td style={td({ align: "right" })}>{departures}</td>}
                     <td style={td({ align: "right" })}>{fixedTenth(interval_min)}</td>
+                    <td style={td({ align: "right" })}>{longest_gap_min == null ? "—" : fixedTenth(longest_gap_min)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -203,6 +206,15 @@ function Planned({
         <ul style={{ ...MUTED, margin: 0, paddingInlineStart: 18 }}>
           {excluded.map((o) => (
             <li key={o.agency_id}>{t(`supply.status.${o.planned.status}`, { name: o.agency_name })}</li>
+          ))}
+        </ul>
+      )}
+      {place.combined.gaps_unread.length > 0 && (
+        <ul data-testid="place-gaps-unread" style={{ ...MUTED, margin: 0, paddingInlineStart: 18 }}>
+          {place.combined.gaps_unread.map(({ agency_id, reason }) => (
+            <li key={agency_id}>
+              {t(`places.planned.gaps_unread.${reason}`, { name: nameOf.get(agency_id) ?? String(agency_id) })}
+            </li>
           ))}
         </ul>
       )}

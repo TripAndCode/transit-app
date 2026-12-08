@@ -60,7 +60,7 @@ from typing import Any, Literal, NamedTuple
 
 from pipeline import static_archive
 from pipeline.reports.places import FeedCounts, feed_counts, observed_at, observed_through_each
-from pipeline.reports.stop_supply import agency_statuses
+from pipeline.reports.stop_supply import CALENDAR_MISSING, READ_FAILED, agency_statuses
 from pipeline.route_catalog import ROUTE_CODE_PATTERN, ROUTE_CODE_REPLACEMENT
 from pipeline.service_day import service_day_offset, service_day_offset_ch
 from pipeline.stop_supply import SupplyDayType, hour_cells
@@ -79,14 +79,6 @@ Direction = Literal["forward", "reverse"]
 PointState = Literal["ok", "merged", "repeated", "unresolved"]
 #: The states of a point no trip runs across, which break the corridor there.
 BREAKING_STATES: frozenset[PointState] = frozenset({"repeated", "unresolved"})
-
-#: The status of an operator whose timetable could be read but whose reading
-#: failed: left out of every combined figure, like an unreadable one, and
-#: named, so one operator's failure leaves the others standing.
-READ_FAILED = "read_failed"
-#: The status of an operator whose version is in force and built but keeps no
-#: calendar, so the services its typical day runs cannot be told.
-CALENDAR_MISSING = "calendar_missing"
 
 
 class Call(NamedTuple):

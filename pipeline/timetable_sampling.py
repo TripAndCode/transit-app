@@ -105,17 +105,29 @@ def typical_days(
     return {day_type: typical_day(dates, calendar) for day_type, dates in picked.items()}
 
 
-def stop_departures(*, trips: bool = False) -> str:
+def stop_departures(*, trips: bool = False, at_stops: bool = False) -> str:
     """Each departure a typical day plans, one row each: its day type's index,
     its stop and its service-day second (pipeline.service_day), so 00:40
     written at face value is the same night's 24:40; with *trips*, its trip
-    and route as well (NULL where the timetable names none).
+    and route as well (NULL where the timetable names none); with
+    *at_stops*, only the departures at the stops of {stops}.
 
     A trip's last stop is where it arrives, so it departs nowhere; an untimed
     stop time departs at no known hour. {services} holds each day type's
     running services, in DAY_TYPES order."""
     outer = ", trip_id, route_id" if trips else ""
     inner = " s.trip_id AS trip_id, s.route_id AS route_id," if trips else ""
+    # Whether a stop is a trip's last is read over the whole trip, so the
+    # stop times are narrowed to the trips calling at the stops (by trip_id,
+    # the archive's sort key) and to the stops only after that.
+    calling = (
+        f"SELECT trip_id FROM {static_archive.ARCHIVE} WHERE agency_id = {{agency:Int32}} "
+        "AND content_hash = {content:String} AND has({stops:Array(String)}, stop_id)"
+    )
+    trips_there = f" AND trip_id IN ({calling})" if at_stops else ""
+    stops_there = (
+        f"\n          AND s.trip_id IN ({calling}) AND has({{stops:Array(String)}}, st.stop_id)" if at_stops else ""
+    )
     # Each day type's list is indexed by a constant. Indexed inside a lambda,
     # ClickHouse copies the list onto every departure row, and a timetable
     # running hundreds of services on one day type outgrows the server's memory.
@@ -133,11 +145,11 @@ def stop_departures(*, trips: bool = False) -> str:
             SELECT trip_id, stop_sequence, stop_id,
                    max(stop_sequence) OVER (PARTITION BY trip_id) AS last_sequence
             FROM {static_archive.ARCHIVE}
-            WHERE agency_id = {{agency:Int32}} AND content_hash = {{content:String}}
+            WHERE agency_id = {{agency:Int32}} AND content_hash = {{content:String}}{trips_there}
         ) AS st ON st.trip_id = s.trip_id AND st.stop_sequence = s.stop_sequence
         WHERE s.agency_id = {{agency:Int32}} AND s.content_hash = {{content:String}}
           AND s.service_type IS NOT NULL AND s.scheduled_sec IS NOT NULL
-          AND st.stop_sequence < st.last_sequence
+          AND st.stop_sequence < st.last_sequence{stops_there}
     )
     ARRAY JOIN arrayFilter(i -> i > 0, [{day_types}]) AS dt
 """

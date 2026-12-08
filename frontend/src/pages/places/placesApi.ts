@@ -84,8 +84,15 @@ export interface PlaceResponse {
   /** By operator name, never by a figure. */
   operators: PlaceOperator[];
   /** Every readable operator's planned departures together; `excluded` are
-   *  the operators whose timetable cannot be read, never counted as zero. */
-  combined: { hours: { hour: number; departures: number; interval_min: number }[]; excluded: number[] };
+   *  the operators whose timetable cannot be read, never counted as zero.
+   *  `longest_gap_min` is between two consecutive departures of the hour,
+   *  every operator's times merged: null with one departure, and in every
+   *  hour while `gaps_unread` names an operator whose times were not read. */
+  combined: {
+    hours: { hour: number; departures: number; interval_min: number; longest_gap_min: number | null }[];
+    excluded: number[];
+    gaps_unread: { agency_id: number; reason: "read_failed" | "calendar_missing" }[];
+  };
   comparability: ComparabilityThresholds;
 }
 

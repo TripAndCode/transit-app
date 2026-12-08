@@ -3287,13 +3287,18 @@
     "search_link": "Find another place",
     "planned": {
       "title": "Planned departures by hour",
-      "caption": "Each operator's planned departures on a typical day, all operators together, and the average interval between them",
+      "caption": "Each operator's planned departures on a typical day, all operators together, the average interval between them and the longest wait",
       "col_all": "All operators",
       "col_interval": "Average interval (min)",
       "empty": "The timetables read plan no departure here on this day type.",
-      "note": "Planned departures come from the timetables and may be added across operators. The average interval is sixty minutes over the hour's departures; departures leaving close together make the real wait longer.",
+      "note": "Planned departures come from the timetables and may be added across operators. The average interval is sixty minutes over the hour's departures. The longest wait is the longest time between two consecutive departures within the hour, every operator's departure times taken together, so departures leaving close together show in it. Both count departures in any direction and on any route; a dash means one departure in the hour.",
       "none_readable": "No operator's timetable here could be read for this date and day type.",
-      "caption_single": "Planned departures on a typical day and the average interval between them"
+      "caption_single": "Planned departures on a typical day, the average interval between them and the longest wait",
+      "col_longest": "Longest wait (min)",
+      "gaps_unread": {
+        "read_failed": "{{name}}: its departure times could not be read just now, so no longest wait is shown",
+        "calendar_missing": "{{name}}: no calendar is kept for its timetable, so its departure times and the longest wait cannot be told"
+      }
     },
     "observed": {
       "title": "Observed, by operator",
