@@ -15,7 +15,16 @@ import pytest
 
 from pipeline.digest import render as digest_render
 from pipeline.query import chat, formatter, tools
-from pipeline.reports import council_layout, definition, forecast, monitoring_layout
+from pipeline.reports import (
+    columns,
+    council_layout,
+    definition,
+    experiment_layout,
+    forecast,
+    monitoring_layout,
+    revision_layout,
+    route_table_layout,
+)
 
 _TABLES = {
     "tools._LOCALES": tools._LOCALES,
@@ -27,6 +36,10 @@ _TABLES = {
     "definition._DEDUP_RULE_TEXT": definition._DEDUP_RULE_TEXT,
     "council_layout._LABELS": council_layout._LABELS,
     "monitoring_layout._LABELS": monitoring_layout._LABELS,
+    "route_table_layout._LABELS": route_table_layout._LABELS,
+    "experiment_layout._LABELS": experiment_layout._LABELS,
+    "revision_layout._LABELS": revision_layout._LABELS,
+    "columns._LABELS": columns._LABELS,
 }
 
 

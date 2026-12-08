@@ -2060,7 +2060,7 @@ async def render_report(
     )
     if route_workbook:
         agency_name = await conn.fetchval("SELECT agency_name FROM agencies WHERE agency_id = $1", agency_id)
-        document = route_table_document(
+        routes_document = route_table_document(
             response.model_dump(mode="json", by_alias=True),
             agency_name=agency_name or str(agency_id),
             credit=credit,
@@ -2068,5 +2068,5 @@ async def render_report(
             locale=file_locale,
             layout=columns,
         )
-        return await workbook_response(document)
+        return await workbook_response(routes_document)
     return response

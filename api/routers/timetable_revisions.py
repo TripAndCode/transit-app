@@ -10,17 +10,18 @@ import csv
 import io
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from datetime import date
+from datetime import date, datetime, timezone
 from typing import Literal
 
 import asyncpg
 from clickhouse_connect.driver.asyncclient import AsyncClient
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 from api.deps import get_agency, get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
+from api.office_files import OFFICE_MEDIA_TYPES, workbook_response
 from api.range import DAY_TYPE_SERVICE
 from pipeline.data_sources import credit_line
 from pipeline.reports.definition import CONTENT_HASH_DIGITS, DefinitionMeta, resolve_definition_meta, stamp_build
@@ -40,6 +41,7 @@ from pipeline.reports.revision_effects import (
     plan,
 )
 from pipeline.reports.revision_gaps import NewGap, load_departures, new_gaps
+from pipeline.reports.revision_layout import revision_document
 from pipeline.reports.schedule_revision import read_schedule_days
 from pipeline.reports.stop_supply import FIRST_HOUR, LAST_HOUR
 from pipeline.reports.timetable_diff import (
@@ -58,6 +60,9 @@ from pipeline.stats import pct_is_uncertain
 from pipeline.timetable_sampling import TypicalDay
 
 router = APIRouter(prefix="/api/{agency_id}", tags=["timetable-revisions"])
+
+#: The new-gaps band and threshold when none is asked for: the supply map's.
+_DEFAULT_FROM_HOUR, _DEFAULT_TO_HOUR, _DEFAULT_GAP_MIN = 10, 16, 60
 
 
 class RevisionVersion(BaseModel):
@@ -320,11 +325,11 @@ def _csv_response(
 
 
 def _check_format(format: str | None, lang: str | None, day_type: RevisionDayType | None) -> None:
-    if lang is not None and format != "csv":
-        raise HTTPException(status_code=400, detail="lang only applies to format=csv")
-    if day_type is not None and format == "csv":
+    if lang is not None and format not in ("csv", "xlsx"):
+        raise HTTPException(status_code=400, detail="lang only applies to format=csv or xlsx")
+    if day_type is not None and format in ("csv", "xlsx"):
         raise HTTPException(
-            status_code=400, detail="day_type does not apply to format=csv, which covers every day type"
+            status_code=400, detail=f"day_type does not apply to format={format}, which covers every day type"
         )
 
 
@@ -339,7 +344,19 @@ async def _csv_credit(
     return locale, credit
 
 
-@router.get("/timetable-revisions/diff", response_model=RevisionDiffResponse)
+def _band(from_hour: int, to_hour: int, gap_min: int) -> None:
+    if to_hour <= from_hour:
+        raise HTTPException(status_code=422, detail="to_hour must be after from_hour")
+    # No gap exceeds the band, so a threshold the band does not exceed lists nothing.
+    if gap_min * 60 >= (to_hour - from_hour) * 3600:
+        raise HTTPException(status_code=422, detail="gap_min must be shorter than the band")
+
+
+@router.get(
+    "/timetable-revisions/diff",
+    response_model=RevisionDiffResponse,
+    responses={200: {"content": {"text/csv": {}, OFFICE_MEDIA_TYPES["xlsx"]: {}}}},
+)
 @limiter.limit(DEFAULT_LIMIT)
 async def revision_diff(
     request: Request,
@@ -349,29 +366,53 @@ async def revision_diff(
     ),
     day_type: RevisionDayType | None = Query(
         default=None,
-        description="JSON only (400 with format=csv, which covers all three): list the changed stops of this "
-        "day type alone. The day-type totals always cover all three.",
+        description="JSON only (400 with format=csv or xlsx, which cover all three): list the changed stops of "
+        "this day type alone. The day-type totals always cover all three.",
     ),
-    format: str | None = Query(default=None, pattern="^(json|csv)$"),
+    format: str | None = Query(default=None, pattern="^(json|csv|xlsx)$"),
     lang: str | None = Query(
         default=None,
         pattern="^(ja|en)$",
-        description="format=csv only: the language of the data-source credit and of the row standing in for "
+        description="format=csv: the language of the data-source credit and of the row standing in for "
         "the stops when there is no comparison; the rest of the file is Japanese, like the reports' CSV. The "
         "app sets it to its UI language because a download link sends the browser's Accept-Language instead. "
-        "Unset, those rows follow Accept-Language.",
+        "Unset, those rows follow Accept-Language. format=xlsx: the whole workbook's language, Japanese unless "
+        "it names English.",
     ),
+    from_hour: int | None = Query(
+        None, ge=FIRST_HOUR, lt=LAST_HOUR, description="format=xlsx only: the new-gaps sheet's band, as on /new-gaps."
+    ),
+    to_hour: int | None = Query(None, gt=FIRST_HOUR, le=LAST_HOUR, description="format=xlsx only, as on /new-gaps."),
+    gap_min: int | None = Query(None, ge=1, description="format=xlsx only, as on /new-gaps."),
     agency_id: int = Depends(get_agency),
     conn: asyncpg.Connection = Depends(get_conn),
     ch: AsyncClient = Depends(get_ch),
-) -> RevisionDiffResponse | StreamingResponse:
+) -> RevisionDiffResponse | Response:
     """What a revision changed at every stop, on each day type's typical day
     before and after it (pipeline.reports.timetable_diff): departures lost
     and gained per hour, the first and last departure, and the stops left with
-    none. ``format=csv`` writes the changed stops as a monitoring list. A
-    day ``on`` that starts no revision is a 404."""
+    none. ``format=csv`` writes the changed stops as a monitoring list;
+    ``format=xlsx`` writes the whole tracker as a workbook: these stops, the
+    new gaps under the band, and every day type's routes
+    (pipeline.reports.revision_layout). A day ``on`` that starts no revision
+    is a 404."""
     _check_format(format, lang, day_type)
+    band = (from_hour, to_hour, gap_min)
+    if format != "xlsx" and any(v is not None for v in band):
+        raise HTTPException(status_code=400, detail="from_hour, to_hour and gap_min only apply to format=xlsx")
     revision = _revision_on(await load_revisions(ch, agency_id), on)
+    if format == "xlsx":
+        return await _workbook(
+            request,
+            conn,
+            ch,
+            agency_id,
+            revision,
+            lang or "ja",
+            _DEFAULT_FROM_HOUR if from_hour is None else from_hour,
+            _DEFAULT_TO_HOUR if to_hour is None else to_hour,
+            _DEFAULT_GAP_MIN if gap_min is None else gap_min,
+        )
     result = Unavailable.NO_REVISION if revision is None else await load_comparison(ch, agency_id, revision)
 
     if format == "csv":
@@ -506,12 +547,14 @@ async def revision_new_gaps(
         description="JSON only (400 with format=csv, which covers all three): list the new gaps of this day "
         "type alone. The day-type counts always cover all three.",
     ),
-    from_hour: int = Query(10, ge=FIRST_HOUR, lt=LAST_HOUR, description="The band's first service-day hour."),
+    from_hour: int = Query(
+        _DEFAULT_FROM_HOUR, ge=FIRST_HOUR, lt=LAST_HOUR, description="The band's first service-day hour."
+    ),
     to_hour: int = Query(
-        16, gt=FIRST_HOUR, le=LAST_HOUR, description="The service-day hour the band ends at, exclusive."
+        _DEFAULT_TO_HOUR, gt=FIRST_HOUR, le=LAST_HOUR, description="The service-day hour the band ends at, exclusive."
     ),
     gap_min: int = Query(
-        60,
+        _DEFAULT_GAP_MIN,
         ge=1,
         description="The threshold in minutes, shorter than the band (422 otherwise): a gap exactly at it is "
         "not over it.",
@@ -534,11 +577,7 @@ async def revision_new_gaps(
     ``format=csv`` writes them as a monitoring list. A day ``on`` that starts
     no revision is a 404."""
     _check_format(format, lang, day_type)
-    if to_hour <= from_hour:
-        raise HTTPException(status_code=422, detail="to_hour must be after from_hour")
-    # No gap exceeds the band, so a threshold the band does not exceed lists nothing.
-    if gap_min * 60 >= (to_hour - from_hour) * 3600:
-        raise HTTPException(status_code=422, detail="gap_min must be shorter than the band")
+    _band(from_hour, to_hour, gap_min)
     revision = _revision_on(await load_revisions(ch, agency_id), on)
     result = Unavailable.NO_REVISION if revision is None else await load_departures(ch, agency_id, revision)
     gaps = (
@@ -728,32 +767,111 @@ async def revision_routes(
     the default on-time window, as ``definition`` states. A day ``on`` that
     starts no revision is a 404."""
     revision = _revision_on(await load_revisions(ch, agency_id), on)
+    (found,) = await _routes(conn, ch, agency_id, revision, (day_type,))
+    return found
+
+
+async def _routes(
+    conn: asyncpg.Connection,
+    ch: AsyncClient,
+    agency_id: int,
+    revision: Revision | None,
+    day_types: Sequence[RevisionDayType],
+) -> list[RevisionRoutesResponse]:
+    """What *revision* did to each route on each of *day_types*, from one read
+    of its timetables and the observed weeks."""
     if revision is None:
-        return RevisionRoutesResponse(available=False, reason="no_revision", day_type=day_type)
+        return [RevisionRoutesResponse(available=False, reason="no_revision", day_type=dt) for dt in day_types]
     timetables = await load_route_timetables(ch, agency_id, revision)
     if isinstance(timetables, Unavailable):
-        return RevisionRoutesResponse(available=False, reason="no_calendar", day_type=day_type)
+        return [RevisionRoutesResponse(available=False, reason="no_calendar", day_type=dt) for dt in day_types]
     weeks = plan(revision, *await aggregated_days(conn, agency_id))
     spans = weeks.windows
     observed = {} if spans is None else await load_observed(conn, agency_id, spans)
-    on_day, classes = timetables.on(day_type)
-    changes = sorted(on_day, key=lambda c: (c.trips_after - c.trips_before, c.route_code))
-    names = await _stop_names(conn, agency_id, sorted({c.main_stop for c in changes if c.main_stop is not None}))
     definition = None
     if spans is not None:
         meta = resolve_definition_meta("on_time", DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC)
         schedule = await read_schedule_days(conn, agency_id, spans.before[0], spans.after[1])
         definition = await stamp_build(conn, meta, agency_id, schedule)
-    return RevisionRoutesResponse(
-        available=True,
-        day_type=day_type,
-        day_type_known=day_type in timetables.known,
-        weeks_cap=weeks.cap,
-        capped_by=weeks.capped_by,
-        full_through=weeks.full_through,
-        complete=weeks.complete,
-        window=None if spans is None else _window(spans),
-        routes=[_route_row(c, classes[c.route_code], names, observed, spans) for c in changes],
-        classes=[] if spans is None else [_class(c) for c in class_tallies(observed, classes, day_type)],
-        definition=definition,
+    out = []
+    for day_type in day_types:
+        on_day, classes = timetables.on(day_type)
+        changes = sorted(on_day, key=lambda c: (c.trips_after - c.trips_before, c.route_code))
+        names = await _stop_names(conn, agency_id, sorted({c.main_stop for c in changes if c.main_stop is not None}))
+        out.append(
+            RevisionRoutesResponse(
+                available=True,
+                day_type=day_type,
+                day_type_known=day_type in timetables.known,
+                weeks_cap=weeks.cap,
+                capped_by=weeks.capped_by,
+                full_through=weeks.full_through,
+                complete=weeks.complete,
+                window=None if spans is None else _window(spans),
+                routes=[_route_row(c, classes[c.route_code], names, observed, spans) for c in changes],
+                classes=[] if spans is None else [_class(c) for c in class_tallies(observed, classes, day_type)],
+                definition=definition,
+            )
+        )
+    return out
+
+
+async def _workbook(
+    request: Request,
+    conn: asyncpg.Connection,
+    ch: AsyncClient,
+    agency_id: int,
+    revision: Revision | None,
+    locale: str,
+    from_hour: int,
+    to_hour: int,
+    gap_min: int,
+) -> Response:
+    """The tracker for *revision* as one workbook: the diff's stops, the new
+    gaps under the band and every day type's routes, each read as its own
+    endpoint reads it."""
+    _band(from_hour, to_hour, gap_min)
+    comparison = Unavailable.NO_REVISION if revision is None else await load_comparison(ch, agency_id, revision)
+    if isinstance(comparison, Unavailable):
+        diff = RevisionDiffResponse(
+            available=False,
+            reason="no_revision" if comparison is Unavailable.NO_REVISION else "no_calendar",
+            revision=None if revision is None else _revision(revision),
+        )
+    else:
+        names = await _stop_names(conn, agency_id, sorted({s.stop_id for s in comparison.stops}))
+        diff = RevisionDiffResponse(
+            available=True,
+            revision=_revision(comparison.revision),
+            day_types=[_summary(s) for s in comparison.day_types],
+            stops=[_stop(s, names) for s in comparison.stops],
+        )
+    departures = Unavailable.NO_REVISION if revision is None else await load_departures(ch, agency_id, revision)
+    gaps = RevisionNewGapsResponse(available=False, from_hour=from_hour, to_hour=to_hour, gap_min=gap_min)
+    if not isinstance(departures, Unavailable):
+        found = new_gaps(departures.changed, departures.known, from_hour, to_hour, gap_min * 60)
+        counts = Counter(g.day_type for g in found)
+        names = await _stop_names(conn, agency_id, sorted({g.stop_id for g in found}))
+        gaps = RevisionNewGapsResponse(
+            available=True,
+            revision=_revision(departures.revision),
+            from_hour=from_hour,
+            to_hour=to_hour,
+            gap_min=gap_min,
+            day_types=[
+                NewGapDayTypeOut(day_type=dt, stops=counts[dt] if dt in departures.known else None) for dt in DAY_TYPES
+            ],
+            stops=[_new_gap(g, names) for g in found],
+        )
+    routes = await _routes(conn, ch, agency_id, revision, DAY_TYPES) if diff.available else []
+    row = await conn.fetchrow("SELECT agency_name, feed_url FROM agencies WHERE agency_id = $1", agency_id)
+    document = revision_document(
+        diff.model_dump(mode="json"),
+        gaps.model_dump(mode="json"),
+        [r.model_dump(mode="json") for r in routes],
+        agency_name=row["agency_name"] if row else str(agency_id),
+        credit=credit_line(row["feed_url"] if row else None, locale),
+        rendered_at=datetime.now(timezone.utc).isoformat(),
+        locale=locale,
     )
+    return await workbook_response(document)

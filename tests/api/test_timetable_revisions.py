@@ -387,3 +387,75 @@ async def test_new_gaps_take_lang_and_day_type_as_the_diff_does(revised, api, qu
 )
 async def test_a_band_or_threshold_that_can_list_nothing_is_rejected(revised, api, query):
     assert (await api.get(_new_gaps_url(revised, query))).status_code == 422
+
+
+def _sheet(response, name: str) -> list[tuple]:
+    from openpyxl import load_workbook
+
+    return [tuple(c.value for c in row) for row in load_workbook(io.BytesIO(response.content))[name].iter_rows()]
+
+
+def _after_header(rows: list[tuple], first: str) -> list[dict]:
+    head = next(i for i, r in enumerate(rows) if r[0] == first)
+    out = []
+    for r in rows[head + 1 :]:
+        if r[0] is None or all(v is None for v in r[1:]):
+            break
+        out.append(dict(zip(rows[head], r, strict=False)))
+    return out
+
+
+async def test_the_tracker_downloads_as_one_workbook_of_every_day_type(revised, api):
+    query = f"on={REVISION.isoformat()}&format=xlsx&from_hour=21&to_hour=23&gap_min=90"
+    response = await api.get(f"/api/{revised}/timetable-revisions/diff?{query}")
+    assert response.status_code == 200, response.text
+    assert "timetable_revision_2026-04-01.xlsx" in response.headers["content-disposition"]
+    from openpyxl import load_workbook
+
+    assert load_workbook(io.BytesIO(response.content)).sheetnames == [
+        "曜日区分",
+        "停留所",
+        "新たな運行空白",
+        "系統",
+        "definitions",
+    ]
+    summary = {r["曜日区分"]: r for r in _after_header(_sheet(response, "曜日区分"), "曜日区分")}
+    assert (summary["土曜"]["改正前の発車数"], summary["土曜"]["改正後の発車数"]) == (3, 0)
+    # The new gaps count only where both sides have a typical day of the day type.
+    assert summary["平日"]["新たな運行空白のある停留所"] == 3
+    stops = _after_header(_sheet(response, "停留所"), "停留所ID")
+    s1 = next(r for r in stops if r["停留所ID"] == "S1" and r["曜日区分"] == "平日")
+    assert (s1["改正前の最終"], s1["改正後の最終"], s1["最終の変化(分)"]) == ("21:50", "21:10", -40)
+    assert s1["時間帯ごとの増減"] == "7時台 -1; 8時台 +1" and s1["発車がなくなった"] is None
+    gaps = _after_header(_sheet(response, "新たな運行空白"), "停留所ID")
+    assert [(g["停留所ID"], g["改正前の最も長い間隔(分)"], g["改正後の最も長い間隔(分)"]) for g in gaps] == [
+        ("S1", 70, 110),
+        ("S2", 68, 108),
+        ("S3", 66, 106),
+    ]
+    routes = _after_header(_sheet(response, "系統"), "曜日区分")
+    assert {r["曜日区分"] for r in routes} <= {"平日", "土曜", "日祝"} and routes
+    # No week after the revision is aggregated: the observed cells are empty, never zero.
+    assert all(r["改正後の観測数"] is None and r["改正後の定時率(%)"] is None for r in routes)
+
+
+async def test_a_tracker_workbook_without_a_comparison_says_why(agency_id, ch_async_client, api):
+    response = await api.get(f"/api/{agency_id}/timetable-revisions/diff?format=xlsx&lang=en")
+    assert response.status_code == 200, response.text
+    rows = _sheet(response, "day types")
+    assert ("Why there is no comparison", "This agency's timetables have no revision to compare yet.") in [
+        r[:2] for r in rows
+    ]
+
+
+@pytest.mark.parametrize(
+    ("query", "status"),
+    [("from_hour=21", 400), ("format=csv&gap_min=90", 400), ("format=xlsx&day_type=saturday", 400)],
+)
+async def test_the_band_applies_only_to_the_workbook(revised, api, query, status):
+    assert (await api.get(f"/api/{revised}/timetable-revisions/diff?{query}")).status_code == status
+
+
+async def test_the_workbooks_band_is_checked_as_the_new_gaps_band_is(revised, api):
+    query = "format=xlsx&from_hour=10&to_hour=11&gap_min=60"
+    assert (await api.get(f"/api/{revised}/timetable-revisions/diff?{query}")).status_code == 422

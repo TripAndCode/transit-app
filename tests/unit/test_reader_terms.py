@@ -14,7 +14,16 @@ import pytest
 
 from pipeline.digest import render as digest_render
 from pipeline.query import chat, formatter, meta_tools, tools
-from pipeline.reports import council_layout, forecast, performance_standard, weather
+from pipeline.reports import (
+    council_layout,
+    experiment_layout,
+    forecast,
+    monitoring_layout,
+    performance_standard,
+    revision_layout,
+    route_table_layout,
+    weather,
+)
 
 _JA_RETIRED = [
     re.compile(r"観測データ\s*(数|件)"),
@@ -47,6 +56,10 @@ _VALUES = {
     "tools._LOCALES": _by_locale_key(tools._LOCALES),
     "formatter._LOCALES": _by_locale_key(formatter._LOCALES),
     "council_layout._LABELS": _by_locale_key(council_layout._LABELS),
+    "monitoring_layout._LABELS": _by_locale_key(monitoring_layout._LABELS),
+    "route_table_layout._LABELS": _by_locale_key(route_table_layout._LABELS),
+    "experiment_layout._LABELS": _by_locale_key(experiment_layout._LABELS),
+    "revision_layout._LABELS": _by_locale_key(revision_layout._LABELS),
     "digest.render._DIGEST_LOCALES": _by_locale_key(digest_render._DIGEST_LOCALES),
     "forecast._DISCLAIMER": _by_locale_key(forecast._DISCLAIMER),
     "weather._DISCLAIMER": list(weather._DISCLAIMER.items()),
