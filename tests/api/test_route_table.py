@@ -344,3 +344,48 @@ async def test_readings_on_the_windows_edges_count_exactly_on_both_paths(
     assert definition["preset"] == preset
     assert definition["late_tolerance_sec"] == 300
     assert definition["early_departure_sec"] == 60
+
+
+@pytest.mark.asyncio
+async def test_the_workbook_holds_the_tables_figures_and_its_basis(reports_client):  # noqa: F811
+    from openpyxl import load_workbook
+
+    from tests.fixtures.route_dist import seed_route_dist_day
+
+    client, agency_id, pool = reports_client
+    await seed_route_dist_day(pool, agency_id, "W1", date.fromisoformat(DAY), [0] * 60 + [400] * 40)
+    resp = await client.get(_url(agency_id, "", "&format=xlsx"))
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-disposition"] == f'attachment; filename="route_table_{DAY}_{DAY}.xlsx"'
+    wb = load_workbook(io.BytesIO(resp.content))
+    assert wb.sheetnames == ["系統", "definitions"]
+    rows = [tuple(c.value for c in row) for row in wb["系統"].iter_rows()]
+    head = next(i for i, r in enumerate(rows) if r[0] == "系統コード")
+    row = dict(zip(rows[head], rows[head + 1], strict=False))
+    assert row["定時率(%)"] == 60.0 and row["観測数"] == 100 and row["誤差大"] == "誤差大"
+    # No observation in the reference window: the figure is empty and the reason is words.
+    assert row["参照期間の定時率(%)"] is None and row["参照期間の値を示さない理由"] == "観測なし"
+    header = {r[0]: r[1] for r in rows[:head] if r[0] is not None}
+    assert header["一覧に載せる系統"] == "観測1回以上の系統"
+    assert "算出方法" in header
+
+
+@pytest.mark.asyncio
+async def test_a_preset_lays_out_the_workbook_and_an_unknown_one_is_a_422(reports_client):  # noqa: F811
+    from openpyxl import load_workbook
+
+    from tests.fixtures.route_dist import seed_route_dist_day
+
+    client, agency_id, pool = reports_client
+    await seed_route_dist_day(pool, agency_id, "W1", date.fromisoformat(DAY), [0] * 60 + [400] * 40)
+    resp = await client.get(_url(agency_id, "", "&format=xlsx&layout=keikaku_hyoka"))
+    assert resp.status_code == 200, resp.text
+    assert resp.headers["content-disposition"].endswith('_keikaku_hyoka.xlsx"')
+    rows = [tuple(c.value for c in row) for row in load_workbook(io.BytesIO(resp.content)).worksheets[0].iter_rows()]
+    head = next(i for i, r in enumerate(rows) if r[0] == "系統")
+    assert rows[head][:2] == ("系統", "定時率（実績、％）") and rows[head + 1][:2] == ("W1", 60.0)
+    for key in ("no_such_layout", "kotsu_kuhaku_monitoring"):
+        refused = await client.get(_url(agency_id, "", f"&format=xlsx&layout={key}"))
+        assert refused.status_code == 422 and refused.json()["detail"] == f"no routes layout named {key!r}"
+    csv_layout = await client.get(_url(agency_id, "", "&format=csv&layout=keikaku_hyoka"))
+    assert csv_layout.status_code == 400

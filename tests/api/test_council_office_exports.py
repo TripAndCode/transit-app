@@ -112,9 +112,14 @@ async def test_the_slides_are_three_each_footed_with_the_method_version(corridor
     assert "B 広島駅–紙屋町" in _slide_texts(deck.slides[1])
 
 
-@pytest.mark.parametrize("fmt", ["xlsx", "pptx"])
-async def test_only_the_council_report_exports_to_office_files(corridors, api, fmt):  # noqa: F811
-    response = await api.get(f"/api/{corridors['a']}/reports/route_table", params={"format": fmt})
+@pytest.mark.parametrize(("report", "fmt"), [("route_table", "pptx"), ("ranking", "xlsx"), ("ranking", "pptx")])
+async def test_only_the_council_report_makes_slides_and_only_it_and_the_route_table_workbooks(
+    corridors,  # noqa: F811
+    api,  # noqa: F811
+    report,
+    fmt,
+):
+    response = await api.get(f"/api/{corridors['a']}/reports/{report}", params={"format": fmt})
     assert response.status_code == 400
     assert "council_summary" in response.json()["detail"]
 

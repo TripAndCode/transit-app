@@ -2,8 +2,8 @@
 and after an admin's named period (pipeline.reports.experiments). Outside any
 agency's scope, read-only."""
 
-from datetime import date
-from typing import Annotated, Literal
+from datetime import date, datetime, timezone
+from typing import Annotated, Any, Literal
 
 import asyncpg
 from clickhouse_connect.driver.asyncclient import AsyncClient
@@ -12,8 +12,9 @@ from pydantic import BaseModel, Field
 
 from api.deps import get_ch, get_conn, get_locale
 from api.middleware.ratelimit import DEFAULT_LIMIT, limiter
+from api.office_files import LAYOUT_QUERY_DESCRIPTION, OFFICE_MEDIA_TYPES, resolve_layout, workbook_response
 from api.range import last_closed_jst_day
-from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
+from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds, feed_credits
 from pipeline.reports import experiments as report
 from pipeline.reports.definition import (
     DefinitionMeta,
@@ -22,6 +23,8 @@ from pipeline.reports.definition import (
     resolve_definition_meta,
     stamp_build,
 )
+from pipeline.reports.experiment_layout import DEFAULT_LAYOUT as EXPERIMENT_LAYOUT
+from pipeline.reports.experiment_layout import experiment_document
 from pipeline.reports.monitoring import places_built
 from pipeline.reports.rankings import DEFAULT_PRESET, ON_TIME_PRESETS
 from pipeline.reports.schedule_revision import read_schedule_days
@@ -182,7 +185,9 @@ async def experiments(request: Request, conn: asyncpg.Connection = Depends(get_c
 
 
 @router.get(
-    "/{experiment_id}", response_model=ExperimentResponse, responses={404: {"description": "No such experiment"}}
+    "/{experiment_id}",
+    response_model=ExperimentResponse,
+    responses={404: {"description": "No such experiment"}, 200: {"content": {OFFICE_MEDIA_TYPES["xlsx"]: {}}}},
 )
 @limiter.limit(DEFAULT_LIMIT)
 async def experiment(
@@ -194,11 +199,56 @@ async def experiment(
     preset: Preset = Query(DEFAULT_PRESET),
     from_hour: int = Query(report.DEFAULT_FROM_HOUR, ge=FIRST_HOUR, lt=LAST_HOUR),
     to_hour: int = Query(report.DEFAULT_TO_HOUR, gt=FIRST_HOUR, le=LAST_HOUR),
-) -> ExperimentResponse:
+    format: Literal["json", "xlsx"] = Query("json", description="json, or xlsx for the comparison as a workbook."),
+    lang: Literal["ja", "en"] | None = Query(
+        None, description="format=xlsx only: the workbook's language, Japanese unless it names English."
+    ),
+    layout: str | None = Query(None, description=f"format=xlsx only. {LAYOUT_QUERY_DESCRIPTION}"),
+) -> Any:
     """One active experiment's comparison under *preset*, with gap time at
-    its hub over service-day hours [from_hour, to_hour)."""
+    its hub over service-day hours [from_hour, to_hour); with
+    ``format=xlsx``, the same comparison as a workbook
+    (pipeline.reports.experiment_layout)."""
+    columns = resolve_layout(layout, "experiment", EXPERIMENT_LAYOUT)
+    if format == "json" and (lang is not None or layout is not None):
+        raise HTTPException(status_code=400, detail="lang and layout only apply to format=xlsx")
     if to_hour <= from_hour:
         raise HTTPException(status_code=422, detail="to_hour must be after from_hour")
+    file_locale = lang or "ja"
+    found = await _comparison(
+        conn,
+        ch,
+        experiment_id,
+        preset,
+        from_hour,
+        to_hour,
+        footnote_locale=file_locale if format == "xlsx" else locale,
+    )
+    if format == "json":
+        return found
+    credits = await feed_credits(conn, [o.agency_id for o in found.operators], file_locale)
+    document = experiment_document(
+        found.model_dump(mode="json", by_alias=True),
+        credits=credits,
+        rendered_at=datetime.now(timezone.utc).isoformat(),
+        locale=file_locale,
+        layout=columns,
+    )
+    return await workbook_response(document)
+
+
+async def _comparison(
+    conn: asyncpg.Connection,
+    ch: AsyncClient,
+    experiment_id: int,
+    preset: Preset,
+    from_hour: int,
+    to_hour: int,
+    *,
+    footnote_locale: str,
+) -> ExperimentResponse:
+    """The experiment's cached comparison, each operator stamped with its
+    definition and its footnotes in *footnote_locale*; 404 for none."""
     await forget_stale_builds(conn)
     fresh = await report.freshness(conn, experiment_id)
     if fresh is None:
@@ -227,7 +277,7 @@ async def experiment(
         for operator in operators:
             schedule = await read_schedule_days(conn, operator["agency_id"], first, last)
             operator["definition"] = await stamp_build(conn, meta, operator["agency_id"], schedule)
-            operator["footnotes"] = format_definition_footnotes(operator["definition"], locale)
+            operator["footnotes"] = format_definition_footnotes(operator["definition"], footnote_locale)
     found = cached["experiment"]
     result = {k: v for k, v in cached.items() if k != "experiment"} | {"operators": operators}
     return ExperimentResponse(

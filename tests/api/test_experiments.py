@@ -317,3 +317,68 @@ async def test_a_rebuild_of_the_places_is_read_at_once(api, aconn, pg_conn, seed
 
     body = (await api.get(f"/api/experiments/{experiment_id}")).json()
     assert (body["hub"]["place_id"], body["hub"]["name"]) == (moved, "実験ハブ")
+
+
+def _workbook_rows(content: bytes, sheet: str) -> list[tuple]:
+    from openpyxl import load_workbook
+
+    return [tuple(c.value for c in row) for row in load_workbook(io.BytesIO(content))[sheet].iter_rows()]
+
+
+def _table_after(rows: list[tuple], first: str) -> list[dict]:
+    head = next(i for i, r in enumerate(rows) if r[0] == first)
+    return [dict(zip(rows[head], r, strict=False)) for r in rows[head + 1 :] if r[1] is not None]
+
+
+@pytest.mark.asyncio
+async def test_the_comparison_downloads_as_a_workbook_stating_the_same_figures(api, aconn, seeded):
+    from openpyxl import load_workbook
+
+    fixture, ids, hub = seeded
+    experiment_id = await _create(api, aconn, fixture, ids, hub)
+    body = (await api.get(f"/api/experiments/{experiment_id}")).json()
+
+    r = await api.get(f"/api/experiments/{experiment_id}", params={"format": "xlsx"})
+
+    assert r.status_code == 200, r.text
+    wb = load_workbook(io.BytesIO(r.content))
+    definitions = [f"定義 {o['agency_id']}" for o in body["operators"]]
+    assert wb.sheetnames == ["系統", "差", "結節点", *definitions, "比較の条件"]
+    routes = _table_after(_workbook_rows(r.content, "系統"), "事業者")
+    by_key = {(row["系統コード"], row["期間"]): row for row in routes}
+    for (code, period), value in fixture.expected["on_time_pct"].items():
+        label = {"pre": "実証前", "during": "実証中", "post": "実証後"}[period]
+        assert by_key[(code, label)]["定時率(%)"] == value
+    for period in ("実証前", "実証中"):
+        stopped = by_key[("X", period)]
+        assert stopped["定時率(%)"] is None and stopped["平均遅延(分)"] is None
+        assert isinstance(stopped["定時率・平均遅延を示さない理由"], str)
+    differences = _table_after(_workbook_rows(r.content, "差"), "対象系統の事業者")
+    cross = [d for d in differences if d["対照系統"] == "X" and d["指標"] != "計画便数（1日あたり）"]
+    assert cross and all(d["差"] is None for d in cross)
+    assert all(d["差を示さない理由"].startswith("事業者が異なり") for d in cross)
+    planned = next(d for d in differences if d["対照系統"] == "X" and d["指標"] == "計画便数（1日あたり）")
+    assert planned["差"] == fixture.expected["planned_did"]["X"] and planned["差を示さない理由"] is None
+    stamp = _workbook_rows(r.content, definitions[0])
+    assert any(row[0] == "算出方法" and row[1] for row in stamp)
+
+
+@pytest.mark.asyncio
+async def test_the_results_preset_lays_out_the_workbook_and_unknown_layouts_are_refused(api, aconn, seeded):
+    fixture, ids, hub = seeded
+    experiment_id = await _create(api, aconn, fixture, ids, hub)
+
+    r = await api.get(
+        f"/api/experiments/{experiment_id}", params={"format": "xlsx", "layout": "jissho_kekka", "lang": "en"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["content-disposition"].endswith('_jissho_kekka.xlsx"')
+    rows = _workbook_rows(r.content, "routes")
+    assert ("Layout", "Pilot results table") in [row[:2] for row in rows]
+    assert any(row[:3] == ("Operator", "Route", "Route name") for row in rows)
+    for key in ("no_such_layout", "keikaku_hyoka"):
+        refused = await api.get(f"/api/experiments/{experiment_id}", params={"format": "xlsx", "layout": key})
+        assert refused.status_code == 422
+        assert refused.json()["detail"] == f"no experiment layout named {key!r}"
+    json_layout = await api.get(f"/api/experiments/{experiment_id}", params={"layout": "jissho_kekka"})
+    assert json_layout.status_code == 400

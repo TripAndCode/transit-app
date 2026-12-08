@@ -29,6 +29,7 @@ from collections.abc import Sequence
 from typing import Any, Literal, Protocol
 
 import xlsxwriter
+from fastapi import HTTPException
 from fastapi.responses import Response
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -36,7 +37,9 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.util import Emu, Pt
 
 from api.csv_cells import inert
+from pipeline.reports.columns import DocumentKind, Layout
 from pipeline.reports.council_layout import Cell, CouncilDocument, Sheet, Table, Trusted, display_figure, label
+from pipeline.reports.formats import preset_for
 
 OfficeFormat = Literal["xlsx", "pptx"]
 OFFICE_FORMATS: tuple[OfficeFormat, ...] = ("xlsx", "pptx")
@@ -62,6 +65,24 @@ _TILE_LINE = RGBColor(0xC9, 0xD1, 0xD9)
 _HEADER_FILL = "#E6EAEE"
 # 16:9, the shape a council room's projector shows.
 _WIDESCREEN = (Emu(12192000), Emu(6858000))
+
+
+#: The ``layout`` query every export that takes a 様式 preset describes.
+LAYOUT_QUERY_DESCRIPTION = (
+    "A 様式 preset's key (pipeline/reports/formats/), laying the file's main table out in its columns; unset, "
+    "the file's own columns. 422 for a key that names no preset of this document."
+)
+
+
+def resolve_layout(key: str | None, document: DocumentKind, default: Layout) -> Layout:
+    """The preset *key* of *document*, or *default* without one; 422 for a
+    key no preset of *document* has."""
+    if key is None:
+        return default
+    try:
+        return preset_for(key, document)
+    except LookupError:
+        raise HTTPException(status_code=422, detail=f"no {document} layout named {key!r}") from None
 
 
 def _clean(text: str, limit: int = MAX_CELL_CHARS) -> str:
