@@ -88,8 +88,9 @@ _NEW_NULLABLE_COLUMNS = [
 
 
 # Columns added to an aggregate table after it was first created, per table.
-# schema.sql's CREATE declares them too. The table's registry version moved
-# with the column, so analyze rebuilds the rows that read NULL here.
+# schema.sql's CREATE declares them too. A row built before the column reads
+# NULL until analyze rebuilds its date; a date below the retention floor is
+# never rebuilt and stays NULL.
 _NEW_AGGREGATE_COLUMNS = {
     "agg_route_stop_daily": [
         ("on_time_count", "Nullable(Int64)"),

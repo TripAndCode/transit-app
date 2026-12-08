@@ -241,7 +241,7 @@ LEGACY_SQL = {
                     SUM(d.dep_delay)::bigint, COUNT(*),
                     COUNT(*) FILTER (WHERE d.dep_delay <= {on_time_thr}),
                     COUNT(*) FILTER (WHERE d.dep_delay > {late_thr}),
-                    COUNT(*) FILTER (WHERE d.dep_delay < -{ch_aggregates.STOP_HOUR_EARLY_SEC})
+                    COUNT(*) FILTER (WHERE d.dep_delay < -{ch_aggregates.DEFAULT_WINDOW_EARLY_SEC})
                 FROM deduped d
                 JOIN static_stop_times sst
                   ON sst.agency_id = %(agency_id)s
@@ -266,7 +266,7 @@ LEGACY_SQL = {
                     COUNT(*), SUM(d.dep_delay)::bigint,
                     COUNT(*) FILTER (WHERE d.dep_delay <= {on_time_thr}),
                     COUNT(*) FILTER (WHERE d.dep_delay > {late_thr}),
-                    COUNT(*) FILTER (WHERE d.dep_delay < -{ch_aggregates.STOP_HOUR_EARLY_SEC})
+                    COUNT(*) FILTER (WHERE d.dep_delay < -{ch_aggregates.DEFAULT_WINDOW_EARLY_SEC})
                 FROM deduped d
                 JOIN static_stop_times sst
                   ON sst.agency_id = %(agency_id)s

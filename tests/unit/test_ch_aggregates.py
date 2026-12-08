@@ -76,4 +76,4 @@ def test_work_tables_are_named_per_agency_and_only_for_registered_tables():
 def test_agg_stop_hour_dailys_early_edge_is_the_default_windows():
     from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, early_departure_sec
 
-    assert ch_aggregates.STOP_HOUR_EARLY_SEC == early_departure_sec(DEFAULT_EARLY_TOLERANCE_SEC)
+    assert ch_aggregates.DEFAULT_WINDOW_EARLY_SEC == early_departure_sec(DEFAULT_EARLY_TOLERANCE_SEC)

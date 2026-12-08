@@ -374,7 +374,7 @@ _SERVICE_DAY_HOUR = f"toInt16(intDiv(assumeNotNull({service_day_offset_ch(_SEC)}
 # (pipeline.reports.rankings), which a read takes from the stored counts with
 # pipeline.histogram.on_time_from_columns. pipeline.reports imports this module,
 # so the edge is restated here rather than read from there.
-STOP_HOUR_EARLY_SEC = 60
+DEFAULT_WINDOW_EARLY_SEC = 60
 
 
 def _stop_hour_daily(source: str) -> str:
@@ -387,7 +387,7 @@ def _stop_hour_daily(source: str) -> str:
                    sum(assumeNotNull(d.dep_delay)) AS s, count() AS n,
                    countIf(assumeNotNull(d.dep_delay) <= {LEGACY_ON_TIME_LATE_TOLERANCE_SEC}) AS on_time,
                    countIf(assumeNotNull(d.dep_delay) > {LEGACY_SEVERE_LATE_TOLERANCE_SEC}) AS late5,
-                   countIf(assumeNotNull(d.dep_delay) < -{STOP_HOUR_EARLY_SEC}) AS early
+                   countIf(assumeNotNull(d.dep_delay) < -{DEFAULT_WINDOW_EARLY_SEC}) AS early
             FROM ({_with_join_content(source)}) AS d
             {_STATIC_JOIN}
             WHERE {_SEC} IS NOT NULL
@@ -427,7 +427,7 @@ def _route_stop_daily(source: str) -> str:
                    sum(assumeNotNull(d.dep_delay)) AS s, count() AS n,
                    countIf(assumeNotNull(d.dep_delay) <= {LEGACY_ON_TIME_LATE_TOLERANCE_SEC}) AS on_time,
                    countIf(assumeNotNull(d.dep_delay) > {LEGACY_SEVERE_LATE_TOLERANCE_SEC}) AS late5,
-                   countIf(assumeNotNull(d.dep_delay) < -{STOP_HOUR_EARLY_SEC}) AS early
+                   countIf(assumeNotNull(d.dep_delay) < -{DEFAULT_WINDOW_EARLY_SEC}) AS early
             FROM ({_with_join_content(source)}) AS d
             {_STATIC_JOIN}
             WHERE d.route_code IS NOT NULL
