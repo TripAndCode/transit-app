@@ -3244,7 +3244,7 @@
     "council": {
       "title": "Route grades",
       "title_month": "Route grades, {{month}}",
-      "admin_only": "Shown to admins only until the grades are published. Left out of the print, snapshots and the Excel and PowerPoint files.",
+      "admin_only": "Shown to admins only. Left out of the print, snapshots and the Excel and PowerPoint files.",
       "basis": "Grades are for the calendar month {{month}} as issued, not for the report's period.",
       "not_issued": "{{month}} is not issued yet. The table appears here once that month's cards are issued.",
       "open_list": "Open {{month}} in {{screen}} → {{view}}",

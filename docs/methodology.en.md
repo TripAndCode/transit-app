@@ -1,10 +1,10 @@
-# Methodology and publication policy
+# Methodology and corrections policy
 
 ## About this document
 
-This document sets out two things about the figures Delay Dashboard ("the Service") produces: what they are computed from and by which rules, and how an operator is told before its figures are published and how an error is reported and corrected.
+This document sets out two things about the figures Delay Dashboard ("the Service") produces: what they are computed from and by which rules, and how an error in them is reported and corrected and how the method changes.
 
-- **Readers**: municipal staff preparing material for a regional public-transport council (地域公共交通協議会), the members and researchers who read that material, and the operators the figures name.
+- **Readers**: anyone who reads, cites or checks the Service's figures, chiefly researchers, students, journalists and others interested in transit or data who compare feeds and dig into delays. An operator the figures name can report an error through the contact in [Reporting errors and takedown](#reporting-errors-and-takedown).
 - **Version**: each CSV fetched with "Download CSV", each council report and each delay record names the method version its figures were made with (for example `2026.11.4`; see [Definition stamp](#definition-stamp)). The [Changelog](#changelog) at the end shows what each version changed. The text describes the current version listed there.
 - **Language**: the Japanese version is [methodology.md](methodology.md). Where the two differ, the Japanese version is authoritative.
 - **Implementation detail**: the developer-facing explanation is [DELAY_ANALYSIS.md](../DELAY_ANALYSIS.md).
@@ -91,7 +91,7 @@ Each month is graded A to F from these figures by four criteria, each passing or
 - A month missing a figure that a criterion needs is not graded rather than given a guessed grade, and the reason is shown.
 - Stop events reported and the message-age median and percentile are shown beside the grade, but do not affect it.
 - The thresholds start from those of Cal-ITP, the California programme that publishes a monthly GTFS quality report per operator. The grade is recomputed from the stored figures, under the current thresholds, each time it is shown. Changing a threshold changes no aggregate, so it is not a new method version. A change is announced by amending this section.
-- **Shown to admins only.** The grade is not published. Publishing it to operators waits on the [advance notice](#advance-notice) to each operator and the operator's right to reply.
+- **Shown to admins only.** The grade appears on the admin pages alone, never on a reader's screen.
 
 Each day, MobilityData's GTFS Realtime validator also checks one hour of each operator's archived trip updates: the polls from 09:00 to 10:00 JST, against the newest timetable the collector had stored by that day. For each operator and day, it records how many times each of the validator's rules fired and in how many polls. The validator publishes no numbered release, so each record names the image that ran by its digest, its source revision and the checksum of its jar. The validator's counts do not affect the grade:
 
@@ -251,7 +251,7 @@ A corridor's running time between neighbouring places is read operator by operat
 
 ### Route report card
 
-Each route gets one grade, A to F, per calendar month (**Routes** → "Report cards", and on the route's own page). It is shown to admins only, until operators have had the advance notice and right of reply of the [publication process](#publication-process). A month an admin has issued is shown as issued: its grades, definition and rules stay as they stood that day, whatever a later re-analysis changes, with the issue date and how many of its days came from the live path. A month not issued is computed when it is read, from the figures above over the month's days, and says so. An issue is withdrawn only with a stated reason, and the withdrawn cards stay on record; the month can then be issued again. The rules and their sources are in [docs/features/route-report-card.md](features/route-report-card.md).
+Each route gets one grade, A to F, per calendar month (**Routes** → "Report cards", and on the route's own page). It is shown to admins only. A month an admin has issued is shown as issued: its grades, definition and rules stay as they stood that day, whatever a later re-analysis changes, with the issue date and how many of its days came from the live path. A month not issued is computed when it is read, from the figures above over the month's days, and says so. An issue is withdrawn only with a stated reason, and the withdrawn cards stay on record; the month can then be issued again. The rules and their sources are in [docs/features/route-report-card.md](features/route-report-card.md).
 
 - **Class**: a route is high-frequency for the month when it is high-frequency (headway metrics above) on at least half the days its timetable in force judges. A route with no such day takes the class of the timetable loaded now; a route the timetable gives no headway is low-frequency.
 - **High-frequency**: excess waiting time and bunching each get a letter, and the route takes the worse, so an F on either is an F.
@@ -352,7 +352,7 @@ Each operator's stop at one stop a rider uses is grouped into one **place**, and
 
 ### Places to monitor
 
-From the [planned departures at stops](#planned-departures-at-stops) screen, the places ([places across operators](#places-across-operators)) whose planned service falls short of a threshold download as an Excel and a CSV list. The ministry's 交通空白 listing survey collects districts that municipalities judge for themselves and publishes no column layout for a list like this one. This list screens the amount of service as material for that judgement, and its columns are the app's own until the councils settle a layout.
+From the [planned departures at stops](#planned-departures-at-stops) screen, the places ([places across operators](#places-across-operators)) whose planned service falls short of a threshold download as an Excel and a CSV list. The ministry's 交通空白 listing survey collects districts that municipalities judge for themselves and publishes no column layout for a list like this one. This list screens the amount of service as material for that judgement, and its columns are the app's own.
 
 - **A place's figures**: each operator's timetable version in force on the date, read on its typical day of the day type, with every operator's stops at the place counted together. Departures in the hours, departures per hour and the longest gap follow [planned departures at stops](#planned-departures-at-stops); the first and last departure are the whole day's. A stop with no departure on any day type, where trips end, is not counted.
 - **Tests**: a place is listed when either holds. Both can be set, and the list names the tests each place trips.
@@ -431,7 +431,7 @@ A test ([tests/unit/test_never_computed.py](../tests/unit/test_never_computed.py
 
 - The realtime archive can carry vehicle descriptors the operator included. The Service does not ingest them.
 - Positions are collected only to check the predictions against observed passages. They are not ingested into the app. Each day of them is kept for 180 days, much shorter than the realtime archive's 1,825.
-- Any release of the archives as a public dataset strips the vehicle descriptors.
+- If the archives are ever shared outside the Service, the vehicle descriptors are stripped first.
 
 ### The original fourteen gaps
 
@@ -445,7 +445,7 @@ Early in development, the perspectives a cross-operator delay analysis was missi
 | Passenger weighting | Partial | Only hand-entered relative weights per route, used only by the weighted on-time rate on the agency comparison screen. No ridership import |
 | Splitting running time from dwell time | Partial | The split exists. Whether a feed's arrival and departure delays are independent has not been checked feed by feed |
 | External factors and comparison design | Partial | Only rain against dry days (one weather station per operator, daily, off by default). No road traffic, events or school calendar |
-| Quality of the predictions | Partial | The stamp names the value basis. The operators whose positions are collected are validated against them, and no operator is ranked on predicted figures. The monthly feed-quality scorecard and its A–F grade are on the admin pages and are not published |
+| Quality of the predictions | Partial | The stamp names the value basis. The operators whose positions are collected are validated against them, and no operator is ranked on predicted figures. The monthly feed-quality scorecard and its A–F grade are shown on the admin pages only |
 | Stating the measurement point and definitions | Partial | "Download CSV" files, the council report, the delay record and the screens' "How this is calculated" block carry the definition stamp. CSVs a screen builds on the spot and chart images do not |
 | Transfers and total travel time | Partial | Connection reliability for the hub transfers an administrator defines, from feed predictions. Total travel time and origin-destination journeys are not computed: passengers are not the Service's primary users |
 | Policy KPIs and report formats | Done | The council report and the delay record. No Excel or PowerPoint formats yet |
@@ -501,7 +501,7 @@ CSVs a screen builds on the spot from its export menu or "CSV" button (the route
 
 ## Snapshots
 
-A snapshot freezes the figures a screen showed, together with their stamp. Its link shows the same figures after any later rebuild. Figures quoted in council material are kept as snapshots.
+A snapshot freezes the figures a screen showed, together with their stamp. Its link shows the same figures after any later rebuild. A figure that is quoted is kept as a snapshot.
 
 - **Who creates them**: only admins. An admin's print of the council report takes one automatically and prints its link at the foot of the page.
 - **Who reads them**: anyone holding the link, without signing in. The link's identifier is an unguessable random value, and only admins can list snapshots.
@@ -510,29 +510,13 @@ A snapshot freezes the figures a screen showed, together with their stamp. Its l
 
 The screens' behaviour is in [docs/features/snapshots.md](features/snapshots.md).
 
-## Publication process
-
-### Advance notice
-
-At least **14 days** before the Service first makes an operator's figures public, the operator is sent:
-
-- its figures;
-- this document;
-- a contact for reporting errors.
-
-"Making public" means a page anyone can read without signing in, a published dataset, or an announcement by the maintainer. Opening the Service's own screens to anyone without signing in counts too.
-
-- **Courtesy letter first**: before the first notice, a courtesy letter goes to the Hiroshima Bus Association explaining this process ([Courtesy letter to the association and operators](#courtesy-letter-to-the-association-and-operators)).
-- **During the notice period**: the operator can point out errors in the figures or the method. Errors confirmed are corrected before publication.
-- **Statement alongside**: the operator can send a short statement to be shown beside its figures.
-
-The Service is not open to the public today. The public page and the public dataset are both in preparation. Until the first notice is sent, neither is published and the Service is not opened to the public.
+## Corrections and method changes
 
 ### Reporting errors and takedown
 
 - **Contact**: the Service's own address, [devyolouis@gmail.com](mailto:devyolouis@gmail.com). Bugs are also welcome on [GitHub Issues](https://github.com/TripAndCode/transit-app/issues), but Issues are public, so please leave personal information out.
 - **Takedown**: a figure confirmed wrong is taken down or corrected **within 5 working days**.
-- **Correction log**: each correction is recorded in this document's [Correction log](#correction-log). Once the public page exists, the log moves there. Each entry records:
+- **Correction log**: each correction is recorded in this document's [Correction log](#correction-log). Each entry records:
   - the date;
   - the operator, figures and period affected;
   - what was wrong;
@@ -551,7 +535,7 @@ The changelog is at the end of this document, and each version's description is 
 
 ## Governance
 
-- **Maintainer**: the method and each publication are signed off by the operator of the Service, TripAndCode (an individual), as maintainer, until anyone else shares the role.
+- **Maintainer**: the Service is a personal project. Its operator, TripAndCode (an individual), decides the method and each correction.
 - **How to cite**: give the stamp's method version, build day and on-time definition, and the data source, for example "Delay Dashboard, method `2026.11.4`, aggregates built 2026-11-09, on-time definition `standard_m1_p5`". Add the snapshot link where there is one, so the figures can be checked later.
 - **Reporting a problem**: through the contact in [Reporting errors and takedown](#reporting-errors-and-takedown).
 
@@ -561,12 +545,6 @@ The changelog is at the end of this document, and each version's description is 
 - Readers use it without signing in; only admins sign in.
 - What personal data the Service handles, and how, is in the [privacy policy](../frontend/public/legal/privacy.en.md).
 
-## Courtesy letter to the association and operators
-
-Using CC0 data needs no one's legal consent. Even so, the Service avoids an operator finding its name and figures in public without having heard of them first. Before publication, a courtesy letter therefore goes to the Hiroshima Bus Association, explaining the Service's purpose and the process in this document.
-
-The letter's text (in Japanese) is [templates/courtesy-letter.md](templates/courtesy-letter.md).
-
 ## Where this document is linked
 
 This document is linked from:
@@ -574,8 +552,6 @@ This document is linked from:
 - the app's footer (the welcome page's footer and the account page);
 - the preamble of each CSV fetched with "Download CSV";
 - the council report's and the delay record's footnotes, and their prints.
-
-The public page will link to it once it exists.
 
 ## Correction log
 

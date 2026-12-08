@@ -69,7 +69,7 @@ describe("CouncilReportCards", () => {
     show();
     const section = await screen.findByRole("region", { name: "Route grades, June 2026" });
     expect(get).toHaveBeenCalledWith(COUNCIL_PATH, expect.anything());
-    expect(section).toHaveTextContent("Shown to admins only until the grades are published.");
+    expect(section).toHaveTextContent("Shown to admins only. Left out of the print");
     expect(section).toHaveTextContent("Grades are for the calendar month June 2026 as issued, not for the report's period.");
     expect(section).toHaveTextContent("Issued 2026-07-05");
     const [graded, gated] = within(section).getAllByRole("row").slice(1);

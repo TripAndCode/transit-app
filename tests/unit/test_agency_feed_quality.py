@@ -134,8 +134,8 @@ def _requires_admin(route: APIRoute) -> bool:
 
 def test_only_the_admin_api_returns_a_grade():
     """A grade, the feed-quality scorecard's or a route report card's, is shown
-    to admins only until operators have had notice and a right of reply
-    (docs/methodology.md, "Publication process")."""
+    to admins only (docs/methodology.en.md, "Feed quality" and "Route report
+    card")."""
     from api.main import app
 
     graded = [
