@@ -1,5 +1,8 @@
 # Office files and 様式 presets
 
+**Frozen.** Every file on this page stays in the code and keeps working, but nothing
+new is built for them; [Audience and job](audience.md#frozen-features) says why.
+
 The exports a council officer files: Excel workbooks for the council report,
 the Routes table, the places-to-monitor list, an experiment (実証運行) and a
 timetable revision (the 減便 tracker), and PowerPoint slides for the council

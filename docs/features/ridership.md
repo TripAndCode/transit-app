@@ -1,5 +1,8 @@
 # Ridership data
 
+**Frozen.** Ridership import stays in the code and keeps working, but nothing new is
+built for it; [Audience and job](audience.md#frozen-features) says why.
+
 Aggregate boardings and alightings per stop and time band, from an operator's or
 city's IC-card extracts, a 乗降調査 (boarding survey) or an estimate. An admin
 uploads them as CSV on the admin **Ridership data** page (`/admin/ridership`;

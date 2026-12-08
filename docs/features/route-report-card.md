@@ -1,5 +1,8 @@
 # Route report card
 
+**Frozen.** The route report card stays in the code and keeps working, but nothing
+new is built for it; [Audience and job](audience.md#frozen-features) says why.
+
 One grade, A to F, per route per calendar month, from figures the app already
 computes, with the figures behind it, their intervals and what would raise it.
 The methodology states the rules for readers

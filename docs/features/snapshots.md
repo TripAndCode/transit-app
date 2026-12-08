@@ -3,8 +3,8 @@
 A snapshot stores the figures a screen showed, with their method stamp, so its
 link reproduces them exactly after any later re-analyze. The share link in the
 Export menu is only the current URL: opened after a rebuild, it shows the new
-figures. A snapshot is what council material quotes when a number has to stay
-the number that was handed out.
+figures. A snapshot is what a citation links to when a number has to stay the
+number that was quoted.
 
 ## Who does what
 
