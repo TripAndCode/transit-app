@@ -967,11 +967,14 @@ async def _route_reads(
         (r["static_version_id"], r["content_hash"], r["day_type"]): r["typical_day"]
         for r in await conn.fetch(_TYPICAL_DAYS_SQL, agency_id, [v[0] for v in versions], [v[1] for v in versions])
     }
-    planned: dict[tuple[str, str, str], dict[tuple[str, str | None], int]] = {}
-    for version in versions:
-        days = {dt: day for (stem, content, dt), day in typical.items() if (stem, content) == version}
-        for dt, by in (await _route_departures(ch, agency_id, version, days, stops)).items():
-            planned[(*version, dt)] = by
+
+    def days_of(version: tuple[str, str]) -> dict[str, date | None]:
+        return {dt: day for (stem, content, dt), day in typical.items() if (stem, content) == version}
+
+    found = await asyncio.gather(*(_route_departures(ch, agency_id, v, days_of(v), stops) for v in versions))
+    planned = {
+        (*version, dt): by for version, by_type in zip(versions, found, strict=True) for dt, by in by_type.items()
+    }
     return _RouteReads(observed, segments, typical, planned)
 
 
