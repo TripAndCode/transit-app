@@ -292,10 +292,9 @@ export function ScopeBar({
     writeScopePinned(next);
   }
 
-  // On a phone the bar is one line, the period first, that opens the controls.
-  // The bar's order puts the period first; the on-time window and early
-  // departures are named only once they differ from the default, and a greyed
-  // condition is only counted.
+  // On a phone the bar folds to one line, in the bar's order, that opens the
+  // controls; the on-time window and early departures are named only once they
+  // differ from the default, and a greyed condition is only counted.
   const summaryLine = conditions
     .filter((c) => !c.unused && ((c.key !== "tolerance" && c.key !== "early") || c.changed))
     .map((c) => c.token.label)

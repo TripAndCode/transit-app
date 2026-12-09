@@ -72,8 +72,9 @@ const NOT_STORED = ["hour", "stop", "dir", "late", "early"] as const;
 
 /** The scope the notebook's scope bar shows. With no thread open it keeps
  *  the screen's URL values for the conditions a thread would not store,
- *  which the bar greys once they differ from their defaults
- *  (`THREAD_SCOPE_APPLIED`); an open thread has none of them. */
+ *  which the bar greys once they differ from their defaults, except the
+ *  hour, which it notes beside the time band (`THREAD_SCOPE_APPLIED`); an
+ *  open thread has none of them. */
 export function notebookScope(fc: FilterCtx, urlScope: Scope | null, dataEnd: string | null): Scope {
   const scope = threadScope(fc, dataEnd);
   if (!urlScope) return scope;
