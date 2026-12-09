@@ -19,7 +19,9 @@ The tables in `pipeline.ch_aggregates.COPIED_TABLES` are computed and stored in
 ClickHouse: the date-keyed ones rebuilt in whole months, the whole-history ones
 finalized from ClickHouse-only internal tables. Each run copies what it rebuilt into
 the Postgres table of the same name, which is what the API reads
-(`_rebuild_ch_aggregates`).
+(`_rebuild_ch_aggregates`). One internal table, `ch_aggregates.TRIP_DEPARTURES`
+(each departure with its trip and call), is never copied: readers query it in
+ClickHouse.
 
 Aggregation tables produced:
 - agg_route_stats      — overall delay stats per route/service_type
@@ -1193,7 +1195,7 @@ def _ch_agg_scopes(
         if scopes[internal] is None:
             result[internal] = None
             continue
-        agree = _reference_agrees(internal, agency_id, conn, ch_client)
+        agree = _reference_agrees(internal, agency_id, conn, ch_client, floor)
         if not agree:
             logger.info(
                 f"  {internal}: figures differ from {ch_aggregates.REFERENCES[internal][0]}; recounting every month"
@@ -1217,21 +1219,31 @@ def _stores_agree(table: str, agency_id: int, conn, ch_client, floor: date | Non
         )
 
 
-def _reference_agrees(internal: str, agency_id: int, conn, ch_client) -> bool:
-    """Whether *internal*'s figure matches its REFERENCES table's, over the
-    agency's whole history. A retention floor needs no narrower comparison:
-    no run rebuilds or drops a month of an internal table before the floor
-    (`swap` touches only the months a run rebuilds), and the prune holds an
-    agency whose figures disagree (store_disagreements), so a difference found
-    here lies from the floor on, where recounting from the floor repairs it."""
+def _reference_agrees(internal: str, agency_id: int, conn, ch_client, floor: date | None) -> bool:
+    """Whether *internal*'s figure matches its REFERENCES table's: from *floor*
+    on when given and the reference is dated, over the agency's whole history
+    otherwise.
+
+    A dated reference is compared as its own stores are (_stores_agree): an
+    internal table first built once a floor exists holds no month before it,
+    while its reference keeps its final rows there. A whole-history reference
+    needs no narrower comparison: no run rebuilds or drops a month of an
+    internal table before the floor (`swap` touches only the months a run
+    rebuilds), and the prune holds an agency whose figures disagree
+    (store_disagreements), so a difference found there lies from the floor
+    on, where recounting from the floor repairs it."""
     reference, _, pg_expression = ch_aggregates.REFERENCES[internal]
+    since = floor if reference in ch_aggregates.TABLES else None
+    sql = f"SELECT coalesce({pg_expression}, 0)::bigint FROM {reference} WHERE agency_id = %s"
+    params: tuple = (agency_id,)
+    if since is not None:
+        sql += " AND date >= %s"
+        params = (agency_id, since)
     with _step(f"{internal}: compare stores"):
         with conn.cursor() as cur:
-            cur.execute(
-                f"SELECT coalesce({pg_expression}, 0)::bigint FROM {reference} WHERE agency_id = %s", (agency_id,)
-            )
+            cur.execute(sql, params)
             expected = int(cur.fetchone()[0])
-        return ch_aggregates.reference_figure(ch_client, internal, agency_id) == expected
+        return ch_aggregates.reference_figure(ch_client, internal, agency_id, since) == expected
 
 
 def store_disagreements(agency_id: int, conn, ch_client, floor: date | None) -> list[str]:
@@ -1243,7 +1255,9 @@ def store_disagreements(agency_id: int, conn, ch_client, floor: date | None) -> 
         if not _stores_agree(table, agency_id, conn, ch_client, floor)
     ]
     return tables + [
-        internal for internal in ch_aggregates.REFERENCES if not _reference_agrees(internal, agency_id, conn, ch_client)
+        internal
+        for internal in ch_aggregates.REFERENCES
+        if not _reference_agrees(internal, agency_id, conn, ch_client, floor)
     ]
 
 

@@ -118,6 +118,22 @@ CREATE TABLE IF NOT EXISTS agg_stop_departures_daily (
 PARTITION BY (agency_id, toYYYYMM(date))
 ORDER BY (agency_id, stop_id, date);
 
+-- agg_stop_departures_daily's departures one row each, kept with the trip and
+-- the call they belong to, so a trip's calls on a service date can be read
+-- together. ClickHouse only and read directly, never copied. Sorted by trip
+-- because a reader asks for a set of trips.
+CREATE TABLE IF NOT EXISTS trip_departures (
+    agency_id     Int32,
+    date          Date,
+    trip_id       String,
+    stop_sequence Int32,
+    stop_id       String,
+    scheduled_sec Int32,
+    dep_delay     Int32
+) ENGINE = MergeTree
+PARTITION BY (agency_id, toYYYYMM(date))
+ORDER BY (agency_id, trip_id, date, stop_sequence);
+
 CREATE TABLE IF NOT EXISTS agg_stop_daily (
     agency_id    Int32,
     stop_id      String,
