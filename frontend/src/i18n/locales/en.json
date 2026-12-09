@@ -2767,7 +2767,9 @@
       "early_up_to": "up to {{span}}",
       "early_any": "All on time",
       "unused_part": "{{value}} is not used on this screen"
-    }
+    },
+    "unused_count_one": "{{count}} condition not used here",
+    "unused_count_other": "{{count}} conditions not used here"
   },
   "print": {
     "generated_at": "Generated {{time}}",

@@ -295,12 +295,15 @@ export function ScopeBar({
   // On a phone the bar is one line, the period first, that opens the controls.
   // The bar's order puts the period first; the on-time window and early
   // departures are named only once they differ from the default, and a greyed
-  // condition is left off.
+  // condition is only counted.
   const summaryLine = conditions
     .filter((c) => !c.unused && ((c.key !== "tolerance" && c.key !== "early") || c.changed))
     .map((c) => c.token.label)
     .join(translationT(t, "common.list_separator"));
   const summaryText = summaryLine || t("scope.label");
+  const unusedCount = layout.conditions.filter((c) => c.unused).length + (layout.unusedHour ? 1 : 0);
+  const unusedText = unusedCount > 0 ? t("scope.unused_count", { count: unusedCount }) : null;
+  const summaryTitle = unusedText ? summaryText + translationT(t, "common.list_separator") + unusedText : summaryText;
 
   function toggleExpanded() {
     // A popover left open while the panel folds would reopen with it.
@@ -384,10 +387,16 @@ export function ScopeBar({
             className="scope-summary"
             aria-expanded={expanded}
             aria-controls={panelId}
-            title={summaryText}
+            title={summaryTitle}
             onClick={toggleExpanded}
           >
             <span className="scope-summary__text">{summaryText}</span>
+            {unusedText && (
+              <>
+                {" "}
+                <span className="scope-summary__unused">{unusedText}</span>
+              </>
+            )}
             <span aria-hidden="true"> {expanded ? "▴" : "▾"}</span>
           </button>
           <div id={panelId} className="scope-panel" hidden={folded}>

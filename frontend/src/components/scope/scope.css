@@ -666,6 +666,13 @@
   text-overflow: ellipsis;
 }
 
+.scope-summary__unused {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
 .scope-panel {
   margin-top: var(--space-2);
 }

@@ -579,7 +579,10 @@ controls show without them.
   back on each change. Where a screen bands the day but takes no hour, the
   bar and its controls read the band, and the time control notes the hour
   a link carried as not used (「7時〜9時台はこの画面では使われません」,
-  `scope.bar.unused_part`) until 「リセット」 clears it. AnalysisTab passes
+  `scope.bar.unused_part`) until 「リセット」 clears it. On a phone the bar
+  folds into one line that opens its controls; the line leaves a greyed
+  condition out and ends with how many conditions the screen does not use,
+  such an hour included (「使われない条件 2件」). AnalysisTab passes
   a report's map only once that report's response is the one on screen. A
   snapshot's statement marks an unused condition differently (see
   `docs/features/snapshots.md`).

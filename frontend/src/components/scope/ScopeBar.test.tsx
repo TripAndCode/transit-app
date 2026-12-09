@@ -736,4 +736,17 @@ describe("ScopeBar on a phone", () => {
     expect(summary()).toHaveTextContent("9/1 – 9/30, all hours, all routes");
     expect(summary()).not.toHaveTextContent("weekdays");
   });
+
+  it("counts the greyed conditions on the folded line", () => {
+    phoneWidth(true);
+    mount("?from=2026-09-01&to=2026-09-30&dow=weekday&late=120", { ...PERIOD_ONLY, late: false });
+    expect(summary()).toHaveAccessibleName("9/1 – 9/30, all hours, all routes 2 conditions not used here");
+    expect(summary()).toHaveAttribute("title", "9/1 – 9/30, all hours, all routes, 2 conditions not used here");
+  });
+
+  it("counts an hour the screen does not use", () => {
+    phoneWidth(true);
+    mount("?from=2026-09-01&to=2026-09-30&hour=7-9", { from: true, to: true, time_band: true, hour: false });
+    expect(summary()).toHaveAccessibleName(/1 condition not used here$/);
+  });
 });

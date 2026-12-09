@@ -2767,7 +2767,9 @@
       "early_up_to": "{{span}}まで",
       "early_any": "すべて定時扱い",
       "unused_part": "{{value}}はこの画面では使われません"
-    }
+    },
+    "unused_count_one": "使われない条件 {{count}}件",
+    "unused_count_other": "使われない条件 {{count}}件"
   },
   "print": {
     "generated_at": "作成日時 {{time}}",
