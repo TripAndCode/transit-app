@@ -80,7 +80,7 @@ export function daysLabel(dow: Scope["dow"], t: LabelT): string {
   return dowValueLabel(dow, t);
 }
 
-function hoursLabel([from, to]: [number, number], t: LabelT): string {
+export function hoursLabel([from, to]: [number, number], t: LabelT): string {
   return from === to ? translationT(t, "scope.hour_single", { h: from }) : translationT(t, "scope.hours", { from, to });
 }
 

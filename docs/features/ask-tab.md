@@ -127,12 +127,13 @@ What the user sees/does:
   which read a stored filter through the URL scope's own parser. A stop,
   direction, tolerance or early-departure condition, which a thread does not
   store, is not used whether or not a thread is open, and shows greyed once
-  it differs from its default; an hour gives way to the time band, as on any
-  screen that bands the day. With no thread open the bar shows the screen's
-  URL scope whole (`notebookScope`), which keeps any such condition's value
-  and seeds the next new thread (`rangeCtxToFilterCtx`); clearing one writes
-  the URL (`splitNotebookPatch`); an edit made with no thread open stays on
-  the screen until it seeds one.
+  it differs from its default; an hour gives way to the time band, which
+  notes it as not used until 「リセット」 clears it, as on any screen that
+  bands the day. With no thread open the bar shows the screen's URL scope
+  whole (`notebookScope`), which keeps any such condition's value and seeds
+  the next new thread (`rangeCtxToFilterCtx`); clearing one writes the URL
+  (`splitNotebookPatch`); an edit made with no thread open stays on the
+  screen until it seeds one.
   On an open thread each edit is saved as it is made (`useThreadFilter` in
   `frontend/src/api/hooks.ts`) and shown at once through the conversation's
   cached copy, which a refetch keeps while a save is pending. The saves go

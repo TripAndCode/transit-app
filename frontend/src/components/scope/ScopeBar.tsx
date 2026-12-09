@@ -25,7 +25,7 @@ import { EARLY_ANY } from "../../api/onTimeDefault";
 import { directionLetter } from "../../utils/directionLetter";
 import { serviceValueLabel, translationT, type LabelT } from "../../utils/filterValueLabels";
 import { readScopePinned, writeScopePinned } from "./scopePin";
-import { durationLabel, periodDays, scopeTokens, type ConditionKey, type ScopeApplied, type ScopeToken } from "./scopePhrases";
+import { durationLabel, hoursLabel, periodDays, scopeTokens, type ConditionKey, type ScopeApplied, type ScopeToken } from "./scopePhrases";
 import { useScopeActionsSlot } from "./scopeSlot";
 import "./scope.css";
 
@@ -261,6 +261,8 @@ export function ScopeBar({
   const wantsSummary = figures && (pinned || (open != null && DATA_KEYS.has(open) && !unusedOf(open)));
   const { data: summary } = useScopeSummary(id, scope, wantsSummary);
   const changed = layout.conditions.some((c) => c.changed);
+  // The band is in use, so the time chip stays live and only the hour is marked unused.
+  const hourNote = layout.unusedHour && scope.hour != null ? t("scope.bar.unused_part", { value: hoursLabel(scope.hour, t) }) : null;
 
   // A change that takes the open condition out of the row unmounts its
   // popover with the focus inside it, so focus moves to the bar.
@@ -335,7 +337,7 @@ export function ScopeBar({
               token={c.token}
               value={barValue(c.token, layout.shown, t)}
               hint={c.key === "period" && !c.unused ? t("scope.period_days", { count: periodDays(scope) }) : null}
-              note={c.unused ? t("scope.unapplied") : null}
+              note={c.unused ? t("scope.unapplied") : c.key === "time" ? hourNote : null}
               changed={c.changed}
               unused={c.unused}
               open={open === c.key}
@@ -347,7 +349,7 @@ export function ScopeBar({
               summary={c.unused ? undefined : summary}
             />
           ))}
-          {changed && (
+          {(changed || layout.unusedHour) && (
             <button type="button" className="scope-reset" aria-label={t("scope.reset")} disabled={disabled} onClick={reset}>
               {t("scope.reset_short")}
             </button>

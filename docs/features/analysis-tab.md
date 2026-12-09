@@ -577,10 +577,12 @@ controls show without them.
   passes nothing uses every condition. While the screen reloads, the bar
   keeps its last answer, so it does not grow every condition and shrink
   back on each change. Where a screen bands the day but takes no hour, the
-  bar and its controls read the band, whatever hour a link carried.
-  AnalysisTab passes a report's map only once that report's response is
-  the one on screen. A snapshot's statement marks an unused condition
-  differently (see `docs/features/snapshots.md`).
+  bar and its controls read the band, and the time control notes the hour
+  a link carried as not used (「7時〜9時台はこの画面では使われません」,
+  `scope.bar.unused_part`) until 「リセット」 clears it. AnalysisTab passes
+  a report's map only once that report's response is the one on screen. A
+  snapshot's statement marks an unused condition differently (see
+  `docs/features/snapshots.md`).
 - **Pinned strip.** 「すべての条件を表示」 shows the controls of the
   conditions the screen uses inline under the bar; a greyed condition stays
   in the bar alone. The choice is kept in localStorage `transit.scopePinned`.

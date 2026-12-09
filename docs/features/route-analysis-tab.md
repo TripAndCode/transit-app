@@ -51,7 +51,8 @@ What the user sees/does:
   (`useAgencyOnTime` in `components/analysis/agencyOnTime.ts`) and the performance standard used it, so
   a stop or direction carried over from another screen is not applied, and
   shows greyed once it differs from its default; an hour gives way to the
-  time band, since the page bands the day. A section that failed counts as
+  time band, since the page bands the day, and the time control notes it as
+  not used until 「リセット」 clears it. A section that failed counts as
   using nothing, and while a section reloads the last complete answer stands.
   Inside the dossier the scope always holds the path's one route (see
   `ScopeRouteContext` above), and the empty state offers no "clear the

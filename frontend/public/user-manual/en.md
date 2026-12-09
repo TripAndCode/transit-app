@@ -119,7 +119,7 @@ To the right of the screen's heading:
 - **Saved views ▾** lists the views you have saved. Each shows its conditions under its name, and the one matching the current conditions has a ✓. Pick one to switch to it, or × to delete it. “Save current conditions” fills in a name suggested from the current conditions; keep it or change it, then press “Save”. Views are kept in this browser, so no account is needed to save one.
 - **Show all filters** lays out the controls for every condition the screen uses in a row under the bar. It stays on until you turn it off.
 
-A condition the screen does not use is not applied. While it is at its default it stays out of the bar; once it differs, the bar shows it greyed, marked “Not used on this screen”, and **Reset** returns it to its default. The weekday and weekend reports, for instance, choose their own days, so days of the week chosen on another screen show greyed in their bar.
+A condition the screen does not use is not applied. While it is at its default it stays out of the bar; once it differs, the bar shows it greyed, marked “Not used on this screen”, and **Reset** returns it to its default. The weekday and weekend reports, for instance, choose their own days, so days of the week chosen on another screen show greyed in their bar. Where a screen uses the time of day but not an hour range, an hour range set on another screen or by a link shows beside the time of day, as in “7:00–9:59 is not used on this screen”, and **Reset** clears it.
 
 Each screen keeps its own conditions while this browser tab stays open, so changing the period on **Routes** does not change it on **Time**. The conditions are also part of the page address, so a copied link opens the same view.
 

@@ -2765,7 +2765,8 @@
       "all": "All",
       "all_day": "All day",
       "early_up_to": "up to {{span}}",
-      "early_any": "All on time"
+      "early_any": "All on time",
+      "unused_part": "{{value}} is not used on this screen"
     }
   },
   "print": {

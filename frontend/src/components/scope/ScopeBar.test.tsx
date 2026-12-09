@@ -331,12 +331,22 @@ describe("ScopeBar", () => {
     expect(params().get("routes")).toBe("101");
   });
 
-  it("reads the band where the screen bands the day but takes no hour, in the bar and its control", async () => {
+  it("notes an hour the screen does not use beside the band", async () => {
     mount("?from=2026-09-01&to=2026-09-30&hour=7-9", { hour: false, time_band: true });
-    const time = screen.getByRole("button", { name: "Time All day" });
+    const time = screen.getByRole("button", { name: "Time All day 7:00–9:59 is not used on this screen" });
     expect(time).not.toHaveClass("scope-bar__control--changed");
+    expect(time).not.toHaveClass("scope-bar__control--unused");
     await userEvent.click(time);
     expect(screen.getByRole("radio", { name: "All hours" })).toBeChecked();
+    expect(screen.getByRole("dialog", { name: "Time of day" })).toHaveTextContent("7:00–9:59 is not used on this screen");
+  });
+
+  it("offers a reset for an hour the screen does not use, and clears it", async () => {
+    mount("?from=2026-09-01&to=2026-09-30&hour=7-9", { hour: false, time_band: true });
+    await userEvent.click(screen.getByRole("button", { name: "Reset conditions" }));
+    expect(params().has("hour")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Reset conditions" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Time All day" })).toBeInTheDocument();
   });
 
   it("keeps the screen's last answer while it reloads, rather than showing every condition", () => {
