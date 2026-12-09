@@ -15,7 +15,9 @@ from api.range import clamp_range_ctx, last_closed_jst_day
 from api.routers.network import COMPARABILITY_THRESHOLDS, ComparabilityThresholds
 from api.routers.places import PLACE_ID_MAX_LEN, OperatorObserved, observed_definition
 from api.routers.segments import SlowZoneThresholds, TimeBand, _round
+from pipeline.reports.comparability import ComparableReason
 from pipeline.reports.corridor_segments import StretchStatus, read_corridor_segments
+from pipeline.reports.corridor_trips import TripStatus, read_corridor_trips
 from pipeline.reports.corridors import list_corridors, read_corridor
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds
 from pipeline.reports.slow_zones import (
@@ -307,6 +309,65 @@ class CorridorSegmentsResponse(BaseModel):
     stretches: list[CorridorStretch]
 
 
+class TripShareObserved(BaseModel):
+    """An operator's serving trips along the corridor over the period
+    (pipeline.reports.corridor_trips): ``samples`` trip-days, one serving
+    trip on one service date with a departure observed at one of its calls
+    along the corridor, over ``days`` dates and judged at ``calls``
+    departures. ``on_time_pct`` is the mean over trip-days of each one's
+    share of on-time departures there, each trip-day counted once."""
+
+    samples: int
+    days: int
+    calls: int
+    # Whether the figures below pass the gate's checks on this operator's
+    # trip-days; when not, reason names the first check failed and the
+    # on-time figures are None.
+    shown: bool
+    reason: ComparableReason | None
+    on_time_pct: float | None
+    # The interval counts trip-days as its sample size.
+    ci_low: float | None
+    ci_high: float | None
+    ci_half_width: float | None
+    # Trip-days observed of serving trips planned on the readable days
+    # through the newest day any of the corridor's operators was observed,
+    # beside the whole period's readable plan; both plans None when no day's
+    # can be read, which delivered_missing then says.
+    observed_trips: int | None
+    coverage_planned_trips: int | None
+    planned_trips: int | None
+    delivered_missing: Literal["unreadable"] | None
+    coverage_pct: float | None
+    clamp_pct: float | None
+
+
+class CorridorTripOperator(BaseModel):
+    agency_id: int
+    agency_name: str
+    # "unmatched" when its feed's trip_ids are not the timetable's, so no
+    # departure is filed with its trip; "no_timetable" when no version is in
+    # force over the period; "read_failed" when reading its timetables or
+    # departures failed. Only "ok" has observed.
+    status: TripStatus
+    observed: TripShareObserved | None
+    # The on-time definition, the timetables and sources over the period, and
+    # the operator's prediction validation; None without an observed trip-day.
+    definition: DefinitionMeta | None = None
+
+
+class CorridorTripsResponse(BaseModel):
+    id: int
+    name: str
+    min_consecutive_places: int
+    from_: str = Field(serialization_alias="from")
+    to: str
+    # Each operator whose trips could run along the corridor, by name, never
+    # by a figure; nothing is pooled across them.
+    operators: list[CorridorTripOperator]
+    comparability: ComparabilityThresholds
+
+
 @router.get("", response_model=CorridorList)
 @limiter.limit(DEFAULT_LIMIT)
 async def corridors(
@@ -393,3 +454,33 @@ async def corridor_segments(
             min_samples=MIN_WEEK_SAMPLES,
         ),
     )
+
+
+@router.get(
+    "/{corridor_id}/trips",
+    response_model=CorridorTripsResponse,
+    responses={404: {"description": "No such corridor"}},
+)
+@limiter.limit(DEFAULT_LIMIT)
+async def corridor_trips(
+    request: Request,
+    corridor_id: int,
+    conn: asyncpg.Connection = Depends(get_conn),
+    ch: AsyncClient = Depends(get_ch),
+    from_: str | None = Query(None, alias="from"),
+    to: str | None = Query(None),
+) -> CorridorTripsResponse:
+    """How often each operator's serving trips ran on time along the
+    corridor over [from, to] (the default period by default): each trip-day's
+    share of on-time departures at its calls along the corridor, averaged
+    over its trip-days, gated and stamped one operator at a time."""
+    ctx = clamp_range_ctx(from_=from_, to=to)
+    await forget_stale_builds(conn)
+    found = await read_corridor_trips(conn, ch, corridor_id, ctx.from_date, ctx.to_date)
+    if found is None:
+        raise HTTPException(status_code=404, detail="no such corridor")
+    for operator in found["operators"]:
+        if (operator["observed"] or {}).get("samples"):
+            operator["definition"] = await observed_definition(conn, operator["agency_id"], ctx.from_date, ctx.to_date)
+    found["from_"] = found.pop("from")
+    return CorridorTripsResponse(**found, comparability=COMPARABILITY_THRESHOLDS)

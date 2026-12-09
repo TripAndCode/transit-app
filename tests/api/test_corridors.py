@@ -11,7 +11,8 @@ over 2026:
 - B電鉄 runs 広島駅 → 八丁堀 at 07:02 and 07:32.
 - C観光 has a stop at 紙屋町 and no timetable at all.
 
-Observed rows are seeded straight into the aggregates the places read.
+Observed rows are seeded straight into the aggregates the places read, and
+into trip_departures for the trips along the corridor.
 """
 
 from __future__ import annotations
@@ -26,10 +27,13 @@ from httpx import ASGITransport
 
 from pipeline import static_archive, stop_places, stop_supply
 from pipeline.day_types import fallback_day_type, public_holidays_between
+from pipeline.reports.comparability import trip_interval
 from pipeline.static_loader import load_static
 
 FIRST, LAST = date(2026, 1, 1), date(2026, 12, 31)
 PERIOD = (date(2026, 2, 2), date(2026, 2, 27))
+# Long enough for an operator's trip-days to narrow the interval to a shown figure.
+TRIP_PERIOD = (date(2026, 1, 5), date(2026, 3, 31))
 _NORTH_40M = 40 / 111_320
 STATION, HATCHOBORI, KAMIYACHO = (34.3975, 132.4753), (34.3940, 132.4617), (34.3955, 132.4558)
 
@@ -131,8 +135,8 @@ def corridor(pg_conn, ch_client, tmp_path) -> dict:
     return {"id": corridor_id, "a": a, "b": b, "c": c, "places": place_ids}
 
 
-def _weekdays() -> list[date]:
-    first, last = PERIOD
+def _weekdays(period: tuple[date, date] = PERIOD) -> list[date]:
+    first, last = period
     days = [first + timedelta(days=i) for i in range((last - first).days + 1)]
     holidays = set(public_holidays_between(first, last))
     return [d for d in days if fallback_day_type(d, holidays) == "weekday"]
@@ -418,3 +422,103 @@ async def test_a_stretch_only_unread_operators_have_stops_at_both_ends_of_has_no
     for direction in hatchobori_kamiyacho["directions"].values():
         assert direction["departures"] is None
         assert [o["agency_name"] for o in direction["not_read"]] == ["A交通"]
+
+
+_TRIP_COLUMNS = ("agency_id", "date", "trip_id", "stop_sequence", "stop_id", "scheduled_sec", "dep_delay")
+
+
+def _depart(pg_conn, ch_client, agency_id: int, departures: list[tuple[str, int, str, int]]) -> None:
+    """Seeds trip_departures each weekday of TRIP_PERIOD with *departures*
+    (trip_id, stop sequence, stop id, delay in seconds), and the day as
+    observed."""
+    days = _weekdays(TRIP_PERIOD)
+    rows = [(agency_id, day, trip, seq, stop, 0, delay) for day in days for trip, seq, stop, delay in departures]
+    ch_client.insert("trip_departures", rows, column_names=_TRIP_COLUMNS)
+    with pg_conn.cursor() as cur:
+        for day in days:
+            cur.execute(
+                "INSERT INTO agg_hour_daily (agency_id, date, hour, avg_min, samples) VALUES (%s, %s, 7, 1, 1) "
+                "ON CONFLICT DO NOTHING",
+                (agency_id, day),
+            )
+            cur.execute(
+                "INSERT INTO agg_feed_health (agency_id, date, raw_samples, clamp_count) VALUES (%s, %s, 1, 0) "
+                "ON CONFLICT DO NOTHING",
+                (agency_id, day),
+            )
+    pg_conn.commit()
+
+
+def _a_departures() -> list[tuple[str, int, str, int]]:
+    forward = [(f"f{i}", seq, stop, 0) for i in range(8) for seq, stop in ((1, "SA"), (2, "HA"), (3, "KA"))]
+    back = [(f"b{i}", seq, stop, 0) for i in range(3) for seq, stop in ((1, "KA"), (2, "HA"), (3, "SA"))]
+    # b3 is seen at its first call only, ten minutes late; x0 crosses the
+    # corridor at 紙屋町 and serves none of it.
+    return forward + back + [("b3", 1, "KA", 600), ("x0", 2, "KA", 0)]
+
+
+def _b_departures() -> list[tuple[str, int, str, int]]:
+    return [(f"t{i}", seq, stop, 0) for i in range(2) for seq, stop in ((1, "SB"), (2, "HB"))]
+
+
+async def _read_trips(api, corridor_id: int) -> dict:
+    period = {"from": TRIP_PERIOD[0].isoformat(), "to": TRIP_PERIOD[1].isoformat()}
+    response = await api.get(f"/api/corridors/{corridor_id}/trips", params=period)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+async def test_each_operators_trips_along_the_corridor_count_once_each_and_are_never_pooled(
+    corridor, pg_conn, ch_client, api
+):
+    _depart(pg_conn, ch_client, corridor["a"], _a_departures())
+    _depart(pg_conn, ch_client, corridor["b"], _b_departures())
+    body = await _read_trips(api, corridor["id"])
+    days = len(_weekdays(TRIP_PERIOD))
+    assert (body["from"], body["to"], body["min_consecutive_places"]) == (*map(date.isoformat, TRIP_PERIOD), 2)
+    # C観光 has a stop at one place only, so its trips cannot run along it.
+    a, b = body["operators"]
+    assert (a["agency_name"], a["status"], b["agency_name"], b["status"]) == ("A交通", "ok", "B電鉄", "ok")
+    # Eleven of A's twelve trips ran on time at every call and b3 was late at
+    # the one call seen: 11 of 12 trips, where its departures pooled would
+    # read 33 of 34.
+    seen = a["observed"]
+    assert (seen["shown"], seen["on_time_pct"]) == (True, 91.7)
+    assert (seen["samples"], seen["calls"], seen["days"]) == (12 * days, 34 * days, days)
+    assert (seen["ci_low"], seen["ci_high"]) == trip_interval(11 * days, 12 * days, 12 * days)
+    assert (seen["observed_trips"], seen["coverage_planned_trips"]) == (12 * days, 12 * days)
+    assert seen["coverage_pct"] == 100.0
+    assert a["definition"] is not None
+    assert (b["observed"]["on_time_pct"], b["observed"]["samples"]) == (100.0, 2 * days)
+    assert b["definition"] is not None
+
+
+async def test_an_operator_whose_trip_ids_are_not_the_timetables_is_unmatched_not_zero(corridor, pg_conn, api):
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE agencies SET ingest_strategy = 'aomori_regex' WHERE agency_id = %s", (corridor["b"],))
+    pg_conn.commit()
+    a, b = (await _read_trips(api, corridor["id"]))["operators"]
+    assert (b["status"], b["observed"], b["definition"]) == ("unmatched", None, None)
+    # Nothing observed: A's figure is withheld for want of data, never zero.
+    assert (a["status"], a["observed"]["samples"], a["observed"]["reason"]) == ("ok", 0, "no_data")
+    assert (a["observed"]["on_time_pct"], a["definition"]) == (None, None)
+    assert (await api.get("/api/corridors/999999/trips")).status_code == 404
+
+
+async def test_one_operators_failed_trip_read_leaves_the_others_standing(
+    corridor, pg_conn, ch_client, api, monkeypatch
+):
+    from pipeline.reports import corridor_trips
+
+    real = corridor_trips._serving_trips
+
+    async def failing_for_b(ch, agency_id, *args):
+        if agency_id == corridor["b"]:
+            raise RuntimeError("archive unavailable")
+        return await real(ch, agency_id, *args)
+
+    monkeypatch.setattr(corridor_trips, "_serving_trips", failing_for_b)
+    _depart(pg_conn, ch_client, corridor["a"], _a_departures())
+    a, b = (await _read_trips(api, corridor["id"]))["operators"]
+    assert (b["status"], b["observed"], b["definition"]) == ("read_failed", None, None)
+    assert a["observed"]["samples"] == 12 * len(_weekdays(TRIP_PERIOD))

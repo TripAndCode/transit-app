@@ -59,7 +59,7 @@ from pipeline.reports.corridors import (
     _resolved,
     _runs,
 )
-from pipeline.reports.places import DayPlan, feed_counts, figures_shown, observed_through_each, planned_by_day
+from pipeline.reports.places import DayPlan, feed_counts, figures_shown, observed_through, planned_by_day
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC
 from pipeline.reports.stop_supply import in_force, version_on
 from pipeline.timetable_sampling import service_calendar
@@ -72,16 +72,18 @@ TripStatus = Literal["ok", "unmatched", "no_timetable", "read_failed"]
 #: stop sequence and its stop.
 ServingCall = tuple[int, str]
 
-# Every trip of the version calling two or more times at the stops, on any
-# service: its service and its calls there in stop order, as (stop sequence,
-# stop id).
+# Every trip of the version with a service calling at the stops often enough
+# to serve the corridor: its service and its calls there in stop order, as
+# (stop sequence, stop id). A trip without a service is never planned, so it is
+# not read as observed either.
 _SERVING_CALLS_SQL = f"""
-    SELECT s.trip_id, any(s.service_type) AS service,
+    SELECT s.trip_id, any(assumeNotNull(s.service_type)) AS service,
            arraySort(c -> c.1, groupArray((st.stop_sequence, st.stop_id))) AS calls
     FROM {static_archive.SCHEDULE} AS s
     INNER JOIN ({_AT_THE_STOPS}) AS st ON st.trip_id = s.trip_id AND st.stop_sequence = s.stop_sequence
     WHERE s.agency_id = {{agency:Int32}} AND s.content_hash = {{content:String}}
       AND s.trip_id IN (SELECT DISTINCT trip_id FROM ({_AT_THE_STOPS}))
+      AND s.service_type IS NOT NULL
     GROUP BY s.trip_id
     HAVING count() >= {MIN_CONSECUTIVE_PLACES}
 """
@@ -195,7 +197,7 @@ def trip_figures(
 
 
 #: A version's serving trips by trip_id: each one's service and serving calls.
-ServingTrips = dict[str, tuple[str | None, frozenset[ServingCall]]]
+ServingTrips = dict[str, tuple[str, frozenset[ServingCall]]]
 
 
 async def _serving_trips(ch, agency_id: int, content: str, stops: Mapping[str, int]) -> ServingTrips:
@@ -299,8 +301,7 @@ async def read_corridor_trips(conn, ch, corridor_id: int, first: date, last: dat
     corridor = await _resolved(conn, corridor_id)
     if corridor is None:
         return None
-    through_each = await observed_through_each(conn, list(corridor.agencies), first, last)
-    through = max(through_each.values(), default=None)
+    through = await observed_through(conn, list(corridor.agencies), first, last)
     operators = []
     for agency_id in _could_run(corridor):
         name, strategy = corridor.agencies[agency_id]
