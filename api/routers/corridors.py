@@ -347,8 +347,8 @@ class CorridorTripOperator(BaseModel):
     agency_name: str
     # "unmatched" when its feed's trip_ids are not the timetable's, so no
     # departure is filed with its trip; "no_timetable" when no version is in
-    # force over the period; "read_failed" when reading its timetables or
-    # departures failed. Only "ok" has observed.
+    # force over the period; "read_failed" when reading its timetables,
+    # departures or feed counts failed. Only "ok" has observed.
     status: TripStatus
     observed: TripShareObserved | None
     # The on-time definition, the timetables and sources over the period, and

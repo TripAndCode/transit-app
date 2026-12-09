@@ -143,9 +143,9 @@ pooled.
   and when no day's can, the coverage is unknown and the figure withheld.
   Implausible readings are the operator's whole feed's share (`feed_counts`).
 - **Statuses.** `ok` has `observed`; `unmatched`, `no_timetable` (no version
-  in force over the period) and `read_failed` (any failed read of the
-  archive or `trip_departures`, with no partial figure) do not. No status
-  reads as zero.
+  in force over the period) and `read_failed` (any failed read of its
+  timetables, `trip_departures` or its feed's counts, with no partial
+  figure) do not. No status reads as zero.
 - **Reads.** One archive query per timetable content in force and one
   `trip_departures` query per operator, cached per agency for five minutes
   (`_operator_trips`).

@@ -505,19 +505,20 @@ async def test_an_operator_whose_trip_ids_are_not_the_timetables_is_unmatched_no
     assert (await api.get("/api/corridors/999999/trips")).status_code == 404
 
 
+@pytest.mark.parametrize("read", ["_serving_trips", "feed_counts"])
 async def test_one_operators_failed_trip_read_leaves_the_others_standing(
-    corridor, pg_conn, ch_client, api, monkeypatch
+    read, corridor, pg_conn, ch_client, api, monkeypatch
 ):
     from pipeline.reports import corridor_trips
 
-    real = corridor_trips._serving_trips
+    real = getattr(corridor_trips, read)
 
-    async def failing_for_b(ch, agency_id, *args):
+    async def failing_for_b(store, agency_id, *args):
         if agency_id == corridor["b"]:
-            raise RuntimeError("archive unavailable")
-        return await real(ch, agency_id, *args)
+            raise RuntimeError(f"{read} unavailable")
+        return await real(store, agency_id, *args)
 
-    monkeypatch.setattr(corridor_trips, "_serving_trips", failing_for_b)
+    monkeypatch.setattr(corridor_trips, read, failing_for_b)
     _depart(pg_conn, ch_client, corridor["a"], _a_departures())
     a, b = (await _read_trips(api, corridor["id"]))["operators"]
     assert (b["status"], b["observed"], b["definition"]) == ("read_failed", None, None)

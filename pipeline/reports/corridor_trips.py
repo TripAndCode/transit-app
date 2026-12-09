@@ -30,8 +30,8 @@ timetables plan, each version read on its typical day of each date's day
 type, through the newest day any of the corridor's operators was observed;
 the interval counts trip-days as its sample size. A version whose calendar
 is not kept, or cannot be read, leaves its days' plans unknown, and a failed
-read of the operator's timetables or departures leaves the operator
-``read_failed`` rather than a figure from part of them. Nothing is pooled
+read of the operator's timetables, departures or feed counts leaves the
+operator ``read_failed`` rather than a figure from part of them. Nothing is pooled
 across operators.
 """
 
@@ -257,11 +257,12 @@ async def _operator_trips(
         serving = dict(zip(contents, found, strict=True))
         parameters = {"agency": agency_id, "first": first, "last": last, "stops": sorted(at)}
         rows = (await ch.query(_TRIP_DEPARTURES_SQL, parameters=parameters)).result_rows
+        typical = await conn.fetch(_TYPICAL_DAYS_SQL, agency_id, [v[0] for v in versions], [v[1] for v in versions])
+        feed = await feed_counts(conn, agency_id, first, last)
     except Exception:
         logger.exception(f"agency {agency_id}'s trips along a corridor could not be read")
         cache_briefly()
         return "read_failed", None
-    typical = await conn.fetch(_TYPICAL_DAYS_SQL, agency_id, [v[0] for v in versions], [v[1] for v in versions])
 
     def days_of(version: tuple[str, str]) -> dict[str, date | None]:
         return {
@@ -282,7 +283,6 @@ async def _operator_trips(
         found_day = trip_day(day, ((int(s), stop_id, int(d)) for s, stop_id, d in departures), trip[1])
         if found_day is not None:
             trip_days.append(found_day)
-    feed = await feed_counts(conn, agency_id, first, last)
     period = (first + timedelta(days=i) for i in range((last - first).days + 1))
     return "ok", trip_figures(
         ingest_strategy=strategy,
