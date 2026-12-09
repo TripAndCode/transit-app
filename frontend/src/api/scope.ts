@@ -192,12 +192,17 @@ export function presetScopePatch(rangeCtx: Record<string, unknown>): ScopePatch 
   return { ...SCOPE_EXTRAS_NONE, ...rangeCtx } as ScopePatch;
 }
 
+/** The whole scope applying `patch` to `current` leads to, read back the way
+ *  the URL would be: a period the patch clears falls to `defaults`. */
+export function scopeAfterPatch(current: Scope, patch: ScopePatch, defaults: Pick<Scope, "from" | "to">): Scope {
+  return parseScope(applyScopePatch(new URLSearchParams(scopeToQueryString(current)), patch), defaults);
+}
+
 /** The whole scope picking a stored preset leads to from `current`. A preset
  *  stored before a field existed, or holding a value no longer valid, reads
  *  back the way applying it would. */
 export function scopeAfterPreset(current: Scope, rangeCtx: Record<string, unknown>): Scope {
-  const next = applyScopePatch(new URLSearchParams(scopeToQueryString(current)), presetScopePatch(rangeCtx));
-  return parseScope(next, { from: current.from, to: current.to });
+  return scopeAfterPatch(current, presetScopePatch(rangeCtx), { from: current.from, to: current.to });
 }
 
 export const DEFAULT_RANGE_DAYS = 30;
