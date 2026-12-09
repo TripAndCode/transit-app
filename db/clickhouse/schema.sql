@@ -120,8 +120,8 @@ ORDER BY (agency_id, stop_id, date);
 
 -- agg_stop_departures_daily's departures one row each, kept with the trip and
 -- the call they belong to, so a trip's calls on a service date can be read
--- together. ClickHouse only and read directly, never copied. Sorted by trip
--- because a reader asks for a set of trips.
+-- together. ClickHouse only and read directly, never copied. Keyed by trip,
+-- so one trip's calls are read together.
 CREATE TABLE IF NOT EXISTS trip_departures (
     agency_id     Int32,
     date          Date,

@@ -397,9 +397,13 @@ def _stop_hour_daily(source: str) -> str:
     """
 
 
-# Each departure as (scheduled time on the service day's clock, delay), the clock
-# _SERVICE_DAY_HOUR reads its hour from; sorted, so a rebuild writes the same arrays.
-_DEPARTURE = f"tuple(toInt32(assumeNotNull({service_day_offset_ch(_SEC)})), toInt32(assumeNotNull(d.dep_delay)))"
+# A departure's scheduled time on the service day's clock, the clock
+# _SERVICE_DAY_HOUR reads its hour from, and its delay. agg_stop_departures_daily
+# and trip_departures both write these two, so their departures stay one set.
+_DEPARTURE_SEC = f"toInt32(assumeNotNull({service_day_offset_ch(_SEC)}))"
+_DEPARTURE_DELAY = "toInt32(assumeNotNull(d.dep_delay))"
+# Sorted, so a rebuild writes the same arrays.
+_DEPARTURE = f"tuple({_DEPARTURE_SEC}, {_DEPARTURE_DELAY})"
 
 
 def _stop_departures_daily(source: str) -> str:
@@ -422,8 +426,7 @@ def _trip_departures(source: str) -> str:
     return f"""
         SELECT toInt32({{agency_id:UInt16}}) AS agency_id, d.date AS date, d.trip_id AS trip_id,
                toInt32(d.stop_sequence) AS stop_sequence, st.stop_id AS stop_id,
-               toInt32(assumeNotNull({service_day_offset_ch(_SEC)})) AS scheduled_sec,
-               toInt32(assumeNotNull(d.dep_delay)) AS dep_delay
+               {_DEPARTURE_SEC} AS scheduled_sec, {_DEPARTURE_DELAY} AS dep_delay
         FROM ({_with_join_content(source)}) AS d
         {_STATIC_JOIN}
         WHERE {_SEC} IS NOT NULL

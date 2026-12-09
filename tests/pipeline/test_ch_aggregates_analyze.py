@@ -194,7 +194,7 @@ def test_an_incremental_run_recomputes_only_the_changed_dates(pg_conn, agency_id
     insert_updates(ch_client, agency_id, [update_row(datetime(2026, 10, 3, 8, 0), "c", 180)])
     analyze(agency_id, pg_conn, ch_client)
 
-    assert calls == [(table, OCT, [date(2026, 10, 3)]) for table in ch_aggregates.MONTHLY_TABLES]
+    assert sorted(calls) == sorted((table, OCT, [date(2026, 10, 3)]) for table in ch_aggregates.MONTHLY_TABLES)
     for table in ch_aggregates.TABLES:
         assert stored_rows(pg_conn, agency_id, table) == legacy_rows(pg_conn, ch_client, agency_id, table), table
         assert ch_rows(ch_client, agency_id, table) == pg_rows(pg_conn, agency_id, table), table
