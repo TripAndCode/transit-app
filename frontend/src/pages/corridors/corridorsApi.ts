@@ -208,6 +208,48 @@ export function useCorridorSegments(
   });
 }
 
+/** `unmatched`: the operator's feed names trips the timetable does not, so
+ *  none can be followed along the corridor; `no_timetable`: none in force
+ *  over the period; `read_failed`: its timetable or departures could not be
+ *  read. Only `ok` has figures. */
+type TripStatus = "ok" | "unmatched" | "no_timetable" | "read_failed";
+
+/** For each of an operator's trips along the corridor on each day, the share
+ *  of its departures at the corridor's places that were on time, averaged
+ *  over those trip-days, through the comparability gate. `samples` counts
+ *  trip-days and `calls` the departures they rest on. */
+export type TripShareObserved = Omit<OperatorObserved, "on_time" | "avg_delay_min"> & { calls: number };
+
+export interface CorridorTripOperator {
+  agency_id: number;
+  agency_name: string;
+  status: TripStatus;
+  observed: TripShareObserved | null;
+  definition: DefinitionMeta | null;
+}
+
+export interface CorridorTripsResponse {
+  id: number;
+  name: string;
+  min_consecutive_places: number;
+  from: string;
+  to: string;
+  /** Each operator with a trip that can run along the corridor, by name. */
+  operators: CorridorTripOperator[];
+  comparability: ComparabilityThresholds;
+}
+
+export function useCorridorTrips(id: string, from: string, to: string): UseQueryResult<CorridorTripsResponse> {
+  const params = new URLSearchParams({ from, to });
+  return useQuery({
+    queryKey: ["corridor-trips", id, from, to],
+    queryFn: ({ signal }) =>
+      apiGet<CorridorTripsResponse>(`/api/corridors/${encodeURIComponent(id)}/trips?${params.toString()}`, { signal }),
+    staleTime: 5 * 60 * 1000,
+    placeholderData: keepPreviousData,
+  });
+}
+
 /** The conditions a link to a corridor carries from the screen it leaves. */
 export type CorridorContext = Partial<Record<"from" | "to" | "date" | "day_type", string>>;
 

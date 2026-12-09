@@ -3421,7 +3421,21 @@
       "no_runs_newest_week": "No run observed in the newest week.",
       "no_observed_runs": "No run observed in these weeks on a stop pair running directly between these places, in this band and on these days."
     },
-    "experiments_link": "Pilot evaluations across operators"
+    "experiments_link": "Pilot evaluations across operators",
+    "trips": {
+      "title": "Trips along the corridor on time, by operator",
+      "caption": "Each operator's trips along the corridor, {{range}}",
+      "col_trip_days": "Trip-days observed",
+      "col_on_time": "Mean share on time per trip (95% interval)",
+      "none": "No operator has a trip that runs along the corridor.",
+      "status": {
+        "unmatched": "Its feed's trips can't be matched to the timetable, so they can't be followed along the corridor.",
+        "no_timetable": "No timetable is in force over the period.",
+        "read_failed": "Its timetable or observed departures could not be read."
+      },
+      "note": "For each trip on each day, the share of its departures at the corridor's places that left on time, averaged over those trip-days: a trip-day counts once however many places it calls at. Only trips calling at {{places}} or more neighbouring places in a row count, and only their departures at those places; a trip that crosses the corridor at one place does not count.",
+      "coverage_note": "Coverage is the trip-days observed over the trips along the corridor its timetable plans, counted through the newest day any operator with stops at the corridor's places was observed."
+    }
   },
   "annotations": {
     "kind": {

@@ -4,8 +4,12 @@ import { unrankedReason } from "../../components/comparabilityReason";
 import { EM_DASH, fixedTenth, formatMinutes, formatNumber } from "../../utils/format";
 import type { OperatorObserved } from "./placesApi";
 
-/** The printed cells, shared by the place row and frozen-report comparison. */
-export function observedFigures(seen: OperatorObserved, comparability: ComparabilityThresholds, t: TFunction) {
+/** A gated figure's fields; one with no mean delay prints none. */
+type GatedObserved = Omit<OperatorObserved, "on_time" | "avg_delay_min"> & { avg_delay_min?: number | null };
+
+/** The printed cells, shared by the place row, the corridor's per-trip row
+ *  and frozen-report comparison. */
+export function observedFigures(seen: GatedObserved, comparability: ComparabilityThresholds, t: TFunction) {
   const samples = formatNumber(seen.samples);
   const coverage = seen.coverage_pct == null ? EM_DASH : `${fixedTenth(seen.coverage_pct)}%`;
   if (!seen.shown) {
