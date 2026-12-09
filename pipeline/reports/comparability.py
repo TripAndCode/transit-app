@@ -95,7 +95,7 @@ def assess(
     ingest_strategy: str | None,
     observed_trips: int | None,
     coverage_planned_trips: int | None,
-    on_time_count: int,
+    on_time_count: float,
     samples: int,
     clamp_pct: float | None,
     value_basis: str = VALUE_BASIS,
@@ -106,7 +106,9 @@ def assess(
     ``observed_trips`` of ``coverage_planned_trips`` are the trips the feed
     reported and the timetable planned over the same days
     (:func:`pipeline.reports.service_delivered.compute_service_delivered_by_agency`);
-    ``on_time_count`` of ``samples`` the stop events on time and observed.
+    ``on_time_count`` of ``samples`` the stop events on time and observed;
+    a mean of per-trip shares passes the shares' exact sum and its trips,
+    so :func:`trip_interval` rounds it to whole trips only once.
     ``value_basis`` is what those counts are made from, the definition
     stamp's :data:`pipeline.reports.definition.VALUE_BASIS` by default.
     """
