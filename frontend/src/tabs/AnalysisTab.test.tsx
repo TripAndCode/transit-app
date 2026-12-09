@@ -146,7 +146,7 @@ describe("AnalysisTab", () => {
     expect(screen.getByText("few data")).toHaveClass("caveat-badge");
   });
 
-  it("hides the scope conditions the open report did not use", () => {
+  it("greys the scope conditions the open report did not use", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("dow_weekday")], isLoading: false, error: null, refetch: vi.fn() } as never);
     vi.spyOn(hooks, "useReport").mockReturnValue({
@@ -157,7 +157,7 @@ describe("AnalysisTab", () => {
     } as never);
     renderAnalysis("/agencies/1/analysis/when?report=dow_weekday&dow=weekday&routes=R1", ["dow_weekday"]);
     const bar = within(screen.getByRole("region", { name: "What you're viewing" }));
-    expect(bar.queryByRole("button", { name: /^Days/ })).toBeNull();
+    expect(bar.getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
     expect(bar.getByRole("button", { name: /^Routes/ })).toBeInTheDocument();
   });
 
@@ -200,7 +200,7 @@ describe("AnalysisTab", () => {
     expect(screen.queryByRole("region", { name: "What you're viewing" })).toBeNull();
   });
 
-  it("keeps the previous report's hidden conditions while a new report's response is still on screen, then follows the new report once it answers", async () => {
+  it("keeps the previous report's unused conditions while a new report's response is still on screen, then follows the new report once it answers", async () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("dow_weekday")], isLoading: false, error: null, refetch: vi.fn() } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({
@@ -211,7 +211,7 @@ describe("AnalysisTab", () => {
     } as never);
     const { router } = renderAnalysis("/agencies/1/analysis/when?report=dow_weekday&dow=weekday", ["trend", "dow_weekday"]);
     const bar = () => within(screen.getByRole("region", { name: "What you're viewing" }));
-    expect(bar().queryByRole("button", { name: /^Days/ })).toBeNull();
+    expect(bar().getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
 
     // Switching to "trend" leaves its own answer still in flight: react-query
     // keeps the previous report's data on screen (`detail.data.report_type`
@@ -249,7 +249,7 @@ describe("AnalysisTab", () => {
     } as never);
     const { router } = renderAnalysis("/agencies/1/analysis/when?report=dow_weekday&dow=weekday", ["trend", "dow_weekday"]);
     const bar = () => within(screen.getByRole("region", { name: "What you're viewing" }));
-    expect(bar().queryByRole("button", { name: /^Days/ })).toBeNull();
+    expect(bar().getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
 
     useReport.mockReturnValue({ data: undefined, isFetching: false, error: new Error("boom"), refetch: vi.fn() } as never);
     await act(() => router.navigate("/agencies/1/analysis/when?report=trend"));

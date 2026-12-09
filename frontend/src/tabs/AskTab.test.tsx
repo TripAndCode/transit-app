@@ -356,10 +356,10 @@ describe("AskTab scope bar", () => {
     expect(screen.getByRole("button", { name: "Time Morning (05–09)" })).toBeInTheDocument();
   });
 
-  it("hides the screen's conditions a thread would not keep while no thread is open", () => {
+  it("greys the screen's conditions a thread would not keep while no thread is open", () => {
     renderAskTab("/agencies/5/ask?from=2026-09-01&to=2026-09-07&stop=S1&late=120");
-    expect(screen.queryByRole("button", { name: /^Stop/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /^On time/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Stop .*Not used on this screen$/ })).toHaveClass("scope-bar__control--unused");
+    expect(screen.getByRole("button", { name: "On time within 2 min Not used on this screen" })).toHaveClass("scope-bar__control--unused");
     expect(screen.getByRole("button", { name: /^Period/ })).toBeInTheDocument();
   });
 

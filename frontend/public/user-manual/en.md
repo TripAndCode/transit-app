@@ -98,7 +98,7 @@ On Pulse, Routes, Time, Why and Day types & agencies, a notice can appear above 
 
 ![The scope bar with its period open](./03-scope-bar.en.png)
 
-Each condition is a label followed by a button with a ▾ that shows its current value. Click the button to change it; the screen updates at once. A condition changed from its default shows in blue, and the period also shows how many days it covers. The bar shows only the conditions the screen uses (see below): a screen that counts on-time departures, such as **Routes**, also shows **On time** [within 5 min ▾].
+Each condition is a label followed by a button with a ▾ that shows its current value. Click the button to change it; the screen updates at once. A condition changed from its default shows in blue, and the period also shows how many days it covers. The bar shows the conditions the screen uses: a screen that counts on-time departures, such as **Routes**, also shows **On time** [within 5 min ▾]. A condition the screen does not use shows greyed when it differs from its default (see below).
 
 | Condition | What you can choose |
 |---|---|
@@ -112,18 +112,18 @@ The “Timetable type” choices follow the agency’s own timetable: weekdays, 
 
 By default a screen covers the 30 days up to the latest complete day with data, and the period choices end on that day too. A timetable type, a stop, direction or early-departure allowance set by a link, and “Count early departures as on time” each add their own condition to the bar: **Timetable**, **Stop**, **Direction** and **Early**. A link or saved view that sets only one of the late and early tolerances takes the default for the other (5 min late, 1 min early).
 
-Once you change a condition in the bar from its default, **Reset** appears at the end of the bar and returns the conditions in the bar to their defaults. A condition the screen leaves out keeps its value, and on a route’s page the route stays.
+Once a condition in the bar differs from its default, **Reset** appears at the end of the bar and returns every condition in the bar to its default, the greyed ones included. On a route’s page the route stays.
 
 To the right of the screen's heading:
 
 - **Saved views ▾** lists the views you have saved. Each shows its conditions under its name, and the one matching the current conditions has a ✓. Pick one to switch to it, or × to delete it. “Save current conditions” fills in a name suggested from the current conditions; keep it or change it, then press “Save”. Views are kept in this browser, so no account is needed to save one.
-- **Show all filters** lays out the controls for every condition in the bar in a row under it. It stays on until you turn it off.
+- **Show all filters** lays out the controls for every condition the screen uses in a row under the bar. It stays on until you turn it off.
 
-A condition the screen does not use is left out of the bar rather than applied. The weekday and weekend reports, for instance, choose their own days, so their bar has no **Days**.
+A condition the screen does not use is not applied. While it is at its default it stays out of the bar; once it differs, the bar shows it greyed, marked “Not used on this screen”, and **Reset** returns it to its default. The weekday and weekend reports, for instance, choose their own days, so days of the week chosen on another screen show greyed in their bar. Where a screen uses the time of day but not an hour range, an hour range set on another screen or by a link shows beside the time of day, as in “7:00–9:59 is not used on this screen”, and **Reset** clears it.
 
 Each screen keeps its own conditions while this browser tab stays open, so changing the period on **Routes** does not change it on **Time**. The conditions are also part of the page address, so a copied link opens the same view.
 
-Live, a route’s page, the agency comparison and the notebook use the same bar and the same controls, each showing only the conditions it uses; their sections describe them. None of the four has **Saved views** or **Show all filters**.
+Live, a route’s page, the agency comparison and the notebook use the same bar and the same controls, each greying a condition it does not use once it differs from its default; their sections describe them. None of the four has **Saved views** or **Show all filters**.
 
 ---
 
@@ -243,7 +243,7 @@ Clicking a route’s name — in a report, in **Routes to check** on Pulse, or i
 - Below it are the route’s mean delay (and its place among the agency’s routes, most delayed first), on-time rate, share over 5 minutes late and share of all lateness — the same figures as the **Routes** lists. “This route by time of day” and “Why this route runs late” open **Time** and **Why** for this route.
 - Under the mean delay and the on-time rate are the route’s own past 90 days and a tag saying “Better than the past 90 days”, “About the same as the past 90 days” or “Worse than the past 90 days”. They are worked out as on the **Routes** table (5-3). “About the same” is judged for the on-time rate as on that table (a difference under 1 point), and for the mean delay as on **Pulse** (chapter 4: a difference under 0.1 min, or under 5% of the past 90 days’ average). A shorter mean delay and a higher on-time rate are better. When the past 90 days cannot be compared, the line under the on-time rate says why.
 - When the route has targets, “Minimum performance standard” follows, with this route’s targets alone (5-4).
-- The scope bar under it (chapter 3) sets the page’s conditions. Its **Routes** condition names this route; pick another route there and press **Apply** to move to that route’s page, or pick several to open them in the **Routes** table. A condition that nothing on the page uses, such as a stop chosen on another screen, is left out of the bar.
+- The scope bar under it (chapter 3) sets the page’s conditions. Its **Routes** condition names this route; pick another route there and press **Apply** to move to that route’s page, or pick several to open them in the **Routes** table. A condition that nothing on the page uses, such as a stop chosen on another screen, is not applied, and shows greyed in the bar.
 - **Delay by stop** shows the mean departure delay at each stop. When the route runs more than one path, pick one under “Path”; “Other direction” switches to the path running the other way. The page says what share of the route’s observations the path holds.
 - A sentence names the segment where delay grows most, and the next largest, and the chart marks the largest. A segment’s increase is the mean change for the same trips observed at both of its stops. The segment from the first stop is left out, since most feeds report a first departure as on time.
 - Tick “Compare with the previous period” to add the same number of days just before the selected ones (for Sep 24 – Oct 23, Aug 25 – Sep 23).
@@ -295,7 +295,7 @@ A trend needs more than one day. For a one-day period, only the heatmap is shown
 
 ### 6-2. Weekday routes, and weekend & holiday routes
 
-Each route’s average delay (“Avg (min)”, and “Observations” with **Show statistics** ticked; a route observed fewer than 100 times carries “few data” either way) on the days the agency ran its weekday timetable, or its weekend or holiday timetable. Each day goes by the timetable the agency ran that day, so a public holiday on a weekday, or a weekday the timetable runs as a holiday (such as Obon), counts as a weekend or holiday. Compare the two to see which routes run later on weekends and holidays. These reports choose their own days, so their scope bar has no days or timetable condition.
+Each route’s average delay (“Avg (min)”, and “Observations” with **Show statistics** ticked; a route observed fewer than 100 times carries “few data” either way) on the days the agency ran its weekday timetable, or its weekend or holiday timetable. Each day goes by the timetable the agency ran that day, so a public holiday on a weekday, or a weekday the timetable runs as a holiday (such as Obon), counts as a weekend or holiday. Compare the two to see which routes run later on weekends and holidays. These reports choose their own days, so they do not use the scope bar’s days or timetable condition, which shows greyed when it differs from its default.
 
 ### 6-3. Route forecast
 
@@ -349,7 +349,7 @@ Four buttons at the top switch between **Weekdays and weekends/holidays**, **Age
 
 ![Compare agencies](./10-compare-agencies.en.png)
 
-“Compare agencies” lists every agency over the period in the scope bar above the list; click the period to change it, as in chapter 3. The comparison uses the period alone, so the bar shows only **Period**, and a condition chosen on another screen, such as routes or days of the week, is left out rather than applied. It ranks only the agencies whose data supports a comparison, latest-running first (“Average delay — lower is better”). An agency whose data stopped reads “No updates after Oct 14” or similar, as on the agency picker, and comes after the agencies whose data is current. The agency selected in the sidebar carries a “Viewing” badge.
+“Compare agencies” lists every agency over the period in the scope bar above the list; click the period to change it, as in chapter 3. The comparison uses the period alone, so a condition chosen on another screen, such as routes or days of the week, is not applied, and shows greyed in the bar when it differs from its default. It ranks only the agencies whose data supports a comparison, latest-running first (“Average delay — lower is better”). An agency whose data stopped reads “No updates after Oct 14” or similar, as on the agency picker, and comes after the agencies whose data is current. The agency selected in the sidebar carries a “Viewing” badge.
 
 Below them, under “Not ranked: the data does not support a comparison”, the other agencies are listed by name, never by their figures. An agency is ranked only when its observation coverage is at least 70%, its on-time % interval is within ±3 points and its implausible readings are at most 5%. Each unranked row says which check it fails first, with its figure, such as “Observation coverage 41.0% (below 70%)” or “On-time % interval ±3.3 points (wider than ±3)”. Observation coverage cannot be measured for a feed whose trips can't be matched to the timetable. A short period often leaves the smaller agencies unranked, because a few hundred trips cannot pin their on-time % down closely enough. Every agency’s on-time % is counted by the industry standard, from 1 min early to 5 min late. Neither how densely a feed reports nor where a timetable puts its slack is corrected for.
 
@@ -382,7 +382,7 @@ For a transfer at a hub, riders leaving one route and boarding another, often of
 
 ### 8-5. Places — one stop, every operator
 
-A stop several operators serve, such as 紙屋町 or 八丁堀, read as one place whoever runs the buses. Find one by name under **Places** in the sidebar, or open it from **All operators at this place** on a stop opened on the planned-departures map or on a route’s page. The screen belongs to no one agency, so its heading says **All operators** with the period, and the scope bar (chapter 3) shows the period alone.
+A stop several operators serve, such as 紙屋町 or 八丁堀, read as one place whoever runs the buses. Find one by name under **Places** in the sidebar, or open it from **All operators at this place** on a stop opened on the planned-departures map or on a route’s page. The screen belongs to no one agency, so its heading says **All operators** with the period, and of the conditions in the scope bar (chapter 3) it uses the period alone.
 
 - **Planned departures by hour** shows, for the day type chosen, each operator’s departures on its typical day, every operator’s together, and the average interval those give in each hour. An operator whose timetable cannot be read is left out of the total and named with the reason.
 - **Observed, by operator** gives each operator’s departures observed at the place over the period, its on-time rate with a 95% interval, its mean delay and its observation coverage, listed by operator name. Nothing combines the operators into one figure or ranks them: each figure rests on that operator’s feed predictions, which differ from the actual running by a different amount for each operator.
@@ -391,7 +391,7 @@ A stop several operators serve, such as 紙屋町 or 八丁堀, read as one plac
 
 ### 8-6. Corridors — a run of places, every operator
 
-A corridor an administrator has defined, such as 広島駅 → 紙屋町, read across every operator running along it. Open one from **Corridors** in the sidebar or from **Corridors through this place** on a place’s screen. Like a place, the screen belongs to no one agency, and the scope bar shows the period alone.
+A corridor an administrator has defined, such as 広島駅 → 紙屋町, read across every operator running along it. Open one from **Corridors** in the sidebar or from **Corridors through this place** on a place’s screen. Like a place, the screen belongs to no one agency, and of the scope bar’s conditions it uses the period alone.
 
 - **Places along the corridor** lists its places in order, each linked to its own screen, with a small map. A trip runs along the corridor when it calls at two or more neighbouring places in a row, in either direction.
 - **Planned trips along the corridor by hour** counts, for the day type chosen, each operator’s trips along the corridor once each, every operator’s together, and lists each operator’s routes. An operator whose timetable cannot be read is left out of the total and named with the reason.
@@ -410,7 +410,7 @@ Live shows the trips reporting now, under the heading “Current observations”
 
 - The map opens framing all of the agency’s stops, including late at night when no vehicle is reporting.
 - The map places each trip at its last reported stop, not at a GPS position. The legend explains the marks: “Latest report”, “Report trail”, “Delayed” and “Number = overlapping trips”. Hover over a trip for its details; “Pin this trip” keeps them on screen. “Fit all trips in view” moves the map to frame every trip, and **Layers** switches the map style.
-- The scope bar above the map, with **Routes** and **On time**, sets what Live shows (chapter 3). Click the routes to choose routes or service patterns, then press **Apply**; choosing new routes also clears the route, direction and trip selected on the map. The on-time tolerance decides which trips count as late. Live shows the trips reporting now, so it has no period; days of the week, time of day and timetable chosen on another screen are left out of the bar rather than applied.
+- The scope bar above the map, with **Routes** and **On time**, sets what Live shows (chapter 3). Click the routes to choose routes or service patterns, then press **Apply**; choosing new routes also clears the route, direction and trip selected on the map. The on-time tolerance decides which trips count as late. Live shows the trips reporting now, so it uses no period; a period, days of the week, time of day or timetable carried from another screen is not applied, and shows greyed in the bar when it differs from its default.
 - **Play the day** replays the day’s observations on the map; “Back to current observations” returns to now.
 - **Trips to check**, on the right: “Observed”, “More than 5 min late” and “On-time rate” for the trips reporting now, **Download CSV** for those trips, and a list of the trips later than the on-time window allows (by default more than five minutes late), most delayed first. Under the figures, a note names the on-time window the rate uses and says that it counts different trips from a period’s on-time rate, and another says how many trips left earlier than the window allows, if any did (13-2). Each trip in the list links to its route’s page. “View observed trips” lets you pick a running route, a direction and a trip, and follow how its delay has developed.
 

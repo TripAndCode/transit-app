@@ -2701,7 +2701,7 @@
     "early_min": "early by up to {{n}} min",
     "early_sec": "early by up to {{n}} s",
     "early_any": "any early departure on time",
-    "unapplied": "This screen doesn't use this condition",
+    "unapplied": "Not used on this screen",
     "control": {
       "last_days": "Last {{count}} days",
       "from": "From",
@@ -2765,8 +2765,11 @@
       "all": "All",
       "all_day": "All day",
       "early_up_to": "up to {{span}}",
-      "early_any": "All on time"
-    }
+      "early_any": "All on time",
+      "unused_part": "{{value}} is not used on this screen"
+    },
+    "unused_count_one": "{{count}} condition not used here",
+    "unused_count_other": "{{count}} conditions not used here"
   },
   "print": {
     "generated_at": "Generated {{time}}",

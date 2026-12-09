@@ -240,8 +240,9 @@ What the user sees/does:
     (trend + ranking rows), a "Create share link" item that copies the
     current URL with its filter query string, and "Print / Save as PDF"
     (`window.print()`).
-  - **Scope bar** — `frontend/src/components/scope/ScopeBar.tsx`, leaving out
-    of the row what the trend report's `scope_applied` did not use.
+  - **Scope bar** — `frontend/src/components/scope/ScopeBar.tsx`; a
+    condition the trend report's `scope_applied` did not use shows greyed
+    once it differs from its default.
   - **Trend section** — a daily mean-delay line chart
     (`frontend/src/components/analysis/PeriodChart.tsx`). Under it, the day
     whose mean rose furthest above its 7-day moving average

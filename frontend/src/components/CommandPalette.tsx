@@ -12,7 +12,7 @@ import { Search } from "lucide-react";
 import { useAgencies, useRoutes } from "../api/hooks";
 import { distinctRouteTexts } from "../api/routeDisplayName";
 import { routeWhereText, useRouteNames, type RouteNames } from "../api/useRouteNames";
-import { scopeToQueryString, useScope, type TimeBand } from "../api/scope";
+import { explicitScopeQuery, useScope, type TimeBand } from "../api/scope";
 import { useScreenQuery, withQuery } from "../api/screenScope";
 import { buildTimeBandOptions } from "./timeBandOptions";
 import { REPORT_TYPE_IDS, buildReportTypeLabels } from "../tabs/reportTypes";
@@ -166,7 +166,7 @@ export function CommandPalette() {
   const agencyParam = agencyMatch?.params.agencyId;
   const tabRest = agencyMatch?.params["*"];
   const agencyId = agencyParam ? Number(agencyParam) : null;
-  const [ctx, updateScope] = useScope();
+  const [, updateScope] = useScope();
   const [theme, setTheme] = useTheme();
 
   const { data: agencies } = useAgencies();
@@ -180,9 +180,9 @@ export function CommandPalette() {
   const [recentIds, setRecentIds] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
-  const ctxQueryString = scopeToQueryString(ctx);
   // Destinations open with their own last filters (see api/screenScope); only
-  // an agency switch, which stays on this screen, keeps the current scope.
+  // an agency switch, which stays on this screen, keeps the conditions the URL
+  // names.
   const screenQuery = useScreenQuery();
 
   function openPalette() {
@@ -207,7 +207,7 @@ export function CommandPalette() {
   }
 
   function goToAgency(id: number) {
-    navigate(agencySwitchHref(id, tabRest, location.search, ctxQueryString));
+    navigate(agencySwitchHref(id, tabRest, location.search, explicitScopeQuery(location.search)));
   }
 
   function goToRoute(code: string) {
