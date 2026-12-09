@@ -480,6 +480,24 @@ describe("NetworkTab", () => {
     expect(query.get("dow")).toBe("weekday");
   });
 
+  it("links an agency with no period when the URL names none", () => {
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [row({ agency_id: 8, agency_name: "Aomori" })],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/agencies/7/network"]}>
+        <Routes>
+          <Route path="/agencies/:agencyId/network" element={<NetworkTab />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Aomori" })).toHaveAttribute("href", "/agencies/8/live");
+  });
+
   it("links each agency name to its operations view, carrying the current range", () => {
     vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
       data: {
