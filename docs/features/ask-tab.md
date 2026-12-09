@@ -124,13 +124,15 @@ What the user sees/does:
   see `analysis-tab.md`'s "The scope bar" section) shows and edits the open
   thread's `filter_ctx`, its period, days, timetable, time band and routes,
   through `threadScope`/`patchThreadFilter` in `frontend/src/tabs/ask/filterCtx.ts`,
-  which read a stored filter through the URL scope's own parser. The bar
-  leaves out a stop, direction, hour or tolerance condition, which a thread
-  does not store, whether or not a thread is open. With no thread open the
-  bar shows the screen's URL scope whole (`notebookScope`), which keeps any
-  such condition's value and seeds the next new thread (`rangeCtxToFilterCtx`);
-  clearing one writes the URL (`splitNotebookPatch`); an edit made with no
-  thread open stays on the screen until it seeds one.
+  which read a stored filter through the URL scope's own parser. A stop,
+  direction, tolerance or early-departure condition, which a thread does not
+  store, is not used whether or not a thread is open, and shows greyed once
+  it differs from its default; an hour gives way to the time band, as on any
+  screen that bands the day. With no thread open the bar shows the screen's
+  URL scope whole (`notebookScope`), which keeps any such condition's value
+  and seeds the next new thread (`rangeCtxToFilterCtx`); clearing one writes
+  the URL (`splitNotebookPatch`); an edit made with no thread open stays on
+  the screen until it seeds one.
   On an open thread each edit is saved as it is made (`useThreadFilter` in
   `frontend/src/api/hooks.ts`) and shown at once through the conversation's
   cached copy, which a refetch keeps while a save is pending. The saves go

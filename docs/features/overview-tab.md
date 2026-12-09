@@ -32,8 +32,8 @@ What the user sees/does:
 
 - **Scope bar** — `frontend/src/components/scope/ScopeBar.tsx` shows the
   shared scope as a row of labelled conditions (see `analysis-tab.md`'s "The
-  scope bar" section), leaving out of the row any condition
-  `useOverviewSummary`'s `scope_applied` marks as unused.
+  scope bar" section); a condition `useOverviewSummary`'s `scope_applied`
+  marks as unused shows greyed once it differs from its default.
 - **First-visit tour** — `frontend/src/components/FirstRunTour.tsx`, three
   steps about meaning rather than controls: what one delay is (on the headline
   figure), what on time means (on the pointer to on-time % on Routes, worded

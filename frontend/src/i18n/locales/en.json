@@ -2701,7 +2701,7 @@
     "early_min": "early by up to {{n}} min",
     "early_sec": "early by up to {{n}} s",
     "early_any": "any early departure on time",
-    "unapplied": "This screen doesn't use this condition",
+    "unapplied": "Not used on this screen",
     "control": {
       "last_days": "Last {{count}} days",
       "from": "From",

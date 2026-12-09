@@ -46,12 +46,13 @@ What the user sees/does:
   there moves the page to it, and picking several hands them to the Routes
   list (`RouteDossier`).
   Period, days and timetable, time band and the on-time tolerance apply as
-  on every other screen. A condition is left out of the bar only when none of
+  on every other screen. A condition goes unused only when none of
   the stop delays (`route-shape`), the summary strip's on-time list
   (`useAgencyOnTime` in `components/analysis/agencyOnTime.ts`) and the performance standard used it, so
-  a stop, direction or hour carried over from another screen is hidden
-  rather than shown. A section that failed counts as using nothing, and
-  while a section reloads the last complete answer stands.
+  a stop or direction carried over from another screen is not applied, and
+  shows greyed once it differs from its default; an hour gives way to the
+  time band, since the page bands the day. A section that failed counts as
+  using nothing, and while a section reloads the last complete answer stands.
   Inside the dossier the scope always holds the path's one route (see
   `ScopeRouteContext` above), and the empty state offers no "clear the
   route filter" recovery there, since the route is the page rather than a

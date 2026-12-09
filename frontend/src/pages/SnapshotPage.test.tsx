@@ -272,7 +272,7 @@ describe("SnapshotPage", () => {
     expect(scope).toHaveTextContent("within 2 min");
     const unused = within(scope).getByText("Morning (05–09)");
     expect(unused.closest("s")).not.toBeNull();
-    expect(unused.closest("s")).toHaveAttribute("title", "This screen doesn't use this condition");
+    expect(unused.closest("s")).toHaveAttribute("title", "Not used on this screen");
   });
 
   it("names a stored stop condition from the static stops, with no id and without asking a report endpoint", async () => {

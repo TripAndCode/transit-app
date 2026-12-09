@@ -756,27 +756,27 @@ describe("RouteAnalysisTab where delay grows", () => {
       expect(within(picker).getByRole("button", { name: /^Apply/ })).toBeDisabled();
     });
 
-    it("hides only what no section of the page uses", () => {
+    it("greys only what no section of the page uses", () => {
       renderRoutePage("?from=2026-09-24&to=2026-10-23&stop=S1&late=120");
       const bar = within(region());
       expect(bar.getByRole("button", { name: "On time within 2 min" })).toBeInTheDocument();
-      expect(bar.queryByRole("button", { name: /^Stop/ })).toBeNull();
+      expect(bar.getByRole("button", { name: /^Stop .*Not used on this screen$/ })).toHaveClass("scope-bar__control--unused");
     });
 
-    it("counts a section that failed as using nothing, so the others still hide what went unused", () => {
+    it("counts a section that failed as using nothing, so the others still grey what went unused", () => {
       renderRoutePage("?from=2026-09-24&to=2026-10-23&stop=S1", () => ({
         data: undefined, isPending: false, error: new Error("route-shape failed"), refetch: vi.fn(),
       }));
-      expect(within(region()).queryByRole("button", { name: /^Stop/ })).toBeNull();
+      expect(within(region()).getByRole("button", { name: /^Stop .*Not used on this screen$/ })).toHaveClass("scope-bar__control--unused");
     });
 
-    it("keeps hiding an unused condition while a section reloads", () => {
+    it("keeps greying an unused condition while a section reloads", () => {
       let shapeResult: unknown = SHAPE_ANSWERED;
       const rerender = renderRoutePage("?from=2026-09-24&to=2026-10-23&stop=S1", () => shapeResult);
-      expect(within(region()).queryByRole("button", { name: /^Stop/ })).toBeNull();
+      expect(within(region()).getByRole("button", { name: /^Stop .*Not used on this screen$/ })).toHaveClass("scope-bar__control--unused");
       shapeResult = { data: undefined, isPending: true, error: null, refetch: vi.fn() };
       rerender();
-      expect(within(region()).queryByRole("button", { name: /^Stop/ })).toBeNull();
+      expect(within(region()).getByRole("button", { name: /^Stop .*Not used on this screen$/ })).toHaveClass("scope-bar__control--unused");
     });
 
     it("writes a changed time band as the canonical param", () => {

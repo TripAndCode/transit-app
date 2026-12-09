@@ -110,13 +110,13 @@ describe("OverviewTab", () => {
     expect(heading.closest("header")).toContainElement(screen.getByRole("button", { name: "Show all filters" }));
   });
 
-  it("hides the scope conditions the summary did not use", () => {
+  it("greys the scope conditions the summary did not use", () => {
     renderOverview(
       { ...summary({}), scope_applied: { from: true, to: true, dow: false, service: false } } as OverviewSummary,
       "/agencies/8/overview?from=2030-01-01&to=2030-01-07&dow=weekday",
     );
     const bar = within(screen.getByRole("region", { name: "What you're viewing" }));
-    expect(bar.queryByRole("button", { name: /^Days/ })).toBeNull();
+    expect(bar.getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
     expect(bar.getByRole("button", { name: /^Period/ })).toBeInTheDocument();
   });
 

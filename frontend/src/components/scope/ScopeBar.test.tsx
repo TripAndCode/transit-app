@@ -7,7 +7,9 @@ import { renderWithProviders } from "../../test/renderWithProviders";
 import * as hooks from "../../api/hooks";
 import * as placeLabels from "../../api/usePlaceLabels";
 import i18n from "../../i18n";
-import { DataEndContext, ScopeRouteContext } from "../../api/scope";
+import { DataEndContext, SCOPE_EXTRAS_NONE, ScopeRouteContext, scopeAfterPatch, type Scope } from "../../api/scope";
+import type { ScopeSummary } from "../../api/types";
+import { LIVE_SCOPE_APPLIED } from "../../tabs/map/liveScope";
 import { useTopmostEscape } from "../../hooks/useFocusTrap";
 import { ScopeHeaderProvider, ScopePageHeader } from "./ScopePageHeader";
 import { ScopeBar } from "./ScopeBar";
@@ -58,6 +60,33 @@ const TWO_ROUTES = [
   { route_id: "r101", route_short_name: "1", route_long_name: "Coast", route_code: "101", trip_headsigns: [] },
   { route_id: "r102", route_short_name: "2", route_long_name: "Hill", route_code: "102", trip_headsigns: [] },
 ];
+
+const SUMMARY: ScopeSummary = {
+  earliest: "2026-06-01",
+  latest: "2026-09-28",
+  window_from: "2026-06-30",
+  ctx: { from: "2026-09-01", to: "2026-09-28", dow: "all", time_band: "all" },
+  days: [
+    { date: "2026-09-27", avg_min: 1.2, samples: 100 },
+    { date: "2026-09-28", avg_min: 2.0, samples: 100 },
+  ],
+  weekdays: [
+    { dow: "mon", avg_min: 2.3, samples: 200 },
+    { dow: "sat", avg_min: 5.1, samples: 50 },
+  ],
+  routes: [{ route_code: "101", avg_min: 1.0, samples: 300 }],
+  tolerance: [
+    { late_sec: 0, on_time_pct: 10 },
+    { late_sec: 60, on_time_pct: 34 },
+    { late_sec: 180, on_time_pct: 60 },
+    { late_sec: 300, on_time_pct: 75 },
+    { late_sec: 600, on_time_pct: 92 },
+  ],
+  day_types: ["weekday", "saturday", "sunday_holiday"],
+};
+
+/** A screen whose data uses the period but neither days nor timetable. */
+const PERIOD_ONLY = { from: true, to: true, dow: false, service: false };
 
 /** `mount`, but with two real routes so the routes condition's own control has
  *  something to pick from. */
@@ -255,11 +284,13 @@ describe("ScopeBar", () => {
     expect(screen.getByRole("button", { name: "Days weekdays" })).toBeInTheDocument();
   });
 
-  it("leaves out the conditions the screen's data did not use", () => {
+  it("greys the conditions the screen does not use once they differ from their default", () => {
     mount("?from=2026-09-01&to=2026-09-30&dow=weekday&late=180", { from: true, to: true, dow: false, service: false, late: false });
-    expect(labels()).toEqual(["Period", "Time", "Routes"]);
-    expect(screen.queryByRole("button", { name: /^Days/ })).toBeNull();
-    expect(screen.queryByText(/Not used on this screen/)).toBeNull();
+    expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "On time"]);
+    const days = screen.getByRole("button", { name: "Days weekdays Not used on this screen" });
+    expect(days).toHaveClass("scope-bar__control--unused");
+    expect(days).not.toHaveClass("scope-bar__control--changed");
+    expect(screen.getByRole("button", { name: "On time within 3 min Not used on this screen" })).toHaveClass("scope-bar__control--unused");
   });
 
   it("keeps a condition whose control sets a field the screen did use", () => {
@@ -273,16 +304,17 @@ describe("ScopeBar", () => {
     expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "Stop", "On time"]);
   });
 
-  it("offers no reset for a change the screen does not use", () => {
+  it("offers a reset when only a greyed condition differs, and clears it", async () => {
     mount("?from=2026-09-01&to=2026-09-30&dow=weekday", { dow: false, service: false });
-    expect(screen.queryByRole("button", { name: "Reset conditions" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Reset conditions" }));
+    expect(params().has("dow")).toBe(false);
   });
 
-  it("resets only the conditions it shows, leaving one the screen hides for the screens that use it", async () => {
+  it("resets the greyed conditions along with the rest", async () => {
     mount("?from=2026-09-01&to=2026-09-30&dow=weekday&time_band=morning", { dow: false, service: false });
     await userEvent.click(screen.getByRole("button", { name: "Reset conditions" }));
     expect(params().has("time_band")).toBe(false);
-    expect(params().get("dow")).toBe("weekday");
+    expect(params().has("dow")).toBe(false);
   });
 
   it("keeps a route's own page on its route through a reset", async () => {
@@ -326,11 +358,11 @@ describe("ScopeBar", () => {
     expect(labels()).toContain("Period");
   });
 
-  it("asks for no stop names for a stop the bar leaves out on a screen without saved views", () => {
+  it("asks for a greyed stop's name", () => {
     const spy = vi.spyOn(placeLabels, "usePlaceLabels");
     mount("?from=2026-09-01&to=2026-09-30&stop=S1", { stop: false }, <ScopeBar applied={{ stop: false }} actions={false} />);
-    expect(spy).toHaveBeenCalled();
-    expect(spy.mock.calls.every((call) => !call[1])).toBe(true);
+    expect(spy.mock.calls.some((call) => call[1])).toBe(true);
+    expect(screen.getByRole("button", { name: /^Stop .*Not used on this screen$/ })).toBeInTheDocument();
   });
 
   it("names a direction by its letter under its label", () => {
@@ -423,6 +455,74 @@ describe("ScopeBar", () => {
     await userEvent.click(pin);
     expect(region()).toContainElement(screen.getByRole("radio", { name: "Weekdays" }));
   });
+
+  it("shows Live's own conditions alone while the period is untouched", () => {
+    mount("", undefined, <ScopeBar applied={LIVE_SCOPE_APPLIED} actions={false} figures={false} />);
+    expect(labels()).toEqual(["Routes", "On time"]);
+    expect(screen.queryByRole("button", { name: "Reset conditions" })).toBeNull();
+  });
+
+  it("greys the hour where the screen uses neither band nor hour", () => {
+    mount("?from=2026-09-01&to=2026-09-30&hour=7-9", { time_band: false, hour: false });
+    expect(screen.getByRole("button", { name: "Time 7:00–9:59 Not used on this screen" })).toHaveClass("scope-bar__control--unused");
+  });
+
+  it("does not fetch for a greyed condition", async () => {
+    const summary = vi.spyOn(hooks, "useScopeSummary");
+    mount("?from=2026-09-01&to=2026-09-30&dow=weekday", PERIOD_ONLY);
+    await userEvent.click(screen.getByRole("button", { name: "Days weekdays Not used on this screen" }));
+    expect(summary.mock.calls.at(-1)?.[2]).toBe(false);
+  });
+
+  it("leaves a greyed condition off the pinned strip, and shows no figures in its popover", async () => {
+    vi.spyOn(hooks, "useScopeSummary").mockReturnValue({ data: SUMMARY } as never);
+    mount("?from=2026-09-01&to=2026-09-30&dow=weekday", PERIOD_ONLY);
+    await userEvent.click(screen.getByRole("button", { name: "Show all filters" }));
+    const strip = document.querySelector(".scope-strip") as HTMLElement;
+    expect(within(strip).queryByText("Days and timetable")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Days weekdays Not used on this screen" }));
+    const dialog = screen.getByRole("dialog", { name: "Days and timetable" });
+    expect(within(dialog).queryByText("Colour = average delay on that weekday")).toBeNull();
+    expect(within(dialog).getByText("Not used on this screen")).toBeInTheDocument();
+  });
+
+  it("removes a greyed condition set back to its default, and moves focus to the bar", async () => {
+    mount("?from=2026-09-01&to=2026-09-30&dow=weekday", PERIOD_ONLY);
+    await userEvent.click(screen.getByRole("button", { name: "Days weekdays Not used on this screen" }));
+    await userEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(screen.queryByRole("button", { name: /^Days/ })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(region()).toHaveFocus();
+  });
+
+  it("keeps a source-driven bar's greyed popover open until its value is back to default", async () => {
+    function Thread() {
+      const [scope, setScope] = useState<Scope>({
+        ...SCOPE_EXTRAS_NONE,
+        from: "2026-09-01",
+        to: "2026-09-30",
+        dow: "weekday",
+        time_band: "all",
+        service: "all",
+        routes: [],
+      });
+      return (
+        <ScopeBar
+          source={{ scope, update: (p) => setScope((s) => scopeAfterPatch(s, p, { from: "2026-09-01", to: "2026-09-30" })) }}
+          applied={{ dow: false, service: false }}
+        />
+      );
+    }
+    mount(undefined, undefined, <Thread />);
+    await userEvent.click(screen.getByRole("button", { name: "Days weekdays Not used on this screen" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Weekend" }));
+    expect(screen.getByRole("dialog", { name: "Days and timetable" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Days weekends Not used on this screen" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Days/ })).toBeNull();
+    expect(region()).toHaveFocus();
+  });
 });
 
 describe("ScopeBar routes condition", () => {
@@ -507,6 +607,23 @@ describe("ScopeBar routes condition", () => {
   it("asks for no route names on a screen that neither filters by route nor saves views", () => {
     mount(undefined, { routes: false }, <ScopeBar applied={{ routes: false }} actions={false} />);
     expect(vi.mocked(hooks.useRoutes).mock.calls.every((call) => call[0] == null)).toBe(true);
+  });
+
+  it("asks for a greyed route's name", () => {
+    mount("?from=2026-09-01&to=2026-09-30&routes=101", { routes: false }, <ScopeBar applied={{ routes: false }} actions={false} />, TWO_ROUTES);
+    expect(screen.getByRole("button", { name: /^Routes 1 ?Coast Not used on this screen$/ })).toBeInTheDocument();
+    expect(vi.mocked(hooks.useRoutes).mock.calls.some((call) => call[0] != null)).toBe(true);
+  });
+
+  it("moves focus to the bar when a staged Apply sets a greyed route back to all routes", async () => {
+    mount("?from=2026-09-01&to=2026-09-30&routes=101", { routes: false }, <ScopeBar applied={{ routes: false }} actions={false} />, TWO_ROUTES);
+    await userEvent.click(screen.getByRole("button", { name: /^Routes 1 ?Coast Not used on this screen$/ }));
+    const dialog = screen.getByRole("dialog", { name: "Routes" });
+    await userEvent.click(within(dialog).getByRole("button", { name: /^1 ?Coast$/ }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Show all routes" }));
+    expect(params().has("routes")).toBe(false);
+    expect(screen.queryByRole("button", { name: /^Routes/ })).toBeNull();
+    expect(region()).toHaveFocus();
   });
 });
 
@@ -601,5 +718,12 @@ describe("ScopeBar on a phone", () => {
     expect(document.querySelector(".scope-panel")).toBeNull();
     expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "On time"]);
     expect(screen.getByRole("button", { name: "Show all filters" })).toBeInTheDocument();
+  });
+
+  it("leaves a greyed condition out of the folded line", () => {
+    phoneWidth(true);
+    mount("?from=2026-09-01&to=2026-09-30&dow=weekday", PERIOD_ONLY);
+    expect(summary()).toHaveTextContent("9/1 – 9/30, all hours, all routes");
+    expect(summary()).not.toHaveTextContent("weekdays");
   });
 });

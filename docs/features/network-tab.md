@@ -36,11 +36,12 @@ What the user sees/does:
 - **Scope bar** — the shared `ScopeBar` (`frontend/src/components/scope/ScopeBar.tsx`),
   read through the endpoint's `scope_applied`, and through
   `BOARD_SCOPE_APPLIED` (the period alone) until that answers, so the row
-  shows only the period, with the period
-  control every screen uses (presets and from/to dates; no daily chart, since
-  its figures are one agency's), writing `from`/`to`. Every other condition
-  set in the URL is left out of the row rather than shown; it keeps its value
-  and still applies on screens that use it. It carries no saved views or pin.
+  uses the period alone, through the period control every screen uses
+  (presets and from/to dates; no daily chart, since its figures are one
+  agency's), writing `from`/`to`. Every other condition the URL sets away
+  from its default shows greyed in the row; it keeps its value for the
+  screens that use it until Reset returns it to its default. It carries no
+  saved views or pin.
 - **Agency card list** — one card per agency. The comparable agencies
   (`comparable`) come first, sorted client-side worst-avg-delay first
   (`byDelayDescending`), agencies whose data stopped after the current ones

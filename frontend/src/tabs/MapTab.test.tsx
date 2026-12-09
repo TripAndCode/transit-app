@@ -209,6 +209,12 @@ describe("MapTab scope bar", () => {
     vi.spyOn(hooks, "useLiveTrips").mockReturnValue({
       dataUpdatedAt: 0, data: liveTrips([]), error: null, isLoading: false, isFetching: false, refetch: vi.fn(),
     } as never);
+    // The bar judges the period only once the agencies have arrived; with no
+    // DataEndContext here, the default period comes from the clock.
+    vi.spyOn(hooks, "useAgencies").mockReturnValue({
+      data: [{ agency_id: 1, agency_name: "Aomori", feed_url: "", static_url: null, latest_data_date: null, capability_tier: "full" }],
+      isLoading: false,
+    } as never);
     renderWithProviders(
       <MemoryRouter initialEntries={[`/agencies/1/map${search}`]}>
         <Routes>
@@ -220,15 +226,14 @@ describe("MapTab scope bar", () => {
 
   const region = () => screen.getByRole("region", { name: "What you're viewing" });
 
-  it("shows only what Live counts by in the scope bar, hiding period and day", () => {
+  it("shows only what Live counts by in the scope bar, greying a carried period and day", () => {
     renderLive("?routes=R1&from=2026-09-01&to=2026-09-30&dow=weekday&late=120");
     const bar = within(region());
     expect(bar.getByRole("button", { name: "Routes R1" })).toBeInTheDocument();
     expect(bar.getByRole("button", { name: "On time within 2 min" })).toBeInTheDocument();
-    expect(bar.queryByRole("button", { name: /^Days/ })).toBeNull();
-    expect(bar.queryByRole("button", { name: /^Period/ })).toBeNull();
+    expect(bar.getByRole("button", { name: /^Period .*Not used on this screen$/ })).toHaveClass("scope-bar__control--unused");
+    expect(bar.getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
     expect(bar.queryByRole("button", { name: /^Time/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /9\/1/ })).toBeNull();
     // The routes control stages a pick behind its own Apply, which stays
     // disabled until the pick differs from what the screen shows.
     fireEvent.click(bar.getByRole("button", { name: "Routes R1" }));
@@ -244,8 +249,17 @@ describe("MapTab scope bar", () => {
     expect(scopes.some((scope) => scope.from === "2020-01-01")).toBe(false);
   });
 
-  it("offers no reset for a period it does not show", () => {
+  it("resets a greyed period", () => {
     renderLive("?from=2026-09-01&to=2026-09-30");
+    fireEvent.click(screen.getByRole("button", { name: "Reset conditions" }));
+    const params = new URLSearchParams(screen.getByTestId("params").textContent ?? "");
+    expect(params.has("from")).toBe(false);
+    expect(params.has("to")).toBe(false);
+  });
+
+  it("shows no period on Live while it is untouched", () => {
+    renderLive("");
+    expect(within(region()).queryByRole("button", { name: /^Period/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reset conditions" })).toBeNull();
   });
 

@@ -2701,7 +2701,7 @@
     "early_min": "早発は{{n}}分まで",
     "early_sec": "早発は{{n}}秒まで",
     "early_any": "早発も定時扱い",
-    "unapplied": "この画面では使われない条件です",
+    "unapplied": "この画面では使われません",
     "control": {
       "last_days": "直近{{count}}日",
       "from": "開始日",

@@ -64,7 +64,8 @@ section, each scoped to the shared date/dow/time-band/service/route filter.
 What the user sees/does:
 
 - **Scope bar** — `frontend/src/components/scope/ScopeBar.tsx` (see Scope
-  below), leaving out what the open report's `scope_applied` did not use.
+  below); a condition the open report's `scope_applied` did not use shows
+  greyed once it differs from its default.
 - **Report row** (above the report; only on screens with several reports,
   Time and the Reports documents — Why and Compare have none) — one
   segmented control (`frontend/src/components/ui/Segmented.tsx`) with an
@@ -470,7 +471,7 @@ The order is the period, days, timetable, time, routes, stop, direction,
 on-time tolerance and early tolerance. The other screens with filters use
 the same bar and controls:
 
-| Screen | Scope | Conditions shown | Saved views / pin |
+| Screen | Scope | Conditions used | Saved views / pin |
 |---|---|---|---|
 | A route's page | The URL's; the page's route is its routes baseline, never marked changed and never reset | What any of its sections used (`mergeScopeApplied` over the stop delays, the summary strip's on-time list and the performance standard) | No |
 | Live | The URL's; a routes change also drops the map selection | `LIVE_SCOPE_APPLIED` (`tabs/map/liveScope.ts`): routes and the on-time window | No |
@@ -564,26 +565,32 @@ controls show without them.
 - **Live apply.** A single-choice change writes at once, the URL's with
   `replace`. The days and routes controls stage their picks behind their own
   Apply, so a half-built selection never reaches the screen.
-- **Only what the screen uses.** Each screen passes its main response's
-  `scope_applied`, and the bar leaves out a condition none of whose fields
-  the screen used (`conditionUsed`): the days control also holds the
-  timetable, and the time control sets a band or an hour, so either field
-  keeps it. A screen that passes nothing shows every condition. While the
-  screen reloads, the bar keeps its last answer, so it does not grow every
-  condition and shrink back on each change. Where a screen bands the day
-  but takes no hour, the bar and its controls read the band, whatever hour
-  a link carried. AnalysisTab passes a report's map only once that
-  report's response is the one on screen. A snapshot's statement marks an
-  unused condition differently (see `docs/features/snapshots.md`).
-- **Pinned strip.** 「すべての条件を表示」 shows the bar's controls inline
-  under it; the choice is kept in localStorage `transit.scopePinned`.
+- **Unused conditions.** Each screen passes its main response's
+  `scope_applied`. A condition none of whose fields the screen used
+  (`conditionUsed`) is not applied: the bar leaves it out while it is at
+  its default and shows it greyed, marked 「この画面では使われません」,
+  once it differs (`barConditions`). Its control still opens and edits it,
+  but draws no figures and fetches none; setting it back to its default
+  drops it from the bar, so the control closes and focus returns to the
+  bar. The days control also holds the timetable, and the time control
+  sets a band or an hour, so either field keeps it in use. A screen that
+  passes nothing uses every condition. While the screen reloads, the bar
+  keeps its last answer, so it does not grow every condition and shrink
+  back on each change. Where a screen bands the day but takes no hour, the
+  bar and its controls read the band, whatever hour a link carried.
+  AnalysisTab passes a report's map only once that report's response is
+  the one on screen. A snapshot's statement marks an unused condition
+  differently (see `docs/features/snapshots.md`).
+- **Pinned strip.** 「すべての条件を表示」 shows the controls of the
+  conditions the screen uses inline under the bar; a greyed condition stays
+  in the bar alone. The choice is kept in localStorage `transit.scopePinned`.
 - **Presets and reset.** Any visitor saves and loads named views, kept in
   this browser, beside the bar (`PresetMenu`), or on the page heading's
   row when the page has a `ScopePageHeader`. 「リセット」 (named
   「条件をリセット」) appears once a condition the bar shows, the period
-  included, differs from what a reset gives back, and resets the conditions
-  the bar shows. A condition the screen leaves out keeps its value for the
-  screens that use it, and a route's page keeps its own route.
+  and a greyed condition included, differs from what a reset gives back,
+  and resets every condition the bar shows, greyed ones included. A
+  route's page keeps its own route.
 
 ## Request path
 

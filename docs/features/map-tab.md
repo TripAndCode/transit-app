@@ -67,11 +67,11 @@ but are not plotted.
   pick never re-derives the counters. A change to the routes also drops the
   map's focused route, direction and trip, in the same URL write
   (`frontend/src/tabs/map/liveScope.ts`).
-- Live honours `routes`, `late` and `early` (`LIVE_SCOPE_APPLIED`), so its bar
-  shows only those three conditions. A day, time, timetable, stop or
-  direction condition carried over from another screen is left out of the
-  bar rather than shown unused; it keeps its value and still applies
-  wherever it is used.
+- Live honours `routes`, `late` and `early` (`LIVE_SCOPE_APPLIED`). A
+  period, day, time, timetable, stop or direction condition carried over
+  from another screen is not applied: the bar leaves it out while it is at
+  its default and shows it greyed once it differs, and it keeps its value
+  for the screens that use it until Reset returns it to its default.
 - With all routes selected, the right panel lists routes from the latest
   observation by maximum delay instead of leaving the panel empty.
 - Selecting a route groups simultaneous trips by GTFS `direction_id`, falling
