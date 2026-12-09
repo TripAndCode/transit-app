@@ -569,10 +569,11 @@
 <!-- method-changelog:start -->
 <!-- poetry run python scripts/render_method_changelog.py が METHOD_VERSIONS から書く。手で編集しない -->
 
-現在の算出方法は `2026.12.2` です。新しい版から順に、各版が設定した入力を示します。
+現在の算出方法は `2026.12.3` です。新しい版から順に、各版が設定した入力を示します。
 
 | 版 | 設定した入力 |
 |---|---|
+| `2026.12.3` | `trip_departures` = 1 |
 | `2026.12.2` | `agg_route_stop_daily` 6 → 7 |
 | `2026.12.1` | `agg_route_headway` 4 → 5, `agg_route_headway_daily` 8 → 9 |
 | `2026.12.0` | `agg_route_headway` 3 → 4, `agg_route_headway_daily` 7 → 8 |

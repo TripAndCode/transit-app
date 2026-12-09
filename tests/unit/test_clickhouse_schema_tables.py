@@ -20,6 +20,14 @@ def _statements() -> list[str]:
     return statements
 
 
+def test_no_chunk_apply_schema_sends_is_only_comments():
+    """apply_schema splits on every `;`, a comment's included, and ClickHouse
+    rejects a chunk of comment lines alone as an empty query."""
+    for raw in SCHEMA.read_text().split(";"):
+        if raw.strip():
+            assert any(line.strip() and not line.lstrip().startswith("--") for line in raw.splitlines()), raw[:80]
+
+
 def test_the_schema_creates_only_the_tables_the_app_uses():
     created = set()
     for statement in _statements():

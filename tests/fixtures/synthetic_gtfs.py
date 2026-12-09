@@ -274,6 +274,7 @@ def uniform_delays() -> SyntheticPattern:
         },
         "agg_stop_routes": {"route_codes": route_code},
         "agg_feed_health": {"raw_samples": n, "clamp_count": 0},
+        "trip_departures": {"rows": n, "trips": n, "delay_sum": n * delay_sec, "scheduled_secs": [8 * 3600]},
     }
 
     return SyntheticPattern(
@@ -365,6 +366,7 @@ def outlier_spike() -> SyntheticPattern:
         },
         "agg_stop_routes": {"route_codes": route_code},
         "agg_feed_health": {"raw_samples": n, "clamp_count": 0},
+        "trip_departures": {"rows": n, "trips": n, "delay_sum": total_delay_sec, "scheduled_secs": [8 * 3600]},
     }
 
     return SyntheticPattern(
@@ -464,6 +466,13 @@ def null_delays() -> SyntheticPattern:
         },
         "agg_stop_routes": {"route_codes": route_code},
         "agg_feed_health": {"raw_samples": n_valid, "clamp_count": 0},
+        # A departure with no delay is not kept.
+        "trip_departures": {
+            "rows": n_valid,
+            "trips": n_valid,
+            "delay_sum": n_valid * delay_sec,
+            "scheduled_secs": [8 * 3600],
+        },
     }
 
     return SyntheticPattern(

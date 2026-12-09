@@ -159,5 +159,8 @@
   },
   "2026.12.2": {
     "agg_route_stop_daily": 7
+  },
+  "2026.12.3": {
+    "trip_departures": 1
   }
 }

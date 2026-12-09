@@ -327,10 +327,11 @@ def _columns_and_partition_key(ch_client, table: str) -> tuple[list[str], str]:
     return [row[0] for row in columns], key
 
 
-def test_the_counts_table_has_its_registry_columns_and_month_partitions(ch_client):
-    columns, key = _columns_and_partition_key(ch_client, ch_aggregates.COUNTS)
-    assert columns == list(ch_aggregates.COLUMNS[ch_aggregates.COUNTS])
-    assert "agency_id" in key and "toYYYYMM(date)" in key, key
+def test_each_internal_table_has_its_registry_columns_and_month_partitions(ch_client):
+    for table in ch_aggregates.INTERNAL_TABLES:
+        columns, key = _columns_and_partition_key(ch_client, table)
+        assert columns == list(ch_aggregates.COLUMNS[table]), table
+        assert "agency_id" in key and "toYYYYMM(date)" in key, (table, key)
 
 
 def test_each_whole_history_table_has_its_registry_columns_and_one_partition_per_agency(ch_client):
@@ -348,8 +349,8 @@ def test_each_whole_history_table_names_only_columns_its_postgres_table_has(pg_c
             assert set(ch_aggregates.COLUMNS[table]) <= {row[0] for row in cur.fetchall()}, table
 
 
-def test_dropping_an_agencys_work_tables_covers_the_counts_and_whole_history_tables(ch_client):
-    for table in (ch_aggregates.COUNTS, *ch_aggregates.WHOLE_HISTORY_TABLES):
+def test_dropping_an_agencys_work_tables_covers_the_internal_and_whole_history_tables(ch_client):
+    for table in (*ch_aggregates.INTERNAL_TABLES, *ch_aggregates.WHOLE_HISTORY_TABLES):
         ch_client.command(f"CREATE TABLE {ch_aggregates.work_table(table, AGENCY)} AS {table}")
     ch_aggregates.drop_work_tables(ch_client, AGENCY)
     assert work_tables(ch_client) == []
