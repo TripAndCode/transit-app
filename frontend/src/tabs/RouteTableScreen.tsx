@@ -109,8 +109,8 @@ export function RouteTableScreen() {
       <div className="route-table-screen__body">
         <div className="route-table__head">
           <h2>{t("routeTable.title")}</h2>
-          {/* The table has no print view, and its files are the server's, written
-              from the whole ranking rather than the rows on screen. */}
+          {/* The table has no print view; its files come from the server, which
+              writes the same rows with the definitions the screen leaves out. */}
           {id != null && (
             <ExportMenu
               csv={null}

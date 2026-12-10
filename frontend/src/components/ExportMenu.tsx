@@ -30,7 +30,8 @@ type ExportMenuProps<T> = {
    *  is rasterized for the PNG export. Omitted -> no PNG item. */
   svgContainerRef?: RefObject<HTMLElement | null>;
   pngFilenameBase?: string;
-  /** Omitted or `null` -> no CSV item. */
+  /** A CSV built in the browser from the screen's rows. Omitted or `null`
+   *  -> the CSV item is `fileLinks.csv`, or there is none. */
   csv?: CsvExportSpec<T> | null;
   /** Default `true`. */
   showPrint?: boolean;
@@ -40,10 +41,13 @@ type ExportMenuProps<T> = {
   snapshot?: SnapshotSpec | null;
   /** The server endpoint that writes this screen as an Excel workbook and a
    *  PowerPoint deck, its `format` and `lang` left for the menu to add.
-   *  Omitted or `null` -> neither item. */
+   *  Gives the PowerPoint item, and the Excel item unless `fileLinks.xlsx`
+   *  is given. Omitted or `null` -> neither from here. */
   officeHref?: string | null;
   /** Files the server writes for this screen, each URL already carrying its
-   *  `format`; the menu adds `lang`. Omitted or `null` -> neither item. */
+   *  `format`; the menu adds `lang`. `csv` is used only without a `csv`
+   *  spec, and `xlsx` wins over `officeHref`'s Excel. Omitted or `null` ->
+   *  neither item from here. */
   fileLinks?: { csv?: string; xlsx?: string } | null;
 };
 

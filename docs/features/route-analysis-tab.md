@@ -88,9 +88,9 @@ What the user sees/does:
   Hidden for a route with one variant.
 - **Where delay grows** — the two largest `segments` increases in a
   sentence above the chart; the largest is marked on the chart.
-- **Header actions** — a CSV download button (disabled while loading, on
-  error, or while a requested comparison is still fetching) and a "Save this
-  analysis" button that writes a browser-local bookmark
+- **Header actions** — the Export menu, whose "CSV (.csv)" item is greyed
+  out (`aria-disabled`) while loading, on error, or while a requested
+  comparison is still fetching, and a "Save this analysis" button that writes a browser-local bookmark
   (`frontend/src/components/analysis/savedAnalyses.ts`).
 - **Compare checkbox** — when checked, fetches the same route's stop shape
   for the window of equal length ending the day before `ctx.from`
@@ -210,8 +210,8 @@ What the user sees/does:
 6. Click "Save this analysis" — expect a saved-confirmation notice; open
    Reports' "Saved analyses" view (`/agencies/:agencyId/reports?doc=saved`)
    to find the bookmark listed.
-7. Click the CSV download button — expect a file with per-stop rows plus a
-   comparison-window footer when compare is on.
+7. Open "Export" and, under "Download", choose "CSV (.csv)" — expect a file
+   with per-stop rows plus a comparison-window footer when compare is on.
 
 ## i18n
 

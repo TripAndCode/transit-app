@@ -692,6 +692,22 @@ describe("RouteAnalysisTab where delay grows", () => {
     expect(screen.getByRole("menuitem", { name: "CSV (.csv)" })).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("keeps the route's CSV inert while its comparison window is still fetching", () => {
+    renderDossier("&from=2026-09-24&to=2026-10-23&compare=1", {
+      data: undefined, isPending: true, isFetching: true, error: null, refetch: vi.fn(),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "CSV (.csv)" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("keeps the route's CSV inert when its comparison window failed", () => {
+    renderDossier("&from=2026-09-24&to=2026-10-23&compare=1", {
+      data: undefined, isPending: false, isFetching: false, error: new ApiError(500, "boom"), refetch: vi.fn(),
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "CSV (.csv)" })).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("offers no stand-alone CSV button beside the route's actions", () => {
     renderDossier();
     expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();

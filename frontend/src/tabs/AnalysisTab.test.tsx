@@ -801,7 +801,7 @@ describe("AnalysisTab route list coverage", () => {
     expect(useReport.mock.calls.at(-1)?.[3]).toMatchObject({ includeZeroDelay: true, includeRetired: false });
   });
 
-  it("names its export Download CSV, as every other export is named", () => {
+  it("names its standalone CSV link Download CSV", () => {
     setup("/agencies/1/analysis/when?report=dow_weekday", dowResponse());
     expect(screen.getByRole("link", { name: "Download CSV" })).toBeInTheDocument();
   });

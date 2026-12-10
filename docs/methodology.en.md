@@ -5,7 +5,7 @@
 This document sets out two things about the figures Delay Dashboard ("the Service") produces: what they are computed from and by which rules, and how an error in them is reported and corrected and how the method changes.
 
 - **Readers**: anyone who reads, cites or checks the Service's figures, chiefly researchers, students, journalists and others interested in transit or data who compare feeds and dig into delays. An operator the figures name can report an error through the contact in [Reporting errors and takedown](#reporting-errors-and-takedown).
-- **Version**: each CSV fetched with "Download CSV", each council report and each delay record names the method version its figures were made with (for example `2026.11.4`; see [Definition stamp](#definition-stamp)). The [Changelog](#changelog) at the end shows what each version changed. The text describes the current version listed there.
+- **Version**: each CSV fetched with "Download CSV" (on the Delays by route table, Export → "CSV (.csv)", which this page also means by "Download CSV"), each council report and each delay record names the method version its figures were made with (for example `2026.11.4`; see [Definition stamp](#definition-stamp)). The [Changelog](#changelog) at the end shows what each version changed. The text describes the current version listed there.
 - **Language**: the Japanese version is [methodology.md](methodology.md). Where the two differ, the Japanese version is authoritative.
 - **Implementation detail**: the developer-facing explanation is [DELAY_ANALYSIS.md](../DELAY_ANALYSIS.md).
 

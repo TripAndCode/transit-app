@@ -1,8 +1,7 @@
 /* The account-menu trigger and its popover rows: a calm hover fill, which an
    inline style can't express. The transparent default has to live here too,
    not as an inline style on the element: an inline `background` would beat
-   these `:hover`/`:focus-visible` rules and the fill would never paint. No
-   row carries an inline background: the chosen row is marked by a check. */
+   these `:hover`/`:focus-visible` rules and the fill would never paint. */
 .sidebar-user-trigger {
   background: transparent;
   transition: background var(--transition);
