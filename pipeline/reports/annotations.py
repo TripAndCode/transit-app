@@ -35,7 +35,7 @@ from __future__ import annotations
 import bisect
 import logging
 from collections import defaultdict
-from collections.abc import Awaitable, Callable, Container, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Collection, Container, Iterable, Mapping
 from datetime import date, datetime, time, timedelta
 from typing import Literal, NamedTuple
 from zoneinfo import ZoneInfo
@@ -237,21 +237,40 @@ _NOTES_SQL = """
 """
 
 
+def _note(r) -> Annotation:
+    return Annotation(
+        "note",
+        r["start_date"],
+        r["end_date"],
+        scope=r["scope"],
+        scope_id=r["scope_id"],
+        title=r["title"],
+        body=r["body"] or None,
+        id=r["id"],
+    )
+
+
 async def notes(conn, agency_id: int, from_date: date, to_date: date, route: str | None) -> list[Annotation]:
     rows = await conn.fetch(_NOTES_SQL, agency_id, from_date, to_date, route)
-    return [
-        Annotation(
-            "note",
-            r["start_date"],
-            r["end_date"],
-            scope=r["scope"],
-            scope_id=r["scope_id"],
-            title=r["title"],
-            body=r["body"] or None,
-            id=r["id"],
-        )
-        for r in rows
-    ]
+    return [_note(r) for r in rows]
+
+
+_ROUTE_NOTES_SQL = """
+    SELECT id, scope, scope_id, start_date, end_date, title, body
+    FROM annotations
+    WHERE agency_id = $1 AND start_date <= $3 AND end_date >= $2
+      AND scope = 'route' AND scope_id = ANY($4::text[])
+    ORDER BY start_date, id
+"""
+
+
+async def route_notes(
+    conn, agency_id: int, from_date: date, to_date: date, routes: Collection[str]
+) -> list[Annotation]:
+    """The notes scoped to any of *routes* alone; the agency's own are
+    :func:`notes`'."""
+    rows = await conn.fetch(_ROUTE_NOTES_SQL, agency_id, from_date, to_date, sorted(routes))
+    return [_note(r) for r in rows]
 
 
 _JST = ZoneInfo("Asia/Tokyo")
@@ -259,16 +278,28 @@ _JST = ZoneInfo("Asia/Tokyo")
 # An alert can reach the range when it starts before the range ends (a stated
 # start, an open one anywhere; with no period, its first sighting) and
 # reach_to, indexed, does not end before the range starts.
-_SERVICE_ALERTS_SQL = """
-    SELECT seen_days, gone_at, period_starts, period_ends, cause, effect, header, description, scope
-    FROM service_alerts
-    WHERE agency_id = $1
+_ALERT_REACH_SQL = """
       AND reach_to >= $2
-      AND (scope = 'agency' OR $4::text = ANY(route_codes))
       AND CASE WHEN cardinality(period_starts) = 0
                THEN first_seen < $3
                ELSE COALESCE(active_from, '-infinity') < $3
           END
+"""
+
+_SERVICE_ALERTS_SQL = f"""
+    SELECT seen_days, gone_at, period_starts, period_ends, cause, effect, header, description, scope, route_codes
+    FROM service_alerts
+    WHERE agency_id = $1
+      AND (scope = 'agency' OR $4::text = ANY(route_codes))
+      {_ALERT_REACH_SQL}
+"""
+
+_ROUTE_ALERTS_SQL = f"""
+    SELECT seen_days, gone_at, period_starts, period_ends, cause, effect, header, description, scope, route_codes
+    FROM service_alerts
+    WHERE agency_id = $1
+      AND scope = 'route' AND route_codes && $4::text[]
+      {_ALERT_REACH_SQL}
 """
 
 
@@ -321,16 +352,13 @@ def alert_spans(
     return spans
 
 
-async def service_alerts(conn, agency_id: int, from_date: date, to_date: date, route: str | None) -> list[Annotation]:
-    """``service_alert`` marks, as :func:`alert_spans` draws them, clamped to
-    the range. An alert naming no route covers the agency; one naming routes
-    is read only for one of them. Alerts saying the same thing over the same
-    days collapse into one mark, since a feed often repeats one notice per
+def _alert_marks(rows, from_date: date, to_date: date) -> dict[tuple, tuple[Annotation, set[str]]]:
+    """Each distinct mark of *rows* as :func:`alert_spans` draws it, clamped to
+    the range, with the routes the alerts behind it name. Marks saying the
+    same thing (dates, scope, header, description, cause, effect) over the
+    same days collapse into one, since a feed often repeats one notice per
     trip."""
-    range_start = datetime.combine(from_date, time(), _JST)
-    range_end = datetime.combine(to_date + timedelta(days=1), time(), _JST)
-    rows = await conn.fetch(_SERVICE_ALERTS_SQL, agency_id, range_start, range_end, route)
-    found: dict[tuple, Annotation] = {}
+    found: dict[tuple, tuple[Annotation, set[str]]] = {}
     for r in rows:
         periods = list(zip(r["period_starts"], r["period_ends"], strict=True))
         for first, last in alert_spans(periods, r["seen_days"], r["gone_at"]):
@@ -342,17 +370,49 @@ async def service_alerts(conn, agency_id: int, from_date: date, to_date: date, r
                 first,
                 last,
                 scope=r["scope"],
-                scope_id=route if r["scope"] == "route" else None,
                 title=r["header"] or None,
                 body=r["description"] or None,
                 cause=r["cause"],
                 effect=r["effect"],
             )
-            found.setdefault((a.start_date, a.end_date, a.scope, a.title, a.body, a.cause, a.effect), a)
-    return list(found.values())
+            mark = found.setdefault((a.start_date, a.end_date, a.scope, a.title, a.body, a.cause, a.effect), (a, set()))
+            mark[1].update(r["route_codes"])
+    return found
 
 
-def _order(a: Annotation) -> tuple:
+def _alert_window(from_date: date, to_date: date) -> tuple[datetime, datetime]:
+    return datetime.combine(from_date, time(), _JST), datetime.combine(to_date + timedelta(days=1), time(), _JST)
+
+
+async def service_alerts(conn, agency_id: int, from_date: date, to_date: date, route: str | None) -> list[Annotation]:
+    """``service_alert`` marks, as :func:`alert_spans` draws them, clamped to
+    the range. An alert naming no route covers the agency; one naming routes
+    is read only for one of them. Alerts saying the same thing over the same
+    days collapse into one mark, since a feed often repeats one notice per
+    trip."""
+    rows = await conn.fetch(_SERVICE_ALERTS_SQL, agency_id, *_alert_window(from_date, to_date), route)
+    return [
+        a._replace(scope_id=route if a.scope == "route" else None)
+        for a, _routes in _alert_marks(rows, from_date, to_date).values()
+    ]
+
+
+async def route_service_alerts(
+    conn, agency_id: int, from_date: date, to_date: date, routes: Collection[str]
+) -> list[tuple[Annotation, list[str]]]:
+    """The route-scoped alerts naming any of *routes*, each mark with the
+    sorted routes of *routes* its alerts name. The agency-wide alerts are
+    :func:`service_alerts`'."""
+    wanted = sorted(routes)
+    rows = await conn.fetch(_ROUTE_ALERTS_SQL, agency_id, *_alert_window(from_date, to_date), wanted)
+    out = []
+    for a, named in _alert_marks(rows, from_date, to_date).values():
+        hit = sorted(named.intersection(wanted))
+        out.append((a._replace(scope_id=hit[0] if len(hit) == 1 else None), hit))
+    return out
+
+
+def order_key(a: Annotation) -> tuple:
     return (a.start_date, KIND_ORDER.index(a.kind), a.end_date, a.id or 0, a.title or "", a.body or "")
 
 
@@ -400,4 +460,4 @@ async def read_annotations(
         except Exception:
             _log.exception("annotations: reading %s for agency %s failed", kind, agency_id)
             failed.append(kind)
-    return ReadAnnotations(sorted(found, key=_order), sorted(failed, key=KIND_ORDER.index))
+    return ReadAnnotations(sorted(found, key=order_key), sorted(failed, key=KIND_ORDER.index))

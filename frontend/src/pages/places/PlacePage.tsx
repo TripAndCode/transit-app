@@ -7,6 +7,7 @@ import { DataEndContext, defaultPeriod, explicitScopeQuery, useScope } from "../
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
+import { ScopedAnnotations } from "../../components/ScopedAnnotations";
 import { ScopeBar } from "../../components/scope/ScopeBar";
 import type { ScopeApplied } from "../../components/scope/scopePhrases";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
@@ -109,6 +110,7 @@ function PlaceView({ placeId }: { placeId: string }) {
             </Suspense>
           </section>
           <Observed place={place} />
+          <ScopedAnnotations kind="place" id={place.place_id} from={scope.from} to={scope.to} />
           <Members place={place} />
           <Corridors placeId={place.place_id} context={{ from: scope.from, to: scope.to, date, day_type: dayType }} />
         </div>

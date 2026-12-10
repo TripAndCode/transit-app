@@ -75,6 +75,7 @@ All three are public reads, outside any agency's scope (`api/routers/places.py`)
 - `GET /api/places/of-stop?agency_id=&stop_id=` gives an operator's stop's
   place, 404 without one. The supply map's opened stop and a route page's
   selected stop link through it.
+- `GET /api/places/{place_id}/annotations?from=&to=` lists the period's annotations for the operators at the place ([annotations.md](annotations.md)).
 - `GET /api/places/{place_id}?date=&day_type=&from=&to=` reads one place
   (`pipeline.reports.places.read_place`):
   - `operators`, by name: each one's planned departures per hour from its

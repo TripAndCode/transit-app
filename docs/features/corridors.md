@@ -178,6 +178,7 @@ Public reads, outside any agency's scope (`api/routers/corridors.py`):
   and each operator's observed figures per place, with those of its corridor
   routes alone there and the definition stamp. The council report reads the
   place's own figures only.
+- `GET /api/corridors/{id}/annotations?from=&to=` lists the period's annotations for the operators at its places ([annotations.md](annotations.md)).
 - `GET /api/corridors/{id}/slow-segments?time_band=&day_type=` reads one
   active corridor's running time between places (`read_corridor_segments`),
   with slow zones' thresholds; `day_type` is `weekday` or `weekend_holiday`.
