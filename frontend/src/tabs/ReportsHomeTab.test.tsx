@@ -261,7 +261,7 @@ describe("ReportsHomeTab", () => {
     renderTab();
     expect(screen.getByText("Showing the 1 slowest of 600 routes.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Export" }));
-    await userEvent.click(screen.getByRole("menuitem", { name: "Download CSV" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "CSV (.csv)" }));
     expect(download).toHaveBeenCalledOnce();
     expect(download.mock.calls[0][1]).toContainEqual(["rows_shown", "1", "rows_total", "600"]);
   });

@@ -125,7 +125,7 @@ it("changing keito scopes both report queries and CSV to the selected code", asy
   await user.click(within(dialog).getByRole("button", { name: "Apply · 1 route" }));
   expect(vi.mocked(useReport).mock.calls.at(-1)?.[2].routes).toEqual(["999"]);
   await user.click(screen.getByRole("button", { name: "Export" }));
-  await user.click(screen.getByRole("menuitem", { name: "Download CSV" }));
+  await user.click(screen.getByRole("menuitem", { name: "CSV (.csv)" }));
   // The mocked ranking data itself never changes (it's a fixed fixture), so
   // "999" can only appear via the `buildCsv` query-string metadata line,
   // proving the export used the current ctx rather than a stale one.
@@ -151,7 +151,7 @@ it("the header export menu's CSV item exports the report data, not just the filt
   // The header ExportMenu is the page's one export, and its CSV combines the
   // trend's days with the ranking's rows.
   await user.click(screen.getByRole("button", { name: "Export" }));
-  await user.click(screen.getByRole("menuitem", { name: "Download CSV" }));
+  await user.click(screen.getByRole("menuitem", { name: "CSV (.csv)" }));
   const payload = vi.mocked(downloadCsv).mock.calls.at(-1)![1];
   expect(payload.flat()).toContain("mean_departure_delay_minutes");
   expect(payload.flat()).toContain("median_minutes");
