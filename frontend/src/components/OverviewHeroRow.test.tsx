@@ -3,10 +3,11 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
-import { OverviewHeroRow, type HeroFact } from "./OverviewHeroRow";
+import { OverviewHeroRow } from "./OverviewHeroRow";
 import { stubReducedMotion } from "../test/reducedMotion";
 import * as annotationsApi from "../api/annotations";
-import type { OverviewConcentration, OverviewHeadline, OverviewHeadlineReference, OverviewPeakHour, OverviewServiceSplitDay } from "../api/types";
+import type { ReactNode } from "react";
+import type { OverviewHeadline, OverviewHeadlineReference, OverviewPeakHour, OverviewServiceSplitDay } from "../api/types";
 import { formatDate, formatDateRange } from "../utils/format";
 
 function reference(partial: Partial<OverviewHeadlineReference> = {}): OverviewHeadlineReference {
@@ -42,11 +43,6 @@ function headline(partial: Partial<OverviewHeadline> = {}): OverviewHeadline {
 }
 
 const peakHour: OverviewPeakHour = { by_hour: [], peak_hour: 17, peak_avg_min: 4.8 };
-const concentration: OverviewConcentration = {
-  top_routes: [{ route_code: "42", route_short_name: null, share_pct: 60 }],
-  rest_share_pct: 40,
-};
-const emptyConcentration: OverviewConcentration = { top_routes: [], rest_share_pct: 0 };
 const TREND_HREF = "/agencies/1/time?from=2026-05-11&to=2026-06-09&report=trend";
 
 function renderHero(overrides: {
@@ -55,11 +51,12 @@ function renderHero(overrides: {
   sparklinePoints?: number[];
   periodAvgMin?: number | null;
   peakHour?: OverviewPeakHour | null;
-  concentration?: OverviewConcentration;
   routeCount?: number;
   daily?: OverviewServiceSplitDay[];
   headlineWindow?: string | null;
-  onOpenFact?: (fact: HeroFact) => void;
+  period?: { from: string; to: string };
+  onShowRoutes?: () => void;
+  children?: ReactNode;
   search?: string;
 } = {}) {
   return renderWithProviders(
@@ -75,11 +72,13 @@ function renderHero(overrides: {
       periodAvgMin={overrides.periodAvgMin === undefined ? 2.7 : overrides.periodAvgMin}
       headlineWindow={overrides.headlineWindow === undefined ? null : overrides.headlineWindow}
       peakHour={overrides.peakHour === undefined ? peakHour : overrides.peakHour}
-      concentration={overrides.concentration ?? concentration}
       daily={overrides.daily ?? []}
+      period={overrides.period ?? { from: "2026-06-03", to: "2026-06-09" }}
       trendHref={TREND_HREF}
-      onOpenFact={overrides.onOpenFact ?? (() => {})}
-    />
+      onShowRoutes={overrides.onShowRoutes ?? (() => {})}
+    >
+      {overrides.children}
+    </OverviewHeroRow>
     </MemoryRouter>,
   );
 }
@@ -178,7 +177,7 @@ describe("OverviewHeroRow", () => {
 
   it("names the headline's window only where it is not the period", () => {
     renderHero({ headlineWindow: "May 11 – Jun 7" });
-    expect(document.querySelector(".ov-hero-window")).toHaveTextContent("May 11 – Jun 7, through the latest day with data");
+    expect(document.querySelector(".ov-hero-window")).toBeNull();
     expect(screen.getByRole("button", { name: /Averaging 5 min or more late/ })).toHaveTextContent(
       "Observed 100+ times · May 11 – Jun 7, through the latest day with data",
     );
@@ -302,9 +301,9 @@ describe("OverviewHeroRow", () => {
     expect(container.querySelector(".ov-hero-note")).toBeNull();
   });
 
-  // The findings have rows of their own, so the sentence carries only the
+  // The facts have cards of their own, so the sentence carries only the
   // comparison: the two averages and the change between them.
-  it("keeps the peak hour and the concentration share out of the sentence", () => {
+  it("keeps the peak hour out of the sentence", () => {
     const { container } = renderHero({
       headline: headline({ avg_min: 3.7, reference: reference({ delta_min: 0.9, delta_pct: 32.1 }) }),
     });
@@ -313,10 +312,11 @@ describe("OverviewHeroRow", () => {
     );
   });
 
-  it("shows 'no comparison data' and no chip without a reference figure, withheld or absent", () => {
+  it("leads with the figure, not a missing comparison, without a reference figure, withheld or absent", () => {
     for (const ref of [undefined, reference({ avg_min: null, delta_min: null, delta_pct: null, reason: "insufficient_days" })]) {
       const { container, unmount } = renderHero({ headline: headline({ reference: ref }) });
-      expect(screen.getByText("No comparison data")).toBeInTheDocument();
+      expect(screen.queryByText("No comparison data")).toBeNull();
+      expect(container.querySelector(".ov-hero-story")).toBeNull();
       expect(container.querySelector(".ov-hero-reference-chip")).toBeNull();
       unmount();
     }
@@ -336,7 +336,6 @@ describe("OverviewHeroRow", () => {
     renderHero();
     expect(document.querySelector(".ov-hero-fact-period")).not.toBeNull();
     expect(screen.getByRole("link", { name: /Heaviest hour/ }).querySelector(".ov-hero-fact-period")).toBeNull();
-    expect(screen.getByRole("button", { name: /Share of delay/ }).querySelector(".ov-hero-fact-period")).toBeNull();
     expect(screen.getByRole("button", { name: /Averaging 5 min or more late/ })).toHaveTextContent("Observed 100+ times");
   });
 
@@ -352,40 +351,13 @@ describe("OverviewHeroRow", () => {
     expect(screen.getByRole("link", { name: "See the trend on Time →" })).toHaveAttribute("href", TREND_HREF);
   });
 
-  it("lists the top route's share of delay as a fact row that opens the concentration card", async () => {
-    const onOpenFact = vi.fn();
-    renderHero({ onOpenFact });
-    const row = screen.getByRole("button", { name: /Share of delay in the top route/ });
-    expect(row).toHaveTextContent("60%");
-    await userEvent.click(row);
-    expect(onOpenFact).toHaveBeenCalledWith("concentration");
-  });
-
-  // One dominant route is a real case, not an edge one: a small agency may
-  // only have a single observed route. Both halves of the plural go through
-  // i18next here, where the fake `t` in storySentence.test.ts cannot see them.
-  it("pluralises the concentration label on the number of top routes", () => {
-    renderHero({
-      concentration: {
-        top_routes: [
-          { route_code: "42", route_short_name: null, share_pct: 30 },
-          { route_code: "27", route_short_name: null, share_pct: 20 },
-          { route_code: "15", route_short_name: null, share_pct: 10 },
-        ],
-        rest_share_pct: 40,
-        rest_route_count: 5,
-      },
-    });
-    expect(screen.getByRole("button", { name: /Share of delay in the top 3 routes/ })).toHaveTextContent("60%");
-  });
-
   it("lists the count of routes over the severe threshold, out of the total, with that threshold", async () => {
-    const onOpenFact = vi.fn();
-    renderHero({ onOpenFact });
+    const onShowRoutes = vi.fn();
+    renderHero({ onShowRoutes });
     const row = screen.getByRole("button", { name: /Averaging 5 min or more late/ });
     expect(row).toHaveTextContent("3/ 38 routes");
     await userEvent.click(row);
-    expect(onOpenFact).toHaveBeenCalledWith("late_routes");
+    expect(onShowRoutes).toHaveBeenCalledOnce();
   });
 
   it("prints the late-route count in ink like every other fact while routes are late", () => {
@@ -418,34 +390,64 @@ describe("OverviewHeroRow", () => {
   it("omits the heaviest-hour row without an hourly profile, keeping the others", () => {
     renderHero({ peakHour: null });
     expect(screen.queryByRole("link", { name: /Heaviest hour/ })).toBeNull();
-    expect(screen.getByRole("button", { name: /Share of delay/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Averaging 5 min or more late/ })).toBeInTheDocument();
   });
 
-  it("omits the concentration row without top routes, keeping the others", () => {
-    renderHero({ concentration: emptyConcentration });
-    expect(screen.queryByRole("button", { name: /Share of delay/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /Heaviest hour/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Averaging 5 min or more late/ })).toBeInTheDocument();
-  });
-
-  it("defines the average delay beside its figure, with the manual as a secondary link", async () => {
+  it("defines the average delay in visible text under its figure, with the manual as a secondary link", () => {
     renderHero();
-    const label = document.querySelector<HTMLElement>(".ov-hero-label")!;
-    await userEvent.click(within(label).getByRole("button", { name: "Hint" }));
-    const popover = screen.getByRole("dialog", { name: "Average delay" });
-    expect(popover).toHaveTextContent("Early departures stay in the mean as negative delays.");
-    expect(within(popover).getByRole("link", { name: "More in the user manual" })).toHaveAttribute(
+    const figure = document.querySelector<HTMLElement>(".ov-hero-figure")!;
+    expect(within(figure.querySelector<HTMLElement>(".ov-hero-label")!).queryByRole("button", { name: "Hint" })).toBeNull();
+    const basis = figure.querySelector<HTMLElement>(".ov-hero-basis")!;
+    expect(basis).toHaveTextContent("Early departures stay in the mean as negative delays.");
+    expect(within(basis).getByRole("link", { name: "More in the user manual" })).toHaveAttribute(
       "href",
       "/help#13-2-delay-figures",
     );
   });
 
-  it("defines every fact row beside its control, without opening the fact's card", async () => {
-    const onOpenFact = vi.fn();
-    renderHero({ onOpenFact });
+  it("states the days with data and the observations the figure rests on", () => {
+    const day = (date: string): OverviewServiceSplitDay => ({ date, day_type: "weekday", avg_min: 3, samples: 100 });
+    renderHero({ daily: [day("2026-06-03"), day("2026-06-05"), day("2026-06-09")] });
+    expect(document.querySelector(".ov-hero-basis")).toHaveTextContent("Based on 3 days with data and 500 observations.");
+  });
+
+  it("names the observed days' range only where it is not the period", () => {
+    const day = (date: string): OverviewServiceSplitDay => ({ date, day_type: "weekday", avg_min: 3, samples: 100 });
+    renderHero({ daily: [day("2026-06-07"), day("2026-06-04")] });
+    const range = formatDateRange("2026-06-04", "2026-06-07", { year: false });
+    expect(document.querySelector(".ov-hero-basis")).toHaveTextContent(
+      `Based on 2 days with data (${range}) and 500 observations.`,
+    );
+  });
+
+  it("counts a single day with data in the singular, and groups a large observation count", () => {
+    renderHero({
+      headline: headline({ samples: 84210 }),
+      daily: [{ date: "2026-06-03", day_type: "weekday", avg_min: 3, samples: 84210 }],
+      period: { from: "2026-06-03", to: "2026-06-03" },
+    });
+    expect(document.querySelector(".ov-hero-basis")).toHaveTextContent("Based on 1 day with data and 84,210 observations.");
+  });
+
+  it("names only the observations when no day has data on its own", () => {
+    renderHero({ daily: [] });
+    const basis = document.querySelector(".ov-hero-basis");
+    expect(basis).toHaveTextContent("Based on 500 observations.");
+    expect(basis?.textContent).not.toMatch(/days? with data/);
+  });
+
+  it("keeps the definition but claims no basis when the window has no observations", () => {
+    renderHero({ headline: headline({ avg_min: null, samples: 0 }), daily: [] });
+    const basis = document.querySelector(".ov-hero-basis");
+    expect(basis).toHaveTextContent("Early departures stay in the mean as negative delays.");
+    expect(basis?.textContent).not.toMatch(/Based on/);
+  });
+
+  it("defines every fact card beside its control, without following the card", async () => {
+    const onShowRoutes = vi.fn();
+    renderHero({ onShowRoutes });
     const rows = [...document.querySelectorAll<HTMLElement>(".ov-hero-facts > li")];
-    expect(rows).toHaveLength(3);
+    expect(rows).toHaveLength(2);
     const titles: string[] = [];
     const bodies: string[] = [];
     for (const row of rows) {
@@ -461,18 +463,28 @@ describe("OverviewHeroRow", () => {
       );
       await userEvent.keyboard("{Escape}");
     }
-    expect(titles).toEqual(["Heaviest hour", "Share of delay", "Routes averaging late"]);
-    expect(bodies[2]).toContain("at least 5 min late over the period, out of the routes observed 100 or more times");
-    expect(onOpenFact).not.toHaveBeenCalled();
+    expect(titles).toEqual(["Heaviest hour", "Routes averaging late"]);
+    expect(bodies[1]).toContain("at least 5 min late over the period, out of the routes observed 100 or more times");
+    expect(onShowRoutes).not.toHaveBeenCalled();
   });
 
-  it("draws the trend sparkline in its own row, not behind the figure", () => {
+  it("draws the titled daily trend beside the figure in the hero card, not behind it", () => {
     const { container } = renderHero();
-    expect(container.querySelector(".ov-hero-trend")?.querySelector("svg")).not.toBeNull();
+    const trend = container.querySelector<HTMLElement>(".ov-hero .ov-hero-trend")!;
+    expect(trend.querySelector("svg")).not.toBeNull();
+    expect(within(trend).getByText("Average delay by day")).toBeInTheDocument();
     expect(container.querySelector(".ov-hero-figure svg:not(.lucide-info)")).toBeNull();
-    expect(container.querySelector(".ov-hero-figure")?.nextElementSibling).toHaveClass("ov-hero-text");
-    expect(container.querySelector(".ov-hero")?.nextElementSibling).toHaveClass("ov-hero-trend");
+    expect(container.querySelector(".ov-hero-figure")?.nextElementSibling).toBe(trend);
     expect(container.querySelector(".ov-pulse-ribbon")).toBeNull();
+  });
+
+  it("sets the fact cards and the card it is handed in one row after the hero", () => {
+    const { container } = renderHero({ children: <p>Service split card</p> });
+    const tier = container.querySelector<HTMLElement>(".ov-tier")!;
+    expect(container.querySelector(".ov-hero")?.nextElementSibling).toBe(tier);
+    expect(tier.querySelector(".ov-hero-facts")).not.toBeNull();
+    expect(within(tier).getByText("Service split card")).toBeInTheDocument();
+    expect(container.querySelector(".ov-hero .ov-hero-facts")).toBeNull();
   });
 
   it("draws no feed status in the hero", () => {
@@ -497,7 +509,7 @@ describe("OverviewHeroRow", () => {
     expect(value).not.toBeNull();
     expect(value).toHaveClass("num");
     const facts = container.querySelectorAll(".ov-hero-fact-value");
-    expect(facts).toHaveLength(3);
+    expect(facts).toHaveLength(2);
     for (const fact of facts) expect(fact).toHaveClass("num");
   });
 

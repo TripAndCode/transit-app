@@ -6,8 +6,9 @@ import { payloadRouteLabelParts, routeNameText } from "../api/routeDisplayName";
 import { useRouteNames } from "../api/useRouteNames";
 import { InlineSparkline } from "./InlineSparkline";
 import { RouteLabel } from "./RouteLabel";
-import { CONCENTRATION_TOP_N } from "./overview/concentrationTopN";
 import { fixedTenth } from "../utils/format";
+
+const TOP_N = 5;
 
 type Props = {
   concentration: OverviewConcentration;
@@ -29,7 +30,7 @@ export function ConcentrationBar({
   concentration,
   minSamples,
   movers,
-  limit = CONCENTRATION_TOP_N,
+  limit = TOP_N,
   variant = "card",
   onClick,
 }: Props) {

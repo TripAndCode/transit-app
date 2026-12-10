@@ -201,7 +201,7 @@ describe("OverviewTab", () => {
     it("leaves the period out of every card, the hero and the routes to check when the headline covers it", () => {
       renderOverview(full("2026-06-09"));
       const container = document.body;
-      const regions = [...container.querySelectorAll(".ov-card, .ov-hero, .ov-hero-verdict, .ov-hero-trend, .ov-check-section-hd")];
+      const regions = [...container.querySelectorAll(".ov-card, .ov-hero, .ov-hero-verdict, .ov-hero-facts, .ov-check-section-hd")];
       expect(regions.length).toBeGreaterThan(3);
       for (const region of regions) {
         expect(region.textContent).not.toContain(range);
@@ -213,7 +213,9 @@ describe("OverviewTab", () => {
       renderOverview(full("2026-06-07"));
       const windowRange = formatDateRange("2026-05-11", "2026-06-07", { year: false });
       expect(screen.getByText(/^Routes to check/).closest("p")).toHaveTextContent(`${windowRange}, through the latest day with data`);
-      expect(document.querySelector(".ov-hero-window")).toHaveTextContent(`${windowRange}, through the latest day with data`);
+      expect(screen.getByRole("button", { name: /Averaging 5 min or more late/ })).toHaveTextContent(
+        `${windowRange}, through the latest day with data`,
+      );
     });
   });
 
@@ -288,7 +290,7 @@ describe("OverviewTab", () => {
     });
   });
 
-  describe("the hero's fact rows", () => {
+  describe("the hero's fact cards", () => {
     const withFacts = (late = lateRoutes(2, 4)) =>
       summary({
         headline: { avg_min: 3.2, baseline_avg_min: 2.8, delta_min: 0.9, delta_pct: 14.3, samples: 50, window_from: "2026-06-01", window_to: "2026-06-07" },
@@ -298,7 +300,7 @@ describe("OverviewTab", () => {
       });
     const lateRow = () => screen.getByRole("button", { name: /Averaging 5 min or more late/ });
 
-    it("leads from the heaviest-hour row to Time's trend over the period", () => {
+    it("leads from the heaviest-hour card to Time's trend over the period", () => {
       renderOverview(withFacts());
       expect(screen.getByRole("link", { name: /Heaviest hour/ })).toHaveAttribute(
         "href",
@@ -306,9 +308,10 @@ describe("OverviewTab", () => {
       );
     });
 
-    it("opens the concentration card's modal from the share row", async () => {
+    it("states the concentration once, on its own card, which opens the top 20", async () => {
       renderOverview(withFacts());
-      await userEvent.click(screen.getByRole("button", { name: /Share of delay in the top route/ }));
+      expect(screen.queryByRole("button", { name: /Share of delay in the top route/ })).toBeNull();
+      await userEvent.click(screen.getByText("Delay concentration").closest<HTMLElement>("[role=button]")!);
       expect(screen.getByRole("dialog", { name: "Delay concentration (top 20)" })).toBeInTheDocument();
     });
 
@@ -325,8 +328,8 @@ describe("OverviewTab", () => {
     });
 
     // The routes-to-check preview is inline, with no modal of its own: the
-    // row takes the reader, and keyboard focus, to it.
-    it("brings the routes-to-check preview into view from the late-routes row", async () => {
+    // card takes the reader, and keyboard focus, to it.
+    it("brings the routes-to-check preview into view from the late-routes card", async () => {
       const scrollIntoView = vi.fn();
       Element.prototype.scrollIntoView = scrollIntoView;
       try {
@@ -340,6 +343,36 @@ describe("OverviewTab", () => {
       } finally {
         delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
       }
+    });
+  });
+
+  describe("the screen's three tiers", () => {
+    const tiered = () =>
+      summary({
+        headline: { avg_min: 3.2, baseline_avg_min: 2.8, delta_min: 0.4, delta_pct: 14.3, samples: 50, window_from: "2026-06-01", window_to: "2026-06-07" },
+        concentration: { top_routes: [{ route_code: "R1", route_short_name: "Line 1", share_pct: 60 }], rest_share_pct: 40 },
+        peak_hour: { by_hour: Array(24).fill(1), peak_hour: 17, peak_avg_min: 4.8 },
+        service_split: [{ day_type: "weekday", avg_min: 3.1, days: 5, samples: 4000, insufficient: false }],
+        sparkline_points: [2.1, 2.8, 3.3],
+        period_avg_min: 2.7,
+        top_delayed: lateRoutes(2, 4),
+      });
+
+    it("puts the figure beside its trend, the facts, day-type split and concentration in one row, then the routes to check on a row of their own", () => {
+      renderOverview(tiered());
+      const hero = document.querySelector<HTMLElement>(".ov-hero")!;
+      expect(hero).toContainElement(document.querySelector("[data-tour=pulse-delay]"));
+      expect(within(hero).getByRole("link", { name: "See the trend on Time →" })).toBeInTheDocument();
+
+      const [facts, routes] = [...document.querySelectorAll<HTMLElement>(".ov-tier")];
+      expect(within(facts).getByRole("link", { name: /Heaviest hour/ })).toBeInTheDocument();
+      expect(within(facts).getByRole("button", { name: /Averaging 5 min or more late/ })).toBeInTheDocument();
+      expect(within(facts).getByText("By service day")).toBeInTheDocument();
+      expect(within(facts).getByText("Delay concentration")).toBeInTheDocument();
+
+      expect([...routes.children]).toEqual([document.querySelector(".ov-routes-anchor")]);
+      expect(hero.compareDocumentPosition(facts) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(facts.compareDocumentPosition(routes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
   });
 

@@ -6,9 +6,8 @@ import {
   latestDayStanding,
   referenceJudgement,
   storyVerdict,
-  topRoutesShare,
 } from "./storySentence";
-import type { OverviewConcentration, OverviewHeadlineReference, OverviewServiceSplitDay } from "../../api/types";
+import type { OverviewHeadlineReference, OverviewServiceSplitDay } from "../../api/types";
 
 function fakeT(key: string, opts?: Record<string, unknown>) {
   return opts ? `${key}:${JSON.stringify(opts)}` : key;
@@ -179,37 +178,6 @@ describe("latestDayStanding", () => {
 
   it("says nothing when the headline's last day has no daily row", () => {
     expect(latestDayStanding(month(), "2026-10-21")).toBeNull();
-  });
-});
-
-describe("topRoutesShare", () => {
-  const concentration: OverviewConcentration = {
-    top_routes: [
-      { route_code: "42", route_short_name: null, share_pct: 30 },
-      { route_code: "27", route_short_name: null, share_pct: 20.4 },
-      { route_code: "15", route_short_name: null, share_pct: 10 },
-      { route_code: "9", route_short_name: null, share_pct: 5 },
-    ],
-    rest_share_pct: 34.6,
-    rest_route_count: 3,
-  };
-
-  it("sums the top routes' shares, rounded, with how many routes it covers", () => {
-    expect(topRoutesShare(concentration)).toEqual({ share: 65, count: 4 });
-  });
-
-  it("caps the sum at the routes the concentration card shows", () => {
-    const wide: OverviewConcentration = {
-      top_routes: ["a", "b", "c", "d", "e", "f"].map((code) => ({ route_code: code, route_short_name: null, share_pct: 10 })),
-      rest_share_pct: 40,
-      rest_route_count: 0,
-    };
-    expect(topRoutesShare(wide)).toEqual({ share: 50, count: 5 });
-  });
-
-  it("has nothing to say without top routes", () => {
-    expect(topRoutesShare({ top_routes: [], rest_share_pct: 0, rest_route_count: 0 })).toBeNull();
-    expect(topRoutesShare(null)).toBeNull();
   });
 });
 

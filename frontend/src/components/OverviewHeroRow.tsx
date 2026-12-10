@@ -1,24 +1,25 @@
+import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { Link, useLocation } from "react-router-dom";
 import { useAnnotations } from "../api/annotations";
-import type {
-  OverviewConcentration,
-  OverviewHeadline,
-  OverviewPeakHour,
-  OverviewServiceSplitDay,
-} from "../api/types";
+import type { OverviewHeadline, OverviewPeakHour, OverviewServiceSplitDay } from "../api/types";
 import { useCountUp } from "../hooks/useCountUp";
 import { InlineSparkline } from "./InlineSparkline";
-import { latestDayStanding, storyVerdict, topRoutesShare } from "./overview/storySentence";
+import { latestDayStanding, storyVerdict } from "./overview/storySentence";
 import { explanationNames } from "./charts/chartAnnotations";
 import { HeadlineReference } from "./overview/HeadlineReference";
 import { MetricDefinition } from "./overview/MetricDefinition";
+import { observedSpan } from "./overview/observedSpan";
 import { reportHref } from "../routes/destinations";
-import { FILTER_SEPARATOR, fixedTenth, formatDate, formatHourRange } from "../utils/format";
-
-/** A hero fact row that opens something on Pulse, named for what it opens. */
-export type HeroFact = "concentration" | "late_routes";
+import {
+  FILTER_SEPARATOR,
+  fixedTenth,
+  formatDate,
+  formatDateRange,
+  formatHourRange,
+  formatNumber,
+} from "../utils/format";
 
 type Props = {
   headline: OverviewHeadline;
@@ -41,17 +42,18 @@ type Props = {
    *  screen names: it ends on the last day with data, which falls short of
    *  the period's last day while the feed lags. Null when the two agree. */
   headlineWindow: string | null;
+  /** The period the screen names, as ISO dates. */
+  period: { from: string; to: string };
   peakHour: OverviewPeakHour | null;
-  concentration: OverviewConcentration;
-  /** The period's days with data, oldest first: where the headline's last
-   *  day stands among them. */
+  /** The headline window's days with data, oldest first. */
   daily: OverviewServiceSplitDay[];
   /** Time's trend over the period's scope: where the sparkline and the
    *  heaviest hour are drawn in full. */
   trendHref: string;
-  /** Opens the card behind a fact row. Each row exists only while that card
-   *  has something to show. */
-  onOpenFact: (fact: HeroFact) => void;
+  /** Brings the routes-to-check list into view: the late-routes card's action. */
+  onShowRoutes: () => void;
+  /** Further cards for the row the fact cards sit in. */
+  children?: ReactNode;
 };
 
 export function OverviewHeroRow({
@@ -64,21 +66,23 @@ export function OverviewHeroRow({
   sparklinePoints,
   periodAvgMin,
   headlineWindow,
+  period,
   peakHour,
-  concentration,
   daily,
   trendHref,
-  onOpenFact,
+  onShowRoutes,
+  children,
 }: Props) {
   const { t } = useTranslation();
   const { search } = useLocation();
 
+  // InlineSparkline draws nothing under two points, so neither the title nor
+  // the reference line may caption it then.
+  const drawsTrend = sparklinePoints.length >= 2;
   // The sparkline scales to its own min..max, so it is anchored on the period
   // mean rather than 0: the absolute figure is already shown beside it, and a
   // 0 axis would flatten the day-to-day variation the sparkline exists to show.
-  // No line under two points, which InlineSparkline refuses to draw: a legend
-  // keyed on it would caption a chart that never rendered.
-  const sparklineMean = sparklinePoints.length >= 2 ? periodAvgMin : null;
+  const sparklineMean = drawsTrend ? periodAvgMin : null;
 
   // Called unconditionally (hooks can't branch on headline.avg_min's
   // nullability) -- the "—" fallback below still renders in place of it when
@@ -86,15 +90,9 @@ export function OverviewHeroRow({
   const avgMinDisplay = useCountUp(headline.avg_min ?? 0, { decimals: 1 });
   const severeCountDisplay = useCountUp(severeCount, { decimals: 0 });
 
-  // Without a reference figure (absent, withheld or without data) the line
-  // says there is nothing to compare against. With one but a negative average,
-  // where a lower figure is no longer a better one, the line is left out: the
-  // hero's number and the reference line state both figures, and no chip
-  // claims a direction.
-  const verdict = storyVerdict(headline, t);
-  const ref = headline.reference;
-  const hasReferenceFigure = ref != null && ref.reason == null && ref.avg_min != null;
-  const story = verdict ? verdict.sentence : hasReferenceFigure ? null : t("overview.hero_row.avg_delay_no_baseline");
+  // A missing comparison is HeadlineReference's small note, not the headline:
+  // the line appears only when there is a direction to state.
+  const story = storyVerdict(headline, t)?.sentence ?? null;
   const latestDay = latestDayStanding(daily, headline.window_to);
   // Pulse is the agency's, so only the agency's notes and the automatic kinds can explain its day.
   const { data: latestDayAnnotations } = useAnnotations(agencyId, latestDay?.date ?? null, latestDay?.date ?? null, null);
@@ -109,7 +107,7 @@ export function OverviewHeroRow({
           t,
         )
       : null;
-  const share = topRoutesShare(concentration);
+  const basis = basisSentence(headline.samples, observedSpan(daily), period, t);
 
   return (
     <>
@@ -135,107 +133,112 @@ export function OverviewHeroRow({
       </div>
       <div className="ov-hero">
         <div className="ov-hero-figure">
-          <div className="ov-hero-label">
-            {t("overview.hero_row.avg_delay_label")}{" "}
-            <MetricDefinition
-              title={t("overview.definition.avg_delay.title")}
-              body={t("overview.definition.avg_delay.body")}
-              manual="delay_figures"
-            />
-          </div>
+          <div className="ov-hero-label">{t("overview.hero_row.avg_delay_label")}</div>
           <div className="ov-kpi-value num" data-tour="pulse-delay">
             {headline.avg_min != null ? fixedTenth(avgMinDisplay) : "—"}
             <span className="ov-hero-unit">{t("overview.hero_unit_min")}</span>
           </div>
-          {headlineWindow && <div className="ov-hero-window">{t("overview.window_note", { range: headlineWindow })}</div>}
           <HeadlineReference headline={headline} />
+          <p className="ov-hero-basis">
+            {t("overview.definition.avg_delay.body")}
+            {basis && <> {basis}</>}{" "}
+            <Link to={`/help#${t("help.anchor.delay_figures")}`}>{t("overview.definition.more")}</Link>
+          </p>
         </div>
-        <div className="ov-hero-text">
-          <ul className="ov-hero-facts">
-            {peakHour && (
-              <FactRow
-                label={t("overview.hero_row.fact_peak_hour")}
-                to={trendHref}
-                definition={
-                  <MetricDefinition
-                    title={t("overview.definition.peak_hour.title")}
-                    body={t("overview.definition.peak_hour.body")}
-                    manual="pulse"
-                  />
-                }
-              >
-                {formatHourRange(peakHour.peak_hour)}
-              </FactRow>
+        <div className="ov-hero-trend">
+          {drawsTrend && <p className="ov-card-eyebrow ov-hero-trend-title">{t("overview.hero_row.trend_title")}</p>}
+          <InlineSparkline
+            points={sparklinePoints}
+            width={800}
+            height={120}
+            preserveAspectRatio="none"
+            showEndDot={false}
+            baseline={sparklineMean ?? undefined}
+            glint
+            className="ov-hero-sparkline"
+          />
+          <div className="ov-hero-trend-meta">
+            {sparklineMean != null && (
+              <span className="ov-hero-baseline">
+                {t("overview.hero_row.sparkline_baseline", { value: fixedTenth(sparklineMean) })}
+              </span>
             )}
-            {share && (
-              <FactRow
-                label={t("overview.hero_row.fact_concentration", { count: share.count })}
-                onClick={() => onOpenFact("concentration")}
-                definition={
-                  <MetricDefinition
-                    title={t("overview.definition.concentration.title")}
-                    body={t("overview.definition.concentration.body")}
-                    manual="pulse"
-                  />
-                }
-              >
-                {share.share}
-                <span className="ov-hero-fact-unit">{t("overview.hero_row.fact_share_unit")}</span>
-              </FactRow>
-            )}
-            {/* Out of the routes the list ranks, not the timetable's: the
-                count and its total are one population, and the floor line
-                says which. The headline's window is named only where it
-                is not the period the screen names. */}
+            <Link className="ov-card-link ov-card-link--small" to={trendHref}>
+              {t("overview.hero_row.see_trend")}
+            </Link>
+          </div>
+        </div>
+      </div>
+      <div className="ov-tier">
+        <ul className="ov-hero-facts">
+          {peakHour && (
             <FactRow
-              label={t("overview.hero_row.fact_late_routes", { min: severeThresholdMin })}
-              period={[
-                t("overview.hero_row.fact_late_routes_period", { min: minSamples }),
-                headlineWindow && t("overview.window_note", { range: headlineWindow }),
-              ]
-                .filter(Boolean)
-                .join(FILTER_SEPARATOR)}
-              onClick={() => onOpenFact("late_routes")}
+              label={t("overview.hero_row.fact_peak_hour")}
+              to={trendHref}
               definition={
                 <MetricDefinition
-                  title={t("overview.definition.late_routes.title")}
-                  body={t("overview.definition.late_routes.body", { min: severeThresholdMin, floor: minSamples })}
+                  title={t("overview.definition.peak_hour.title")}
+                  body={t("overview.definition.peak_hour.body")}
                   manual="pulse"
                 />
               }
             >
-              {severeCountDisplay}
-              <span className="ov-hero-fact-unit">
-                {t("overview.hero_row.fact_late_routes_of", { count: routeCount })}
-              </span>
+              {formatHourRange(peakHour.peak_hour)}
             </FactRow>
-          </ul>
-        </div>
-      </div>
-      <div className="ov-hero-trend">
-        <InlineSparkline
-          points={sparklinePoints}
-          width={800}
-          height={120}
-          preserveAspectRatio="none"
-          showEndDot={false}
-          baseline={sparklineMean ?? undefined}
-          glint
-          className="ov-hero-sparkline"
-        />
-        <div className="ov-hero-trend-meta">
-          {sparklineMean != null && (
-            <span className="ov-hero-baseline">
-              {t("overview.hero_row.sparkline_baseline", { value: fixedTenth(sparklineMean) })}
-            </span>
           )}
-          <Link className="ov-card-link ov-card-link--small" to={trendHref}>
-            {t("overview.hero_row.see_trend")}
-          </Link>
-        </div>
+          {/* Out of the routes the list ranks, not the timetable's: the
+              count and its total are one population, and the floor line
+              says which. The headline's window is named only where it
+              is not the period the screen names. */}
+          <FactRow
+            label={t("overview.hero_row.fact_late_routes", { min: severeThresholdMin })}
+            period={[
+              t("overview.hero_row.fact_late_routes_period", { min: minSamples }),
+              headlineWindow && t("overview.window_note", { range: headlineWindow }),
+            ]
+              .filter(Boolean)
+              .join(FILTER_SEPARATOR)}
+            onClick={onShowRoutes}
+            definition={
+              <MetricDefinition
+                title={t("overview.definition.late_routes.title")}
+                body={t("overview.definition.late_routes.body", { min: severeThresholdMin, floor: minSamples })}
+                manual="pulse"
+              />
+            }
+          >
+            {severeCountDisplay}
+            <span className="ov-hero-fact-unit">
+              {t("overview.hero_row.fact_late_routes_of", { count: routeCount })}
+            </span>
+          </FactRow>
+        </ul>
+        {children}
       </div>
     </>
   );
+}
+
+/** How much data the average rests on. The observed days' range is named
+ *  only where it is not the period the screen already names, and nothing is
+ *  claimed for a window without observations. */
+function basisSentence(
+  samples: number,
+  span: ReturnType<typeof observedSpan>,
+  period: { from: string; to: string },
+  t: TFunction,
+): string | null {
+  if (samples <= 0) return null;
+  const count = formatNumber(samples);
+  if (!span) return t("overview.hero_row.basis_samples", { samples: count });
+  if (span.first === period.from && span.last === period.to) {
+    return t("overview.hero_row.basis_days", { count: span.count, samples: count });
+  }
+  return t("overview.hero_row.basis_days_range", {
+    count: span.count,
+    samples: count,
+    range: formatDateRange(span.first, span.last, { year: false }),
+  });
 }
 
 /** One fact. A `period` is stated only where the fact counts something other

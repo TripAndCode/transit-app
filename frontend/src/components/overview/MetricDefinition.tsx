@@ -5,7 +5,7 @@ import { InsightHint } from "../InsightHint";
 /** The user manual's sections a definition can point to. Each anchor is the
  *  heading's slug in that locale's manual, kept in the locale files beside
  *  the copy (`help.anchor.*`), since the two manuals' headings differ. */
-type ManualSection = "pulse" | "delay_figures";
+type ManualSection = "pulse";
 
 /**
  * A headline figure's definition, in an ⓘ popover beside it: one or two
