@@ -52,6 +52,16 @@ describe("AdminLayout sub-nav", () => {
     );
   });
 
+  it("opens the model evaluation page from the reference group, right after Architecture", () => {
+    wrap();
+    const nav = screen.getByRole("navigation", { name: i18n.t("admin.nav.label") });
+    const links = within(nav).getAllByRole("link");
+    const arch = within(nav).getByRole("link", { name: new RegExp(i18n.t("admin.nav.architecture")) });
+    const model = within(nav).getByRole("link", { name: /Model evaluation/ });
+    expect(model).toHaveAttribute("href", "/model");
+    expect(links.indexOf(model)).toBe(links.indexOf(arch) + 1);
+  });
+
   it("puts the control board first, linking at the admin root", () => {
     wrap();
     const links = screen.getAllByRole("link");

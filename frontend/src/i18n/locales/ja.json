@@ -1,6 +1,5 @@
 {
   "nav": {
-    "model": "モデル評価",
     "ask": "調査ノート",
     "collapse_sidebar": "サイドバーを折りたたむ",
     "expand_sidebar": "サイドバーを開く",
@@ -1845,7 +1844,8 @@
       "transfers": "乗継ぎ",
       "corridors": "路線軸",
       "experiments": "実証運行",
-      "ridership": "乗降データ"
+      "ridership": "乗降データ",
+      "model": "モデル評価"
     },
     "ops": {
       "title": "運用状況",
