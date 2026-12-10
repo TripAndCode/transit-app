@@ -15,6 +15,7 @@ import {
   ArrowLeftRight,
   FlaskConical,
   Ticket,
+  Gauge,
   type LucideIcon,
 } from "lucide-react";
 import { usePendingApprovalCount } from "./pendingApprovals";
@@ -54,7 +55,10 @@ const NAV_GROUPS: readonly { groupKey: string; items: readonly NavItem[] }[] = [
   },
   {
     groupKey: "reference",
-    items: [{ to: "/admin/architecture", labelKey: "admin.nav.architecture", Icon: Workflow }],
+    items: [
+      { to: "/admin/architecture", labelKey: "admin.nav.architecture", Icon: Workflow },
+      { to: "/model", labelKey: "admin.nav.model", Icon: Gauge },
+    ],
   },
 ];
 

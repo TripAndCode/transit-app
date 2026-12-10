@@ -4,7 +4,6 @@ import { PendingNavLink } from "./navPending";
 import { NavIndicator } from "./NavIndicator";
 import {
   Bus,
-  Gauge,
   HelpCircle,
   Info,
   MapPin,
@@ -266,19 +265,6 @@ export function Sidebar() {
             >
               {t("nav.other")}
             </div>
-          )}
-          {isAdmin && (
-            <RailTooltip collapsed={collapsedFlag} label={t("nav.model")}>
-              <PendingNavLink
-                to={agencyId ? `/model?from=${agencyId}` : "/model"}
-                aria-label={collapsedFlag ? t("nav.model") : undefined}
-                onClick={() => onNavigate?.()}
-                {...otherNav}
-              >
-                <Gauge size={18} strokeWidth={1.5} aria-hidden="true" style={{ marginTop: collapsedFlag ? 0 : 2, flexShrink: 0 }} />
-                {!collapsedFlag && <span>{t("nav.model")}</span>}
-              </PendingNavLink>
-            </RailTooltip>
           )}
           <RailTooltip collapsed={collapsedFlag} label={t("nav.places")}>
             <PendingNavLink

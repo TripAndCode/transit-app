@@ -194,18 +194,28 @@ describe("Sidebar", () => {
       expect(within(other).getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
     });
 
-    it("lists the model evaluation page under Other, carrying the agency it was opened from", () => {
+    const modelLinks = (root: HTMLElement) =>
+      within(root)
+        .queryAllByRole("link")
+        .filter((a) => a.getAttribute("href")?.startsWith("/model"));
+
+    it("leaves the model evaluation page to the admin nav, out of Other", () => {
       asAdmin();
       renderSidebar();
       const other = screen.getByRole("navigation", { name: "Other" });
-      expect(within(other).getByRole("link", { name: "Model evaluation" })).toHaveAttribute("href", "/model?from=1");
+      expect(modelLinks(other)).toHaveLength(0);
+      expect(within(other).getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
     });
 
-    it("links the model evaluation page bare when no agency is known", () => {
+    it("leaves the model evaluation page out of the phone's More sheet", async () => {
+      mockMatchMedia(true);
       asAdmin();
-      renderSidebar("/help");
-      const other = screen.getByRole("navigation", { name: "Other" });
-      expect(within(other).getByRole("link", { name: "Model evaluation" })).toHaveAttribute("href", "/model");
+      const user = userEvent.setup();
+      renderSidebar();
+      await user.click(screen.getByRole("button", { name: "More" }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByRole("link", { name: "Admin" })).toBeTruthy();
+      expect(modelLinks(dialog)).toHaveLength(0);
     });
   });
 
