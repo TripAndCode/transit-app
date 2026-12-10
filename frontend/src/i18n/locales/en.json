@@ -2788,7 +2788,19 @@
       "unused_part": "{{value}} is not used on this screen"
     },
     "unused_count_one": "{{count}} condition not used here",
-    "unused_count_other": "{{count}} conditions not used here"
+    "unused_count_other": "{{count}} conditions not used here",
+    "observed_days": "{{count}} observed",
+    "coverage": {
+      "observed_span_one": "Observed on {{count}} day ({{span}}).",
+      "observed_span_other": "Observed on {{count}} days ({{span}}).",
+      "missing_days": "No data on {{dates}}.",
+      "missing_more_one": "No data on {{dates}} and {{count}} more day.",
+      "missing_more_other": "No data on {{dates}} and {{count}} more days.",
+      "no_observed": "No data in this period.",
+      "pending_days": "Data for {{dates}} is not in yet.",
+      "date_separator": ", ",
+      "sentence_separator": " "
+    }
   },
   "print": {
     "generated_at": "Generated {{time}}",

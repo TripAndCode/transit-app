@@ -68,6 +68,7 @@ vi.mock("../../api/hooks", () => ({
   useRouteTrips: vi.fn(() => ({ data: { date: "2026-09-12", time_band: "morning", truncated: false, trips: [] }, isPending: false })),
   useRouteShape: vi.fn(() => ({ data: { route: "101", geometry: null, stops: [{ stop_id: "A", stop_sequence: 1, stop_name: "Station A", lon: 140, lat: 40, avg_min: 2, samples: 5 }] }, isPending: false })),
   useScopeSummary: vi.fn(() => ({ data: undefined })),
+  useScopeCoverage: vi.fn(() => ({ data: undefined })),
   useOverviewSummary: vi.fn(() => ({ data: undefined, isPending: false })),
   usePerformanceStandards: vi.fn(() => ({ data: undefined, error: null, refetch: vi.fn() })),
   useReport: vi.fn((_id, type) => ({ data: type ? { report_type: type, definition: {}, rows: type === "trend" ? [{ days: [{ date: "2026-09-07", avg_min: 2, samples: 4 }] }] : [["101", null, 2, 1, 3, 4]] } : undefined, isPending: false })),

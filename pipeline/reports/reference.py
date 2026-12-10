@@ -18,6 +18,7 @@ from math import ceil
 from typing import Literal
 
 from api.range import RangeCtx, dow_isodays, selected_service_dates
+from pipeline.reports.feed_coverage import feed_days
 from pipeline.reports.rankings import RANKING_MIN_SAMPLES
 
 #: How many days a reference covers: the agency's own trailing window, ending
@@ -80,19 +81,16 @@ async def reference_coverage(agency_id: int, ctx: RangeCtx, conn) -> tuple[list[
     """The days ``ctx`` selects and the window's :class:`Coverage`, ``ctx``'s
     service filter resolved over its own window.
 
-    Coverage is judged by the days the agency's feed was collected on, not the
-    days the scope's routes ran, so a route that runs on fewer days than the
+    Coverage is judged by the days the agency's feed was collected on
+    (:func:`~pipeline.reports.feed_coverage.feed_days`), not the days the
+    scope's routes ran, so a route that runs on fewer days than the
     agency is still judged by whether the feed was there to see it.
     """
     selected = selected_days(ctx)
     collected = 0
     if selected:
-        row = await conn.fetchrow(
-            "SELECT COUNT(DISTINCT date) AS n FROM agg_daily_trend WHERE agency_id = $1 AND date = ANY($2::date[])",
-            agency_id,
-            selected,
-        )
-        collected = int(row["n"])
+        observed = await feed_days(agency_id, ctx.from_date, ctx.to_date, conn)
+        collected = sum(1 for d in selected if d in observed)
     return selected, Coverage(len(selected), collected, ceil(REFERENCE_MIN_COVERAGE * len(selected)))
 
 

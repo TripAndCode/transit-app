@@ -4,7 +4,8 @@ import { renderWithProviders } from "../../test/renderWithProviders";
 import { PeriodBrush } from "./PeriodBrush";
 
 // 9/2..9/28 with 9/11 missing; 9/26 is a heavy day. 8/31 and 9/1 are in the
-// window (earliest data 8/31) but have no data.
+// window (earliest data 8/31) but have no data. The feed holds none on any of
+// the three.
 const DAYS = Array.from({ length: 27 }, (_, i) => ({
   date: `2026-09-${String(i + 2).padStart(2, "0")}`,
   avg_min: i + 2 === 26 ? 5.2 : 1.0,
@@ -13,10 +14,27 @@ const DAYS = Array.from({ length: 27 }, (_, i) => ({
 
 const WIDTH = 290; // 29 calendar days (8/31..9/28) at 10px each
 
-function mount({ from = "2026-09-20", to = "2026-09-28", windowFrom = "2026-08-31", disabled = false } = {}) {
+const FEED_MISSING = ["2026-08-31", "2026-09-01", "2026-09-11"];
+
+function mount({
+  from = "2026-09-20",
+  to = "2026-09-28",
+  windowFrom = "2026-08-31",
+  disabled = false,
+  feedMissing = FEED_MISSING,
+} = {}) {
   const onCommit = vi.fn();
   const view = renderWithProviders(
-    <PeriodBrush days={DAYS} windowFrom={windowFrom} latest="2026-09-28" from={from} to={to} onCommit={onCommit} disabled={disabled} />,
+    <PeriodBrush
+      days={DAYS}
+      feedMissing={feedMissing}
+      windowFrom={windowFrom}
+      latest="2026-09-28"
+      from={from}
+      to={to}
+      onCommit={onCommit}
+      disabled={disabled}
+    />,
   );
   return { onCommit, container: view.container };
 }
@@ -40,6 +58,14 @@ describe("PeriodBrush", () => {
       expect(gaps).toHaveLength(3);
       expect(gaps[0].querySelector("title")?.textContent).toBe("No data");
       expect(Number(gaps[0].getAttribute("height"))).toBeLessThan(10);
+      expect(container.querySelectorAll(".scope-brush__bar")).toHaveLength(26);
+    });
+
+    it("leaves a day blank when the feed holds data on it but the scope keeps none", () => {
+      const { container } = mount({ feedMissing: ["2026-09-11"] });
+      const gaps = container.querySelectorAll(".scope-brush__gap");
+      expect(gaps).toHaveLength(1);
+      expect(Number(gaps[0].getAttribute("x"))).toBe(11 * 8 + 1);
       expect(container.querySelectorAll(".scope-brush__bar")).toHaveLength(26);
     });
 
@@ -72,6 +98,12 @@ describe("PeriodBrush", () => {
       expect(screen.getByText("under 1.5 min")).toBeInTheDocument();
       expect(screen.getByText("5 min or more")).toBeInTheDocument();
       expect(screen.getByText("No data", { selector: ".scope-legend span" })).toBeInTheDocument();
+    });
+
+    it("names the no-data mark in the legend only when one is drawn", () => {
+      mount({ feedMissing: [] });
+      expect(screen.getByText("under 1.5 min")).toBeInTheDocument();
+      expect(screen.queryByText("No data", { selector: ".scope-legend span" })).toBeNull();
     });
   });
 

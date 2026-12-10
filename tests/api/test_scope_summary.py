@@ -240,7 +240,27 @@ async def test_an_agency_without_aggregates_answers_empty(aconn, aagency_id):
         "routes": [],
         "tolerance": [],
         "day_types": ["weekday", "saturday", "sunday_holiday"],
+        "feed_missing": [],
     }
+
+
+@pytest.mark.asyncio
+async def test_feed_missing_names_the_windows_days_the_feed_holds_no_data_on(seeded):
+    conn, agency_id = seeded
+    # The feed is read from agg_daily_trend, not from the routes the strip
+    # draws: a day with no route samples but feed data is not missing.
+    for i in range(28):
+        day = date(2026, 9, 1) + timedelta(days=i)
+        if day not in (date(2026, 9, 10), date(2026, 9, 11)):
+            await conn.execute(
+                "INSERT INTO agg_daily_trend "
+                "(agency_id, date, route_code, service_type, avg_min, samples, sum_delay_sec) "
+                "VALUES ($1, $2, 'R9', '平日', 1.0, 10, 600)",
+                agency_id,
+                day,
+            )
+    body = await compute_scope_summary(agency_id, _ctx(), conn)
+    assert body["feed_missing"] == [date(2026, 9, 10), date(2026, 9, 11)]
 
 
 @pytest.mark.asyncio

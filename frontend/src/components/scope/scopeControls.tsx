@@ -4,14 +4,14 @@ import { delayRampVar } from "../../styles/tokens";
 import { DEFAULT_WINDOW, earlyParam, scopeWindow } from "../../api/onTimeDefault";
 import { DataEndContext, WEEKDAYS, defaultPeriod, isoDaysBefore, type Scope, type ScopePatch, type Weekday } from "../../api/scope";
 import { timetableChoices } from "../../api/serviceDays";
-import type { ScopeSummary } from "../../api/types";
+import type { ScopeCoverage, ScopeSummary } from "../../api/types";
 import { serviceValueLabel } from "../../utils/filterValueLabels";
 import { RoutesPicker } from "../RoutesPicker";
 import { Segmented } from "../ui/Segmented";
 import { buildTimeBandOptions } from "../timeBandOptions";
 import { sinceStart } from "./brushMath";
 import { PeriodBrush } from "./PeriodBrush";
-import { dirLabel, earlyLabel, stopLabel, toleranceLabel } from "./scopePhrases";
+import { coverageSentence, dirLabel, earlyLabel, stopLabel, toleranceLabel } from "./scopePhrases";
 import { usePlaceLabels } from "../../api/usePlaceLabels";
 import { useAgencyId } from "../../api/useAgencyId";
 import { useIsAdmin } from "../../api/useIsAdmin";
@@ -23,6 +23,8 @@ export type ControlProps = {
   update: (patch: ScopePatch) => void;
   /** The controls' data, while it is loaded; every control works without it. */
   summary?: ScopeSummary;
+  /** How many of the period's days the feed holds data on, while it is loaded. */
+  coverage?: ScopeCoverage;
   /** Closes the popover this control renders in. A control that stages a
    *  draft uses it so its Apply commits and dismisses together. Absent for a
    *  control rendered pinned in the scope strip, which has no popover to
@@ -57,7 +59,7 @@ function DelayBar({ minutes }: { minutes: number }) {
  *  then the last seven days that have data, never a week that has not
  *  arrived or a day still under way, and the default period is one of the
  *  presets. */
-export function PeriodControl({ scope, update, summary, disabled }: ControlProps) {
+export function PeriodControl({ scope, update, summary, coverage, disabled }: ControlProps) {
   const { t } = useTranslation();
   const anchor = defaultPeriod(use(DataEndContext)).to;
   const collectionStart = summary?.earliest ? sinceStart(summary.earliest, anchor) : null;
@@ -75,6 +77,7 @@ export function PeriodControl({ scope, update, summary, disabled }: ControlProps
       ? [...presetChoices, { value: "since-start", label: t("scope.control.since_start"), from: collectionStart, to: anchor }]
       : presetChoices;
   const periodValue = periodChoices.find((choice) => choice.from === scope.from && choice.to === scope.to)?.value ?? null;
+  const coverageNote = coverage ? coverageSentence(coverage, scope, t) : null;
   function setDate(edge: "from" | "to", value: string) {
     const next = { from: scope.from, to: scope.to, [edge]: value };
     if (value && next.from <= next.to) update({ [edge]: value });
@@ -95,6 +98,7 @@ export function PeriodControl({ scope, update, summary, disabled }: ControlProps
       {summary && summary.days.length > 0 && (
         <PeriodBrush
           days={summary.days}
+          feedMissing={summary.feed_missing}
           windowFrom={summary.window_from}
           latest={anchor}
           from={scope.from}
@@ -103,6 +107,7 @@ export function PeriodControl({ scope, update, summary, disabled }: ControlProps
           disabled={disabled}
         />
       )}
+      {coverageNote && <p className="scope-note">{coverageNote}</p>}
       <WholeDayNote scope={scope} update={update} summary={summary} />
       <div className="scope-dates">
         <label>

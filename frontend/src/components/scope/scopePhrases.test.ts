@@ -3,10 +3,12 @@ import i18n from "../../i18n";
 import { SCOPE_EXTRAS_NONE, type Scope } from "../../api/scope";
 import {
   conditionUsed,
+  coverageSentence,
   durationLabel,
   isScopeConditionOff,
   mergeScopeApplied,
   periodDays,
+  periodHint,
   scopeTitle,
   scopeTokens,
   suggestedViewName,
@@ -270,5 +272,95 @@ describe("mergeScopeApplied", () => {
 
   it("knows nothing until every section has answered", () => {
     expect(mergeScopeApplied({ late: false }, undefined)).toBeUndefined();
+  });
+});
+
+type Coverage = Parameters<typeof coverageSentence>[0];
+
+/** Every day of the period not listed in `missing` or `pending` is observed. */
+function coverage(from: string, to: string, missing: string[], pending: string[] = []): Coverage {
+  const days = periodDays({ from, to });
+  const unobserved = new Set([...missing, ...pending]);
+  const observed: string[] = [];
+  for (let i = 0; i < days; i++) {
+    const day = new Date(Date.parse(`${from}T00:00:00Z`) + i * 86_400_000).toISOString().slice(0, 10);
+    if (!unobserved.has(day)) observed.push(day);
+  }
+  return {
+    days,
+    observed_days: observed.length,
+    first_observed: observed[0] ?? null,
+    last_observed: observed.at(-1) ?? null,
+    missing,
+    pending,
+  };
+}
+
+const NOV = { from: "2026-11-01", to: "2026-11-30" };
+const novDays = (n: number) => Array.from({ length: n }, (_, i) => `2026-11-${String(i + 1).padStart(2, "0")}`);
+const sentence = (lng: "ja" | "en", cov: Coverage, period = NOV) => coverageSentence(cov, period, i18n.getFixedT(lng));
+
+describe("coverageSentence", () => {
+  it("says nothing when the feed holds data on every day", () => {
+    expect(sentence("ja", coverage(NOV.from, NOV.to, []))).toBeNull();
+  });
+
+  it("names the observed span and collapses consecutive missing days into runs", () => {
+    const cov = coverage(NOV.from, NOV.to, ["2026-11-01", "2026-11-02", "2026-11-15"]);
+    expect(sentence("ja", cov)).toBe("観測があるのは27日（11/3〜11/30）です。11/1〜11/2、11/15はデータがありません。");
+    expect(sentence("en", cov)).toBe("Observed on 27 days (11/3 – 11/30). No data on 11/1 – 11/2, 11/15.");
+  });
+
+  it("names three runs and counts the remaining days, not the remaining runs", () => {
+    const missing = ["2026-11-01", "2026-11-03", "2026-11-05", "2026-11-06", "2026-11-08", "2026-11-10", "2026-11-11", "2026-11-12"];
+    const cov = coverage(NOV.from, NOV.to, missing);
+    expect(sentence("ja", cov)).toBe("観測があるのは22日（11/2〜11/30）です。11/1、11/3、11/5〜11/6ほか4日はデータがありません。");
+    expect(sentence("en", cov)).toBe("Observed on 22 days (11/2 – 11/30). No data on 11/1, 11/3, 11/5 – 11/6 and 4 more days.");
+  });
+
+  it("names a single observed day as one date", () => {
+    const cov = coverage(NOV.from, NOV.to, novDays(29));
+    expect(sentence("ja", cov)).toBe("観測があるのは1日（11/30）です。11/1〜11/29はデータがありません。");
+    expect(sentence("en", cov)).toBe("Observed on 1 day (11/30). No data on 11/1 – 11/29.");
+  });
+
+  it("says the period holds no data when no day is observed", () => {
+    const cov = coverage(NOV.from, NOV.to, novDays(30));
+    expect(sentence("ja", cov)).toBe("この期間はデータがありません。");
+    expect(sentence("en", cov)).toBe("No data in this period.");
+  });
+
+  it("says which days are not in yet, apart from the missing ones", () => {
+    const period = { from: "2026-12-01", to: "2026-12-11" };
+    const cov = coverage(period.from, period.to, [], ["2026-12-11"]);
+    expect(sentence("ja", cov, period)).toBe("観測があるのは10日（12/1〜12/10）です。12/11は集計前です。");
+    expect(sentence("en", cov, period)).toBe("Observed on 10 days (12/1 – 12/10). Data for 12/11 is not in yet.");
+  });
+
+  it("keeps the missing days apart from the pending ones when none is observed", () => {
+    const period = { from: "2026-12-09", to: "2026-12-11" };
+    const cov = coverage(period.from, period.to, ["2026-12-09", "2026-12-10"], ["2026-12-11"]);
+    expect(sentence("ja", cov, period)).toBe("12/9〜12/10はデータがありません。12/11は集計前です。");
+  });
+
+  it("writes years when the period crosses one", () => {
+    const period = { from: "2026-12-20", to: "2027-01-10" };
+    const cov = coverage(period.from, period.to, ["2026-12-31", "2027-01-01"]);
+    expect(sentence("ja", cov, period)).toBe(
+      "観測があるのは20日（2026/12/20〜2027/1/10）です。2026/12/31〜2027/1/1はデータがありません。",
+    );
+  });
+});
+
+describe("periodHint", () => {
+  it("is the period's length while coverage is unknown or full", () => {
+    expect(periodHint(NOV, undefined, i18n.getFixedT("en"))).toBe("30 days");
+    expect(periodHint(NOV, coverage(NOV.from, NOV.to, []), i18n.getFixedT("ja"))).toBe("30日");
+  });
+
+  it("adds how many of those days hold data when some do not", () => {
+    const cov = coverage(NOV.from, NOV.to, ["2026-11-08", "2026-11-09"]);
+    expect(periodHint(NOV, cov, i18n.getFixedT("ja"))).toBe("30日・観測28日");
+    expect(periodHint(NOV, cov, i18n.getFixedT("en"))).toBe("30 days, 28 observed");
   });
 });

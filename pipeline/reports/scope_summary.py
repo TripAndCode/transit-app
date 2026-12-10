@@ -26,6 +26,10 @@ agency's calendar splits the agency into, the choices the timetable control
 offers. Every section reads one day-type resolution, over the period and the
 ``days`` strip together (:class:`api.range.ServiceDates`), so the choices, the
 strip and the period's sections never split the agency two ways.
+
+``feed_missing`` lists the ``days`` window's dates the agency's feed holds
+no data on, by :func:`pipeline.reports.feed_coverage.feed_days`: a day the
+strip leaves empty because the scope's routes did not run is not one of them.
 """
 
 from __future__ import annotations
@@ -36,6 +40,7 @@ from typing import Any
 
 from api.range import RangeCtx, day_types_for, resolve_service_dates
 from pipeline.histogram import N_BUCKETS, count_on_time, within_histogram
+from pipeline.reports.feed_coverage import days_without, feed_days
 from pipeline.reports.filters import _dist_filter
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC
 
@@ -100,6 +105,7 @@ async def compute_scope_summary(
             "routes": [],
             "tolerance": [],
             "day_types": list(day_types.buckets),
+            "feed_missing": [],
         }
 
     window_from = max(earliest, latest - timedelta(days=DAYS_WINDOW - 1))
@@ -138,4 +144,5 @@ async def compute_scope_summary(
         "routes": routes,
         "tolerance": tolerance,
         "day_types": list(day_types.buckets),
+        "feed_missing": days_without(window_from, latest, await feed_days(agency_id, window_from, latest, conn)),
     }

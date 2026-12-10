@@ -2788,7 +2788,19 @@
       "unused_part": "{{value}}はこの画面では使われません"
     },
     "unused_count_one": "使われない条件 {{count}}件",
-    "unused_count_other": "使われない条件 {{count}}件"
+    "unused_count_other": "使われない条件 {{count}}件",
+    "observed_days": "観測{{count}}日",
+    "coverage": {
+      "observed_span_one": "観測があるのは{{count}}日（{{span}}）です。",
+      "observed_span_other": "観測があるのは{{count}}日（{{span}}）です。",
+      "missing_days": "{{dates}}はデータがありません。",
+      "missing_more_one": "{{dates}}ほか{{count}}日はデータがありません。",
+      "missing_more_other": "{{dates}}ほか{{count}}日はデータがありません。",
+      "no_observed": "この期間はデータがありません。",
+      "pending_days": "{{dates}}は集計前です。",
+      "date_separator": "、",
+      "sentence_separator": ""
+    }
   },
   "print": {
     "generated_at": "作成日時 {{time}}",

@@ -1,7 +1,7 @@
 import { use, useId, useRef, useState, type FocusEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { useAgencies, useScopeSummary } from "../../api/hooks";
+import { useAgencies, useScopeCoverage, useScopeSummary } from "../../api/hooks";
 import {
   DataEndContext,
   ScopeRouteContext,
@@ -14,7 +14,7 @@ import {
 } from "../../api/scope";
 import { MOBILE_BREAKPOINT_QUERY, useMediaQuery } from "../../hooks/useMediaQuery";
 import { useAgencyId } from "../../api/useAgencyId";
-import type { ScopeSummary } from "../../api/types";
+import type { ScopeCoverage, ScopeSummary } from "../../api/types";
 import { useRouteNames } from "../../api/useRouteNames";
 import { usePlaceLabels } from "../../api/usePlaceLabels";
 import { PresetMenu } from "../PresetMenu";
@@ -25,7 +25,7 @@ import { EARLY_ANY } from "../../api/onTimeDefault";
 import { directionLetter } from "../../utils/directionLetter";
 import { serviceValueLabel, translationT, type LabelT } from "../../utils/filterValueLabels";
 import { readScopePinned, writeScopePinned } from "./scopePin";
-import { durationLabel, hoursLabel, periodDays, scopeTokens, type ConditionKey, type ScopeApplied, type ScopeToken } from "./scopePhrases";
+import { durationLabel, hoursLabel, periodHint, scopeTokens, type ConditionKey, type ScopeApplied, type ScopeToken } from "./scopePhrases";
 import { useScopeActionsSlot } from "./scopeSlot";
 import "./scope.css";
 
@@ -86,6 +86,7 @@ function Item({
   scope,
   update,
   summary,
+  coverage,
 }: {
   token: Condition;
   value: string;
@@ -100,6 +101,7 @@ function Item({
   scope: Scope;
   update: (patch: ScopePatch) => void;
   summary: ScopeSummary | undefined;
+  coverage: ScopeCoverage | undefined;
 }) {
   const { t } = useTranslation();
   const ref = useRef<HTMLButtonElement>(null);
@@ -171,7 +173,7 @@ function Item({
               controls disabled with it, rather than closing on the reader
               mid-pick. */}
           <fieldset className="scope-fieldset" disabled={disabled}>
-            <Control scope={scope} update={update} summary={summary} close={closeAndFocus} disabled={disabled} />
+            <Control scope={scope} update={update} summary={summary} coverage={coverage} close={closeAndFocus} disabled={disabled} />
           </fieldset>
         </ScopePopover>
       )}
@@ -195,8 +197,9 @@ function Item({
  *  thread does with the conditions it keeps for itself. `actions={false}`
  *  leaves out the saved views and the pin, which hold and lay out the URL's
  *  scope. `figures={false}` keeps the controls from drawing the scope
- *  summary, one agency's daily figures over the period, on a screen that
- *  counts by neither (Live, the agencies board). */
+ *  summary, one agency's daily figures over the period, and the period from
+ *  counting the days the feed holds data on, on a screen that counts by
+ *  neither (Live, the agencies board). */
 export function ScopeBar({
   applied: appliedNow,
   source,
@@ -260,6 +263,7 @@ export function ScopeBar({
   // A greyed condition's figures would describe data the screen does not cut.
   const wantsSummary = figures && (pinned || (open != null && DATA_KEYS.has(open) && !unusedOf(open)));
   const { data: summary } = useScopeSummary(id, scope, wantsSummary);
+  const { data: coverage } = useScopeCoverage(id, scope.from, scope.to, figures);
   const changed = layout.conditions.some((c) => c.changed);
   // The band is in use, so the time chip stays live and only the hour is marked unused.
   const hourNote = layout.unusedHour && scope.hour != null ? t("scope.bar.unused_part", { value: hoursLabel(scope.hour, t) }) : null;
@@ -338,7 +342,7 @@ export function ScopeBar({
               key={c.key}
               token={c.token}
               value={barValue(c.token, layout.shown, t)}
-              hint={c.key === "period" && !c.unused ? t("scope.period_days", { count: periodDays(scope) }) : null}
+              hint={c.key === "period" && !c.unused ? periodHint(scope, coverage, t) : null}
               note={c.unused ? t("scope.unapplied") : c.key === "time" ? hourNote : null}
               changed={c.changed}
               unused={c.unused}
@@ -349,6 +353,7 @@ export function ScopeBar({
               scope={layout.shown}
               update={apply}
               summary={c.unused ? undefined : summary}
+              coverage={c.unused ? undefined : coverage}
             />
           ))}
           {(changed || layout.unusedHour) && (
@@ -368,7 +373,7 @@ export function ScopeBar({
               return (
                 <div key={c.key} className="scope-strip__cell">
                   <div className="scope-strip__label">{t(`scope.popover.${c.key}`)}</div>
-                  <Control scope={layout.shown} update={apply} summary={summary} />
+                  <Control scope={layout.shown} update={apply} summary={summary} coverage={coverage} />
                 </div>
               );
             })}

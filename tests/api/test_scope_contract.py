@@ -32,6 +32,7 @@ def _assert_declares_scope(body: dict) -> None:
         "/api/{a}/forecast/overview",
         "/api/{a}/forecast/heatmap?route=R1",
         "/api/{a}/scope/summary",
+        "/api/{a}/scope/coverage",
     ],
 )
 async def test_screen_endpoint_declares_scope_applied(reports_client, path):  # noqa: F811

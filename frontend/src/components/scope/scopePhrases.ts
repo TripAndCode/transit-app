@@ -1,5 +1,6 @@
 import { DEFAULT_WINDOW, EARLY_ANY, type OnTimeWindow } from "../../api/onTimeDefault";
 import type { Scope } from "../../api/scope";
+import type { ScopeCoverage } from "../../api/types";
 import { dowValueLabel, serviceValueLabel, timeBandValueLabel, translationT, type LabelT } from "../../utils/filterValueLabels";
 import { directionLetter } from "../../utils/directionLetter";
 import { roundTenth } from "../../utils/format";
@@ -88,6 +89,70 @@ export function hoursLabel([from, to]: [number, number], t: LabelT): string {
 export function periodLabel(scope: Pick<Scope, "from" | "to">, t: LabelT): string {
   const crossesYear = scope.from.slice(0, 4) !== scope.to.slice(0, 4);
   return translationT(t, "scope.period", { from: dateLabel(scope.from, crossesYear), to: dateLabel(scope.to, crossesYear) });
+}
+
+/** The period's length, and how many of its days the feed holds data on
+ *  when that is fewer. */
+export function periodHint(period: Pick<Scope, "from" | "to">, coverage: CoverageDays | undefined, t: LabelT): string {
+  const days = translationT(t, "scope.period_days", { count: periodDays(period) });
+  if (!coverage || coverage.observed_days >= coverage.days) return days;
+  return days + translationT(t, "common.list_separator") + translationT(t, "scope.observed_days", { count: coverage.observed_days });
+}
+
+type CoverageDays = Pick<ScopeCoverage, "days" | "observed_days" | "first_observed" | "last_observed" | "missing" | "pending">;
+
+/** How many runs of missing days the sentence names before it counts the
+ *  rest, so an agency added mid-period reads as one run, not a long list. */
+const NAMED_RUNS = 3;
+
+/** Ascending dates grouped into runs of consecutive days, each as its first
+ *  and last date. */
+function dateRuns(dates: readonly string[]): [string, string][] {
+  const runs: [string, string][] = [];
+  for (const date of dates) {
+    const run = runs.at(-1);
+    if (run && periodDays({ from: run[1], to: date }) === 2) run[1] = date;
+    else runs.push([date, date]);
+  }
+  return runs;
+}
+
+function runLabel([from, to]: [string, string], withYear: boolean, t: LabelT): string {
+  if (from === to) return dateLabel(from, withYear);
+  return translationT(t, "scope.period", { from: dateLabel(from, withYear), to: dateLabel(to, withYear) });
+}
+
+/** Which of the period's days the figures rest on, in one sentence: the
+ *  observed span, the days without data, and the days not in yet. Null when
+ *  the feed holds data on every day. */
+export function coverageSentence(coverage: CoverageDays, period: Pick<Scope, "from" | "to">, t: LabelT): string | null {
+  if (coverage.observed_days >= coverage.days) return null;
+  const withYear = period.from.slice(0, 4) !== period.to.slice(0, 4);
+  const separator = translationT(t, "scope.coverage.date_separator");
+  const listed = (runs: [string, string][]) => runs.map((run) => runLabel(run, withYear, t)).join(separator);
+  const parts: string[] = [];
+  const { first_observed: first, last_observed: last } = coverage;
+  if (first && last) {
+    parts.push(translationT(t, "scope.coverage.observed_span", { count: coverage.observed_days, span: runLabel([first, last], withYear, t) }));
+  }
+  if (coverage.missing.length > 0) {
+    if (parts.length === 0 && coverage.pending.length === 0) {
+      parts.push(translationT(t, "scope.coverage.no_observed"));
+    } else {
+      const runs = dateRuns(coverage.missing);
+      const dates = listed(runs.slice(0, NAMED_RUNS));
+      const rest = runs.slice(NAMED_RUNS).reduce((n, [from, to]) => n + periodDays({ from, to }), 0);
+      parts.push(
+        rest > 0
+          ? translationT(t, "scope.coverage.missing_more", { dates, count: rest })
+          : translationT(t, "scope.coverage.missing_days", { dates }),
+      );
+    }
+  }
+  if (coverage.pending.length > 0) {
+    parts.push(translationT(t, "scope.coverage.pending_days", { dates: listed(dateRuns(coverage.pending)) }));
+  }
+  return parts.join(translationT(t, "scope.coverage.sentence_separator"));
 }
 
 type PlaceCtx = Pick<PhraseCtx, "t" | "stopName" | "showIds">;

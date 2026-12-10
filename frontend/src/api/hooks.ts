@@ -19,6 +19,7 @@ import type { RouteTableSort } from "../routes/destinations";
 import type {
   Agency,
   MlEvaluations,
+  ScopeCoverage,
   ScopeSummary,
   AnonThread,
   AppendMessageResult,
@@ -314,6 +315,25 @@ export function useScopeSummary(
     enabled: enabled && agencyId != null,
     staleTime: SCOPE_SUMMARY_STALE_MS,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** How many of a period's days the agency's feed holds data on. Keyed on the
+ *  period alone, since the count ignores every other condition, and never
+ *  shows the previous period's answer: a count beside the wrong dates would
+ *  misstate what the figures rest on. */
+export function useScopeCoverage(
+  agencyId: number | null,
+  from: string,
+  to: string,
+  enabled: boolean,
+): UseQueryResult<ScopeCoverage> {
+  return useQuery({
+    queryKey: ["scope-coverage", agencyId, from, to],
+    queryFn: ({ signal }) =>
+      apiGet<ScopeCoverage>(`/api/${agencyId}/scope/coverage?from=${from}&to=${to}`, { signal }),
+    enabled: enabled && agencyId != null,
+    staleTime: SCOPE_SUMMARY_STALE_MS,
   });
 }
 

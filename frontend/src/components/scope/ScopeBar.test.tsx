@@ -8,7 +8,7 @@ import * as hooks from "../../api/hooks";
 import * as placeLabels from "../../api/usePlaceLabels";
 import i18n from "../../i18n";
 import { DataEndContext, SCOPE_EXTRAS_NONE, ScopeRouteContext, scopeAfterPatch, type Scope } from "../../api/scope";
-import type { ScopeSummary } from "../../api/types";
+import type { ScopeCoverage, ScopeSummary } from "../../api/types";
 import { LIVE_SCOPE_APPLIED } from "../../tabs/map/liveScope";
 import { useTopmostEscape } from "../../hooks/useFocusTrap";
 import { ScopeHeaderProvider, ScopePageHeader } from "./ScopePageHeader";
@@ -83,7 +83,24 @@ const SUMMARY: ScopeSummary = {
     { late_sec: 600, on_time_pct: 92 },
   ],
   day_types: ["weekday", "saturday", "sunday_holiday"],
+  feed_missing: [],
 };
+
+/** The default period's coverage, with the feed holding no data on `missing`. */
+function septemberCoverage(missing: string[] = []): ScopeCoverage {
+  const observed = Array.from({ length: 30 }, (_, i) => `2026-09-${String(i + 1).padStart(2, "0")}`).filter(
+    (d) => !missing.includes(d),
+  );
+  return {
+    days: 30,
+    observed_days: observed.length,
+    first_observed: observed[0] ?? null,
+    last_observed: observed.at(-1) ?? null,
+    missing,
+    pending: [],
+    ctx: { from: "2026-09-01", to: "2026-09-30", dow: "all", time_band: "all" },
+  };
+}
 
 /** A screen whose data uses the period but neither days nor timetable. */
 const PERIOD_ONLY = { from: true, to: true, dow: false, service: false };
@@ -442,6 +459,47 @@ describe("ScopeBar", () => {
     mount();
     const hint = screen.getByRole("button", { name: "Period 9/1 – 9/30 30 days" }).querySelector(".scope-bar__hint");
     expect(hint).toHaveTextContent("30 days");
+  });
+
+  it("adds how many of the period's days hold data when the feed missed some", () => {
+    vi.spyOn(hooks, "useScopeCoverage").mockReturnValue({ data: septemberCoverage(["2026-09-01", "2026-09-02"]) } as never);
+    mount();
+    const hint = screen.getByRole("button", { name: "Period 9/1 – 9/30 30 days, 28 observed" }).querySelector(".scope-bar__hint");
+    expect(hint).toHaveTextContent("30 days, 28 observed");
+  });
+
+  it("keeps the hint to the period's length when the feed holds data on every day", () => {
+    vi.spyOn(hooks, "useScopeCoverage").mockReturnValue({ data: septemberCoverage() } as never);
+    mount();
+    expect(screen.getByRole("button", { name: "Period 9/1 – 9/30 30 days" })).toBeInTheDocument();
+  });
+
+  it("asks for the coverage of the period alone", () => {
+    const coverage = vi.spyOn(hooks, "useScopeCoverage");
+    mount("?from=2026-09-01&to=2026-09-30&dow=weekday");
+    expect(coverage).toHaveBeenLastCalledWith(1, "2026-09-01", "2026-09-30", true);
+  });
+
+  it("never asks for coverage on a screen that counts by no agency's days", () => {
+    const coverage = vi.spyOn(hooks, "useScopeCoverage");
+    mount(undefined, undefined, <ScopeBar figures={false} />);
+    expect(coverage.mock.calls.every((call) => call[3] === false)).toBe(true);
+  });
+
+  it("names the feed's missing days in the period's popover", async () => {
+    vi.spyOn(hooks, "useScopeCoverage").mockReturnValue({ data: septemberCoverage(["2026-09-01", "2026-09-02"]) } as never);
+    vi.spyOn(hooks, "useScopeSummary").mockReturnValue({ data: SUMMARY } as never);
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Period 9/1 – 9/30 30 days, 28 observed" }));
+    expect(within(screen.getByRole("dialog")).getByText("Observed on 28 days (9/3 – 9/30). No data on 9/1 – 9/2.")).toBeInTheDocument();
+  });
+
+  it("names the feed's missing days in the pinned strip", async () => {
+    vi.spyOn(hooks, "useScopeCoverage").mockReturnValue({ data: septemberCoverage(["2026-09-01", "2026-09-02"]) } as never);
+    vi.spyOn(hooks, "useScopeSummary").mockReturnValue({ data: SUMMARY } as never);
+    mount();
+    await userEvent.click(screen.getByRole("button", { name: "Show all filters" }));
+    expect(screen.getByText("Observed on 28 days (9/3 – 9/30). No data on 9/1 – 9/2.")).toBeInTheDocument();
   });
 
   it("keeps its saved views and pin with the bar when the page gives them no other place", () => {
