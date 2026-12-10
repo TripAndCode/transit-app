@@ -39,7 +39,18 @@ describe("routeRows", () => {
 
   it("says an origin match is an origin", () => {
     const routes = [route("1", { route_short_name: "K1", route_long_name: "市内線", origin_name: "観光物産館", destination_name: "青森駅" })];
-    expect(rows(routes, "観光")[0].sublabel).toBe("起点：観光物産館");
+    expect(rows(routes, "観光")[0].sublabel).toBe("始点：観光物産館");
+  });
+
+  it("finds a route by the place it runs via, and says so", () => {
+    const routes = [route("1", { route_short_name: "K1", route_long_name: "市内線", origin_name: "青森駅", via_name: "県庁前", destination_name: "浪館" })];
+    expect(rows(routes, "県庁")[0]).toMatchObject({ codes: ["1"], sublabel: "経由：県庁前" });
+  });
+
+  it("finds a route by its whole route code, and only its whole code", () => {
+    const routes = [route("905", { route_short_name: "K30", route_long_name: "観光通り線" })];
+    expect(rows(routes, "905")[0]).toMatchObject({ codes: ["905"], sublabel: "系統コード：905" });
+    expect(rows(routes, "90")).toEqual([]);
   });
 
   it("counts a headsign as a destination", () => {
@@ -97,6 +108,27 @@ describe("routeRows", () => {
     const [row] = rows(routes, "循環");
     expect(row.badge).toBe("2通り");
     expect(row.sublabel).toBeUndefined();
+  });
+
+  it("never says variants that run both ways are bound for one end", () => {
+    const sharedEnd = ["駅前", "団地"].map((from, i) =>
+      route(String(i + 1), { route_short_name: "B1", route_long_name: "往復線", origin_name: from, destination_name: "港", bidirectional: true }),
+    );
+    const sharedStart = ["港", "団地"].map((to, i) =>
+      route(String(i + 1), { route_short_name: "B1", route_long_name: "往復線", origin_name: "駅前", destination_name: to, bidirectional: true }),
+    );
+    for (const routes of [sharedEnd, sharedStart]) {
+      const [row] = rows(routes, "往復");
+      expect(row.badge).toBe("2通り");
+      expect(row.sublabel).toBeUndefined();
+    }
+  });
+
+  it("names the ends of variants that all run both ways between them", () => {
+    const routes = ["1", "2"].map((code) =>
+      route(code, { route_short_name: "B1", route_long_name: "往復線", origin_name: "駅前", destination_name: "港", bidirectional: true }),
+    );
+    expect(rows(routes, "往復")[0]).toMatchObject({ sublabel: "駅前 ⇄ 港", badge: "2通り" });
   });
 
   it("gives a single variant where it runs", () => {

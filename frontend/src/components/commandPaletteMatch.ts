@@ -27,14 +27,14 @@ const KEYWORD_PENALTY = 150;
  * precise, short label outranks a long one that merely contains the query.
  */
 export function scoreMatch(query: string, target: string): number | null {
-  return scoreKey(searchKey(query), target);
+  return scoreMatchKey(searchKey(query), target);
 }
 
-/** {@link scoreMatch} without the subsequence tier: `query` has to appear in
- *  `target` whole. For fields a query should not hit by scattered letters,
+/** {@link scoreMatchKey} without the subsequence tier: the query has to appear
+ *  in `target` whole. For fields a query should not hit by scattered letters,
  *  such as a place name, where 「観光」 must not find 観音寺光町. */
-export function scoreContains(query: string, target: string): number | null {
-  return containsKey(searchKey(query), searchKey(target));
+export function scoreContainsKey(queryKey: string, target: string): number | null {
+  return containsKey(queryKey, searchKey(target));
 }
 
 function containsKey(q: string, t: string): number | null {
@@ -44,7 +44,7 @@ function containsKey(q: string, t: string): number | null {
 }
 
 /** {@link scoreMatch} for a query already through `searchKey`. */
-function scoreKey(q: string, target: string): number | null {
+export function scoreMatchKey(q: string, target: string): number | null {
   const t = searchKey(target);
   const contained = containsKey(q, t);
   if (contained != null) return contained;
@@ -59,21 +59,18 @@ function scoreKey(q: string, target: string): number | null {
 
 /** Best score for an item across its label and optional sublabel. */
 function bestScore(item: Searchable, queryKey: string): number | null {
-  const labelScore = scoreKey(queryKey, item.label);
-  const subScore = item.sublabel ? scoreKey(queryKey, item.sublabel) : null;
+  const labelScore = scoreMatchKey(queryKey, item.label);
+  const subScore = item.sublabel ? scoreMatchKey(queryKey, item.sublabel) : null;
   let best = labelScore == null ? subScore : subScore == null ? labelScore : Math.max(labelScore, subScore);
   for (const keyword of item.keywords ?? []) {
-    const s = scoreKey(queryKey, keyword);
+    const s = scoreMatchKey(queryKey, keyword);
     if (s != null && (best == null || s - KEYWORD_PENALTY > best)) best = s - KEYWORD_PENALTY;
   }
   return best;
 }
 
-/**
- * Filter and rank `items` by `query`. An empty (or whitespace-only) query
- * returns `items` unchanged, in their original order — the palette's
- * "browse everything" view before the user types anything.
- */
+/** Filter and rank `items` by `query`. An empty (or whitespace-only) query
+ *  returns `items` unchanged, in their original order. */
 export function filterItems<T extends Searchable>(items: readonly T[], query: string): T[] {
   const q = searchKey(query);
   if (!q) return [...items];

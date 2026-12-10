@@ -283,8 +283,7 @@ export function CommandPalette() {
   const matchedItems = trimmedQuery
     ? [...filterItems(namedItems, query), ...routeRows(routes ?? [], routeNames, query, t).map((row) => routeRowItem(row, goToRoutes))]
     : browseItems.filter((item) => !recentIdSet.has(item.id));
-  const sections = intoSections([...recentItems, ...matchedItems]);
-  const visibleItems = sections.flatMap((section) => section.entries.map((entry) => entry.item));
+  const visibleItems = intoSections([...recentItems, ...matchedItems]).flatMap((section) => section.entries.map((entry) => entry.item));
   const stopQuery = trimmedQuery && visibleItems.length === 0 ? trimmedQuery : null;
   const optionCount = visibleItems.length + (stopQuery ? 1 : 0);
 
@@ -405,11 +404,11 @@ export function CommandPalette() {
           {stopQuery && (
             <div className="cmdp-empty">
               <p className="cmdp-empty-title">{t("palette.no_results")}</p>
-              <p className="cmdp-explainer">{t("palette.zero_explainer")}</p>
+              <p className="cmdp-explainer">{t(agencyId != null ? "palette.zero_explainer" : "palette.zero_explainer_no_agency")}</p>
             </div>
           )}
           <div id="cmdp-listbox" className="cmdp-list" role="listbox">
-            {sections.map((section) => (
+            {intoSections(visibleItems).map((section) => (
               <div key={section.group} role="group" aria-label={t(`palette.group.${section.group}`)}>
                 <div className="cmdp-group-label" aria-hidden="true">
                   {t(`palette.group.${section.group}`)}

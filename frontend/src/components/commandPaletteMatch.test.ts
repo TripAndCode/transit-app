@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { scoreMatch, scoreContains, filterItems } from "./commandPaletteMatch";
+import { searchKey } from "../utils/searchText";
+import { scoreMatch, scoreContainsKey, filterItems } from "./commandPaletteMatch";
 
-describe("scoreContains", () => {
+const scoreContains = (query: string, target: string) => scoreContainsKey(searchKey(query), target);
+
+describe("scoreContainsKey", () => {
   it("scores a prefix or a substring as scoreMatch does", () => {
     expect(scoreContains("観光", "観光物産館")).toBe(scoreMatch("観光", "観光物産館"));
     expect(scoreContains("物産", "観光物産館")).toBe(scoreMatch("物産", "観光物産館"));

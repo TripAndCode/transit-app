@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { CommandPalette } from "./CommandPalette";
+import * as paletteRoutes from "./paletteRoutes";
 import * as hooks from "../api/hooks";
 import type { Agency, Route as ApiRoute } from "../api/types";
 import { rememberScreenScope } from "../api/screenScope";
@@ -424,6 +425,18 @@ describe("CommandPalette", () => {
     expect(input).toHaveAttribute("aria-activedescendant", options[1].id);
   });
 
+  it("moves the selection without searching the routes again", async () => {
+    const user = userEvent.setup();
+    renderPalette("/agencies/1/overview", undefined, twelveRoutes);
+    openWithCtrlK();
+    const input = screen.getByRole("combobox");
+    await user.type(input, "線");
+    const search = vi.spyOn(paletteRoutes, "routeRows");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input).toHaveAttribute("aria-activedescendant", screen.getAllByRole("option")[1].id);
+    expect(search).not.toHaveBeenCalled();
+  });
+
   it("marks the input as a list-autocomplete combobox", () => {
     renderPalette();
     openWithCtrlK();
@@ -511,11 +524,20 @@ describe("CommandPalette", () => {
       openWithCtrlK();
       await user.type(screen.getByRole("combobox"), "zzzznomatch");
       expect(screen.getByText("0 results")).toBeInTheDocument();
-      expect(screen.getByText(/Stop names are searched on the stops screen\./)).toBeInTheDocument();
+      expect(screen.getByText(/routes by name, destination, start, via point or route code\. Stop names are searched on the Places screen\./)).toBeInTheDocument();
       expect(screen.getByRole("option", { name: "Find a stop" })).toBeInTheDocument();
       const footer = document.querySelector(".cmdp-footer") as HTMLElement;
       expect(within(footer).getByText(/Find a stop/)).toBeInTheDocument();
       expect(within(footer).queryByText(/Select/)).toBeNull();
+    });
+
+    it("says only agencies and actions are searched while no agency is open", async () => {
+      const user = userEvent.setup();
+      renderPalette("/");
+      openWithCtrlK();
+      await user.type(screen.getByRole("combobox"), "zzzznomatch");
+      expect(screen.getByText(/^With no agency open, this box searches agency and action names\. Open an agency/)).toBeInTheDocument();
+      expect(screen.queryByText(/routes by name/)).toBeNull();
     });
 
     it("opens the stop search with the trimmed query on Enter, without recording it", async () => {

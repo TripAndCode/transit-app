@@ -2660,7 +2660,7 @@
     "nav_bus_town_sublabel": "過去の1日分のバスが停留所を巡る様子を眺める",
     "route": {
       "matched_destination": "行き先：{{name}}",
-      "matched_origin": "起点：{{name}}",
+      "matched_origin": "始点：{{name}}",
       "bound_for": "{{to}} 行き",
       "destination_separator": "、",
       "origins_differ_one": "始点の違う{{count}}通り",
@@ -2668,13 +2668,16 @@
       "destinations_differ_one": "行き先の違う{{count}}通り",
       "destinations_differ_other": "行き先の違う{{count}}通り",
       "variants_one": "{{count}}通り",
-      "variants_other": "{{count}}通り"
+      "variants_other": "{{count}}通り",
+      "matched_via": "経由：{{name}}",
+      "matched_code": "系統コード：{{name}}"
     },
     "count_one": "{{count}}件",
     "count_other": "{{count}}件",
     "find_stop": "停留所を探す",
     "browse_hint": "事業者、系統、レポート、時間帯は、名前を入れると出ます。",
-    "zero_explainer": "ここで探せるのは、画面、事業者、系統、レポート、時間帯、操作の名前です。停留所の名前は、停留所の画面で探せます。"
+    "zero_explainer": "ここで探せるのは、画面、事業者、レポート、時間帯、操作の名前と、系統の名前・行き先・始点・経由地・系統コードです。停留所の名前は、停留所の画面で探せます。",
+    "zero_explainer_no_agency": "事業者を開いていないときに探せるのは、事業者と操作の名前です。事業者を開くと、その画面、系統、レポート、時間帯も探せます。停留所の名前は、停留所の画面で探せます。"
   },
   "empty_state": {
     "reason_format": "{{label}}: {{value}}",
