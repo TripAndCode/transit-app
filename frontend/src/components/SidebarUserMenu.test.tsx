@@ -276,14 +276,45 @@ describe("SidebarUserMenu", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(i18n.t("account.logout_error"));
   });
 
-  it("leaves the trigger and an unselected row with no inline background, so the CSS hover fill can paint, while the selected row keeps its inline accent highlight", async () => {
+  it("marks the chosen row with a check and no fill, leaving the fill to hover and keyboard focus", async () => {
     const user = userEvent.setup();
     renderMenu();
     const trigger = await screen.findByRole("button", { name: "Account menu" });
     expect(trigger.style.background).toBe("");
     await user.click(trigger);
+    const system = screen.getByRole("menuitemradio", { name: "System" });
+    expect(system.style.background).toBe("");
+    expect(system.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("menuitemradio", { name: "Light" }).querySelector("svg")).toBeNull();
     expect(screen.getByRole("menuitemradio", { name: /日本語/ }).style.background).toBe("");
-    expect(screen.getByRole("menuitemradio", { name: "System" }).style.background).toBe("var(--accent-soft)");
+  });
+
+  it("gives every row a 44px touch height", async () => {
+    signedIn({});
+    const user = userEvent.setup();
+    renderMenu();
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    const rows = [...screen.getAllByRole("menuitem"), ...screen.getAllByRole("menuitemradio")];
+    expect(rows.length).toBeGreaterThan(5);
+    for (const row of rows) expect(row.style.minHeight).toBe("44px");
+  });
+
+  it("opens the account page from an Account row when signed in", async () => {
+    signedIn({});
+    const user = userEvent.setup();
+    renderMenu();
+    await user.click(await screen.findByRole("button", { name: "Account menu" }));
+    const account = screen.getByRole("menuitem", { name: "Account" });
+    expect(account).toHaveAttribute("href", "/me");
+    expect(screen.queryByRole("menuitem", { name: "Yo" })).toBeNull();
+    expect(account.nextElementSibling).toHaveAttribute("role", "separator");
+  });
+
+  it("says the language and appearance under the name", async () => {
+    renderMenu();
+    const trigger = await screen.findByRole("button", { name: "Account menu" });
+    expect(trigger).toHaveTextContent(i18n.t("common.account_summary", { language: "English", theme: "System" }));
+    expect(trigger).toHaveTextContent("English, System");
   });
 
   it("offers no sign-out to a guest", async () => {

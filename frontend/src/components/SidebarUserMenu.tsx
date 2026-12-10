@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router-dom";
+import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useLogout, useSession } from "../api/auth";
 import { useConfig } from "../api/config";
@@ -14,7 +15,7 @@ import { usePopoverDismiss } from "../hooks/usePopoverDismiss";
 import "./SidebarUserMenu.css";
 
 const THEME_OPTIONS = ["system", "light", "dark"] as const satisfies readonly Theme[];
-const THEME_OPTION_LABEL_KEYS: Record<(typeof THEME_OPTIONS)[number], string> = {
+const THEME_OPTION_LABEL_KEYS: Record<Theme, string> = {
   system: "common.theme_system",
   light: "common.theme_light",
   dark: "common.theme_dark",
@@ -25,6 +26,7 @@ const popItemStyle: CSSProperties = {
   alignItems: "center",
   justifyContent: "space-between",
   width: "100%",
+  minHeight: 44,
   padding: "7px 9px",
   borderRadius: "var(--radius)",
   fontSize: 12,
@@ -36,14 +38,13 @@ const popItemStyle: CSSProperties = {
   textAlign: "left",
 };
 
-/** The chosen appearance reads as chosen, not just as aria-checked: a tinted
- *  row is the only cue a sighted user gets that "system" is active when it
- *  currently resolves to the same theme they could pick explicitly. */
-const selectedItemStyle: CSSProperties = {
-  ...popItemStyle,
-  color: "var(--accent-strong)",
-  background: "var(--accent-soft)",
-};
+/** The chosen row reads as chosen, not just as aria-checked: the check is the
+ *  only cue a sighted user gets that "system" is active when it currently
+ *  resolves to the same theme they could pick explicitly. It carries no fill,
+ *  so the fill stays the one cue for the row under the pointer or keyboard. */
+const chosenMark = <Check size={14} aria-hidden="true" />;
+
+const separatorStyle: CSSProperties = { height: 1, margin: "6px 0", background: "var(--border-soft)" };
 
 /** A visible heading over a set of choices in the menu, which also names
  *  the set for assistive tech. */
@@ -102,9 +103,12 @@ export function SidebarUserMenu() {
         >
           {config?.auth_enabled &&
             (session ? (
-              <Link role="menuitem" to="/me" onClick={() => setOpen(false)} className="sidebar-user-menu-item" style={popItemStyle}>
-                <span>{displayName}</span>
-              </Link>
+              <>
+                <Link role="menuitem" to="/me" onClick={() => setOpen(false)} className="sidebar-user-menu-item" style={popItemStyle}>
+                  <span>{t("account.title")}</span>
+                </Link>
+                <div role="separator" style={separatorStyle} />
+              </>
             ) : (
               <Link role="menuitem" to="/login" onClick={() => setOpen(false)} className="sidebar-user-menu-item" style={popItemStyle}>
                 <span>{t("common.admin_login")}</span>
@@ -133,10 +137,10 @@ export function SidebarUserMenu() {
                     void switchTo(lng);
                   }}
                   className="sidebar-user-menu-item"
-                  style={lng === current ? selectedItemStyle : loading ? { ...popItemStyle, cursor: "default" } : popItemStyle}
+                  style={loading ? { ...popItemStyle, cursor: "default" } : popItemStyle}
                 >
                   <span>{LOCALE_NAMES[lng]}</span>
-                  {loading && <Spinner size={12} inline />}
+                  {loading ? <Spinner size={12} inline /> : lng === current && chosenMark}
                 </button>
               );
             })}
@@ -157,15 +161,16 @@ export function SidebarUserMenu() {
                 aria-checked={theme === option}
                 onClick={() => setTheme(option)}
                 className="sidebar-user-menu-item"
-                style={theme === option ? selectedItemStyle : popItemStyle}
+                style={popItemStyle}
               >
                 <span>{t(THEME_OPTION_LABEL_KEYS[option])}</span>
+                {theme === option && chosenMark}
               </button>
             ))}
           </div>
           {config?.auth_enabled && session && (
             <>
-              <div role="separator" style={{ height: 1, margin: "6px 0", background: "var(--border-soft)" }} />
+              <div role="separator" style={separatorStyle} />
               <button
                 type="button"
                 role="menuitem"
@@ -233,7 +238,9 @@ export function SidebarUserMenu() {
           <div style={{ fontSize: 12, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
             {displayName}
           </div>
-          <div style={{ fontSize: "var(--text-xs)", color: "var(--text-tertiary)" }}>{LOCALE_NAMES[current]}</div>
+          <div style={{ fontSize: "var(--text-xs)", color: "var(--text-tertiary)" }}>
+            {t("common.account_summary", { language: LOCALE_NAMES[current], theme: t(THEME_OPTION_LABEL_KEYS[theme]) })}
+          </div>
         </span>
         <span
           aria-hidden
