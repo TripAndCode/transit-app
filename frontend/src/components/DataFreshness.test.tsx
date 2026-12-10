@@ -1,8 +1,11 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { DataFreshness } from "./DataFreshness";
+import * as client from "../api/client";
 import * as hooks from "../api/hooks";
 
 afterEach(() => {
@@ -106,6 +109,14 @@ describe("DataFreshness, on the age of the newest reading", () => {
     const { container } = renderWithProviders(<DataFreshness agencyId={1} through={null} />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it("is hidden from the user manual's screenshots, which show whatever state their capture data is in", () => {
+    mockReading(hoursBeforeNow(48));
+    renderWithProviders(<DataFreshness agencyId={1} through="2026-09-28" />);
+    const dot = screen.getByRole("button").querySelector("span[aria-hidden='true']");
+    const script = readFileSync(resolve(__dirname, "../../../scripts/capture_user_manual_screenshots.py"), "utf-8");
+    expect(script).toContain(`.${dot?.className}`);
+  });
 });
 
 describe("DataFreshness on a page left open", () => {
@@ -121,5 +132,32 @@ describe("DataFreshness on a page left open", () => {
       vi.advanceTimersByTime(60 * 60 * 1000);
     });
     expect(screen.getByRole("button").querySelector(".data-freshness__dot")).not.toBeNull();
+  });
+
+  it("asks for the newest reading again every five minutes, so a feed that keeps arriving is not aged from the page's load", async () => {
+    vi.useFakeTimers();
+    const get = vi.spyOn(client, "apiGet").mockResolvedValue({
+      latest_captured_at: new Date().toISOString(),
+      date: null,
+      routes: [],
+      raw_samples: 1,
+      clamp_count: 0,
+    } as never);
+    renderWithProviders(<DataFreshness agencyId={1} through="2026-09-28" />);
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(get).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(5 * 60 * 1000));
+    expect(get).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives a reading from today its time of day alone, in the minute after midnight its clock has not reached yet", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-09-30T14:59:30Z"));
+    mockReading("2026-09-30T14:59:00Z");
+    const { rerender } = renderWithProviders(<DataFreshness agencyId={1} through={null} />);
+    vi.setSystemTime(new Date("2026-09-30T15:00:10Z"));
+    mockReading("2026-09-30T14:59:20Z");
+    rerender(<DataFreshness agencyId={1} through={null} />);
+    expect(screen.getByRole("button")).toHaveTextContent(/^live 11:59 PM JST$/);
   });
 });

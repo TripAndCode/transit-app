@@ -577,13 +577,13 @@ export function useRouteStopProfile(
 
 export function useTodayRouteSummary(
   agencyId: number | null,
-  options: { autoRefresh: boolean } = { autoRefresh: true },
+  options: { autoRefresh: boolean; everyMs?: number } = { autoRefresh: true },
 ): UseQueryResult<RouteSummaryResponse> {
   return useQuery({
     queryKey: ["today_route_summary", agencyId],
     queryFn: ({ signal }) => apiGet<RouteSummaryResponse>(`/api/${agencyId}/today/route-summary`, { signal }),
     enabled: agencyId != null,
-    refetchInterval: options.autoRefresh ? 30_000 : false,
+    refetchInterval: options.autoRefresh ? (options.everyMs ?? 30_000) : false,
   });
 }
 

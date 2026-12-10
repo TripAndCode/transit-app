@@ -20,14 +20,14 @@ import { useTodayRouteSummary } from "../api/hooks";
 import { feedHealthBannerDue } from "../api/feedHealth";
 import { useBannerDismissal } from "./bannerDismissalsContext";
 
-export function FeedHealthBanner({ hidden = false }: { hidden?: boolean }) {
+export function FeedHealthBanner() {
   const { agencyId: raw } = useParams();
   const agencyId = raw ? Number(raw) : null;
   const { t, i18n } = useTranslation();
-  const { data } = useTodayRouteSummary(hidden ? null : agencyId, { autoRefresh: false });
+  const { data } = useTodayRouteSummary(agencyId, { autoRefresh: false });
   const [dismissed, dismiss] = useBannerDismissal("feed_health", agencyId);
 
-  if (hidden || agencyId == null) return null;
+  if (agencyId == null) return null;
   const count = data?.clamp_count ?? 0;
   if (!feedHealthBannerDue(data?.raw_samples ?? 0, count)) return null;
   if (dismissed) return null;

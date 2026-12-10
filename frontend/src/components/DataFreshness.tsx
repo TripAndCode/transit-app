@@ -4,13 +4,16 @@ import { useTodayRouteSummary } from "../api/hooks";
 import { toJstISO } from "../api/scope";
 import { useNow } from "../hooks/useNow";
 import { usePopoverDismiss } from "../hooks/usePopoverDismiss";
-import { EM_DASH, FILTER_SEPARATOR, formatDate, formatNumber, formatReportDateTime, formatReportTime } from "../utils/format";
+import { EM_DASH, FILTER_SEPARATOR, formatDate, formatJstTime, formatNumber, formatReportDateTime } from "../utils/format";
 import { relativeTime } from "../utils/relativeTime";
 
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
-/** The summary query does not poll in the shell, so the reading's age is
- *  re-read on this clock: a page left open is marked within a minute of the
- *  threshold passing. */
+/** The newest reading is fetched again on this clock, so a feed that keeps
+ *  arriving is not aged from the page's load. The endpoint scans the whole
+ *  service day, so the shell polls it far less often than the Map tab does. */
+const READING_REFETCH_MS = 5 * 60_000;
+/** The reading's age and day are re-read on this clock, so a page left open
+ *  changes within a minute of the threshold or JST midnight passing. */
 const AGE_RECHECK_MS = 60_000;
 
 /** The one place that says how recent the agency's data is: the last service
@@ -24,7 +27,7 @@ export function DataFreshness({ agencyId, through }: { agencyId: number; through
   const panelId = useId();
   const wrapper = useRef<HTMLDivElement>(null);
   const chip = useRef<HTMLButtonElement>(null);
-  const { data } = useTodayRouteSummary(agencyId, { autoRefresh: false });
+  const { data } = useTodayRouteSummary(agencyId, { autoRefresh: true, everyMs: READING_REFETCH_MS });
   const lastReading = data?.latest_captured_at ?? null;
   const now = useNow(AGE_RECHECK_MS);
 
@@ -41,7 +44,7 @@ export function DataFreshness({ agencyId, through }: { agencyId: number; through
   const live =
     lastReading &&
     (toJstISO(new Date(lastReading)) === toJstISO(now)
-      ? t("topbar.live_at", { time: formatReportTime(lastReading) })
+      ? t("topbar.live_at", { time: formatJstTime(lastReading) })
       : t("topbar.last_reading", { when: age }));
 
   return (
