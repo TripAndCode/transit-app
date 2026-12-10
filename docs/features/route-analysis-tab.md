@@ -90,7 +90,9 @@ What the user sees/does:
   sentence above the chart; the largest is marked on the chart.
 - **Header actions** — the Export menu, whose "CSV (.csv)" item is greyed
   out (`aria-disabled`) while loading, on error, or while a requested
-  comparison is still fetching, and a "Save this analysis" button that writes a browser-local bookmark
+  comparison is still fetching or has failed (one refused for starting
+  before the retention floor does not block it), and a "Save this
+  analysis" button that writes a browser-local bookmark
   (`frontend/src/components/analysis/savedAnalyses.ts`).
 - **Compare checkbox** — when checked, fetches the same route's stop shape
   for the window of equal length ending the day before `ctx.from`
