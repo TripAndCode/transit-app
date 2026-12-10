@@ -18,6 +18,11 @@
   scrollbar-width: none;
 }
 
+/* Older Safari ignores scrollbar-width and reads only this. */
+.app-sidebar-desktop .rail-scroll--collapsed::-webkit-scrollbar {
+  display: none;
+}
+
 /* The scroll box clips all four sides and line-map rows span its full
    width, so an outside ring would be cut off. */
 .app-sidebar-desktop .rail-scroll :focus-visible {

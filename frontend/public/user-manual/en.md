@@ -63,7 +63,7 @@ The sidebar on the left lists the screens. Each one answers one kind of question
 | **Reports** | Pages to print or hand on: a period summary, a council report, a delay record (for reference) |
 | **Notebook** | Ready-made analyses of delay, run as tables and charts, saved as investigations you can export |
 
-Under **Other** are **Help** (this manual) and **About this app**, plus **Send feedback** when this site offers a way to send it; an administrator also sees **Model evaluation** (chapter 12) there. The arrow next to the app’s name collapses the sidebar to icons; hover over an icon to see its name.
+Under **Other** are **Help** (this manual) and **About this app**, plus **Send feedback** when this site offers a way to send it. The arrow next to the app’s name collapses the sidebar to icons; hover over an icon to see its name.
 
 The account menu at the bottom of the sidebar (your name, or **Guest**) holds the admin sign-in, the display **Language** and the **Appearance** (follow the system, light or dark).
 
@@ -79,7 +79,7 @@ Next to it, “Analyzed through …” shows the last service day the reports in
 
 ### On a phone
 
-On a narrow screen the sidebar becomes a bar along the bottom with **Pulse**, **Routes**, **Time**, **Reports** and **More**. **More** holds the agency menu, the other screens, Help and the account menu; an administrator also sees Model evaluation there.
+On a narrow screen the sidebar becomes a bar along the bottom with **Pulse**, **Routes**, **Time**, **Reports** and **More**. **More** holds the agency menu, the other screens, Help and the account menu.
 
 ### Notices at the top
 
@@ -534,7 +534,7 @@ If you are not sure which report to open, picking an analysis in the Notebook is
 
 ## 12. Model evaluation — how the forecast model is checked
 
-**Model evaluation**, under **Other** in the sidebar and shown to administrators only, shows how the ML model behind the route forecast on **Time** (6-3) is checked each week; its heading is “ML forecast model evaluation”. It opens without choosing an agency, and “← Back to (agency)” at the top returns to the Pulse of the agency you were viewing.
+**Model evaluation**, under **Reference** in the admin pages’ navigation and open to administrators only, shows how the ML model behind the route forecast on **Time** (6-3) is checked each week; its heading is “ML forecast model evaluation”. It opens without choosing an agency, and “← Back to (agency)” at the top returns to the Pulse of the agency you were viewing.
 
 - The verdict: whether the latest evaluation was “Adopted” or “Not adopted (the previous model stays in use)”, when it was evaluated, and the model in use. When it was not adopted, “Why it was not adopted” lists the reasons.
 - “Against the usual estimate”: how much less error the model’s forecast has than the usual estimate, which is the average delay at the same weekday and hour over the past 4 weeks. It also shows whether the “Adoption bar” was reached and how the gain varied by test day.

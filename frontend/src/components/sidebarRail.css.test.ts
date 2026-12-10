@@ -31,6 +31,11 @@ describe("sidebarRail.css", () => {
     expect(decl(collapsed, "scrollbar-width")).toBe("none");
   });
 
+  it("hides the collapsed rail's scrollbar in Safari releases without scrollbar-width too", () => {
+    const webkit = ruleBody(css, ".app-sidebar-desktop .rail-scroll--collapsed::-webkit-scrollbar {");
+    expect(decl(webkit, "display")).toBe("none");
+  });
+
   it("draws the focus ring inside the scrolling middle, where an outside ring would be clipped", () => {
     const ring = ruleBody(css, ".app-sidebar-desktop .rail-scroll :focus-visible {");
     expect(decl(ring, "outline-offset")).toBe("-2px");

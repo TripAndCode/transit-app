@@ -143,7 +143,7 @@ function railLinkStyle(collapsedFlag: boolean) {
   });
 }
 
-/** Layout only, for the desktop rail's "Other" footer links -- their own
+/** Layout only, for the desktop rail's Other group links -- their own
  *  soft accent pill and hover come from sidebarOtherNav.css's `.other-nav-link`,
  *  since what can't go inline is the `:hover` rule and the `.active` class
  *  NavLink merges in automatically. */
@@ -159,7 +159,7 @@ function otherLinkStyle(collapsedFlag: boolean): CSSProperties {
   };
 }
 
-/** `className`/`style` for one of the "Other" footer links, shared by the
+/** `className`/`style` for one of the Other group links, shared by the
  *  desktop rail's `.other-nav-link` pill and the phone sheet's plain
  *  `railLinkStyle` row. In the sheet, `style` is `railLinkStyle`'s function,
  *  for a `NavLink`/`PendingNavLink` to call with its own `isActive`. */
@@ -353,8 +353,8 @@ export function Sidebar() {
     );
     return (
       <>
-        {/* On the phone sheet the account row leads: at the end it sat below
-            the sheet's first screen. */}
+        {/* On the phone sheet the account row leads, so it shows on the
+            sheet's first screen. */}
         {inSheet && <SidebarUserMenu />}
         {!collapsedFlag && (
           <div style={{ padding: inSheet ? "0 22px 16px" : "0 14px 14px" }}>

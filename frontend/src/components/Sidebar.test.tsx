@@ -163,13 +163,6 @@ describe("Sidebar", () => {
     });
   });
 
-
-  it("does not list the model evaluation page for a visitor who is not an admin", () => {
-    renderSidebar();
-    const other = screen.getByRole("navigation", { name: "Other" });
-    expect(within(other).queryByRole("link", { name: "Model evaluation" })).toBeNull();
-  });
-
   it("links the welcome page under Other, for signed-in and signed-out visitors alike", () => {
     renderSidebar();
     const other = screen.getByRole("navigation", { name: "Other" });
