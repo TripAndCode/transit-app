@@ -80,6 +80,9 @@ export function ExportMenu<T>({
   const [status, setStatus] = useState<Status>("idle");
   // The link a status line names: the current view's, or a new snapshot's.
   const [statusUrl, setStatusUrl] = useState("");
+  // Overflow past a pane's left edge can't be scrolled back into view, so the
+  // panel opens toward whichever side of its trigger has more room.
+  const [alignStart, setAlignStart] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -111,6 +114,16 @@ export function ExportMenu<T>({
   useEffect(() => {
     if (status === "fallback" || status === "snapshotFallback") fallbackInputRef.current?.select();
   }, [status]);
+
+  function toggleMenu() {
+    const trigger = triggerRef.current;
+    if (!open && trigger) {
+      const rect = trigger.getBoundingClientRect();
+      const box = clippingBox(trigger);
+      setAlignStart(rect.left + rect.right < box.left + box.right);
+    }
+    setOpen(!open);
+  }
 
   function closeMenu() {
     setOpen(false);
@@ -197,14 +210,14 @@ export function ExportMenu<T>({
   }
 
   return (
-    <div className="export-menu" ref={rootRef} onBlur={handleFocusOut}>
+    <div className={alignStart ? "export-menu export-menu--start" : "export-menu"} ref={rootRef} onBlur={handleFocusOut}>
       <button
         ref={triggerRef}
         type="button"
         className="btn btn--secondary btn--sm export-menu__trigger"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggleMenu}
       >
         <Download size={13} aria-hidden="true" />
         {t("exportMenu")}
@@ -298,6 +311,18 @@ export function ExportMenu<T>({
 
 function withParams(base: string, params: string): string {
   return `${base}${base.includes("?") ? "&" : "?"}${params}`;
+}
+
+const CLIPS = new Set(["auto", "scroll", "hidden", "clip"]);
+
+/** The horizontal extent of the nearest ancestor that cuts off what overflows
+ *  it, or the window's. */
+function clippingBox(el: HTMLElement): { left: number; right: number } {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (CLIPS.has(style.overflowX) || CLIPS.has(style.overflowY)) return node.getBoundingClientRect();
+  }
+  return { left: 0, right: window.innerWidth };
 }
 
 /** Freezing a screen's figures is an admin's act: the item and its group

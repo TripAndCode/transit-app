@@ -999,6 +999,11 @@ summary:focus-visible,
 .export-menu__fallback input {
   min-width: 260px;
 }
+.export-menu--start .export-menu__panel,
+.export-menu--start .export-menu__fallback {
+  left: 0;
+  right: auto;
+}
 
 a { color: var(--accent); text-decoration: none; }
 a:hover { text-decoration: underline; }

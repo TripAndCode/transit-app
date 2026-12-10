@@ -34,6 +34,14 @@ describe("export menu styles", () => {
     expect(decl(body, "cursor")).toBe("default");
   });
 
+  // Overflow past the left edge is never scrollable, so a left-placed menu
+  // anchored at its trigger's right edge would cut its own rows off.
+  it("anchors the panel and the link fallback at the trigger's left edge in a left-placed menu", () => {
+    const body = ruleBody(css, ".export-menu--start .export-menu__panel,\n.export-menu--start .export-menu__fallback {");
+    expect(decl(body, "left")).toBe("0");
+    expect(decl(body, "right")).toBe("auto");
+  });
+
   it("draws a group's heading and the line between groups", () => {
     expect(decl(ruleBody(css, ".export-menu__group-label {"), "color")).toBe("var(--text-tertiary)");
     expect(decl(ruleBody(css, ".export-menu__sep {"), "border-top")).toBe("1px solid var(--border-subtle)");
