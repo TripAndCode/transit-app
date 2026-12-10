@@ -7,7 +7,7 @@ import { renderWithProviders } from "../../test/renderWithProviders";
 import { AgencyDataEndProvider } from "../../api/AgencyDataEndProvider";
 import * as hooks from "../../api/hooks";
 import { SCOPE_EXTRAS_NONE, useScope, type Scope } from "../../api/scope";
-import type { ScopeSummary } from "../../api/types";
+import type { ScopeCoverage, ScopeSummary } from "../../api/types";
 import { DaysControl, EarlyControl, PeriodControl, RoutesControl, TimeControl, ToleranceControl, type ControlProps } from "./scopeControls";
 
 const apply = () => screen.getByRole("button", { name: /^Apply/ });
@@ -69,14 +69,31 @@ const SUMMARY: ScopeSummary = {
     { late_sec: 600, on_time_pct: 92 },
   ],
   day_types: ["weekday", "saturday", "sunday_holiday"],
+  feed_missing: [],
 };
 
-function Harness({ C, summary }: { C: ComponentType<ControlProps>; summary?: ScopeSummary }) {
-  const [scope, update] = useScope();
-  return <C scope={scope} update={update} summary={summary} />;
+/** 9/1..9/28, the feed holding no data on the given days. */
+function septemberCoverage(missing: string[]): ScopeCoverage {
+  const observed = Array.from({ length: 28 }, (_, i) => `2026-09-${String(i + 1).padStart(2, "0")}`).filter(
+    (d) => !missing.includes(d),
+  );
+  return {
+    days: 28,
+    observed_days: observed.length,
+    first_observed: observed[0] ?? null,
+    last_observed: observed.at(-1) ?? null,
+    missing,
+    pending: [],
+    ctx: { from: "2026-09-01", to: "2026-09-28", dow: "all", time_band: "all" },
+  };
 }
 
-function mount(C: ComponentType<ControlProps>, search = "", summary?: ScopeSummary) {
+function Harness({ C, summary, coverage }: { C: ComponentType<ControlProps>; summary?: ScopeSummary; coverage?: ScopeCoverage }) {
+  const [scope, update] = useScope();
+  return <C scope={scope} update={update} summary={summary} coverage={coverage} />;
+}
+
+function mount(C: ComponentType<ControlProps>, search = "", summary?: ScopeSummary, coverage?: ScopeCoverage) {
   vi.spyOn(hooks, "useAgencies").mockReturnValue({
     data: [{ agency_id: 1, agency_name: "Aomori", feed_url: "", static_url: null, latest_data_date: "2026-09-28" }],
     isLoading: false,
@@ -92,7 +109,7 @@ function mount(C: ComponentType<ControlProps>, search = "", summary?: ScopeSumma
           path="/agencies/:agencyId/time"
           element={
             <AgencyDataEndProvider>
-              <Harness C={C} summary={summary} />
+              <Harness C={C} summary={summary} coverage={coverage} />
               <Probe />
             </AgencyDataEndProvider>
           }
@@ -310,6 +327,17 @@ describe("scope controls", () => {
     it("draws the daily bars once the data is in, and nothing without it", () => {
       mount(PeriodControl, "", SUMMARY);
       expect(screen.getByRole("img", { name: "Daily mean delay" })).toBeInTheDocument();
+    });
+
+    it("says under the bars which of the period's days the feed holds no data on", () => {
+      mount(PeriodControl, "?from=2026-09-01&to=2026-09-28", SUMMARY, septemberCoverage(["2026-09-01", "2026-09-02"]));
+      expect(screen.getByText("Observed on 26 days (9/3 – 9/28). No data on 9/1 – 9/2.")).toBeInTheDocument();
+    });
+
+    it("says nothing about coverage when the feed holds data on every day", () => {
+      mount(PeriodControl, "?from=2026-09-01&to=2026-09-28", SUMMARY, septemberCoverage([]));
+      expect(screen.getByRole("img", { name: "Daily mean delay" })).toBeInTheDocument();
+      expect(screen.queryByText(/^Observed on|^No data/)).toBeNull();
     });
 
     it("offers one choice per range when the collection spans exactly a preset", () => {

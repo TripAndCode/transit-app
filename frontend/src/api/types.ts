@@ -1522,6 +1522,23 @@ export type ScopeSummary = {
   routes: { route_code: string; avg_min: number; samples: number }[];
   tolerance: { late_sec: number; on_time_pct: number }[];
   day_types: OverviewDayType[];
+  /** The dates from `window_from` to `latest` the agency's feed holds no
+   *  data on, by the rule `ScopeCoverage` counts by. */
+  feed_missing: string[];
+  ctx: ResponseCtx;
+  scope_applied?: ScopeApplied;
+};
+
+/** GET /:agency/scope/coverage: the period's calendar days split into those
+ *  the agency's whole feed holds data on, those it holds none on, and those
+ *  after the last closed day, whose data cannot have arrived yet. */
+export type ScopeCoverage = {
+  days: number;
+  observed_days: number;
+  first_observed: string | null;
+  last_observed: string | null;
+  missing: string[];
+  pending: string[];
   ctx: ResponseCtx;
   scope_applied?: ScopeApplied;
 };

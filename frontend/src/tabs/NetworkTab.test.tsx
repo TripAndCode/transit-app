@@ -989,10 +989,13 @@ describe("NetworkTab", () => {
 
     it("draws no one agency's figures into the period control", () => {
       const summary = vi.spyOn(hooks, "useScopeSummary");
+      const coverage = vi.spyOn(hooks, "useScopeCoverage");
       renderBoard("?from=2026-04-01&to=2026-04-07");
       fireEvent.click(screen.getByRole("button", { name: "Period 4/1 – 4/7 7 days" }));
       expect(summary).toHaveBeenCalled();
       expect(summary.mock.calls.every(([, , enabled]) => enabled === false)).toBe(true);
+      expect(coverage).toHaveBeenCalled();
+      expect(coverage.mock.calls.every(([, , , enabled]) => enabled === false)).toBe(true);
     });
 
     it("asks for no agency's routes while its bar names none", () => {

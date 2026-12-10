@@ -38,9 +38,12 @@ function ordered(a: string, b: string): [string, string] {
  *  edge; from the keyboard each handle moves a day at a time (Home/End, Page
  *  keys for a week). A change writes once, when the drag or key ends, and
  *  only the edge that moved: an edge outside the window keeps its date. A day
- *  without data is a short mark, never drawn as zero or as a tall bar. */
+ *  the agency's feed holds no data on is a short mark, never drawn as zero or
+ *  as a tall bar; a day only the scope leaves empty stays blank, since the
+ *  feed was there to see it. */
 export function PeriodBrush({
   days,
+  feedMissing,
   windowFrom,
   latest,
   from,
@@ -49,6 +52,7 @@ export function PeriodBrush({
   disabled = false,
 }: {
   days: ScopeSummary["days"];
+  feedMissing: ScopeSummary["feed_missing"];
   windowFrom: string | null;
   latest: string;
   from: string;
@@ -67,6 +71,8 @@ export function PeriodBrush({
 
   const calendar = calendarDays(windowFrom ?? days[0].date, latest);
   const byDate = new Map(days.map((d) => [d.date, d]));
+  const missing = new Set(feedMissing);
+  const marksMissing = calendar.some((date) => missing.has(date));
   const n = calendar.length;
   const fromPos = positionOf(calendar, from);
   const toPos = positionOf(calendar, to);
@@ -171,6 +177,7 @@ export function PeriodBrush({
           {calendar.map((date, i) => {
             const day = byDate.get(date);
             if (!day) {
+              if (!missing.has(date)) return null;
               return (
                 <rect
                   key={date}
@@ -250,10 +257,12 @@ export function PeriodBrush({
             {step.label}
           </span>
         ))}
-        <span>
-          <i className="scope-legend__gap" aria-hidden="true" />
-          {t("scope.control.no_data")}
-        </span>
+        {marksMissing && (
+          <span>
+            <i className="scope-legend__gap" aria-hidden="true" />
+            {t("scope.control.no_data")}
+          </span>
+        )}
       </div>
     </div>
   );

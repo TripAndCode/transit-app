@@ -489,9 +489,9 @@ type above its figures.
 `source` swaps the URL's scope for another one and its writer.
 `actions={false}` leaves out the saved views and the pin, which hold and lay
 out the URL's scope. `figures={false}` keeps the controls from fetching the
-scope summary: its figures are one agency's over the scope's period, which
-the board (every agency) and Live (no period) do not count by, so their
-controls show without them.
+scope summary and the period's coverage: both are one agency's over the
+scope's period, which the board (every agency) and Live (no period) do not
+count by, so their controls show without them.
 
 - **Words.** `scopeTokens` in `components/scope/scopePhrases.ts` turns a
   scope into one labelled token per condition and names the `scope_applied`
@@ -502,7 +502,19 @@ controls show without them.
   values, since its label already names the condition: a default reads
   すべて or 全日, a timetable its day type alone, a direction its letter,
   and the early tolerance 「1分まで」 or 「すべて定時扱い」. The period carries its
-  day count as a hint.
+  day count as a hint, and when the agency's feed holds data on fewer of
+  those days, the observed count too (「30日・観測28日」).
+- **Coverage.** `useScopeCoverage` reads `GET /api/{agency_id}/scope/coverage`
+  (`pipeline/reports/feed_coverage.py`) for the period alone, keyed on
+  agency, from and to, so changing any other condition never refetches, and
+  without keeping the previous period's answer, so a count never sits beside
+  the wrong dates. A period's calendar days split three ways: observed (the
+  agency's `agg_daily_trend` holds the day), missing, and pending (after
+  `last_closed_jst_day()`, not yet in the history). Day-of-week and
+  timetable conditions do not change the count, so a weekday filter never
+  reads as missing data, and a route that runs on fewer days than its
+  agency is judged by whether the feed was there to see it, the rule the
+  trailing reference uses (`feed_days`).
 - **Popovers.** Every condition is a button that opens its own control in
   a `role="dialog"` popover (`ScopePopover.tsx`). Focus moves in. Escape
   closes it and returns focus to the button, through the shared Escape
@@ -523,10 +535,18 @@ controls show without them.
 - **The controls' data.** Once a popover opens or the strip is pinned,
   `useScopeSummary` reads `GET /api/{agency_id}/scope/summary`
   (`api/routers/scope_summary.py`, computed by
-  `pipeline/reports/scope_summary.py` from `agg_route_daily_dist` alone):
+  `pipeline/reports/scope_summary.py`: the figures from
+  `agg_route_daily_dist` alone, `feed_missing` from `agg_daily_trend`):
   - the period control draws the last 90 days of data as bars coloured by
     the delay ramp (`delayRampVar`, `--d0`…`--d4`) with a legend, each bar
-    naming its date and mean, and days without data drawn as short marks.
+    naming its date and mean. A day the agency's feed holds no data on
+    (`feed_missing`) is drawn as a short mark, and the legend names that
+    mark only when one is drawn; a day the feed holds but the chosen routes
+    or timetable did not run draws nothing. Under the brush, when some of
+    the period's days are unobserved, one sentence states the observed
+    count and span, the missing days as runs (up to three, then 「ほかN日」
+    counting days) and the days not yet aggregated (「集計前」), or that the
+    period has no data at all.
     The period is outlined and the days outside it dimmed. A brush over the
     bars (`PeriodBrush.tsx`) selects a range by dragging across them, or
     moves one edge by dragging its handle; from the keyboard each handle
@@ -601,7 +621,8 @@ controls show without them.
 
 | Frontend hook (`frontend/src/api/hooks.ts`) | Endpoint | Data source |
 |---|---|---|
-| `useScopeSummary(agencyId, scope, enabled)` | `GET /api/{agency_id}/scope/summary` (`api/routers/scope_summary.py: scope_summary`) | `pipeline/reports/scope_summary.py: compute_scope_summary()` — four reads of `agg_route_daily_dist` (span, daily, per-weekday, per-route) plus one merged histogram for the tolerance curve; no ClickHouse. |
+| `useScopeSummary(agencyId, scope, enabled)` | `GET /api/{agency_id}/scope/summary` (`api/routers/scope_summary.py: scope_summary`) | `pipeline/reports/scope_summary.py: compute_scope_summary()` — four reads of `agg_route_daily_dist` (span, daily, per-weekday, per-route) plus one merged histogram for the tolerance curve, and `feed_missing` from `agg_daily_trend`; no ClickHouse. |
+| `useScopeCoverage(agencyId, from, to, enabled)` | `GET /api/{agency_id}/scope/coverage` (`api/routers/scope_summary.py: scope_coverage`) | `pipeline/reports/feed_coverage.py: compute_scope_coverage()` — the distinct `agg_daily_trend` dates in the period, split against its calendar days and `last_closed_jst_day()`; no ClickHouse. |
 | `useReports(agencyId)` | `GET /api/{agency_id}/reports` (`api/routers/reports.py: list_reports`) | Static metadata only — the fixed `_REPORT_TYPES` tuple, no DB read. |
 | `useReport(agencyId, reportType, ctx, options)` | `GET /api/{agency_id}/reports/{report_type}` (`api/routers/reports.py: get_report`) | Computed live per request from `pipeline/reports/rankings.py`'s `compute_ranking` / `compute_dow_ranking` / `compute_on_time` / `compute_worst_5min` / `compute_trend_series` / `compute_compare_ranking` / `compute_hourly_heatmap` — each follows the repo-wide pattern of a precomputed-`agg_*` fast path with a live ClickHouse fallback for a `time_band`-narrowed request (`compute_hourly_heatmap` also under a `routes` filter, since `agg_hour_daily` pools every route) (see `AGENTS.md` and the `ask-tab.md` doc's "ranking family" note — these are the same functions the Ask tab's `top_n`/`on_time`/`trend`/`cmp_service` tools call). `route_table` reads `pipeline/reports/route_table.py`'s `compute_route_table` the same way: the exact scalar columns of `agg_route_daily_dist` by default, the same exact columns for a requested on-time window they answer (`pipeline/histogram.py: exact_window`: a late tolerance of 60 s or 300 s with no early tolerance or one on a whole minute up to 300 s, the `standard_m1_p5` window among them), its merged histogram for any other window, and a live ClickHouse scan under a `time_band` or for a tolerance in the histogram's open end buckets (early over 300 s, late 1800 s or more), which the definition then names as `live`. It takes `sort`/`order` (a 400 on any other report but `on_time`'s `order`) and `include_sparse`, and returns `rows_total` and `reliable_min_samples`. `route_table` and `on_time` also return `reference`, each listed route's own trailing 90 days (`compute_route_references`; see The Routes table ▸ Trailing reference). `dwell_run` instead reads `pipeline/reports/dwell_run.py`'s `compute_dwell_run_decomposition` from `agg_route_daily_dwell_run` — no live fallback (a time-band filter gets an explicit `time_band_supported: false` instead). `council_summary` (`pipeline/reports/council.py: compute_council_summary`) pools the on-time rate over the scope's filter into one row beside the whole agency's service-delivered rate for the dates, footnoted from `pipeline/reports/definition.py`'s `DefinitionMeta` via `format_definition_footnotes`, and returns `covered_days`/`window_days` (the days a timetable plans), `delivered_missing` (why a missing rate is missing) and `comparability` (whether the agencies board would rank the agency over the same dates; see `docs/features/reports-tab.md` and `docs/features/network-tab.md`'s Comparability gate) beside it. `delay_certificate` (same module's `compute_delay_certificate`) always live-scans ClickHouse for individual over-threshold departures — no `agg_*` fast path exists at that granularity. Each row ends with the name of the earliest stop the feed recorded for the trip and whether the loaded timetable starts the trip there, both null when the timetable does not name it; the CSV writes them as 「記録した停留所」 and 「始発の停留所」 (はい/いいえ). Every per-route report is one row per route over all of its observations, never split by the observations' raw `service_type` (a feed's own `service_id`). In the tuple rows of `ranking`/`ranking_best`/`on_time`/`worst_5min`, the second element names the active service filter, null without one; `dow_weekday`/`dow_weekend` replace the `dow` and `service` filters with their own day type (the agency's 平日 dates, or every other date as 土日祝, from `api.range.resolve_service_dates`, so a public holiday on a weekday is a 土日祝 day), so theirs is always null; `compare_ranking` splits days the same way, so each of its two sides matches the corresponding dow report, and it and `hourly_heatmap` carry no service slot. `ranking`/`ranking_best` leave out routes observed fewer than `RANKING_MIN_SAMPLES` times unless `include_sparse=1` and return `rows_total` and `reliable_min_samples`, so the screen can say how many rows qualified and badge the thin ones. The route lists (`route_table`, `ranking`, `ranking_best`, `on_time`, `worst_5min`, `compare_ranking`, `dow_weekday`, `dow_weekend`) leave out retired route codes (`pipeline/route_catalog.py: retired_route_codes`) unless `include_retired=1` (the screen's `retired=1`), and routes whose every observation reads exactly 0 seconds of delay, a feed echoing the timetable rather than reporting delay (`zero_delay_route_codes`, judged over at least `ZERO_DELAY_DAYS` through the agency's last day in the window and at least `ZERO_DELAY_MIN_SAMPLES` observations), unless `include_zero_delay=1` (the screen's `zero_delay=1`). A code that is both counts as retired. Every combination lists the same other routes, and `retired_rows`/`zero_delay_rows` say how many of each rank among them (`pipeline/route_catalog.py: route_list`); `route_table` counts them over every route it ranks (`left_out_counts`). Kept ones come on top of `limit`. `on_time` rates every route and returns `rows_total` counted the same way, so a caller can reach every route; it lists the lowest on-time rate first unless `order=best` (a 400 on any report but this and `route_table`), and each row's 7th element, `margin_pp`, is the rate's 95% Wilson half-width in points, rounded up to 0.1, which the 「誤差大」 badge and the CSV's `誤差(±ポイント)` column show. `compare_ranking` returns `rows_total` too, so the compare bars can say when the API's longest list still stops short of every compared route. `delay_certificate` returns `rows_total` as well, counted in the same scan, and its summary text and CSV footnotes say when `limit` left only the earliest trips listed. `?format=csv` streams the same rows as a UTF-8-BOM CSV via `_csv_response`. |
 | `useDelayRecordTrips(agencyId, date, route)` / `useDelayRecordStops(agencyId, date, route, trip)` (both drive `DelayCertificateLookup`) | `GET /api/{agency_id}/delay_record/trips` / `GET /api/{agency_id}/delay_record/stops` (`api/routers/reports.py: get_delay_record_trips` / `get_delay_record_stops`) | `pipeline/reports/delay_record.py`'s `compute_record_trips` / `compute_record_stops`: a live ClickHouse scan of one day, route (and trip) over the shared dedup, named from the loaded timetable only when it runs the trip that day. See `docs/features/reports-tab.md`. |
