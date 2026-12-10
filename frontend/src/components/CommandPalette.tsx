@@ -8,23 +8,23 @@ import {
 import { useLocation, useMatch, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Search } from "lucide-react";
+import { MapPin, Search } from "lucide-react";
 import { useAgencies, useRoutes } from "../api/hooks";
-import { distinctRouteTexts } from "../api/routeDisplayName";
-import { routeWhereText, useRouteNames, type RouteNames } from "../api/useRouteNames";
+import { useRouteNames } from "../api/useRouteNames";
 import { explicitScopeQuery, useScope, type TimeBand } from "../api/scope";
 import { useScreenQuery, withQuery } from "../api/screenScope";
 import { buildTimeBandOptions } from "./timeBandOptions";
 import { REPORT_TYPE_IDS, buildReportTypeLabels } from "../tabs/reportTypes";
 import { useTheme } from "../styles/useTheme";
 import { filterItems, type Searchable } from "./commandPaletteMatch";
+import { routeRowFor, routeRows, type RouteRow } from "./paletteRoutes";
 import { isTypingTarget } from "../utils/isTypingTarget";
 import { onActivateKey } from "../utils/a11y";
 import { modifierKeyLabel } from "../utils/platform";
 import { withStorage, writeStorage } from "../utils/safeStorage";
 import { COMMAND_PALETTE_OPEN_EVENT } from "./commandPaletteEvents";
 import { GO_TO_TARGETS } from "./paletteNavTargets";
-import { agencySwitchHref, reportDestination, reportHref, routeHref } from "../routes/destinations";
+import { agencySwitchHref, reportDestination, reportHref, routesHref } from "../routes/destinations";
 import { OverlayBase } from "./ui/OverlayBase";
 import { Z_INDEX } from "../styles/zIndex";
 import "./commandPalette.css";
@@ -35,9 +35,12 @@ const GO_CHORD_TIMEOUT_MS = 900;
 
 type PaletteGroup = "recent" | "nav" | "agency" | "route" | "report" | "timeband" | "action";
 
+const GROUP_ORDER: readonly PaletteGroup[] = ["recent", "nav", "agency", "route", "report", "timeband", "action"];
+
 type PaletteItem = Searchable & {
   id: string;
   group: PaletteGroup;
+  badge?: string;
   keys?: string[];
   run: () => void;
 };
@@ -79,35 +82,26 @@ function buildAgencyItems(
   }));
 }
 
-/** One item per route, named by its label with where it runs beside it.
- *  Routes that share a name carry where they run in the label itself, and
- *  their route_ids only where nothing else tells them apart. */
-function buildRouteItems(
-  routes: { route_code: string | null }[] | undefined,
-  names: RouteNames,
-  t: TFunction,
-  goToRoute: (code: string) => void,
-): PaletteItem[] {
-  if (!routes) return [];
-  const codes = routes.flatMap((r) => (r.route_code ? [r.route_code] : []));
-  const labels = distinctRouteTexts(codes.map((code) => ({
-    key: code,
-    name: names.data.get(code) ?? names.format(code),
-    full: names.describe(code),
-    id: names.parts.get(code)?.id ?? code,
-  })));
-  return codes.map((code) => {
-    const parts = names.parts.get(code);
-    const name = names.data.get(code) ?? names.format(code);
-    const label = labels.get(code) ?? name;
-    return {
-      id: `route:${code}`,
-      group: "route",
-      label,
-      sublabel: label === name ? ((parts && routeWhereText(parts, t)) ?? undefined) : undefined,
-      run: () => goToRoute(code),
-    };
-  });
+/** A single variant keeps the `route:<code>` id that older recents hold. */
+function routeRowId(codes: string[]): string {
+  return codes.length === 1 ? `route:${codes[0]}` : `routes:${codes.join(",")}`;
+}
+
+function routeRowCodes(id: string): string[] | null {
+  if (id.startsWith("route:")) return [id.slice("route:".length)];
+  if (id.startsWith("routes:")) return id.slice("routes:".length).split(",").filter(Boolean);
+  return null;
+}
+
+function routeRowItem(row: RouteRow, goToRoutes: (codes: string[]) => void): PaletteItem {
+  return {
+    id: routeRowId(row.codes),
+    group: "route",
+    label: row.label,
+    sublabel: row.sublabel,
+    badge: row.badge,
+    run: () => goToRoutes(row.codes),
+  };
 }
 
 function buildReportItems(t: TFunction, agencyId: number | null, goToReport: (id: string) => void): PaletteItem[] {
@@ -125,25 +119,17 @@ function buildReportItems(t: TFunction, agencyId: number | null, goToReport: (id
   });
 }
 
-type PaletteRun = { group: PaletteGroup; entries: { item: PaletteItem; index: number }[] };
+type PaletteSection = { group: PaletteGroup; entries: { item: PaletteItem; index: number }[] };
 
-/** Chunk `items` into consecutive same-group runs, keeping each entry's
- *  original index into `items` — that index is the option's id suffix and
- *  the value arrow-key navigation and `aria-activedescendant` track, so it
- *  must survive the regrouping. A search query can interleave groups (items
- *  are ranked by match score, not by group), so runs are not one per group
- *  overall — the same group can recur in more than one run. */
-function groupIntoRuns(items: PaletteItem[]): PaletteRun[] {
-  const runs: PaletteRun[] = [];
-  items.forEach((item, index) => {
-    const last = runs[runs.length - 1];
-    if (last && last.group === item.group) {
-      last.entries.push({ item, index });
-    } else {
-      runs.push({ group: item.group, entries: [{ item, index }] });
-    }
+/** One section per group, in {@link GROUP_ORDER}, items keeping their order
+ *  within a group. `index` counts across sections: it is the option's id
+ *  suffix, which arrow keys and `aria-activedescendant` track. */
+function intoSections(items: PaletteItem[]): PaletteSection[] {
+  let index = 0;
+  return GROUP_ORDER.flatMap((group) => {
+    const entries = items.filter((item) => item.group === group).map((item) => ({ item, index: index++ }));
+    return entries.length > 0 ? [{ group, entries }] : [];
   });
-  return runs;
 }
 
 function buildTimeBandItems(t: TFunction, agencyId: number | null, goToTimeBand: (band: TimeBand) => void): PaletteItem[] {
@@ -210,9 +196,11 @@ export function CommandPalette() {
     navigate(agencySwitchHref(id, tabRest, location.search, explicitScopeQuery(location.search)));
   }
 
-  function goToRoute(code: string) {
+  function goToRoutes(codes: string[]) {
     if (agencyId == null) return;
-    navigate(routeHref(agencyId, code, screenQuery(agencyId, "routes")));
+    const params = new URLSearchParams(screenQuery(agencyId, "routes"));
+    params.set("routes", codes.join(","));
+    navigate(routesHref(agencyId, params.toString()));
   }
 
   function goToReport(reportType: string) {
@@ -242,7 +230,6 @@ export function CommandPalette() {
   }));
 
   const agencyItems = buildAgencyItems(agencies, goToAgency);
-  const routeItems = buildRouteItems(routes, routeNames, t, goToRoute);
   const reportItems = buildReportItems(t, agencyId, goToReport);
   const timeBandItems = buildTimeBandItems(t, agencyId, goToTimeBand);
   const actionItems: PaletteItem[] = [
@@ -262,37 +249,54 @@ export function CommandPalette() {
     },
   ];
 
-  const browsableItems = [
+  const namedItems = [
     ...(agencyId != null ? navItems : []),
     ...agencyItems,
-    ...routeItems,
     ...reportItems,
     ...timeBandItems,
     ...actionItems,
   ];
-  const itemsById = new Map(browsableItems.map((item) => [item.id, item]));
+  const itemsById = new Map(namedItems.map((item) => [item.id, item]));
+
+  function recentItem(id: string): PaletteItem | null {
+    const codes = routeRowCodes(id);
+    if (!codes) return itemsById.get(id) ?? null;
+    const row = routeRowFor(codes, routes ?? [], routeNames, t);
+    return row && routeRowItem(row, goToRoutes);
+  }
 
   const trimmedQuery = query.trim();
-  const recentItems: PaletteItem[] = trimmedQuery
-    ? []
-    : recentIds
-        .map((id) => itemsById.get(id))
-        .filter((item): item is PaletteItem => item != null)
-        // Shown under its own "Recent" header, not the item's normal group —
-        // the underlying item (and its `run`) is otherwise unchanged.
-        .map((item) => ({ ...item, group: "recent" as const }));
-  // Recents are also shown in their own group below, in browse mode —
-  // exclude them from the main list there so each item renders (and keys)
-  // exactly once. A search query bypasses this: a matched item should show
-  // once, in its normal group, not disappear because it was recently used.
+  // Recents show only before a name is typed; a typed query finds an item in
+  // its own group instead. A recent whose routes partly left the feed resolves
+  // to the ones still there, so two ids can land on one row.
+  const recentItems: PaletteItem[] = [];
+  if (!trimmedQuery) {
+    for (const id of recentIds) {
+      const item = recentItem(id);
+      if (item && !recentItems.some((seen) => seen.id === item.id)) recentItems.push({ ...item, group: "recent" });
+    }
+  }
   const recentIdSet = new Set(recentItems.map((item) => item.id));
-  const filtered = trimmedQuery ? filterItems(browsableItems, query) : browsableItems.filter((item) => !recentIdSet.has(item.id));
-  const visibleItems = [...recentItems, ...filtered];
+  // Before a name is typed the list holds only what is short enough to scan:
+  // the screens and actions, or the agencies while none is open.
+  const browseItems = [...(agencyId != null ? navItems : agencyItems), ...actionItems];
+  const matchedItems = trimmedQuery
+    ? [...filterItems(namedItems, query), ...routeRows(routes ?? [], routeNames, query, t).map((row) => routeRowItem(row, goToRoutes))]
+    : browseItems.filter((item) => !recentIdSet.has(item.id));
+  const sections = intoSections([...recentItems, ...matchedItems]);
+  const visibleItems = sections.flatMap((section) => section.entries.map((entry) => entry.item));
+  const stopQuery = trimmedQuery && visibleItems.length === 0 ? trimmedQuery : null;
+  const optionCount = visibleItems.length + (stopQuery ? 1 : 0);
 
   function runItem(item: PaletteItem) {
     setRecentIds(pushRecentId(item.id));
     closePalette();
     item.run();
+  }
+
+  function findStop(text: string) {
+    closePalette();
+    navigate(`/places?q=${encodeURIComponent(text)}`);
   }
 
   const pendingGoRef = useRef(false);
@@ -351,7 +355,7 @@ export function CommandPalette() {
   function onInputKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActiveIndex((i) => Math.min(visibleItems.length - 1, i + 1));
+      setActiveIndex((i) => Math.min(optionCount - 1, i + 1));
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       setActiveIndex((i) => Math.max(0, i - 1));
@@ -359,6 +363,7 @@ export function CommandPalette() {
       e.preventDefault();
       const item = visibleItems[activeIndex];
       if (item) runItem(item);
+      else if (stopQuery) findStop(stopQuery);
     }
   }
 
@@ -386,22 +391,30 @@ export function CommandPalette() {
               aria-expanded="true"
               aria-autocomplete="list"
               aria-controls="cmdp-listbox"
-              aria-activedescendant={visibleItems.length > 0 ? `cmdp-option-${activeIndex}` : undefined}
+              aria-activedescendant={optionCount > 0 ? `cmdp-option-${activeIndex}` : undefined}
               onChange={(e) => {
                 setQuery(e.target.value);
                 setActiveIndex(0);
               }}
               onKeyDown={onInputKeyDown}
             />
+            <span className="cmdp-count" aria-live="polite">
+              {trimmedQuery ? t("palette.count", { count: visibleItems.length }) : null}
+            </span>
           </div>
+          {stopQuery && (
+            <div className="cmdp-empty">
+              <p className="cmdp-empty-title">{t("palette.no_results")}</p>
+              <p className="cmdp-explainer">{t("palette.zero_explainer")}</p>
+            </div>
+          )}
           <div id="cmdp-listbox" className="cmdp-list" role="listbox">
-            {visibleItems.length === 0 && <div className="cmdp-empty">{t("palette.no_results")}</div>}
-            {groupIntoRuns(visibleItems).map((run) => (
-              <div key={`${run.group}-${run.entries[0].index}`} role="group" aria-label={t(`palette.group.${run.group}`)}>
+            {sections.map((section) => (
+              <div key={section.group} role="group" aria-label={t(`palette.group.${section.group}`)}>
                 <div className="cmdp-group-label" aria-hidden="true">
-                  {t(`palette.group.${run.group}`)}
+                  {t(`palette.group.${section.group}`)}
                 </div>
-                {run.entries.map(({ item, index }) => (
+                {section.entries.map(({ item, index }) => (
                   <div
                     key={item.id}
                     id={`cmdp-option-${index}`}
@@ -422,6 +435,7 @@ export function CommandPalette() {
                       <span className="cmdp-item-label">{item.label}</span>
                       {item.sublabel && <span className="cmdp-item-sublabel">{item.sublabel}</span>}
                     </span>
+                    {item.badge && <span className="cmdp-item-badge">{item.badge}</span>}
                     {item.keys && (
                       <span className="cmdp-item-keys">
                         {item.keys.map((k, i) => (
@@ -435,17 +449,34 @@ export function CommandPalette() {
                 ))}
               </div>
             ))}
+            {stopQuery && (
+              <div
+                id={`cmdp-option-${visibleItems.length}`}
+                role="option"
+                aria-selected={activeIndex === visibleItems.length}
+                className="cmdp-item cmdp-find-stop"
+                tabIndex={-1}
+                onMouseEnter={() => setActiveIndex(visibleItems.length)}
+                onClick={() => findStop(stopQuery)}
+                onKeyDown={onActivateKey(() => findStop(stopQuery))}
+              >
+                <MapPin size={16} strokeWidth={1.75} aria-hidden="true" />
+                <span className="cmdp-item-label">{t("palette.find_stop")}</span>
+              </div>
+            )}
           </div>
+          {!trimmedQuery && agencyId != null && <p className="cmdp-hint">{t("palette.browse_hint")}</p>}
           <div className="cmdp-footer">
             <span>
               <kbd className="cmdp-kbd">↑↓</kbd> {t("palette.footer.navigate")}
             </span>
             <span>
-              <kbd className="cmdp-kbd">↵</kbd> {t("palette.footer.select")}
+              <kbd className="cmdp-kbd">↵</kbd> {stopQuery ? t("palette.find_stop") : t("palette.footer.select")}
             </span>
             <span>
               <kbd className="cmdp-kbd">esc</kbd> {t("common.close")}
             </span>
+            {agencyId != null && <span className="cmdp-footer-hint">{t("palette.footer.go_chord")}</span>}
           </div>
       </OverlayBase>
       <OverlayBase

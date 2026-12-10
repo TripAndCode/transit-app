@@ -2647,7 +2647,8 @@
     },
     "footer": {
       "navigate": "移動",
-      "select": "実行"
+      "select": "実行",
+      "go_chord": "g のあとに文字で、画面へ直接移動"
     },
     "shortcuts": {
       "title": "キーボードショートカット",
@@ -2656,7 +2657,24 @@
       "open_shortcuts": "このショートカット一覧を表示",
       "extend_brush": "日次チャートの選択範囲を拡張"
     },
-    "nav_bus_town_sublabel": "過去の1日分のバスが停留所を巡る様子を眺める"
+    "nav_bus_town_sublabel": "過去の1日分のバスが停留所を巡る様子を眺める",
+    "route": {
+      "matched_destination": "行き先：{{name}}",
+      "matched_origin": "起点：{{name}}",
+      "bound_for": "{{to}} 行き",
+      "destination_separator": "、",
+      "origins_differ_one": "始点の違う{{count}}通り",
+      "origins_differ_other": "始点の違う{{count}}通り",
+      "destinations_differ_one": "行き先の違う{{count}}通り",
+      "destinations_differ_other": "行き先の違う{{count}}通り",
+      "variants_one": "{{count}}通り",
+      "variants_other": "{{count}}通り"
+    },
+    "count_one": "{{count}}件",
+    "count_other": "{{count}}件",
+    "find_stop": "停留所を探す",
+    "browse_hint": "事業者、系統、レポート、時間帯は、名前を入れると出ます。",
+    "zero_explainer": "ここで探せるのは、画面、事業者、系統、レポート、時間帯、操作の名前です。停留所の名前は、停留所の画面で探せます。"
   },
   "empty_state": {
     "reason_format": "{{label}}: {{value}}",

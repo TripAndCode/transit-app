@@ -30,12 +30,24 @@ export function scoreMatch(query: string, target: string): number | null {
   return scoreKey(searchKey(query), target);
 }
 
+/** {@link scoreMatch} without the subsequence tier: `query` has to appear in
+ *  `target` whole. For fields a query should not hit by scattered letters,
+ *  such as a place name, where 「観光」 must not find 観音寺光町. */
+export function scoreContains(query: string, target: string): number | null {
+  return containsKey(searchKey(query), searchKey(target));
+}
+
+function containsKey(q: string, t: string): number | null {
+  if (t.startsWith(q)) return 300 - t.length;
+  const idx = t.indexOf(q);
+  return idx >= 0 ? 200 - idx - t.length * 0.01 : null;
+}
+
 /** {@link scoreMatch} for a query already through `searchKey`. */
 function scoreKey(q: string, target: string): number | null {
   const t = searchKey(target);
-  if (t.startsWith(q)) return 300 - t.length;
-  const idx = t.indexOf(q);
-  if (idx >= 0) return 200 - idx - t.length * 0.01;
+  const contained = containsKey(q, t);
+  if (contained != null) return contained;
 
   let qi = 0;
   for (let ti = 0; ti < t.length && qi < q.length; ti++) {

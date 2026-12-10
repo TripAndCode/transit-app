@@ -1,5 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { scoreMatch, filterItems } from "./commandPaletteMatch";
+import { scoreMatch, scoreContains, filterItems } from "./commandPaletteMatch";
+
+describe("scoreContains", () => {
+  it("scores a prefix or a substring as scoreMatch does", () => {
+    expect(scoreContains("観光", "観光物産館")).toBe(scoreMatch("観光", "観光物産館"));
+    expect(scoreContains("物産", "観光物産館")).toBe(scoreMatch("物産", "観光物産館"));
+  });
+
+  it("rejects letters that are only scattered through the target", () => {
+    expect(scoreMatch("観光", "観音寺光町")).not.toBeNull();
+    expect(scoreContains("観光", "観音寺光町")).toBeNull();
+  });
+
+  it("folds full-width digits like every search box", () => {
+    expect(scoreContains("第2", "第２団地")).not.toBeNull();
+  });
+});
 
 describe("scoreMatch", () => {
   it("ranks a prefix match above a plain substring match", () => {

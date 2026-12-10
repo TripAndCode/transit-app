@@ -28,9 +28,17 @@ function Probe() {
   );
 }
 
-function renderPalette(initialPath = "/agencies/1/overview", extra?: React.ReactNode) {
+const twelveRoutes: ApiRoute[] = [
+  { route_id: "111", route_short_name: "12", route_long_name: "12号線", route_code: "111", trip_headsigns: [] },
+  { route_id: "222", route_short_name: "12", route_long_name: "12号線", route_code: "222", trip_headsigns: [] },
+  { route_id: "333", route_short_name: "70-3", route_long_name: "あさひが丘線", route_code: "333", trip_headsigns: [], origin_name: "広島バスセンター", destination_name: "あさひが丘下" },
+];
+
+const GROUP_ORDER = ["Recent", "Go to", "Agencies", "Routes", "Reports", "Time bands", "Actions"];
+
+function renderPalette(initialPath = "/agencies/1/overview", extra?: React.ReactNode, routeData: ApiRoute[] = routes) {
   vi.spyOn(hooks, "useAgencies").mockReturnValue({ data: agencies, isPending: false } as never);
-  vi.spyOn(hooks, "useRoutes").mockReturnValue({ data: routes, isPending: false } as never);
+  vi.spyOn(hooks, "useRoutes").mockReturnValue({ data: routeData, isPending: false } as never);
   return renderWithProviders(
     <MemoryRouter initialEntries={[initialPath]}>
       <CommandPalette />
@@ -189,29 +197,38 @@ describe("CommandPalette", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("names routes by their labels, telling apart two that read alike only by their route_ids", async () => {
+  it("shows one row per route name, and opens the Routes list on its variants over the screen's remembered filters", async () => {
+    rememberScreenScope("1", "routes", "routes=7&dow=weekend");
     const user = userEvent.setup();
-    vi.spyOn(hooks, "useAgencies").mockReturnValue({ data: agencies, isPending: false } as never);
-    vi.spyOn(hooks, "useRoutes").mockReturnValue({
-      data: [
-        { route_id: "111", route_short_name: "12", route_long_name: "12号線", route_code: "111", trip_headsigns: [] },
-        { route_id: "222", route_short_name: "12", route_long_name: "12号線", route_code: "222", trip_headsigns: [] },
-        { route_id: "333", route_short_name: "70-3", route_long_name: "あさひが丘線", route_code: "333", trip_headsigns: [], origin_name: "広島バスセンター", destination_name: "あさひが丘下" },
-      ],
-      isPending: false,
-    } as never);
-    renderWithProviders(
-      <MemoryRouter initialEntries={["/agencies/1/overview"]}>
-        <CommandPalette />
-      </MemoryRouter>,
-    );
+    renderPalette("/agencies/1/live?from=2026-06-01&to=2026-06-07", undefined, twelveRoutes);
     openWithCtrlK();
     await user.type(screen.getByRole("combobox"), "号線");
-    expect(screen.getByRole("option", { name: /^12号線 · \(route 111\)/ })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: /^12号線 · \(route 222\)/ })).toBeInTheDocument();
-    await user.clear(screen.getByRole("combobox"));
+    const rows = screen.getAllByRole("option", { name: /^12号線/ });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toHaveTextContent("2 variants");
+    await user.click(rows[0]);
+    expect(screen.getByTestId("pathname").textContent).toBe("/agencies/1/routes");
+    const search = new URLSearchParams(screen.getByTestId("search").textContent ?? "");
+    expect(search.get("routes")).toBe("111,222");
+    expect(search.get("dow")).toBe("weekend");
+    expect(search.has("from")).toBe(false);
+    expect(JSON.parse(localStorage.getItem("transit.commandPaletteRecents") ?? "[]")).toContain("routes:111,222");
+  });
+
+  it("names a single-variant route with where it runs", async () => {
+    const user = userEvent.setup();
+    renderPalette("/agencies/1/overview", undefined, twelveRoutes);
+    openWithCtrlK();
     await user.type(screen.getByRole("combobox"), "70-3");
     expect(screen.getByRole("option", { name: /70-3 あさひが丘線.*広島バスセンター → あさひが丘下/ })).toBeInTheDocument();
+  });
+
+  it("finds a route by its destination and says the destination matched", async () => {
+    const user = userEvent.setup();
+    renderPalette("/agencies/1/overview", undefined, twelveRoutes);
+    openWithCtrlK();
+    await user.type(screen.getByRole("combobox"), "丘下");
+    expect(screen.getByRole("option", { name: /70-3 あさひが丘線.*Destination: あさひが丘下/ })).toBeInTheDocument();
   });
 
   it("selecting a route opens its dossier with the Routes screen's own filters, not the current screen's", async () => {
@@ -431,5 +448,117 @@ describe("CommandPalette", () => {
     await user.click(screen.getByText("Toggle theme"));
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByTestId("pathname").textContent).toBe("/agencies/1/overview");
+  });
+
+  describe("before a name is typed", () => {
+    it("lists screens and actions only, and says where the rest appear", () => {
+      renderPalette();
+      openWithCtrlK();
+      const labels = screen.getAllByRole("group").map((g) => g.getAttribute("aria-label"));
+      expect(labels).toEqual(["Go to", "Actions"]);
+      expect(screen.queryByRole("option", { name: /Port Line/ })).toBeNull();
+      expect(screen.queryByRole("option", { name: /Kaga Bay Bus/ })).toBeNull();
+      expect(screen.getByText("Agencies, routes, reports and time bands appear once you type a name.")).toBeInTheDocument();
+    });
+
+    it("lists the agencies where no agency is open, since there are no screens to go to", () => {
+      renderPalette("/");
+      openWithCtrlK();
+      expect(screen.getByRole("option", { name: /Kaga Bay Bus/ })).toBeInTheDocument();
+    });
+
+    it("shows no result count", () => {
+      renderPalette();
+      openWithCtrlK();
+      expect(screen.queryByText(/\d+ results?$/)).toBeNull();
+    });
+  });
+
+  it("counts the options a typed query finds", async () => {
+    const user = userEvent.setup();
+    renderPalette();
+    openWithCtrlK();
+    await user.type(screen.getByRole("combobox"), "e");
+    const count = screen.getAllByRole("option").length;
+    expect(count).toBeGreaterThan(1);
+    expect(screen.getByText(`${count} results`)).toBeInTheDocument();
+  });
+
+  it("names each group once, in a fixed order, however the matches rank", async () => {
+    const user = userEvent.setup();
+    renderPalette("/agencies/1/overview", undefined, [
+      ...routes,
+      { route_id: "r9", route_short_name: "9", route_long_name: "Evening Loop", route_code: "9", trip_headsigns: [] },
+    ]);
+    openWithCtrlK();
+    await user.type(screen.getByRole("combobox"), "e");
+    const labels = screen.getAllByRole("group").map((g) => g.getAttribute("aria-label") ?? "");
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels).toEqual(GROUP_ORDER.filter((label) => labels.includes(label)));
+    expect(labels).toEqual(expect.arrayContaining(["Go to", "Routes", "Reports", "Time bands"]));
+  });
+
+  it("names the g chord in the footer", () => {
+    renderPalette();
+    openWithCtrlK();
+    expect(screen.getByText("g then a letter jumps straight to a screen")).toBeInTheDocument();
+  });
+
+  describe("when nothing matches", () => {
+    it("says what the box searches and offers the stop search", async () => {
+      const user = userEvent.setup();
+      renderPalette();
+      openWithCtrlK();
+      await user.type(screen.getByRole("combobox"), "zzzznomatch");
+      expect(screen.getByText("0 results")).toBeInTheDocument();
+      expect(screen.getByText(/Stop names are searched on the stops screen\./)).toBeInTheDocument();
+      expect(screen.getByRole("option", { name: "Find a stop" })).toBeInTheDocument();
+      const footer = document.querySelector(".cmdp-footer") as HTMLElement;
+      expect(within(footer).getByText(/Find a stop/)).toBeInTheDocument();
+      expect(within(footer).queryByText(/Select/)).toBeNull();
+    });
+
+    it("opens the stop search with the trimmed query on Enter, without recording it", async () => {
+      const user = userEvent.setup();
+      renderPalette();
+      openWithCtrlK();
+      const input = screen.getByRole("combobox");
+      await user.type(input, "  zzzznomatch ");
+      expect(input).toHaveAttribute("aria-activedescendant", screen.getByRole("option", { name: "Find a stop" }).id);
+      fireEvent.keyDown(input, { key: "Enter" });
+      expect(screen.getByTestId("pathname").textContent).toBe("/places");
+      expect(new URLSearchParams(screen.getByTestId("search").textContent ?? "").get("q")).toBe("zzzznomatch");
+      expect(localStorage.getItem("transit.commandPaletteRecents")).toBeNull();
+    });
+  });
+
+  describe("a remembered route row", () => {
+    it("replays the variants it was picked with", async () => {
+      const user = userEvent.setup();
+      localStorage.setItem("transit.commandPaletteRecents", JSON.stringify(["routes:111,222"]));
+      renderPalette("/agencies/1/overview", undefined, twelveRoutes);
+      openWithCtrlK();
+      const recent = screen.getByRole("group", { name: "Recent" });
+      await user.click(within(recent).getByRole("option", { name: /^12号線/ }));
+      expect(screen.getByTestId("pathname").textContent).toBe("/agencies/1/routes");
+      expect(new URLSearchParams(screen.getByTestId("search").textContent ?? "").get("routes")).toBe("111,222");
+    });
+
+    it("keeps the variants still in the feed when one has left it", async () => {
+      const user = userEvent.setup();
+      localStorage.setItem("transit.commandPaletteRecents", JSON.stringify(["routes:111,999"]));
+      renderPalette("/agencies/1/overview", undefined, twelveRoutes);
+      openWithCtrlK();
+      const recent = screen.getByRole("group", { name: "Recent" });
+      await user.click(within(recent).getByRole("option", { name: /^12号線/ }));
+      expect(screen.getByTestId("pathname").textContent).toBe("/agencies/1/routes/111");
+    });
+
+    it("is dropped when none of its variants are in the feed", () => {
+      localStorage.setItem("transit.commandPaletteRecents", JSON.stringify(["routes:998,999"]));
+      renderPalette("/agencies/1/overview", undefined, twelveRoutes);
+      openWithCtrlK();
+      expect(screen.queryByRole("group", { name: "Recent" })).toBeNull();
+    });
   });
 });
