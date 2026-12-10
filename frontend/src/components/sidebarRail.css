@@ -6,6 +6,16 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  /* The active station's halo ring rises 1px above its row; the padding
+     keeps it inside the scroll box and the margin keeps the rows in place. */
+  padding-top: 2px;
+  margin-top: -2px;
+}
+
+/* A classic scrollbar would sit on the icon column's halo rings. The rail
+   still scrolls by wheel, trackpad and focus. */
+.app-sidebar-desktop .rail-scroll--collapsed {
+  scrollbar-width: none;
 }
 
 /* The scroll box clips all four sides and line-map rows span its full

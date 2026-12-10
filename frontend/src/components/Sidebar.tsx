@@ -363,7 +363,7 @@ export function Sidebar() {
         )}
         {/* The sheet already scrolls as a whole; only the rail pins its top
             and its account row around a scrolling middle. */}
-        {inSheet ? middle : <div className="rail-scroll">{middle}</div>}
+        {inSheet ? middle : <div className={collapsedFlag ? "rail-scroll rail-scroll--collapsed" : "rail-scroll"}>{middle}</div>}
         {!collapsedFlag && !inSheet && (
           <div className="rail-foot">
             <SidebarUserMenu />

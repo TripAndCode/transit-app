@@ -341,6 +341,7 @@ describe("Sidebar", () => {
       const account = await screen.findByRole("button", { name: "Account menu" });
       expect(scroll.contains(account)).toBe(false);
       expect(account.closest(".rail-foot")).not.toBeNull();
+      expect(scroll.classList.contains("rail-scroll--collapsed")).toBe(false);
     });
 
     it("keeps the collapsed rail's middle scrolling too, with no account row", async () => {
@@ -351,6 +352,7 @@ describe("Sidebar", () => {
       expect(scroll).not.toBeNull();
       expect(scroll.contains(screen.getByRole("navigation", { name: "Other" }))).toBe(true);
       expect(container.querySelector(".rail-foot")).toBeNull();
+      expect(scroll.classList.contains("rail-scroll--collapsed")).toBe(true);
     });
   });
 

@@ -20,6 +20,17 @@ describe("sidebarRail.css", () => {
     expect(decl(foot, "border-top")).toBe("1px solid var(--border-soft)");
   });
 
+  it("leaves room above the first station for its halo ring, without moving the rows", () => {
+    const scroll = ruleBody(css, ".app-sidebar-desktop .rail-scroll {");
+    expect(decl(scroll, "padding-top")).toBe("2px");
+    expect(decl(scroll, "margin-top")).toBe("-2px");
+  });
+
+  it("draws no scrollbar in the collapsed rail, where one would cover the icon column", () => {
+    const collapsed = ruleBody(css, ".app-sidebar-desktop .rail-scroll--collapsed {");
+    expect(decl(collapsed, "scrollbar-width")).toBe("none");
+  });
+
   it("draws the focus ring inside the scrolling middle, where an outside ring would be clipped", () => {
     const ring = ruleBody(css, ".app-sidebar-desktop .rail-scroll :focus-visible {");
     expect(decl(ring, "outline-offset")).toBe("-2px");
