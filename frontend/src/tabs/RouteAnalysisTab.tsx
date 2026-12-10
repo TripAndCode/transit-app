@@ -32,7 +32,7 @@ import { timeWindowForBand } from "../components/charts/mareyLayout";
 import { SkeletonChart } from "../components/Skeleton";
 import { saveAnalysis } from "../components/analysis/savedAnalyses";
 import { mergeScopeApplied, scopeTitle, type ScopeApplied } from "../components/scope/scopePhrases";
-import { buildCsv, downloadCsv, type CsvColumn } from "../components/analysis/csv";
+import type { CsvColumn } from "../components/analysis/csv";
 import { AsyncSection } from "../components/AsyncSection";
 import { EmptyState } from "../components/EmptyState";
 import { buildFilterCtxRecoveries, buildFilterCtxReasons } from "../components/emptyStateRecoveries";
@@ -200,14 +200,19 @@ export function RouteAnalysisTab() {
       {route && <p className="focus-muted focus-subtitle">{t("investigate")}</p>}
     </div><div className="focus-actions">
       {route && <PinRouteButton agencyId={id} code={route} />}
-      <button className="btn btn--secondary btn--sm" disabled={!query.data?.stops.length || !!query.error || (compare && (previous.isFetching || (!!previous.error && !previousNotRetained)))} onClick={() => downloadCsv(`stops-${id}-${route}-${ctx.from}-${ctx.to}`, [
-        ...buildCsv(stops, stopColumns, ctx),
-        [], ["comparison_from", "comparison_to"], [compare ? prevCtx.from : "", compare ? prevCtx.to : ""],
-      ])}>{t("csv")}</button>
       <button disabled={!query.data?.stops.length || !!query.error || !stopNamesSettled} onClick={() => setNotice(t(saveAnalysis(id, scopeTitle(ctx, { t, agencyName: "", routeLabel: names.format, stopName }), ctx, compare) ? "saved" : "saveFailed"))}>{t("save")}</button>
-      {/* The page has its own CSV and save, so the menu holds only the
-          snapshot, which only an admin takes. */}
-      {isAdmin && route && <ExportMenu csv={null} showPrint={false} snapshot={{ screen: "route_page", agencyId: id, query: snapshotQuery.toString() }} />}
+      {route && <ExportMenu
+        csv={{
+          filenameBase: `stops-${id}-${route}-${ctx.from}-${ctx.to}`,
+          rows: stops,
+          columns: stopColumns,
+          ctx,
+          extraRows: [[], ["comparison_from", "comparison_to"], [compare ? prevCtx.from : "", compare ? prevCtx.to : ""]],
+          disabled: !query.data?.stops.length || !!query.error || (compare && (previous.isFetching || (!!previous.error && !previousNotRetained))),
+        }}
+        showPrint={false}
+        snapshot={{ screen: "route_page", agencyId: id, query: snapshotQuery.toString() }}
+      />}
     </div></header>
     {notice && <span role="status">{notice}</span>}
     <ScopeBar applied={scopeApplied} actions={false} />

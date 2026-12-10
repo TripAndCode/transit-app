@@ -846,7 +846,8 @@ controls show without them.
   since a CSV cell keeps no link. Unlike the Japanese-only rows above it,
   the credit is in the UI's language. A plain download link sends the
   browser's `Accept-Language`, which need not be the UI's, so `CsvLink`
-  adds `lang` (`ja`/`en`, from `contentLocale`) to every report CSV link.
+  and `ExportMenu`'s `fileLinks` (the Routes table's files) add `lang`
+  (`ja`/`en`, from `contentLocale`) to every report CSV link.
   `get_report` writes the credit in `lang`, else in `Accept-Language`;
   `lang` changes no other row and is a 400 without `format=csv`. A feed no
   source covers adds no row. The source list and the wording are read from

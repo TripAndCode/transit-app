@@ -9,13 +9,13 @@ number that was quoted.
 ## Who does what
 
 - **Admins** take snapshots. On the council report (Reports, `doc=council`),
-  the Routes table and a route's own page, an admin sees an Export menu whose
-  "Create snapshot" item (「スナップショットを作成」) stores the screen as it is
-  asked for (scope, on-time window, sort, order, sparse and left-out toggles,
-  row count; on a route's page, the route and its variant) and copies the
-  snapshot's link, `/s/{id}`. An admin's print of the council
-  report takes one too and prints its link ([On paper](#on-paper)). Everyone
-  else sees no change on those screens.
+  the Routes table and a route's own page, every reader has an Export menu;
+  an admin's also holds "Create snapshot" (「スナップショットを作成」) under
+  "Admins only" (「管理者のみ」). It stores the screen as it is asked for
+  (scope, on-time window, sort, order, sparse and left-out toggles, row count;
+  on a route's page, the route and its variant) and copies the snapshot's
+  link, `/s/{id}`. An admin's print of the council report takes one too and
+  prints its link ([On paper](#on-paper)).
 - **The monthly delivery** takes one council report snapshot per agency and
   month, titled `月次配信 <YYYY-MM>` (`Monthly delivery <YYYY-MM>`), with no
   creator, and emails the workbook its export writes

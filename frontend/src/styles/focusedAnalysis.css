@@ -7,8 +7,9 @@
 .focus-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 /* A fallback for plain actions such as the route page's "save" button.
    `:not(.btn)` because a class+type selector outranks every single-class
-   .btn rule and would restyle the shared buttons. */
-.focus-actions button:not(.btn), .focus-actions a:not(.btn) { padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--bg-surface); color: var(--text-primary); text-decoration: none; font-size: 13px; }
+   .btn rule and would restyle the shared buttons; direct children only, for
+   the same reason, so it never reaches a row inside the Export menu. */
+.focus-actions > button:not(.btn), .focus-actions > a:not(.btn) { padding: 8px 12px; border: 1px solid var(--border-subtle); border-radius: var(--radius); background: var(--bg-surface); color: var(--text-primary); text-decoration: none; font-size: 13px; }
 .focus-split { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 28px; }
 .focus-tab-panel { margin-bottom: 16px; }
 /* Kept mounted (not conditionally rendered) once first visited, so switching

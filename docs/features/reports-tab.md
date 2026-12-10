@@ -446,8 +446,9 @@ than issuing their own requests.
    filter; click "Every route on the Routes table →" — expect the Routes table
    with the same filter, its first rows this list.
 6. Confirm the sections carry no download buttons of their own; open the
-   header's "Export" menu and choose "Download CSV" — expect one combined
-   file holding every ranked route, and "Download PNG" — expect an image of
+   header's "Export" menu and, under "Download", choose "CSV (.csv)" —
+   expect one combined file holding every ranked route, and "PNG image" —
+   expect an image of
    the trend chart.
 7. In the "Export" menu, choose "Create share link" — expect a
    clipboard-copy confirmation; paste the URL in a new tab and confirm the

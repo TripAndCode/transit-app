@@ -20,6 +20,9 @@ type CsvExportSpec<T> = {
    *  export genuinely combines more than one table (e.g. the reports tab's
    *  trend + ranking sections). Build each with `buildCsv` too. */
   extraRows?: unknown[][];
+  /** The rows aren't the screen's settled figures yet: the item stays
+   *  reachable but downloads nothing. */
+  disabled?: boolean;
 };
 
 type ExportMenuProps<T> = {
@@ -27,7 +30,8 @@ type ExportMenuProps<T> = {
    *  is rasterized for the PNG export. Omitted -> no PNG item. */
   svgContainerRef?: RefObject<HTMLElement | null>;
   pngFilenameBase?: string;
-  /** Omitted or `null` -> no CSV item. */
+  /** A CSV built in the browser from the screen's rows. Omitted or `null`
+   *  -> the CSV item is `fileLinks.csv`, or there is none. */
   csv?: CsvExportSpec<T> | null;
   /** Default `true`. */
   showPrint?: boolean;
@@ -37,20 +41,26 @@ type ExportMenuProps<T> = {
   snapshot?: SnapshotSpec | null;
   /** The server endpoint that writes this screen as an Excel workbook and a
    *  PowerPoint deck, its `format` and `lang` left for the menu to add.
-   *  Omitted or `null` -> neither item. */
+   *  Gives the PowerPoint item, and the Excel item unless `fileLinks.xlsx`
+   *  is given. Omitted or `null` -> neither from here. */
   officeHref?: string | null;
+  /** Files the server writes for this screen, each URL already carrying its
+   *  `format`; the menu adds `lang`. `csv` is used only without a `csv`
+   *  spec, and `xlsx` wins over `officeHref`'s Excel. Omitted or `null` ->
+   *  neither item from here. */
+  fileLinks?: { csv?: string; xlsx?: string } | null;
 };
 
 type Status = "idle" | "copied" | "fallback" | "pngFailed" | "snapshotPending" | "snapshotCopied" | "snapshotFallback" | "snapshotFailed";
 
 /**
- * A screen's export menu: PNG (rasterized from the screen's primary SVG), CSV
- * (via the shared `buildCsv` helper), the server's Excel workbook and
- * PowerPoint deck where the screen names an endpoint for them, a link to the
- * exact current view (every `useUrlState`/`useScope` key is already in the URL, so
- * this is just the current location — no separate query-string assembly to
- * keep in sync), print, and for an admin a frozen snapshot: a link to the
- * figures the screen shows now, which a later re-analyze does not change.
+ * A screen's export menu, in the same three groups on every screen:
+ * downloads (PNG rasterized from the screen's primary SVG, CSV, the server's
+ * Excel workbook and PowerPoint deck), then a link to the exact current view
+ * and print, then for an admin a frozen snapshot -- a link to the figures the
+ * screen shows now, which a later re-analyze does not change. The view link
+ * is just the current location: every `useUrlState`/`useScope` key is
+ * already in the URL.
  */
 export function ExportMenu<T>({
   svgContainerRef,
@@ -59,6 +69,7 @@ export function ExportMenu<T>({
   showPrint = true,
   snapshot,
   officeHref,
+  fileLinks,
 }: ExportMenuProps<T>) {
   const { t } = useTranslation("design");
   // A plain link sends the browser's Accept-Language, so the file names the
@@ -69,12 +80,23 @@ export function ExportMenu<T>({
   const [status, setStatus] = useState<Status>("idle");
   // The link a status line names: the current view's, or a new snapshot's.
   const [statusUrl, setStatusUrl] = useState("");
+  // Overflow past a pane's left edge can't be scrolled back into view, so the
+  // panel opens toward whichever side of its trigger has more room.
+  const [alignStart, setAlignStart] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const fallbackInputRef = useRef<HTMLInputElement>(null);
 
   const currentUrl = `${window.location.origin}${location.pathname}${location.search}`;
+  const lang = contentLocale(i18n);
+  const csvHref = fileLinks?.csv ? withParams(fileLinks.csv, `lang=${lang}`) : null;
+  const xlsxHref = fileLinks?.xlsx
+    ? withParams(fileLinks.xlsx, `lang=${lang}`)
+    : officeHref
+      ? withParams(officeHref, `format=xlsx&lang=${lang}`)
+      : null;
+  const hasDownloads = svgContainerRef !== undefined || Boolean(csv || csvHref || xlsxHref);
 
   usePopoverDismiss(open, rootRef, (reason) => {
     setOpen(false);
@@ -92,6 +114,16 @@ export function ExportMenu<T>({
   useEffect(() => {
     if (status === "fallback" || status === "snapshotFallback") fallbackInputRef.current?.select();
   }, [status]);
+
+  function toggleMenu() {
+    const trigger = triggerRef.current;
+    if (!open && trigger) {
+      const rect = trigger.getBoundingClientRect();
+      const box = clippingBox(trigger);
+      setAlignStart(rect.left + rect.right < box.left + box.right);
+    }
+    setOpen(!open);
+  }
 
   function closeMenu() {
     setOpen(false);
@@ -143,7 +175,7 @@ export function ExportMenu<T>({
   }
 
   function handleCsvClick() {
-    if (!csv) return;
+    if (!csv || csv.disabled) return;
     downloadCsv(csv.filenameBase, [...buildCsv(csv.rows, csv.columns, csv.ctx), ...(csv.extraRows ?? [])]);
     closeMenu();
   }
@@ -178,14 +210,14 @@ export function ExportMenu<T>({
   }
 
   return (
-    <div className="export-menu" ref={rootRef} onBlur={handleFocusOut}>
+    <div className={alignStart ? "export-menu export-menu--start" : "export-menu"} ref={rootRef} onBlur={handleFocusOut}>
       <button
         ref={triggerRef}
         type="button"
         className="btn btn--secondary btn--sm export-menu__trigger"
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={toggleMenu}
       >
         <Download size={13} aria-hidden="true" />
         {t("exportMenu")}
@@ -202,28 +234,45 @@ export function ExportMenu<T>({
           aria-label={t("exportMenu")}
           onKeyDown={onMenuKeyDown}
         >
-          {svgContainerRef && (
-            <button type="button" role="menuitem" onClick={() => void handlePng()}>
-              <ImageIcon size={13} aria-hidden="true" />
-              {t("downloadPng")}
-            </button>
-          )}
-          {csv && (
-            <button type="button" role="menuitem" onClick={handleCsvClick}>
-              <Download size={13} aria-hidden="true" />
-              {t("csv")}
-            </button>
-          )}
-          {officeHref && (
+          {hasDownloads && (
             <>
-              <a role="menuitem" href={officeFileHref(officeHref, "xlsx", contentLocale(i18n))} download onClick={closeMenu}>
-                <FileSpreadsheet size={13} aria-hidden="true" />
-                {tApp("reports.export.xlsx")}
-              </a>
-              <a role="menuitem" href={officeFileHref(officeHref, "pptx", contentLocale(i18n))} download onClick={closeMenu}>
-                <Presentation size={13} aria-hidden="true" />
-                {tApp("reports.export.pptx")}
-              </a>
+              <div role="group" aria-label={t("downloadGroup")}>
+                <div className="export-menu__group-label" aria-hidden="true">
+                  {t("downloadGroup")}
+                </div>
+                {svgContainerRef && (
+                  <button type="button" role="menuitem" onClick={() => void handlePng()}>
+                    <ImageIcon size={13} aria-hidden="true" />
+                    {t("pngItem")}
+                  </button>
+                )}
+                {csv ? (
+                  <button type="button" role="menuitem" aria-disabled={csv.disabled || undefined} onClick={handleCsvClick}>
+                    <Download size={13} aria-hidden="true" />
+                    {t("csvItem")}
+                  </button>
+                ) : (
+                  csvHref && (
+                    <a role="menuitem" href={csvHref} download onClick={closeMenu}>
+                      <Download size={13} aria-hidden="true" />
+                      {t("csvItem")}
+                    </a>
+                  )
+                )}
+                {xlsxHref && (
+                  <a role="menuitem" href={xlsxHref} download onClick={closeMenu}>
+                    <FileSpreadsheet size={13} aria-hidden="true" />
+                    {tApp("reports.export.xlsx")}
+                  </a>
+                )}
+                {officeHref && (
+                  <a role="menuitem" href={withParams(officeHref, `format=pptx&lang=${lang}`)} download onClick={closeMenu}>
+                    <Presentation size={13} aria-hidden="true" />
+                    {tApp("reports.export.pptx")}
+                  </a>
+                )}
+              </div>
+              <div role="separator" className="export-menu__sep" />
             </>
           )}
           <button type="button" role="menuitem" onClick={() => void handleCopyLink()}>
@@ -260,20 +309,39 @@ export function ExportMenu<T>({
   );
 }
 
-/** The server-built file's link: `base` with the format and language added. */
-function officeFileHref(base: string, format: "xlsx" | "pptx", lang: string): string {
-  return `${base}${base.includes("?") ? "&" : "?"}format=${format}&lang=${lang}`;
+function withParams(base: string, params: string): string {
+  return `${base}${base.includes("?") ? "&" : "?"}${params}`;
 }
 
-/** Freezing a screen's figures is an admin's act: the item shows only to
- *  one, and asks who the reader is only once the menu is open. */
+const CLIPS = new Set(["auto", "scroll", "hidden", "clip"]);
+
+/** The horizontal extent of the nearest ancestor that cuts off what overflows
+ *  it, or the window's. */
+function clippingBox(el: HTMLElement): { left: number; right: number } {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const style = getComputedStyle(node);
+    if (CLIPS.has(style.overflowX) || CLIPS.has(style.overflowY)) return node.getBoundingClientRect();
+  }
+  return { left: 0, right: window.innerWidth };
+}
+
+/** Freezing a screen's figures is an admin's act: the item and its group
+ *  show only to one, and ask who the reader is only once the menu is open. */
 function SnapshotItem({ onSelect }: { onSelect: () => void }) {
   const { t } = useTranslation("design");
   if (!useIsAdmin()) return null;
   return (
-    <button type="button" role="menuitem" onClick={onSelect}>
-      <Camera size={13} aria-hidden="true" />
-      {t("snapshot")}
-    </button>
+    <>
+      <div role="separator" className="export-menu__sep" />
+      <div role="group" aria-label={t("adminGroup")}>
+        <div className="export-menu__group-label" aria-hidden="true">
+          {t("adminGroup")}
+        </div>
+        <button type="button" role="menuitem" onClick={onSelect}>
+          <Camera size={13} aria-hidden="true" />
+          {t("snapshot")}
+        </button>
+      </div>
+    </>
   );
 }

@@ -23,6 +23,20 @@ describe("focusedAnalysis.css Marey scrubber", () => {
   });
 });
 
+describe("focusedAnalysis.css header actions", () => {
+  // This file loads after global.css and its fallback outranks the Export
+  // menu's own item rules, so it may style only the header's own controls:
+  // reaching a row inside the menu would box it and un-grey an inert item.
+  it("styles only the header's own plain buttons and links, never one inside a menu", () => {
+    const selectors = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{/g)]
+      .flatMap((m) => m[1].split(","))
+      .map((s) => s.trim())
+      .filter((s) => s.startsWith(".focus-actions") && /\b(button|a)\b/.test(s));
+    expect(selectors.length).toBeGreaterThan(0);
+    for (const s of selectors) expect(s).toMatch(/^\.focus-actions > (button|a)\b/);
+  });
+});
+
 describe("focusedAnalysis.css chart floor", () => {
   it("lets the stacked layout shrink below the chart's floor, so only the chart scrolls sideways", () => {
     const narrow = ruleBody(css, "@media (max-width: 900px) {");

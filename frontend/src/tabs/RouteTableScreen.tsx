@@ -6,7 +6,6 @@ import { apiUrl } from "../api/client";
 import { useJumpToLatestDataRange } from "../api/latestDataWindow";
 import { useScope } from "../api/scope";
 import { useAgencyId } from "../api/useAgencyId";
-import { useIsAdmin } from "../api/useIsAdmin";
 import { useRouteNames } from "../api/useRouteNames";
 import { ScopeBar } from "../components/scope/ScopeBar";
 import { EmptyState } from "../components/EmptyState";
@@ -19,7 +18,6 @@ import { ReportTable } from "../components/ReportTable";
 import { DefinitionMetaBlock, OnTimeDefinition } from "../components/DefinitionMetaBlock";
 import { HeadwayQualityPanel } from "../components/HeadwayQualityPanel";
 import { PerformanceStandardPanel } from "../components/PerformanceStandardPanel";
-import { CsvLink, XlsxLink } from "../components/analysis/CsvLink";
 import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
 import { useShowStatistics } from "../api/statisticsPref";
 import { LeftOutLine, RowsShown, SparseToggle } from "../components/analysis/RankingCoverage";
@@ -62,7 +60,6 @@ export function RouteTableScreen() {
   const [ctx, update] = useScope();
   const [showStatistics] = useShowStatistics();
   const jumpToLatestData = useJumpToLatestDataRange(id);
-  const isAdmin = useIsAdmin();
   const view = routeTableView(searchParams);
   const includeSparse = searchParams.get("sparse") === "1";
   const kept = { retired: searchParams.get("retired") === "1", zero_delay: searchParams.get("zero_delay") === "1" };
@@ -112,18 +109,20 @@ export function RouteTableScreen() {
       <div className="route-table-screen__body">
         <div className="route-table__head">
           <h2>{t("routeTable.title")}</h2>
-          {id != null && data && (
-            <>
-              <CsvLink href={apiUrl(`/api/${id}/reports/route_table?${reportQueryString(ctx, options)}&format=csv`)} />
-              <XlsxLink href={apiUrl(`/api/${id}/reports/route_table?${reportQueryString(ctx, options)}&format=xlsx`)} />
-            </>
-          )}
-          {/* The table exports its own files and has no print view, so the
-              menu holds only the snapshot, which only an admin takes. */}
-          {isAdmin && id != null && (
+          {/* The table has no print view; its files come from the server, which
+              writes the same rows with the definitions the screen leaves out. */}
+          {id != null && (
             <ExportMenu
               csv={null}
               showPrint={false}
+              fileLinks={
+                data
+                  ? {
+                      csv: apiUrl(`/api/${id}/reports/route_table?${reportQueryString(ctx, options)}&format=csv`),
+                      xlsx: apiUrl(`/api/${id}/reports/route_table?${reportQueryString(ctx, options)}&format=xlsx`),
+                    }
+                  : null
+              }
               snapshot={{ screen: "route_table", agencyId: id, query: reportQueryString(ctx, options) }}
             />
           )}

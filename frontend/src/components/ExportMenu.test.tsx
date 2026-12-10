@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import * as adminHook from "../api/useIsAdmin";
 import * as snapshots from "../api/snapshots";
+import i18n from "../i18n";
 import { ExportMenu } from "./ExportMenu";
 
 afterEach(() => {
@@ -148,6 +149,46 @@ describe("ExportMenu", () => {
   });
 });
 
+describe("ExportMenu placement", () => {
+  function openWithTriggerAt(left: number, right: number) {
+    const { container } = renderMenu("/agencies/1/reports");
+    const trigger = screen.getByRole("button", { name: /export/i });
+    vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(
+      { left, right, top: 100, bottom: 130, width: right - left, height: 30, x: left, y: 100, toJSON: () => ({}) } as DOMRect,
+    );
+    openMenu();
+    return container.querySelector(".export-menu");
+  }
+
+  it("opens rightward from a trigger left of the page's middle", () => {
+    expect(window.innerWidth).toBe(1024);
+    expect(openWithTriggerAt(24, 118)).toHaveClass("export-menu--start");
+  });
+
+  it("keeps the panel under the trigger's right edge from a trigger right of the middle", () => {
+    expect(openWithTriggerAt(900, 1000)).not.toHaveClass("export-menu--start");
+  });
+
+  // An 800px window with the 248px rail open: anchored at its right edge, the
+  // panel would start at 226px, behind the rail, where the pane cuts it off.
+  it("weighs the room inside the scrolling pane that clips it, not the whole window", () => {
+    vi.stubGlobal("innerWidth", 800);
+    const { container } = render(
+      <MemoryRouter>
+        <main data-testid="pane" style={{ overflowY: "auto" }}>
+          <ExportMenu<Row> csv={{ filenameBase: "test", rows: [{ a: "1" }], columns }} />
+        </main>
+      </MemoryRouter>,
+    );
+    const rect = (left: number, right: number) =>
+      ({ left, right, top: 0, bottom: 30, width: right - left, height: 30, x: left, y: 0, toJSON: () => ({}) }) as DOMRect;
+    vi.spyOn(screen.getByTestId("pane"), "getBoundingClientRect").mockReturnValue(rect(248, 800));
+    vi.spyOn(screen.getByRole("button", { name: /export/i }), "getBoundingClientRect").mockReturnValue(rect(380, 474));
+    openMenu();
+    expect(container.querySelector(".export-menu")).toHaveClass("export-menu--start");
+  });
+});
+
 describe("ExportMenu snapshot", () => {
   const SPEC = { screen: "route_table" as const, agencyId: 3, query: "from=2026-10-01&to=2026-10-31&sort=avg&limit=50" };
   const ID = "X".repeat(22);
@@ -251,5 +292,95 @@ describe("ExportMenu office files", () => {
     expect(screen.getByRole("menuitem", { name: /powerpoint/i })).toHaveFocus();
     fireEvent.click(screen.getByRole("menuitem", { name: /powerpoint/i }));
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+});
+
+describe("ExportMenu groups", () => {
+  const SPEC = { screen: "route_table" as const, agencyId: 3, query: "from=2026-10-01&to=2026-10-31" };
+  const chart = { current: document.createElement("div") };
+  const names = (items: HTMLElement[]) => items.map((item) => item.textContent?.trim());
+
+  it("groups downloads first, then sharing, then what only an admin may do", () => {
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(true);
+    renderMenu("/agencies/3/reports", { svgContainerRef: chart, officeHref: "/api/3/reports/x?from=a", snapshot: SPEC });
+    openMenu();
+    expect(names(screen.getAllByRole("menuitem"))).toEqual([
+      "PNG image",
+      "CSV (.csv)",
+      "Excel workbook (.xlsx)",
+      "PowerPoint, 3 slides (.pptx)",
+      "Create share link",
+      "Print / Save as PDF",
+      "Create snapshot",
+    ]);
+    expect(names(within(screen.getByRole("group", { name: "Download" })).getAllByRole("menuitem"))).toEqual([
+      "PNG image",
+      "CSV (.csv)",
+      "Excel workbook (.xlsx)",
+      "PowerPoint, 3 slides (.pptx)",
+    ]);
+    expect(names(within(screen.getByRole("group", { name: "Admins only" })).getAllByRole("menuitem"))).toEqual(["Create snapshot"]);
+    expect(screen.getAllByRole("separator")).toHaveLength(2);
+  });
+
+  it("offers the download group where the screen gives only its chart", () => {
+    renderMenu("/agencies/3/reports", { csv: null, svgContainerRef: chart });
+    openMenu();
+    expect(names(within(screen.getByRole("group", { name: "Download" })).getAllByRole("menuitem"))).toEqual(["PNG image"]);
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
+  });
+
+  it("draws no heading or separator around a group that is empty", () => {
+    renderMenu("/agencies/3/reports", { csv: null });
+    openMenu();
+    expect(screen.queryByRole("group")).toBeNull();
+    expect(screen.queryAllByRole("separator")).toHaveLength(0);
+    expect(screen.queryByText("Download")).toBeNull();
+  });
+
+  it("shows a guest no admin heading even where the screen offers a snapshot", () => {
+    vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
+    renderMenu("/agencies/3/routes", { snapshot: SPEC });
+    openMenu();
+    expect(screen.queryByRole("group", { name: "Admins only" })).toBeNull();
+    expect(screen.queryByText("Admins only")).toBeNull();
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
+  });
+
+  it("links the server's CSV and Excel files in the UI's language", () => {
+    renderMenu("/agencies/1/routes", {
+      csv: null,
+      fileLinks: {
+        csv: "/api/1/reports/route_table?from=x&format=csv",
+        xlsx: "/api/1/reports/route_table?from=x&format=xlsx",
+      },
+    });
+    openMenu();
+    const download = within(screen.getByRole("group", { name: "Download" })).getAllByRole("menuitem");
+    expect(names(download)).toEqual(["CSV (.csv)", "Excel workbook (.xlsx)"]);
+    expect(download[0]).toHaveAttribute("href", expect.stringMatching(/^\/api\/1\/reports\/route_table\?from=x&format=csv&lang=(ja|en)$/));
+    expect(download[1]).toHaveAttribute("href", expect.stringMatching(/^\/api\/1\/reports\/route_table\?from=x&format=xlsx&lang=(ja|en)$/));
+    expect(download[0]).toHaveAttribute("download");
+    fireEvent.click(download[0]);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("keeps a CSV that is not ready reachable but inert", () => {
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    renderMenu("/agencies/1/routes", { csv: { filenameBase: "t", rows: [], columns, disabled: true } });
+    openMenu();
+    const item = screen.getByRole("menuitem", { name: "CSV (.csv)" });
+    expect(item).toHaveAttribute("aria-disabled", "true");
+    expect(item).toHaveFocus();
+    fireEvent.click(item);
+    expect(clickSpy).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.keyDown(item, { key: "ArrowDown" });
+    expect(screen.getByRole("menuitem", { name: "Create share link" })).toHaveFocus();
+  });
+
+  it("names the menu 書き出し in Japanese and Export in English", () => {
+    expect(i18n.getFixedT("ja", "design")("exportMenu")).toBe("書き出し");
+    expect(i18n.getFixedT("en", "design")("exportMenu")).toBe("Export");
   });
 });

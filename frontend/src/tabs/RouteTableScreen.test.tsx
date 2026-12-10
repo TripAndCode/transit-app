@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -93,7 +93,12 @@ function reference(routes: Record<string, Partial<RouteReference>>, overrides: P
 }
 
 const pressed = (name: string) => screen.getByRole("button", { name }).getAttribute("aria-pressed");
-const csvHref = () => screen.getByRole("link", { name: /CSV/ }).getAttribute("href") ?? "";
+/** The href of the export menu's item `name`, opening the menu first when it is shut. */
+const menuHref = (name: string | RegExp) => {
+  if (!screen.queryByRole("menu")) fireEvent.click(screen.getByRole("button", { name: "Export" }));
+  return screen.getByRole("menuitem", { name }).getAttribute("href") ?? "";
+};
+const csvHref = () => menuHref("CSV (.csv)");
 
 describe("RouteTableScreen", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -160,7 +165,7 @@ describe("RouteTableScreen", () => {
     expect(csvHref()).toMatch(/[?&]sort=late5_share(&|$)/);
     expect(csvHref()).toMatch(/[?&]order=best(&|$)/);
     expect(csvHref()).toMatch(/[?&]lang=en(&|$)/);
-    const xlsx = screen.getByRole("link", { name: /Excel/ }).getAttribute("href") ?? "";
+    const xlsx = menuHref(/Excel/);
     expect(xlsx).toMatch(/[?&]format=xlsx(&|$)/);
     expect(xlsx).toMatch(/[?&]sort=late5_share(&|$)/);
   });
@@ -288,11 +293,15 @@ describe("RouteTableScreen", () => {
     expect(screen.getByRole("table").closest(".route-table__body")).toHaveAttribute("aria-busy", "true");
   });
 
-  it("lets an admin freeze the table as it is asked for, and keeps the menu out of everyone else's way", async () => {
+  it("offers everyone the table's files and an admin alone its snapshot", async () => {
     const isAdmin = vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
     const create = vi.spyOn(snapshots, "createSnapshot").mockReturnValue(new Promise(() => {}));
     setup("/agencies/1/routes?from=2026-09-24&to=2026-10-23&sort=on_time");
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Download CSV" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "CSV (.csv)" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: /Excel/ })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Create snapshot" })).toBeNull();
     cleanup();
     isAdmin.mockReturnValue(true);
     const { useReport, options } = setup("/agencies/1/routes?from=2026-09-24&to=2026-10-23&sort=on_time");
@@ -305,6 +314,14 @@ describe("RouteTableScreen", () => {
       query: hooks.reportQueryString(scope, options()),
     });
     expect(create.mock.calls[0][0].query).toContain("sort=on_time");
+  });
+
+  it("offers no file before the table has loaded", async () => {
+    setup("/agencies/1/routes", tableResponse(), { data: undefined, isFetching: true });
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.queryByRole("menuitem", { name: "CSV (.csv)" })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /Excel/ })).toBeNull();
+    expect(screen.getByRole("menuitem", { name: "Create share link" })).toBeInTheDocument();
   });
 
   describe("each route's past 90 days", () => {
