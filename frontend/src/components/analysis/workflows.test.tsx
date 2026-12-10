@@ -89,7 +89,8 @@ beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
 it("keeps pattern and period in exported observations and saved analysis", async () => {
   show("routes/101");
   const user = setupUser();
-  await user.click(screen.getByRole("button", { name: "Download CSV" }));
+  await user.click(screen.getByRole("button", { name: "Export" }));
+  await user.click(screen.getByRole("menuitem", { name: "CSV (.csv)" }));
   const rows = vi.mocked(downloadCsv).mock.calls[0][1];
   // Pattern: a per-row column. Period: consolidated into one `buildCsv`
   // metadata line (`scopeToQueryString`) instead of repeated on every row.

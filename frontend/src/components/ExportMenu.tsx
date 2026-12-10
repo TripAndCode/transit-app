@@ -89,7 +89,7 @@ export function ExportMenu<T>({
     : officeHref
       ? withParams(officeHref, `format=xlsx&lang=${lang}`)
       : null;
-  const hasDownloads = Boolean(svgContainerRef || csv || csvHref || xlsxHref);
+  const hasDownloads = svgContainerRef !== undefined || Boolean(csv || csvHref || xlsxHref);
 
   usePopoverDismiss(open, rootRef, (reason) => {
     setOpen(false);

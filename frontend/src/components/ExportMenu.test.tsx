@@ -283,6 +283,13 @@ describe("ExportMenu groups", () => {
     expect(screen.getAllByRole("separator")).toHaveLength(2);
   });
 
+  it("offers the download group where the screen gives only its chart", () => {
+    renderMenu("/agencies/3/reports", { csv: null, svgContainerRef: chart });
+    openMenu();
+    expect(names(within(screen.getByRole("group", { name: "Download" })).getAllByRole("menuitem"))).toEqual(["PNG image"]);
+    expect(screen.getAllByRole("separator")).toHaveLength(1);
+  });
+
   it("draws no heading or separator around a group that is empty", () => {
     renderMenu("/agencies/3/reports", { csv: null });
     openMenu();
