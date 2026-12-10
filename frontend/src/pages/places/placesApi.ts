@@ -120,8 +120,14 @@ export function usePlace(placeId: string, query: PlaceQuery, { enabled = true }:
   });
 }
 
+/** The API's limit on the text searched for, in characters (code points). */
+export const SEARCH_MAX_LENGTH = 64;
+
+/** Searches for no more of `text` than the API accepts, so a longer text
+ *  that arrives through the URL finds what its start finds instead of
+ *  failing. */
 export function usePlaceSearch(text: string): UseQueryResult<{ places: PlaceHit[] }> {
-  const q = text.trim();
+  const q = [...text.trim()].slice(0, SEARCH_MAX_LENGTH).join("");
   return useQuery({
     queryKey: ["place-search", q],
     queryFn: ({ signal }) => apiGet<{ places: PlaceHit[] }>(`/api/places?${new URLSearchParams({ q }).toString()}`, { signal }),

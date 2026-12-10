@@ -54,6 +54,12 @@
   outline: none;
 }
 
+.cmdp-count {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+}
+
 .cmdp-list {
   list-style: none;
   margin: 0;
@@ -107,6 +113,41 @@
   white-space: nowrap;
 }
 
+.cmdp-item-badge {
+  font-size: var(--text-xs);
+  color: var(--text-secondary);
+  background: var(--bg-soft);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 1px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+/* A narrow panel moves the badge under the text rather than squeezing out
+   where the route runs. */
+.cmdp-item:has(> .cmdp-item-badge) {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.cmdp-find-stop {
+  justify-content: flex-start;
+  min-height: 44px;
+  margin: 4px 0;
+  border: 1px solid var(--border-subtle);
+}
+
+.cmdp-find-stop .cmdp-item-label {
+  color: var(--accent-strong);
+}
+
+.cmdp-find-stop svg {
+  color: var(--accent-strong);
+  flex-shrink: 0;
+}
+
 .cmdp-item-keys {
   display: flex;
   gap: 4px;
@@ -131,14 +172,41 @@
   text-align: center;
 }
 
+.cmdp-empty-title {
+  margin: 0 0 6px;
+  color: var(--text-secondary);
+}
+
+.cmdp-explainer,
+.cmdp-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-tertiary);
+  line-height: 1.7;
+}
+
+.cmdp-hint {
+  padding: 4px 16px 10px;
+  flex-shrink: 0;
+}
+
+.cmdp-footer-hint {
+  margin-left: auto;
+}
+
 .cmdp-footer {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   padding: 8px 14px;
   border-top: 1px solid var(--border-soft);
   font-size: var(--text-xs);
   color: var(--text-tertiary);
   flex-shrink: 0;
+}
+
+.cmdp-footer > span:not(.cmdp-footer-hint) {
+  white-space: nowrap;
 }
 
 .cmdp-sheet {

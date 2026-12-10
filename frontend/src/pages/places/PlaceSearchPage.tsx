@@ -5,12 +5,10 @@ import { explicitScopeQuery } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { placeHref, usePlaceSearch } from "./placesApi";
+import { placeHref, SEARCH_MAX_LENGTH, usePlaceSearch } from "./placesApi";
 
 const MUTED: CSSProperties = { color: "var(--text-secondary)", fontSize: "var(--text-sm)" };
 const SEARCH_DEBOUNCE_MS = 300;
-/** The API's limit on the text searched for. */
-const SEARCH_MAX_LENGTH = 64;
 
 /** Find a place by its name or any of its stops' names, whichever operator's. */
 export function PlaceSearchPage() {

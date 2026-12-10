@@ -27,7 +27,9 @@ saved-analysis bookmarks — scoped to exactly one selected route.
   `frontend/src/components/ReportTable.tsx`, with the active scope), or
   from other links that open a route directly, all built by
   `routeHref`/`routesHref` in `frontend/src/routes/destinations.ts`: the
-  command palette's route items (with the active scope), the Live trip panel
+  command palette's route rows (one per route name, opened with the scope
+  the Routes screen last showed; a row of one route opens its dossier, a
+  row of several opens the list narrowed to them), the Live trip panel
   (`routes/<route_code>`), and Reports' routes-to-check rows and
   saved analyses.
 - Top-level component: `frontend/src/tabs/RouteAnalysisTab.tsx` — owns the

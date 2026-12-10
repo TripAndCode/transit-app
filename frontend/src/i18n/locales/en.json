@@ -2647,7 +2647,8 @@
     },
     "footer": {
       "navigate": "Navigate",
-      "select": "Select"
+      "select": "Select",
+      "go_chord": "g then a letter jumps straight to a screen"
     },
     "shortcuts": {
       "title": "Keyboard shortcuts",
@@ -2656,7 +2657,27 @@
       "open_shortcuts": "Show this shortcut list",
       "extend_brush": "Extend the daily chart's selected range"
     },
-    "nav_bus_town_sublabel": "Watch a past day's buses glide across the stops"
+    "nav_bus_town_sublabel": "Watch a past day's buses glide across the stops",
+    "route": {
+      "matched_destination": "Destination: {{name}}",
+      "matched_origin": "Start: {{name}}",
+      "bound_for": "To {{to}}",
+      "destination_separator": ", ",
+      "origins_differ_one": "{{count}} variant from a different start",
+      "origins_differ_other": "{{count}} variants from different starts",
+      "destinations_differ_one": "{{count}} variant to a different end",
+      "destinations_differ_other": "{{count}} variants to different ends",
+      "variants_one": "{{count}} variant",
+      "variants_other": "{{count}} variants",
+      "matched_via": "Via: {{name}}",
+      "matched_code": "Route code: {{name}}"
+    },
+    "count_one": "{{count}} result",
+    "count_other": "{{count}} results",
+    "find_stop": "Find a stop",
+    "browse_hint": "Agencies, routes, reports and time bands appear once you type a name.",
+    "zero_explainer": "This box searches the names of screens, agencies, reports, time bands and actions, and routes by name, destination, start, via point or route code. Stop names are searched on the Places screen.",
+    "zero_explainer_no_agency": "With no agency open, this box searches agency and action names. Open an agency to also search its screens, routes, reports and time bands. Stop names are searched on the Places screen."
   },
   "empty_state": {
     "reason_format": "{{label}}: {{value}}",
