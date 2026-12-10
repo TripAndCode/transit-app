@@ -4,7 +4,6 @@ import { PendingNavLink } from "./navPending";
 import { NavIndicator } from "./NavIndicator";
 import {
   Bus,
-  Gauge,
   HelpCircle,
   Info,
   MapPin,
@@ -36,6 +35,7 @@ import { SidebarPinnedRoutes } from "./SidebarPinnedRoutes";
 import { SidebarTicket } from "./SidebarTicket";
 import { readStorage, writeStorage } from "../utils/safeStorage";
 import "./sidebarOtherNav.css";
+import "./sidebarRail.css";
 
 type SidebarNavItem = (typeof SIDEBAR_NAV_ITEMS)[number];
 
@@ -143,7 +143,7 @@ function railLinkStyle(collapsedFlag: boolean) {
   });
 }
 
-/** Layout only, for the desktop rail's "Other" footer links -- their own
+/** Layout only, for the desktop rail's Other group links -- their own
  *  soft accent pill and hover come from sidebarOtherNav.css's `.other-nav-link`,
  *  since what can't go inline is the `:hover` rule and the `.active` class
  *  NavLink merges in automatically. */
@@ -159,7 +159,7 @@ function otherLinkStyle(collapsedFlag: boolean): CSSProperties {
   };
 }
 
-/** `className`/`style` for one of the "Other" footer links, shared by the
+/** `className`/`style` for one of the Other group links, shared by the
  *  desktop rail's `.other-nav-link` pill and the phone sheet's plain
  *  `railLinkStyle` row. In the sheet, `style` is `railLinkStyle`'s function,
  *  for a `NavLink`/`PendingNavLink` to call with its own `isActive`. */
@@ -218,16 +218,8 @@ export function Sidebar() {
     // Not a NavLink, so there is no router callback to supply isActive: an
     // external link is never the current route.
     const feedbackStyle = typeof otherNav.style === "function" ? otherNav.style({ isActive: false }) : otherNav.style;
-    return (
+    const middle = (
       <>
-        {/* On the phone sheet the account row leads: at the end it sat below
-            the sheet's first screen. */}
-        {inSheet && <SidebarUserMenu />}
-        {!collapsedFlag && (
-          <div style={{ padding: inSheet ? "0 22px 16px" : "0 14px 14px" }}>
-            {inSheet ? <AgencyPicker /> : <SidebarTicket />}
-          </div>
-        )}
         {agencyId && !inSheet && (
           <>
             <SidebarLineMap collapsed={collapsedFlag} agencyId={agencyId} screenQuery={screenQuery} />
@@ -266,19 +258,6 @@ export function Sidebar() {
             >
               {t("nav.other")}
             </div>
-          )}
-          {isAdmin && (
-            <RailTooltip collapsed={collapsedFlag} label={t("nav.model")}>
-              <PendingNavLink
-                to={agencyId ? `/model?from=${agencyId}` : "/model"}
-                aria-label={collapsedFlag ? t("nav.model") : undefined}
-                onClick={() => onNavigate?.()}
-                {...otherNav}
-              >
-                <Gauge size={18} strokeWidth={1.5} aria-hidden="true" style={{ marginTop: collapsedFlag ? 0 : 2, flexShrink: 0 }} />
-                {!collapsedFlag && <span>{t("nav.model")}</span>}
-              </PendingNavLink>
-            </RailTooltip>
           )}
           <RailTooltip collapsed={collapsedFlag} label={t("nav.places")}>
             <PendingNavLink
@@ -370,8 +349,26 @@ export function Sidebar() {
             </RailTooltip>
           )}
         </nav>
-        <div style={{ flex: 1 }} />
-        {!collapsedFlag && !inSheet && <SidebarUserMenu />}
+      </>
+    );
+    return (
+      <>
+        {/* On the phone sheet the account row leads, so it shows on the
+            sheet's first screen. */}
+        {inSheet && <SidebarUserMenu />}
+        {!collapsedFlag && (
+          <div style={{ padding: inSheet ? "0 22px 16px" : "0 14px 14px" }}>
+            {inSheet ? <AgencyPicker /> : <SidebarTicket />}
+          </div>
+        )}
+        {/* The sheet already scrolls as a whole; only the rail pins its top
+            and its account row around a scrolling middle. */}
+        {inSheet ? middle : <div className={collapsedFlag ? "rail-scroll rail-scroll--collapsed" : "rail-scroll"}>{middle}</div>}
+        {!collapsedFlag && !inSheet && (
+          <div className="rail-foot">
+            <SidebarUserMenu />
+          </div>
+        )}
       </>
     );
   }

@@ -163,13 +163,6 @@ describe("Sidebar", () => {
     });
   });
 
-
-  it("does not list the model evaluation page for a visitor who is not an admin", () => {
-    renderSidebar();
-    const other = screen.getByRole("navigation", { name: "Other" });
-    expect(within(other).queryByRole("link", { name: "Model evaluation" })).toBeNull();
-  });
-
   it("links the welcome page under Other, for signed-in and signed-out visitors alike", () => {
     renderSidebar();
     const other = screen.getByRole("navigation", { name: "Other" });
@@ -194,18 +187,36 @@ describe("Sidebar", () => {
       expect(within(other).getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
     });
 
-    it("lists the model evaluation page under Other, carrying the agency it was opened from", () => {
+    const modelLinks = (root: HTMLElement) =>
+      within(root)
+        .queryAllByRole("link")
+        .filter((a) => a.getAttribute("href")?.startsWith("/model"));
+
+    it("leaves the model evaluation page to the admin nav, out of Other", () => {
       asAdmin();
       renderSidebar();
       const other = screen.getByRole("navigation", { name: "Other" });
-      expect(within(other).getByRole("link", { name: "Model evaluation" })).toHaveAttribute("href", "/model?from=1");
+      expect(modelLinks(other)).toHaveLength(0);
+      expect(within(other).getByRole("link", { name: "Admin" })).toHaveAttribute("href", "/admin");
     });
 
-    it("links the model evaluation page bare when no agency is known", () => {
+    it("leaves the model evaluation page out of the phone's More sheet", async () => {
+      mockMatchMedia(true);
       asAdmin();
-      renderSidebar("/help");
-      const other = screen.getByRole("navigation", { name: "Other" });
-      expect(within(other).getByRole("link", { name: "Model evaluation" })).toHaveAttribute("href", "/model");
+      const user = userEvent.setup();
+      renderSidebar();
+      await user.click(screen.getByRole("button", { name: "More" }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByRole("link", { name: "Admin" })).toBeTruthy();
+      expect(modelLinks(dialog)).toHaveLength(0);
+    });
+
+    it("keeps Admin inside the rail's scrolling middle, so a short screen still reaches it", () => {
+      asAdmin();
+      const { container } = renderSidebar();
+      const scroll = container.querySelector(".app-sidebar-desktop .rail-scroll");
+      expect(scroll).not.toBeNull();
+      expect(scroll!.contains(screen.getByRole("link", { name: "Admin" }))).toBe(true);
     });
   });
 
@@ -307,6 +318,34 @@ describe("Sidebar", () => {
       await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
       expect(aside.style.width).toBe("76px");
       expect(aside.style.transition).not.toMatch(/width/);
+    });
+  });
+
+  describe("rail scroll", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("scrolls the destinations and Other between a pinned ticket and a pinned account row", async () => {
+      const { container } = renderSidebar();
+      const scroll = container.querySelector(".app-sidebar-desktop .rail-scroll")!;
+      expect(scroll).not.toBeNull();
+      expect(scroll.contains(screen.getByRole("navigation", { name: "Destinations" }))).toBe(true);
+      expect(scroll.contains(screen.getByRole("navigation", { name: "Other" }))).toBe(true);
+      expect(scroll.contains(container.querySelector(".rail-ticket"))).toBe(false);
+      const account = await screen.findByRole("button", { name: "Account menu" });
+      expect(scroll.contains(account)).toBe(false);
+      expect(account.closest(".rail-foot")).not.toBeNull();
+      expect(scroll.classList.contains("rail-scroll--collapsed")).toBe(false);
+    });
+
+    it("keeps the collapsed rail's middle scrolling too, with no account row", async () => {
+      const user = userEvent.setup();
+      const { container } = renderSidebar();
+      await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+      const scroll = container.querySelector(".app-sidebar-desktop .rail-scroll")!;
+      expect(scroll).not.toBeNull();
+      expect(scroll.contains(screen.getByRole("navigation", { name: "Other" }))).toBe(true);
+      expect(container.querySelector(".rail-foot")).toBeNull();
+      expect(scroll.classList.contains("rail-scroll--collapsed")).toBe(true);
     });
   });
 
@@ -639,6 +678,16 @@ describe("Sidebar", () => {
       // The nav destinations already live in the tab bar underneath; the
       // sheet must not repeat them.
       expect(within(dialog).queryByRole("link", { name: "Reports" })).toBeNull();
+    });
+
+    it("keeps the sheet's own layout, with no rail scroll or rail foot", async () => {
+      const user = userEvent.setup();
+      renderSidebar();
+      await user.click(screen.getByRole("button", { name: "More" }));
+      const dialog = screen.getByRole("dialog");
+      await within(dialog).findByRole("button", { name: "Account menu" });
+      expect(dialog.querySelector(".rail-scroll")).toBeNull();
+      expect(dialog.querySelector(".rail-foot")).toBeNull();
     });
 
     it("puts the account menu above the destinations, on the sheet's first screen", async () => {

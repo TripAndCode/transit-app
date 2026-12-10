@@ -1,6 +1,5 @@
 {
   "nav": {
-    "model": "Model evaluation",
     "ask": "Notebook",
     "collapse_sidebar": "Collapse sidebar",
     "expand_sidebar": "Expand sidebar",
@@ -1845,7 +1844,8 @@
       "transfers": "Transfers",
       "corridors": "Corridors",
       "experiments": "Pilot evaluations",
-      "ridership": "Ridership data"
+      "ridership": "Ridership data",
+      "model": "Model evaluation"
     },
     "ops": {
       "title": "Ops",
