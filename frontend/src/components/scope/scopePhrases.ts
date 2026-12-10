@@ -80,7 +80,7 @@ export function daysLabel(dow: Scope["dow"], t: LabelT): string {
   return dowValueLabel(dow, t);
 }
 
-function hoursLabel([from, to]: [number, number], t: LabelT): string {
+export function hoursLabel([from, to]: [number, number], t: LabelT): string {
   return from === to ? translationT(t, "scope.hour_single", { h: from }) : translationT(t, "scope.hours", { from, to });
 }
 
@@ -159,8 +159,8 @@ export type ScopeApplied = Partial<Record<ScopeField | (string & {}), boolean>> 
 /** What a page whose sections each report their own `scope_applied` used:
  *  a condition any section used counts as used. Until every section has
  *  answered nothing is known, and the result is undefined rather than a
- *  partial answer that would hide a condition a section still loading is
- *  about to use. */
+ *  partial answer that would mark as unused a condition a section still
+ *  loading is about to use. */
 export function mergeScopeApplied(...sections: ScopeApplied[]): ScopeApplied {
   if (sections.some((applied) => applied == null)) return undefined;
   const merged: Record<string, boolean> = {};
@@ -211,8 +211,8 @@ const CONDITION_FIELDS: Record<ConditionKey, readonly ScopeField[]> = {
   tolerance: ["late"],
 };
 
-/** Whether a screen's data uses a condition, so the scope bar shows it. An
- *  absent `applied` means every condition is used. */
+/** Whether a screen's data uses a condition. An absent `applied` means every
+ *  condition is used. */
 export function conditionUsed(key: ConditionKey, applied: ScopeApplied): boolean {
   return applied == null || CONDITION_FIELDS[key].some((field) => applied[field] !== false);
 }

@@ -486,6 +486,7 @@ METHOD_VERSIONS: tuple[MethodVersion, ...] = (
     MethodVersion("2026.12.0", {"agg_route_headway": 4, "agg_route_headway_daily": 8}),
     MethodVersion("2026.12.1", {"agg_route_headway": 5, "agg_route_headway_daily": 9}),
     MethodVersion("2026.12.2", {"agg_route_stop_daily": 7}),
+    MethodVersion("2026.12.3", {"trip_departures": 1}),
 )
 
 # The method every report, CSV and council document names beside its figures

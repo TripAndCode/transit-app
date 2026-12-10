@@ -36,11 +36,12 @@ What the user sees/does:
 - **Scope bar** — the shared `ScopeBar` (`frontend/src/components/scope/ScopeBar.tsx`),
   read through the endpoint's `scope_applied`, and through
   `BOARD_SCOPE_APPLIED` (the period alone) until that answers, so the row
-  shows only the period, with the period
-  control every screen uses (presets and from/to dates; no daily chart, since
-  its figures are one agency's), writing `from`/`to`. Every other condition
-  set in the URL is left out of the row rather than shown; it keeps its value
-  and still applies on screens that use it. It carries no saved views or pin.
+  uses the period alone, through the period control every screen uses
+  (presets and from/to dates; no daily chart, since its figures are one
+  agency's), writing `from`/`to`. Every other condition the URL sets away
+  from its default shows greyed in the row; it keeps its value for the
+  screens that use it until Reset returns it to its default. It carries no
+  saved views or pin.
 - **Agency card list** — one card per agency. The comparable agencies
   (`comparable`) come first, sorted client-side worst-avg-delay first
   (`byDelayDescending`), agencies whose data stopped after the current ones
@@ -56,8 +57,9 @@ What the user sees/does:
   (`hasStopped` in `components/agencyDirectory.ts`): the row's `data_to`
   trails the newest `data_to` on the board by three days or more, and the
   row then reads the picker's "No updates after <date>". Each card shows:
-  agency name (links to that agency's Live view, carrying the current scope
-  minus its `routes` and `stop` params, which name one agency's codes), its
+  agency name (links to that agency's Live view, carrying only the scope
+  params the URL states outright, so a default period keeps rolling there,
+  and never `routes` or `stop`, which name one agency's codes), its
   own data range only where it differs from the period (the period itself
   is the eyebrow, in the same date style), avg delay + on-time % with its 95%
   interval under it (left out where no trip count bounds it, and in the
@@ -299,8 +301,9 @@ default order is still by delay among the comparable agencies.
    reads that its figures are the feed's predicted delays. A short period (a
    few days) usually gives the smaller agencies `ci_wide` instead.
 4. Click another agency's name — expect navigation to that agency's
-   Live view, carrying the same scope in the URL query string minus
-   `routes` and `stop`.
+   Live view, carrying the scope params the URL states outright minus
+   `routes` and `stop`; with the period left at its default, the link
+   carries no `from`/`to`.
 5. Change the from/to date pickers — expect the URL's `from`/`to` to update
    and the whole list to refetch and re-rank (note: the figures do **not**
    honor the dow/service/time_band/route filters used elsewhere, by design).

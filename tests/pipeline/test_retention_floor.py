@@ -11,7 +11,7 @@ from pipeline.analyze import _AGG_TABLES_ORDERED, _INCREMENTAL_AGG_TABLES, analy
 from pipeline.clickhouse import insert_updates
 from pipeline.retention import prune_updates, retention_floor
 from pipeline.service_day import filed_date_of
-from tests.pipeline.ch_agg_helpers import JST, ch_rows, seed_schedule, update_row
+from tests.pipeline.ch_agg_helpers import JST, ch_rows, record_builds, seed_schedule, update_row
 
 # The prune runs as of mid-March 2025 with a 30-day horizon, so only the
 # January partition is past it. Dropping it sets the floor at 2025-03-01.
@@ -385,6 +385,37 @@ def test_a_table_clickhouse_rebuilds_from_the_floor_leaves_its_final_postgres_ro
     analyze(agency_id, pg_conn, ch_client)
     assert _pg_route_daily(pg_conn, agency_id, "<", date(2025, 3, 1)) == final
     assert _pg_route_daily(pg_conn, agency_id, ">=", date(2025, 3, 1)) == rebuilt
+
+
+def test_an_internal_table_first_built_after_a_prune_agrees_from_the_floor_on(
+    pg_conn, ch_client, agency_id, pruned, monkeypatch
+):
+    """As when an internal table first appears once a floor exists: its rows
+    come back from the floor on only, while its reference keeps the final
+    months before it, and that agrees rather than recounting on every run."""
+    _prune(pg_conn, ch_client)
+    analyze(agency_id, pg_conn, ch_client)
+    table = ch_aggregates.TRIP_DEPARTURES
+    ch_client.command(f"DELETE FROM {table} WHERE agency_id = {{a:Int32}}", parameters={"a": agency_id})
+    analyze(agency_id, pg_conn, ch_client)
+    builds = record_builds(monkeypatch)
+    analyze(agency_id, pg_conn, ch_client)
+    assert [name for name, _ in builds if name == table] == []
+
+    ((below, from_floor),) = ch_client.query(
+        f"SELECT countIf(date < {{floor:Date}}), countIf(date >= {{floor:Date}}) FROM {table} "
+        "WHERE agency_id = {a:Int32}",
+        parameters={"a": agency_id, "floor": _FLOOR},
+    ).result_rows
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "SELECT sum(cardinality(scheduled_secs)) FILTER (WHERE date >= %s), "
+            "count(*) FILTER (WHERE date < %s) FROM agg_stop_departures_daily WHERE agency_id = %s",
+            (_FLOOR, _FLOOR, agency_id),
+        )
+        reference_from_floor, reference_final_days = cur.fetchone()
+    assert below == 0 and reference_final_days > 0
+    assert from_floor == reference_from_floor > 0
 
 
 def test_the_prune_holds_a_reading_on_the_new_floor_date_analyze_has_not_seen(pg_conn, ch_client, agency_id, pruned):

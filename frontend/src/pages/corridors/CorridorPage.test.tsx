@@ -131,6 +131,9 @@ describe("CorridorPage", () => {
     vi.spyOn(corridorsApi, "useCorridorSegments").mockReturnValue({ data: undefined, error: null } as unknown as ReturnType<
       typeof corridorsApi.useCorridorSegments
     >);
+    vi.spyOn(corridorsApi, "useCorridorTrips").mockReturnValue({ data: undefined, error: null } as unknown as ReturnType<
+      typeof corridorsApi.useCorridorTrips
+    >);
   });
   afterEach(() => vi.restoreAllMocks());
 

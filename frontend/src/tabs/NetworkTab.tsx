@@ -1,7 +1,7 @@
 import { Fragment, useRef, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useParams } from "react-router-dom";
-import { scopeToQueryString, useScope } from "../api/scope";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { explicitScopeQuery, scopeToQueryString, useScope } from "../api/scope";
 import { useNetworkSummary } from "../api/hooks";
 import { Skeleton } from "../components/Skeleton";
 import { StillWorking } from "../components/StillWorking";
@@ -335,6 +335,7 @@ function AgencyRow({
 export function NetworkTab() {
   const { t } = useTranslation();
   const { agencyId } = useParams();
+  const location = useLocation();
   const currentAgencyId = agencyId ? Number(agencyId) : null;
   const [ctx, update] = useScope();
   const { data, isPending, error, refetch } = useNetworkSummary(ctx);
@@ -348,11 +349,13 @@ export function NetworkTab() {
   const ridershipWeightingAvailable = data?.agencies.some((a) => a.has_ridership_weights) ?? false;
 
   // `filterQS` identifies the fetched list. Each agency link opens that
-  // agency's Live view with the same range and conditions, minus the route and
-  // stop filter: those codes belong to one agency and would scope another
-  // agency's map to routes it may not have.
+  // agency's Live view with only the conditions this URL names, so a period
+  // left at its default keeps following the rolling window there instead of
+  // freezing today's dates. The route and stop filter stay behind: those codes
+  // belong to one agency and would scope another agency's map to routes it may
+  // not have.
   const filterQS = scopeToQueryString(ctx);
-  const linkParams = new URLSearchParams(filterQS);
+  const linkParams = new URLSearchParams(explicitScopeQuery(location.search));
   linkParams.delete("routes");
   linkParams.delete("stop");
   const linkQS = linkParams.toString();

@@ -297,6 +297,16 @@ describe("CommandPalette", () => {
     expect(screen.getByTestId("search").textContent).toBe("?from=2026-06-01&to=2026-06-07");
   });
 
+  it("switching agencies carries no period the URL does not name", async () => {
+    const user = userEvent.setup();
+    renderPalette("/agencies/1/time");
+    openWithCtrlK();
+    await user.type(screen.getByRole("combobox"), "Kaga Bay Bus");
+    await user.click(screen.getByText("Kaga Bay Bus"));
+    expect(screen.getByTestId("pathname").textContent).toBe("/agencies/2/time");
+    expect(screen.getByTestId("search").textContent).toBe("");
+  });
+
   it("switching agencies on the agencies board stays on the board", async () => {
     const user = userEvent.setup();
     renderPalette("/agencies/1/compare?by=agencies&from=2026-06-01&to=2026-06-07");

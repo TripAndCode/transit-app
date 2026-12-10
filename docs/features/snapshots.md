@@ -109,7 +109,8 @@ Payloads over 1 MiB serialized are refused with 413.
 (created 2026-11-09 14:05 JST, method 2026.11.0)". Beneath it the scope states
 every condition the figures were computed under, since it records what was
 asked: a condition the screen's data did not use is struck through, where
-the live screens' scope bar leaves it out; a Routes table also states its observation floor and the routes it left out,
+the live screens' scope bar greys it once it differs from its default; a
+Routes table also states its observation floor and the routes it left out,
 as disabled toggles.
 Route rows are not links, since a route's live page would show today's
 figures. The table's observation counts follow the reader's statistics

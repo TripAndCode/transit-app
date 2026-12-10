@@ -98,5 +98,9 @@
   "stop_route_days": {
     "hash": "bd6e5903e9ba348e0b67b37fdaf08e69dac2b802737475800fc8cd22561aa18c",
     "version": 3
+  },
+  "trip_departures": {
+    "hash": "a2db501bc98ab503082681fc2185dd190d56f1989ed90419e5b3349e7c0a6330",
+    "version": 1
   }
 }

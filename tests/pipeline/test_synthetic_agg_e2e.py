@@ -203,6 +203,16 @@ def _assert_agg_feed_health(pattern: SyntheticPattern, pg_conn, agency_id) -> No
     assert clamp_count == exp["clamp_count"], pattern.name
 
 
+def _assert_trip_departures(pattern: SyntheticPattern, ch_client, agency_id) -> None:
+    rows = ch_client.query(
+        "SELECT count(), uniqExact(trip_id), sum(dep_delay), arraySort(groupUniqArray(scheduled_sec)) "
+        "FROM trip_departures WHERE agency_id = {a:Int32} AND date = {d:Date} AND stop_id = {s:String}",
+        parameters={"a": agency_id, "d": pattern.date, "s": pattern.stop_id},
+    ).result_rows
+    names = ("rows", "trips", "delay_sum", "scheduled_secs")
+    assert dict(zip(names, rows[0], strict=True)) == pattern.expected["trip_departures"], pattern.name
+
+
 # Every builder above, run for every pattern below — kept as one ordered
 # tuple so a pattern-specific test failure names exactly which agg_* table
 # diverged from the hand-computed `expected` dict.
@@ -220,27 +230,28 @@ _ASSERTIONS = (
 )
 
 
-def _assert_all(pattern: SyntheticPattern, pg_conn, agency_id) -> None:
+def _assert_all(pattern: SyntheticPattern, pg_conn, agency_id, ch_client) -> None:
     for assertion in _ASSERTIONS:
         assertion(pattern, pg_conn, agency_id)
+    _assert_trip_departures(pattern, ch_client, agency_id)
 
 
 def test_uniform_delays_pattern_aggregates_match_hand_computed_values(tmp_path, pg_conn, agency_id, ch_client):
     pattern = uniform_delays()
     run_pattern(pattern, tmp_path, pg_conn, agency_id, ch_client)
-    _assert_all(pattern, pg_conn, agency_id)
+    _assert_all(pattern, pg_conn, agency_id, ch_client)
 
 
 def test_outlier_spike_pattern_aggregates_match_hand_computed_values(tmp_path, pg_conn, agency_id, ch_client):
     pattern = outlier_spike()
     run_pattern(pattern, tmp_path, pg_conn, agency_id, ch_client)
-    _assert_all(pattern, pg_conn, agency_id)
+    _assert_all(pattern, pg_conn, agency_id, ch_client)
 
 
 def test_null_delays_pattern_aggregates_match_hand_computed_values(tmp_path, pg_conn, agency_id, ch_client):
     pattern = null_delays()
     run_pattern(pattern, tmp_path, pg_conn, agency_id, ch_client)
-    _assert_all(pattern, pg_conn, agency_id)
+    _assert_all(pattern, pg_conn, agency_id, ch_client)
 
 
 def test_all_named_patterns_are_registered_in_all_patterns():

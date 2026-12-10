@@ -10,6 +10,7 @@ import {
   lastClosedDayISO,
   parseScope,
   presetScopePatch,
+  scopeAfterPatch,
   scopeAfterPreset,
   scopeToQueryString,
   toJstISO,
@@ -114,6 +115,19 @@ describe("presetScopePatch", () => {
     expect(next.has("hour")).toBe(false);
     expect(next.has("stop")).toBe(false);
     expect(next.get("report")).toBe("trend");
+  });
+});
+
+describe("scopeAfterPatch", () => {
+  it("drops the band when a patch sets an hour", () => {
+    const next = scopeAfterPatch(parse("time_band=morning"), { hour: [7, 9] }, DEFAULTS);
+    expect(next.time_band).toBe("all");
+    expect(next.hour).toEqual([7, 9]);
+  });
+
+  it("falls back to the given defaults for a cleared period", () => {
+    const next = scopeAfterPatch(parse("from=2026-04-01&to=2026-04-07"), { from: null, to: null }, DEFAULTS);
+    expect({ from: next.from, to: next.to }).toEqual({ from: "2026-09-01", to: "2026-09-30" });
   });
 });
 

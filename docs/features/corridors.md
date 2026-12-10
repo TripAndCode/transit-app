@@ -108,6 +108,48 @@ the place's figure either, which counts only departures with a scheduled
 time, so its count can exceed that one's. No serving trip naming a route
 leaves `observed: null`. Nothing is pooled across operators or places.
 
+## On time per trip along the corridor
+
+`pipeline.reports.corridor_trips.read_corridor_trips` gives each operator
+whose trips could run along the corridor one figure of its trips there, not
+of its places: for each trip-day, the share of its departures at its serving
+calls that were on time (`-60 <= dep_delay <= 300`, the place figure's
+edges), averaged over the period's trip-days. A trip-day counts once however
+many places it calls at, so a trip late all along weighs no more than one
+late at one place, and the mean is not the share of all their departures
+pooled.
+
+- **Which calls.** A trip's serving calls are its calls in its runs along
+  the corridor (`serving_calls`, the same `_runs` as the planned count), read
+  from the archived timetable version in force on the trip-day's date
+  (`stop_supply.in_force`, `version_on`). A departure counts only when its
+  `(stop_sequence, stop_id)` is one of that version's serving calls, so a row
+  joined under another version's sequences is never misread. A trip-day none
+  of whose serving calls was observed is not one.
+- **Departures.** `trip_departures` (ClickHouse), written by analyze from the
+  same deduplicated departures as `agg_stop_departures_daily`. Its `trip_id`
+  is the timetable's only under `static_join`; any other strategy reads
+  `unmatched`, and no figure.
+- **Exact arithmetic.** Each share and their sum are `Fraction`s, and the
+  percentage rounds half-up from the exact mean. The interval is `assess`'s,
+  with the sum of shares as the on-time count and the trip-days as the
+  samples, which `trip_interval` also counts as its trips.
+- **Gate.** `trip_figures` runs the place figure's gate (`assess`,
+  `figures_shown`) with trip-days as the samples. Coverage divides the
+  trip-days observed by the serving trips the timetable plans on each day
+  (`planned_by_day`, the day's version on its typical day of the day type),
+  through `observed_through` of every operator with stops at the corridor's
+  places. A day whose plan cannot be read leaves both sides of the coverage,
+  and when no day's can, the coverage is unknown and the figure withheld.
+  Implausible readings are the operator's whole feed's share (`feed_counts`).
+- **Statuses.** `ok` has `observed`; `unmatched`, `no_timetable` (no version
+  in force over the period) and `read_failed` (any failed read of its
+  timetables, `trip_departures` or its feed's counts, with no partial
+  figure) do not. No status reads as zero.
+- **Reads.** One archive query per timetable content in force and one
+  `trip_departures` query per operator, cached per agency for five minutes
+  (`_operator_trips`).
+
 ## Running time between places
 
 `pipeline.reports.corridor_segments.read_corridor_segments` reads each
@@ -179,6 +221,9 @@ Public reads, outside any agency's scope (`api/routers/corridors.py`):
   routes alone there and the definition stamp. The council report reads the
   place's own figures only.
 - `GET /api/corridors/{id}/annotations?from=&to=` lists the period's annotations for the operators at its places ([annotations.md](annotations.md)).
+- `GET /api/corridors/{id}/trips?from=&to=` reads one active corridor's
+  per-trip figure for each operator (`read_corridor_trips`), with the
+  definition stamp for each operator with observed trip-days.
 - `GET /api/corridors/{id}/slow-segments?time_band=&day_type=` reads one
   active corridor's running time between places (`read_corridor_segments`),
   with slow zones' thresholds; `day_type` is `weekday` or `weekend_holiday`.
@@ -191,7 +236,8 @@ screen. The corridor's map is its own chunk
 (`frontend/src/pages/corridors/CorridorMap.tsx`). The running time between
 places (`CorridorSegments.tsx`) reads its own endpoint, with its own day type
 and band in the URL (`segment_days`, `segment_band`), since its weeks and
-day types are slow zones', not the screen's date and supply day type.
+day types are slow zones', not the screen's date and supply day type. The per-trip
+figure (`CorridorTrips.tsx`) reads its own endpoint over the screen's period.
 
 ## Council report
 
@@ -249,9 +295,6 @@ fixtures and reads its combined departures. No environment is seeded with it.
 
 ## Not here yet
 
-- an observed figure of the corridor's serving trips across its places, which
-  must count each trip-day once rather than once per place it calls at, and
-  must tell the serving trips from the other trips of their routes;
 - running time across a stretch whose trips call at stops between its places,
   which needs runs kept per trip rather than per stop pair;
 - a ranking of stretches by minutes lost and a bus-priority candidate list:

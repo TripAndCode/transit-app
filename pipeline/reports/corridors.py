@@ -64,7 +64,7 @@ from datetime import date, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import pairwise
 from statistics import median
-from typing import Any, Literal, NamedTuple
+from typing import Any, Literal, NamedTuple, Protocol, TypeVar
 
 from pipeline import static_archive
 from pipeline.reports import comparability
@@ -153,13 +153,21 @@ def _visits(calls: Iterable[Call]) -> list[_Visit]:
     return out
 
 
-def _runs(visits: Sequence[_Visit]) -> list[tuple[list[_Visit], int]]:
+class _AtPoint(Protocol):
+    @property
+    def ordinal(self) -> int: ...
+
+
+_V = TypeVar("_V", bound=_AtPoint)
+
+
+def _runs(visits: Sequence[_V]) -> list[tuple[list[_V], int]]:
     """The visits in runs stepping one point at a time, each run one way (its
     step +1 or -1, 0 for a single visit). A trip turning back starts its next
     run at the place it turns at."""
     if not visits:
         return []
-    out: list[tuple[list[_Visit], int]] = []
+    out: list[tuple[list[_V], int]] = []
     run, step = [visits[0]], 0
     for visit in visits[1:]:
         delta = visit.ordinal - run[-1].ordinal

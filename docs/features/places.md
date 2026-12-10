@@ -108,8 +108,9 @@ An operator's figures are withheld (`shown: false`, `reason`) when a check of
 
 `/places` (search) and `/places/:placeId` are lazy pages outside the agency
 routes, reached from the sidebar's Places link. The place's map is its own
-chunk (`frontend/src/pages/places/PlaceMap.tsx`). The scope bar shows the
-period alone. Its list of stops folds one operator's stops that read alike
+chunk (`frontend/src/pages/places/PlaceMap.tsx`). The scope bar uses the
+period alone; any other condition that differs from its default shows
+greyed. Its list of stops folds one operator's stops that read alike
 into one row, named by their platform codes when each has its own and
 counted otherwise. A place's screen links the corridors with a point there
 ([corridors.md](corridors.md)), which read each operator's figures at a place

@@ -130,6 +130,25 @@
   border-top-color: var(--accent);
 }
 
+/* Set but not used by this screen: it stays in view, so the reader knows it
+   is carried, and recedes, since it shapes nothing here. */
+.scope-bar__control--unused {
+  color: var(--text-tertiary);
+  border-style: dashed;
+}
+
+.scope-bar__unused {
+  font-size: var(--text-xs);
+  font-weight: 400;
+  color: var(--text-tertiary);
+}
+
+.scope-popover__unused {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
 .scope-bar__text {
   min-width: 0;
   overflow: hidden;
@@ -645,6 +664,13 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.scope-summary__unused {
+  flex: none;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
 }
 
 .scope-panel {

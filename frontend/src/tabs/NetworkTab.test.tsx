@@ -480,6 +480,24 @@ describe("NetworkTab", () => {
     expect(query.get("dow")).toBe("weekday");
   });
 
+  it("links an agency with no period when the URL names none", () => {
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [row({ agency_id: 8, agency_name: "Aomori" })],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/agencies/7/network"]}>
+        <Routes>
+          <Route path="/agencies/:agencyId/network" element={<NetworkTab />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Aomori" })).toHaveAttribute("href", "/agencies/8/live");
+  });
+
   it("links each agency name to its operations view, carrying the current range", () => {
     vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
       data: {
@@ -960,13 +978,13 @@ describe("NetworkTab", () => {
       expect(document.querySelectorAll("input[type='date']")).toHaveLength(0);
     });
 
-    it("hides every condition set elsewhere that the board does not apply", () => {
+    it("greys every condition set elsewhere that the board does not apply", () => {
       renderBoard("?from=2026-04-01&to=2026-04-07&dow=weekday&time_band=morning&routes=50&stop=S1&late=60");
       const bar = within(region());
-      for (const name of [/^Routes/, /^Days/, /^Time/, /^Stop/, /^On time/]) {
-        expect(bar.queryByRole("button", { name })).toBeNull();
+      for (const label of ["Routes", "Days", "Time", "Stop", "On time"]) {
+        expect(bar.getByRole("button", { name: new RegExp(`^${label} .*Not used on this screen$`) })).toHaveClass("scope-bar__control--unused");
       }
-      expect(bar.getByRole("button", { name: /^Period/ })).toBeInTheDocument();
+      expect(bar.getByRole("button", { name: "Period 4/1 – 4/7 7 days" })).not.toHaveClass("scope-bar__control--unused");
     });
 
     it("draws no one agency's figures into the period control", () => {
@@ -977,9 +995,9 @@ describe("NetworkTab", () => {
       expect(summary.mock.calls.every(([, , enabled]) => enabled === false)).toBe(true);
     });
 
-    it("asks for no agency's routes, since its bar names none", () => {
+    it("asks for no agency's routes while its bar names none", () => {
       const routes = vi.spyOn(hooks, "useRoutes");
-      renderBoard("?from=2026-04-01&to=2026-04-07&routes=50");
+      renderBoard("?from=2026-04-01&to=2026-04-07");
       expect(routes.mock.calls.every(([agencyId]) => agencyId == null)).toBe(true);
     });
 

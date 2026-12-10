@@ -6,8 +6,9 @@ row to the archived timetable its version name maps to (`ScheduleJoin`), the
 loaded one when it maps to none. INTERNAL_TABLES,
 also date-keyed and built the same way, exist only in ClickHouse: COUNTS holds
 the exact delay distribution, ROUTE_STOP_DAYS the (stop, route) pairs each date
-observed. The whole-history aggregates (WHOLE_HISTORY_TABLES) are finalized
-from them. Each
+observed, TRIP_DEPARTURES each departure with its trip and call. The
+whole-history aggregates (WHOLE_HISTORY_TABLES) are finalized from the first
+two; readers query TRIP_DEPARTURES directly. Each
 table in COPIED_TABLES has the name and columns of a Postgres counterpart;
 `pipeline.analyze` drives the builds and copies the agency's rows of each into
 the Postgres table the API reads. This module is the ClickHouse side only.
@@ -396,9 +397,13 @@ def _stop_hour_daily(source: str) -> str:
     """
 
 
-# Each departure as (scheduled time on the service day's clock, delay), the clock
-# _SERVICE_DAY_HOUR reads its hour from; sorted, so a rebuild writes the same arrays.
-_DEPARTURE = f"tuple(toInt32(assumeNotNull({service_day_offset_ch(_SEC)})), toInt32(assumeNotNull(d.dep_delay)))"
+# A departure's scheduled time on the service day's clock, the clock
+# _SERVICE_DAY_HOUR reads its hour from, and its delay. agg_stop_departures_daily
+# and trip_departures both write these two, so their departures stay one set.
+_DEPARTURE_SEC = f"toInt32(assumeNotNull({service_day_offset_ch(_SEC)}))"
+_DEPARTURE_DELAY = "toInt32(assumeNotNull(d.dep_delay))"
+# Sorted, so a rebuild writes the same arrays.
+_DEPARTURE = f"tuple({_DEPARTURE_SEC}, {_DEPARTURE_DELAY})"
 
 
 def _stop_departures_daily(source: str) -> str:
@@ -413,6 +418,18 @@ def _stop_departures_daily(source: str) -> str:
             WHERE {_SEC} IS NOT NULL
             GROUP BY stop_id, date
         )
+    """
+
+
+# agg_stop_departures_daily's departures, one row each with its trip and call.
+def _trip_departures(source: str) -> str:
+    return f"""
+        SELECT toInt32({{agency_id:UInt16}}) AS agency_id, d.date AS date, d.trip_id AS trip_id,
+               toInt32(d.stop_sequence) AS stop_sequence, st.stop_id AS stop_id,
+               {_DEPARTURE_SEC} AS scheduled_sec, {_DEPARTURE_DELAY} AS dep_delay
+        FROM ({_with_join_content(source)}) AS d
+        {_STATIC_JOIN}
+        WHERE {_SEC} IS NOT NULL
     """
 
 
@@ -687,11 +704,19 @@ _SPECS: dict[str, _Spec] = {
         scheduled_sec=True,
     ),
     "stop_route_days": _Spec(("agency_id", "date", "stop_id", "route_code"), _stop_route_days, raw=True),
+    "trip_departures": _Spec(
+        ("agency_id", "date", "trip_id", "stop_sequence", "stop_id", "scheduled_sec", "dep_delay"),
+        _trip_departures,
+        scheduled_sec=True,
+    ),
 }
 COUNTS = "route_delay_counts"
 ROUTE_STOP_DAYS = "stop_route_days"
-# The date-keyed tables that exist only in ClickHouse, which the whole-history tables are finalized from.
-INTERNAL_TABLES: tuple[str, ...] = (COUNTS, ROUTE_STOP_DAYS)
+TRIP_DEPARTURES = "trip_departures"
+# The date-keyed tables that exist only in ClickHouse: the sources the
+# whole-history tables are finalized from, and TRIP_DEPARTURES, which readers
+# query directly.
+INTERNAL_TABLES: tuple[str, ...] = (COUNTS, ROUTE_STOP_DAYS, TRIP_DEPARTURES)
 # The date-keyed tables copied into Postgres; `build` fills these and INTERNAL_TABLES month by month.
 TABLES: tuple[str, ...] = tuple(name for name in _SPECS if name not in INTERNAL_TABLES)
 MONTHLY_TABLES: tuple[str, ...] = (*TABLES, *INTERNAL_TABLES)
@@ -703,6 +728,7 @@ STATIC_JOINED_TABLES: frozenset[str] = frozenset(
         "agg_stop_hour_daily",
         "agg_stop_departures_daily",
         ROUTE_STOP_DAYS,
+        TRIP_DEPARTURES,
         "agg_stop_routes",
     }
 )
@@ -1202,8 +1228,9 @@ def totals(ch, table: str, agency_id: int, months: list[int] | None, since: date
 # Per internal table, which has no Postgres copy: the Postgres table whose agency
 # figure it must reproduce, and that figure as a ClickHouse and a Postgres
 # expression. A difference means the internal table lost or gained rows since the
-# copy was finalized from it (a dropped partition, a swap whose Postgres
-# transaction rolled back), which the next run recounts before finalizing anything.
+# copy was finalized from it or built beside it (a dropped partition, a swap
+# whose Postgres transaction rolled back), which the next run recounts before
+# finalizing anything.
 REFERENCES: dict[str, tuple[str, str, str]] = {
     # Both cover every typed, routed stop event of the history.
     COUNTS: ("agg_route_stats", "sum(samples)", "sum(samples)"),
@@ -1215,16 +1242,16 @@ REFERENCES: dict[str, tuple[str, str, str]] = {
         "uniqExact(stop_id, route_code)",
         "sum(1 + char_length(route_codes) - char_length(replace(route_codes, ',', '')))",
     ),
+    # Both hold every departure with a scheduled time and a stop in the timetable.
+    TRIP_DEPARTURES: ("agg_stop_departures_daily", "count()", "sum(cardinality(scheduled_secs))"),
 }
 
 
-def reference_figure(ch, internal: str, agency_id: int) -> int:
-    """REFERENCES' ClickHouse figure for the agency's rows of *internal*."""
-    expression = REFERENCES[internal][1]
-    ((value,),) = ch.query(
-        f"SELECT {expression} FROM {internal} WHERE agency_id = {{agency_id:Int32}}",
-        parameters={"agency_id": agency_id},
-    ).result_rows
+def reference_figure(ch, internal: str, agency_id: int, since: date | None = None) -> int:
+    """REFERENCES' ClickHouse figure for the agency's rows of *internal*, only
+    from *since* on when given."""
+    sql, params = _agency_rows(REFERENCES[internal][1], internal, agency_id, None, since)
+    ((value,),) = ch.query(sql, parameters=params).result_rows
     return int(value or 0)
 
 
