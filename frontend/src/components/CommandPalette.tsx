@@ -267,8 +267,7 @@ export function CommandPalette() {
 
   const trimmedQuery = query.trim();
   // Recents show only before a name is typed; a typed query finds an item in
-  // its own group instead. A recent whose routes partly left the feed resolves
-  // to the ones still there, so two ids can land on one row.
+  // its own group instead.
   const recentItems: PaletteItem[] = [];
   if (!trimmedQuery) {
     for (const id of recentIds) {

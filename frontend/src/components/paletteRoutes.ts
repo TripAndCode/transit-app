@@ -9,8 +9,8 @@ import { scoreContainsKey, scoreMatchKey } from "./commandPaletteMatch";
  *  route's name, whatever the two scores. */
 const SECONDARY_PENALTY = 1000;
 
-/** One palette row: the variants of one route name that the query found. */
-export type RouteRow = { codes: string[]; label: string; sublabel?: string; badge?: string; score: number };
+/** The variants of one route name that one palette row opens. */
+export type RouteRow = { codes: string[]; label: string; sublabel?: string; badge?: string };
 
 type MatchedPlace = { kind: "destination" | "origin" | "via" | "code"; value: string };
 type VariantMatch = { score: number; place: MatchedPlace | null };
@@ -115,12 +115,12 @@ export function routeRows(routes: Route[], names: RouteNames, query: string, t: 
     if (match.score > group.best.score) group.best = match;
   }
   return [...groups]
+    .sort(([labelA, a], [labelB, b]) => b.best.score - a.best.score || labelA.localeCompare(labelB, "ja"))
     .map(([label, { codes, best }]) => {
       const text = variantsText(codes, names, t);
       const sublabel = best.place ? placeText(best.place, t) : text.sublabel;
-      return { codes, label, sublabel, badge: text.badge, score: best.score };
-    })
-    .sort((a, b) => b.score - a.score || a.label.localeCompare(b.label, "ja"));
+      return { codes, label, sublabel, badge: text.badge };
+    });
 }
 
 /** A remembered row rebuilt from its codes, keeping those still in the
@@ -129,5 +129,5 @@ export function routeRowFor(codes: string[], routes: Route[], names: RouteNames,
   const wanted = new Set(codes);
   const present = [...new Set(routes.flatMap((r) => (r.route_code && wanted.has(r.route_code) ? [r.route_code] : [])))];
   if (!present.length) return null;
-  return { codes: present, label: routeLabel(present[0], names), ...variantsText(present, names, t), score: 0 };
+  return { codes: present, label: routeLabel(present[0], names), ...variantsText(present, names, t) };
 }

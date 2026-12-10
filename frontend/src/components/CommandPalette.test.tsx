@@ -576,6 +576,14 @@ describe("CommandPalette", () => {
       expect(screen.getByTestId("pathname").textContent).toBe("/agencies/1/routes/111");
     });
 
+    it("shows once when two remembered ids resolve to the same variants", () => {
+      localStorage.setItem("transit.commandPaletteRecents", JSON.stringify(["routes:111,999", "route:111"]));
+      renderPalette("/agencies/1/overview", undefined, twelveRoutes);
+      openWithCtrlK();
+      const recent = screen.getByRole("group", { name: "Recent" });
+      expect(within(recent).getAllByRole("option", { name: /^12号線/ })).toHaveLength(1);
+    });
+
     it("is dropped when none of its variants are in the feed", () => {
       localStorage.setItem("transit.commandPaletteRecents", JSON.stringify(["routes:998,999"]));
       renderPalette("/agencies/1/overview", undefined, twelveRoutes);

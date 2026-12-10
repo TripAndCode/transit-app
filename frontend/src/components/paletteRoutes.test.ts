@@ -147,7 +147,7 @@ describe("routeRows", () => {
     const result = rows(routes, "観光");
     expect(result).toHaveLength(1);
     expect(result[0].codes).toEqual(["1", "2"]);
-    expect(result[0].score).toBeGreaterThan(0);
+    expect(result[0].sublabel).toBe("青森駅 → モヤヒルズ、観光物産館");
   });
 
   it("lists a route the feed names nothing for under its code", () => {
