@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import itertools
 import json
+import os
 import subprocess
 import sys
 import time
@@ -521,14 +522,16 @@ class MergedPullHeads:
 
 
 # Ignored paths a worktree regenerates by itself: caches, installs, build
-# output. `git worktree remove` deletes ignored files without asking, and any
-# other ignored file (a plan under docs/superpowers/, a .env) exists nowhere
-# else, so a worktree holding one is not discardable however merged its tip is.
+# output, and markers a tool rewrites when missing. `git worktree remove`
+# deletes ignored files without asking, and any other ignored file (a plan
+# under docs/superpowers/, a .env) exists nowhere else, so a worktree holding
+# one is not discardable however merged its tip is.
 _REGENERABLE_DIRS = frozenset({"__pycache__", ".mypy_cache", ".ruff_cache", ".pytest_cache", "node_modules", ".venv"})
 _REGENERABLE_PATHS = frozenset(
     {
         ".coverage",
         ".eggs",
+        ".superpowers/sdd/.gitignore",
         "api/static",
         "build",
         "dist",
@@ -574,9 +577,40 @@ def worktree_is_dirty(repo: Path, worktree: Worktree) -> bool:
     # A rename's second NUL-separated field is its source path, not an entry;
     # the rename entry before it already makes the worktree dirty.
     for entry in filter(None, status.split("\0")):
-        if entry[:2] != "!!" or not is_regenerable(entry[3:]):
+        if entry[:2] != "!!":
+            return True
+        path = entry[3:]
+        if not is_regenerable(path) and not holds_only_regenerable_files(worktree.path, path):
             return True
     return False
+
+
+def holds_only_regenerable_files(root: Path, path: str) -> bool:
+    """Whether every file under an ignored directory entry is regenerable.
+
+    Git reports a wholly ignored directory as one entry, so a directory holding
+    nothing but a tool's own marker file would otherwise keep its worktree.
+    A directory that cannot be read in full, or a link to a non-regenerable
+    one that the walk does not follow, counts as holding work.
+    """
+
+    if not path.endswith("/"):
+        return False
+
+    def stop(error: OSError) -> None:
+        raise error
+
+    try:
+        for current, dirnames, filenames in os.walk(root / path, onerror=stop):
+            relative = Path(current).relative_to(root).as_posix()
+            dirnames[:] = [name for name in dirnames if not is_regenerable(f"{relative}/{name}/")]
+            if any(os.path.islink(os.path.join(current, name)) for name in dirnames):
+                return False
+            if not all(is_regenerable(f"{relative}/{name}") for name in filenames):
+                return False
+    except OSError:
+        return False
+    return True
 
 
 def validate_base(repo: Path, base: str, remote: str) -> None:
