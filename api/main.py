@@ -72,6 +72,7 @@ from api.routers.replay import router as replay_router
 from api.routers.report_cards import admin_router as admin_report_cards_router
 from api.routers.report_cards import router as report_cards_router
 from api.routers.reports import router as reports_router
+from api.routers.scope_annotations import router as scope_annotations_router
 from api.routers.scope_summary import router as scope_summary_router
 from api.routers.segments import router as segments_router
 from api.routers.snapshots import admin_router as admin_snapshots_router
@@ -406,6 +407,7 @@ app.include_router(corridors_router)
 app.include_router(experiments_router)
 app.include_router(replay_router)
 app.include_router(reports_router)
+app.include_router(scope_annotations_router)
 app.include_router(scope_summary_router)
 app.include_router(snapshots_router)
 app.include_router(static_router)

@@ -220,6 +220,7 @@ Public reads, outside any agency's scope (`api/routers/corridors.py`):
   and each operator's observed figures per place, with those of its corridor
   routes alone there and the definition stamp. The council report reads the
   place's own figures only.
+- `GET /api/corridors/{id}/annotations?from=&to=` lists the period's annotations for the operators at its places ([annotations.md](annotations.md)).
 - `GET /api/corridors/{id}/trips?from=&to=` reads one active corridor's
   per-trip figure for each operator (`read_corridor_trips`), with the
   definition stamp for each operator with observed trip-days.

@@ -3524,7 +3524,17 @@
       "NO_EFFECT": "運行への影響なし",
       "ACCESSIBILITY_ISSUE": "バリアフリー設備の支障"
     },
-    "hover_alert_no_body": "{{kind}}: {{name}}（{{cause}}・{{effect}}、{{dates}}）"
+    "hover_alert_no_body": "{{kind}}: {{name}}（{{cause}}・{{effect}}、{{dates}}）",
+    "scoped": {
+      "title": "この期間の注記",
+      "basis": "上の数値を読むときの背景です。日付だけで選んでおり、事業者ごとの記録と、これらの停留所に停まる路線の注記・運行情報を載せています。数値はこれらで補正していません。",
+      "empty": "この期間の注記はありません。",
+      "unavailable": "注記を読み込めませんでした。上の数値には影響しません。",
+      "partly_unavailable": "一部の注記を読み込めず、表示していません：{{items}}。",
+      "failed_item": "{{operator}}（{{kinds}}）",
+      "operators": "事業者：{{names}}",
+      "routes": "路線：{{codes}}"
+    }
   },
   "experiments": {
     "eyebrow": "実証運行の評価",

@@ -6,6 +6,7 @@ import type { ComparabilityThresholds } from "../../api/types";
 import { useUrlState } from "../../api/useUrlState";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { ErrorBanner } from "../../components/ErrorBanner";
+import { ScopedAnnotations } from "../../components/ScopedAnnotations";
 import { ScopeBar } from "../../components/scope/ScopeBar";
 import type { ScopeApplied } from "../../components/scope/scopePhrases";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
@@ -81,6 +82,7 @@ export function CorridorPage() {
           <CorridorSegments corridorId={corridorId} />
           <CorridorTrips corridorId={corridorId} from={scope.from} to={scope.to} />
           <Observed corridor={corridor} />
+          <ScopedAnnotations kind="corridor" id={corridorId} from={scope.from} to={scope.to} />
         </>
       )}
     </div>

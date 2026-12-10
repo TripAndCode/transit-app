@@ -941,6 +941,26 @@ export type AnnotationsResponse = {
   failed_kinds: AnnotationKind[];
 };
 
+/** An annotation at a place or along a corridor: the mark, and who it belongs to. */
+export type ScopedAnnotation = Annotation & {
+  /** The operators it belongs to; empty for a holiday, which belongs to none. */
+  agency_ids: number[];
+  /** The serving routes a route-scoped note or alert names, sorted. */
+  routes: string[];
+};
+
+export type ScopedAnnotationsResponse = {
+  annotations: ScopedAnnotation[];
+  /** Every operator read. */
+  agencies: { agency_id: number; name: string }[];
+  from_date: string;
+  to_date: string;
+  thresholds: { heavy_rain_mm: number; feed_gap_share: number };
+  weather_attribution: string | null;
+  /** Reads that failed on the server and are missing from `annotations`. */
+  failed: { agency_id: number; kind: AnnotationKind }[];
+};
+
 /** One route over all of its observations. */
 type DwellRunRoute = {
   route_code: string;

@@ -61,6 +61,16 @@ class AnnotationsResponse(BaseModel):
     failed_kinds: list[AnnotationKind]
 
 
+def clamp_annotation_range(from_: date, to: date) -> tuple[date, date]:
+    """[from, to] clamped as the reports clamp their range
+    (api.range.get_range_ctx): `to` no later than today in Japan, then a range
+    wider than they allow cut at its start. 422 when `from` is after `to`."""
+    if to < from_:
+        raise HTTPException(status_code=422, detail="from must not be after to")
+    to_date = min(to, jst_today())
+    return max(min(from_, to_date), to_date - timedelta(days=MAX_RANGE_DAYS - 1)), to_date
+
+
 @router.get("/annotations", response_model=AnnotationsResponse)
 @limiter.limit(DEFAULT_LIMIT)
 async def get_annotations(
@@ -72,13 +82,8 @@ async def get_annotations(
     conn: asyncpg.Connection = Depends(get_conn),
     locale: str = Depends(get_locale),
 ) -> AnnotationsResponse:
-    """Every annotation overlapping [from, to], clamped as the reports clamp
-    their range (api.range.get_range_ctx): `to` no later than today in Japan,
-    then a range wider than they allow cut at its start."""
-    if to < from_:
-        raise HTTPException(status_code=422, detail="from must not be after to")
-    to_date = min(to, jst_today())
-    from_date = max(min(from_, to_date), to_date - timedelta(days=MAX_RANGE_DAYS - 1))
+    """Every annotation overlapping [from, to], clamped by :func:`clamp_annotation_range`."""
+    from_date, to_date = clamp_annotation_range(from_, to)
     found, failed = await read_annotations(conn, agency_id, from_date, to_date, route)
     return AnnotationsResponse(
         annotations=[AnnotationOut(**a._asdict()) for a in found],

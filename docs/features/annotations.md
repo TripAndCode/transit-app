@@ -324,9 +324,46 @@ no observed period. Route report cards, pilot evaluations and the office files,
 the route workbook (xlsx) and the places-to-monitor list among them, are frozen
 (`docs/features/audience.md`, `docs/features/office-exports.md`).
 
+## At a place and along a corridor
+
+The place screen (`/places/:placeId`) and the corridor screen (`/corridors/:id`)
+list the period's annotations under their observed figures, so a reader sees what
+qualifies them (`ScopedAnnotations`).
+
+- **Endpoints:** `GET /api/places/{place_id}/annotations?from=&to=` and
+  `GET /api/corridors/{id}/annotations?from=&to=` (`api/routers/scope_annotations.py`).
+  Both are public and rate-limited; the range is clamped exactly as the agency
+  endpoint clamps it (`clamp_annotation_range`). An unknown place, and an unknown
+  or inactive corridor, are 404. A corridor's stops are its resolved places'
+  members, read in one snapshot with the corridor row.
+- **Operators:** the live operators with a stop at the place, or at any of the
+  corridor's places, are each read once through `read_annotations`
+  (`pipeline/reports/place_annotations.py`), so their feed outages, timetable
+  changes, live-sampled days, heavy-rain days and agency-wide notes and alerts
+  are tagged with the operator.
+- **Serving routes:** the route-scoped notes and alerts of the routes serving the
+  operator's stops are added. The routes come from `agg_stop_routes`, observed
+  over all time, so a route that served a stop only outside the period is
+  included; the date filter still applies, so this over-includes rather than
+  omits. An alert naming several serving routes is one mark carrying them all in
+  `routes`; its `scope_id` is the route when exactly one, else null.
+- **Holidays** are added once with no operator (`agency_ids` empty).
+- **Merging:** marks identical in every field but the operator are one item with
+  the sorted `agency_ids`, so two operators sharing a rain day read as one; two
+  different values stay two items, each with its operator.
+- **Response:** `annotations` (each annotation's fields plus `agency_ids` and
+  `routes`), `agencies` (every operator read, by name), `from_date`, `to_date`,
+  `thresholds`, `weather_attribution` and `failed`.
+- **Failures:** each read has its own savepoint. A failed one is logged and
+  named in `failed` as `{agency_id, kind}`; the request still succeeds.
+- **Screen:** a plain list in date order, each row the chart's hover sentence.
+  An item names its operators only when they are some, not all, of those read,
+  and its routes when it has any. A calm line names the missing kinds per
+  operator.
+
 ## Not in this slice
 
 These are deferred to a later slice:
 
-- corridor and place scope, for notes and for alerts naming stops;
+- notes scoped to a place or a corridor, and alerts naming stops;
 - importing public events (city events, home-game schedules).

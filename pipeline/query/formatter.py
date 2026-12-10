@@ -1188,7 +1188,7 @@ def _with_runs_merged(annotations: Sequence[Annotation]) -> list[Annotation]:
             runs[-1] = runs[-1]._replace(end_date=max(runs[-1].end_date, a.end_date))
         else:
             runs.append(a)
-    # Stable, so the read's order (pipeline.reports.annotations._order) holds within a day and kind.
+    # Stable, so the read's order (pipeline.reports.annotations.order_key) holds within a day and kind.
     return sorted([*others, *runs], key=lambda a: (a.start_date, KIND_ORDER.index(a.kind)))
 
 

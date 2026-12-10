@@ -3524,7 +3524,17 @@
       "NO_EFFECT": "no effect on service",
       "ACCESSIBILITY_ISSUE": "accessibility issue"
     },
-    "hover_alert_no_body": "{{kind}}: {{name}} ({{cause}} · {{effect}}; {{dates}})"
+    "hover_alert_no_body": "{{kind}}: {{name}} ({{cause}} · {{effect}}; {{dates}})",
+    "scoped": {
+      "title": "Annotations in this period",
+      "basis": "Context that qualifies the figures above, chosen by date alone: each operator's own marks, and the notes and alerts of the routes serving these stops. The figures are not adjusted for them.",
+      "empty": "No annotations fall in this period.",
+      "unavailable": "The annotations could not be read just now; the figures above are unaffected.",
+      "partly_unavailable": "Some annotations could not be read just now and are not shown: {{items}}.",
+      "failed_item": "{{operator}} ({{kinds}})",
+      "operators": "Operator: {{names}}",
+      "routes": "Routes: {{codes}}"
+    }
   },
   "experiments": {
     "eyebrow": "Pilot evaluation",
