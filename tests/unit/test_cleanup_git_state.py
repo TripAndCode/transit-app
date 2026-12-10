@@ -503,6 +503,26 @@ def test_an_ignored_directory_that_cannot_be_read_holds_its_worktree_back(reposi
         locked.chmod(0o755)
 
 
+@pytest.mark.parametrize("name, dirty", [("plan", True), ("node_modules", False)])
+def test_a_linked_directory_under_an_ignored_one_counts_as_work_unless_regenerable(
+    repository: Path, tmp_path: Path, name: str, dirty: bool
+):
+    (repository / ".gitignore").write_text(".superpowers/\n", encoding="utf-8")
+    git(repository, "add", ".gitignore")
+    git(repository, "commit", "-m", "ignore")
+    worktree = tmp_path / "linked"
+    git(repository, "worktree", "add", "-q", "-b", "linked", str(worktree), "main")
+    sdd = worktree / ".superpowers" / "sdd"
+    sdd.mkdir(parents=True)
+    (sdd / ".gitignore").write_text("*\n", encoding="utf-8")
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    (elsewhere / "progress.md").write_text("Task 1\n", encoding="utf-8")
+    (sdd / name).symlink_to(elsewhere, target_is_directory=True)
+
+    assert cleanup.worktree_is_dirty(repository, cleanup.Worktree(worktree, "linked")) is dirty
+
+
 @pytest.mark.parametrize(
     "path, expected",
     [

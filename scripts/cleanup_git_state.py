@@ -522,9 +522,10 @@ class MergedPullHeads:
 
 
 # Ignored paths a worktree regenerates by itself: caches, installs, build
-# output. `git worktree remove` deletes ignored files without asking, and any
-# other ignored file (a plan under docs/superpowers/, a .env) exists nowhere
-# else, so a worktree holding one is not discardable however merged its tip is.
+# output, and markers a tool rewrites when missing. `git worktree remove`
+# deletes ignored files without asking, and any other ignored file (a plan
+# under docs/superpowers/, a .env) exists nowhere else, so a worktree holding
+# one is not discardable however merged its tip is.
 _REGENERABLE_DIRS = frozenset({"__pycache__", ".mypy_cache", ".ruff_cache", ".pytest_cache", "node_modules", ".venv"})
 _REGENERABLE_PATHS = frozenset(
     {
@@ -589,7 +590,8 @@ def holds_only_regenerable_files(root: Path, path: str) -> bool:
 
     Git reports a wholly ignored directory as one entry, so a directory holding
     nothing but a tool's own marker file would otherwise keep its worktree.
-    A directory that cannot be read in full counts as holding work.
+    A directory that cannot be read in full, or a link to one that the walk
+    does not follow, counts as holding work.
     """
 
     if not path.endswith("/"):
@@ -602,6 +604,8 @@ def holds_only_regenerable_files(root: Path, path: str) -> bool:
         for current, dirnames, filenames in os.walk(root / path, onerror=stop):
             relative = Path(current).relative_to(root).as_posix()
             dirnames[:] = [name for name in dirnames if not is_regenerable(f"{relative}/{name}/")]
+            if any(os.path.islink(os.path.join(current, name)) for name in dirnames):
+                return False
             if not all(is_regenerable(f"{relative}/{name}") for name in filenames):
                 return False
     except OSError:
