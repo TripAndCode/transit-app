@@ -19,7 +19,7 @@ function summary(latest_captured_at: string | null): RouteSummaryResponse {
 
 function renderBar(path = "/agencies/9/pulse", latestCapturedAt: string | null = "2026-09-30T11:41:00Z") {
   vi.spyOn(hooks, "useAgencies").mockReturnValue({
-    data: [agency(1, "2026-08-01"), agency(9, "2026-09-29")],
+    data: [agency(1, "2026-08-01"), agency(3, null), agency(9, "2026-09-29")],
     isLoading: false,
   } as never);
   vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({ data: summary(latestCapturedAt) } as never);
@@ -91,10 +91,14 @@ describe("TopBar", () => {
       expect(screen.getByRole("button", { name: `Analyzed through Tue, Sep 29 · live ${time} JST` })).toBeInTheDocument();
     });
 
-    it("dates the last reading when it did not arrive today", () => {
+    it("gives the age of the last reading when it did not arrive today", () => {
       renderBar("/agencies/9/pulse", "2026-09-28T11:41:00Z");
-      const when = formatDateTime("2026-09-28T11:41:00Z", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tokyo" });
-      expect(screen.getByRole("button", { name: `Analyzed through Tue, Sep 29 · last reading ${when} JST` })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Analyzed through Tue, Sep 29 · last reading 2 days ago" })).toBeInTheDocument();
+    });
+
+    it("shows the chip for an agency with readings but no analyzed day", () => {
+      renderBar("/agencies/3/pulse", "2026-09-28T11:41:00Z");
+      expect(screen.getByRole("button", { name: "last reading 2 days ago" })).toBeInTheDocument();
     });
 
     it("leaves the live part out before any reading has arrived", () => {

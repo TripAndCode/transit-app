@@ -151,9 +151,10 @@ def choose_certificate_record(page: Page, labels: dict[str, str]) -> None:
 
 def new_capture_context(browser, locale: str):
     """A browser context in *locale*, with the help hint and Pulse's tour already dismissed and
-    the data-freshness and feed-health banners hidden: they reflect the capture
-    data's state, not the screen being documented. Their dismissal lives in page
-    state, so they are hidden by their `data-shell-banner` attribute instead."""
+    the feed-health banner and the freshness chip's stale dot hidden: they reflect
+    the capture data's state, not the screen being documented. The banner's
+    dismissal lives in page state, so it is hidden by its `data-shell-banner`
+    attribute instead."""
     ctx = browser.new_context(viewport=VIEWPORT, reduced_motion="reduce")
     ctx.add_init_script(
         f"window.localStorage.setItem('app.locale', '{locale}');"
@@ -161,7 +162,7 @@ def new_capture_context(browser, locale: str):
         "window.localStorage.setItem('transit.pulseTourSeen', '1');"
         "document.addEventListener('DOMContentLoaded', () => {"
         "  const style = document.createElement('style');"
-        "  style.textContent = '[data-shell-banner] { display: none !important; }';"
+        "  style.textContent = '[data-shell-banner], .data-freshness__dot { display: none !important; }';"
         "  document.head.appendChild(style);"
         "});"
     )

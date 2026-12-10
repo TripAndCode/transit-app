@@ -512,10 +512,6 @@
     "validation_window_late_early": "up to {{late}} late and {{early}} early"
   },
   "app": {
-    "data_stale": {
-      "banner": "Data is out of date — last ingest: {{when}}",
-      "dismiss_aria": "Dismiss"
-    },
     "feed_health": {
       "banner_one": "{{count, number}} implausible reading is left out of the figures. The figures shown already exclude it.",
       "banner_other": "{{count, number}} implausible readings are left out of the figures. The figures shown already exclude them.",
@@ -2701,7 +2697,8 @@
       "readings": "Readings, last 7 analyzed days",
       "set_aside": "Set aside as implausible",
       "set_aside_note": "The figures shown already exclude them.",
-      "note": "Days without observations are left out, not counted as on time."
+      "note": "Days without observations are left out, not counted as on time.",
+      "stale": "No new data has arrived; the last reading came {{when}}."
     }
   },
   "scope": {

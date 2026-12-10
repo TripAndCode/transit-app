@@ -76,7 +76,7 @@ export function TopBar() {
         </span>
         )}
       </button>
-      {id != null && through && <DataFreshness agencyId={id} through={through} />}
+      {id != null && <DataFreshness agencyId={id} through={through} />}
     </div>
   );
 }

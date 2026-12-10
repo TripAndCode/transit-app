@@ -890,8 +890,8 @@ async def today_route_summary(
 
     # Freshness header: the newest live poll, else the newest history row. When
     # updates_live holds nothing (its TTL dropped a stalled feed's days, or a
-    # local setup never polled) the staleness banner still has an age to show.
-    # Informational: a ClickHouse hiccup here degrades to null.
+    # local setup never polled) the top bar's freshness chip still has an age to
+    # show. Informational: a ClickHouse hiccup here degrades to null.
     latest_ts = None
     try:
         latest_ts = await max_captured_at(ch, agency_id, table=LIVE_TABLE) or await max_captured_at(ch, agency_id)

@@ -512,10 +512,6 @@
     "validation_window_late_early": "定刻から{{late}}以内の遅れと{{early}}以内の早発"
   },
   "app": {
-    "data_stale": {
-      "banner": "データが最新ではありません — 最終取り込み: {{when}}",
-      "dismiss_aria": "閉じる"
-    },
     "feed_health": {
       "banner_one": "異常値{{count, number}}件を集計から除いています。表示中の数値は除外後の値です。",
       "banner_other": "異常値{{count, number}}件を集計から除いています。表示中の数値は除外後の値です。",
@@ -2701,7 +2697,8 @@
       "readings": "直近7集計日の受信件数",
       "set_aside": "異常値として除外",
       "set_aside_note": "表示中の数値は除外後の値です。",
-      "note": "観測のない日は定時扱いにせず、集計から外しています。"
+      "note": "観測のない日は定時扱いにせず、集計から外しています。",
+      "stale": "新しいデータが届いていません（最終受信: {{when}}）。"
     }
   },
   "scope": {

@@ -2,8 +2,8 @@
  * FeedHealthBanner — calm signal that a GTFS-RT feed emitted implausible
  * (frozen/stale) delay readings that were filtered out before averaging.
  *
- * Reads the same /today/route-summary endpoint as DataStalenessBanner (shared
- * cache, no extra request). The `clamp_count` is how many raw observations over
+ * Reads the same /today/route-summary endpoint as the top bar's freshness
+ * chip (shared cache, no extra request). The `clamp_count` is how many raw observations over
  * the last 7 analyzed days had an implausible |delay| (frozen/stale feed) and
  * were filtered out — a feed-health signal, distinct from the values shown
  * elsewhere (which already exclude these). A 7-day window is used (not just the
@@ -12,7 +12,7 @@
  * smaller count is told in the top bar's freshness panel alone.
  *
  * Dismissible for the agency it is shown for, for as long as the page stays
- * loaded, like the staleness banner: a full reload shows it again.
+ * loaded: a full reload shows it again.
  */
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";

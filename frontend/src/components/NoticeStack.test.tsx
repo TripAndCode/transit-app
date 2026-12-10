@@ -7,13 +7,14 @@ import { NoticeStack } from "./NoticeStack";
 import * as hooks from "../api/hooks";
 import type { RouteSummaryResponse } from "../api/types";
 
-function staleSummary(): RouteSummaryResponse {
+function summary(over: Partial<RouteSummaryResponse> = {}): RouteSummaryResponse {
   return {
-    latest_captured_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(),
+    latest_captured_at: new Date().toISOString(),
     date: "2026-06-09",
     routes: [],
-    raw_samples: 100,
-    clamp_count: 0,
+    raw_samples: 1_000,
+    clamp_count: 10,
+    ...over,
   };
 }
 
@@ -29,7 +30,7 @@ function stack(focused: boolean) {
 
 describe("NoticeStack", () => {
   it("keeps a banner's dismissal through a visit to a focused tab", async () => {
-    vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({ data: staleSummary() } as never);
+    vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({ data: summary() } as never);
     const { rerender } = renderWithProviders(stack(false));
     await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
@@ -40,7 +41,7 @@ describe("NoticeStack", () => {
   });
 
   it("keeps a banner's dismissal when the app shell is unmounted and mounted again", async () => {
-    vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({ data: staleSummary() } as never);
+    vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({ data: summary() } as never);
     const { rerender } = renderWithProviders(stack(false));
     await userEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 
@@ -51,8 +52,16 @@ describe("NoticeStack", () => {
   });
 
   it("shows no banner on a focused tab", () => {
-    vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({ data: staleSummary() } as never);
+    vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({ data: summary() } as never);
     renderWithProviders(stack(true));
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
+  });
+
+  it("leaves a feed that has gone quiet to the top bar's freshness chip", () => {
+    vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({
+      data: summary({ latest_captured_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(), clamp_count: 0 }),
+    } as never);
+    renderWithProviders(stack(false));
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });
