@@ -293,6 +293,7 @@ function coverage(from: string, to: string, missing: string[], pending: string[]
     last_observed: observed.at(-1) ?? null,
     missing,
     pending,
+    ctx: { from, to },
   };
 }
 
@@ -343,6 +344,16 @@ describe("coverageSentence", () => {
     expect(sentence("ja", cov, period)).toBe("12/9〜12/10はデータがありません。12/11は集計前です。");
   });
 
+  it("counts the period's days after the answered span as not in yet", () => {
+    const period = { from: "2026-12-01", to: "2026-12-20" };
+    const cov = coverage(period.from, "2026-12-11", [], ["2026-12-11"]);
+    expect(sentence("ja", cov, period)).toBe("観測があるのは10日（12/1〜12/10）です。12/11〜12/20は集計前です。");
+  });
+
+  it("says nothing about a span that starts elsewhere than the period", () => {
+    expect(sentence("ja", coverage("2026-11-02", NOV.to, ["2026-11-08"]))).toBeNull();
+  });
+
   it("writes years when the period crosses one", () => {
     const period = { from: "2026-12-20", to: "2027-01-10" };
     const cov = coverage(period.from, period.to, ["2026-12-31", "2027-01-01"]);
@@ -362,5 +373,16 @@ describe("periodHint", () => {
     const cov = coverage(NOV.from, NOV.to, ["2026-11-08", "2026-11-09"]);
     expect(periodHint(NOV, cov, i18n.getFixedT("ja"))).toBe("30日・観測28日");
     expect(periodHint(NOV, cov, i18n.getFixedT("en"))).toBe("30 days, 28 observed");
+  });
+
+  it("reads the observed count against the whole period when the answer covers less of it", () => {
+    const period = { from: "2026-12-01", to: "2026-12-20" };
+    const cov = coverage(period.from, "2026-12-11", [], ["2026-12-11"]);
+    expect(periodHint(period, cov, i18n.getFixedT("ja"))).toBe("20日・観測10日");
+  });
+
+  it("is the period's length alone when the answer starts elsewhere", () => {
+    const cov = coverage("2026-11-02", NOV.to, ["2026-11-08"]);
+    expect(periodHint(NOV, cov, i18n.getFixedT("ja"))).toBe("30日");
   });
 });

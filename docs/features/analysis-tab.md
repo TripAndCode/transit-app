@@ -535,7 +535,8 @@ count by, so their controls show without them.
 - **The controls' data.** Once a popover opens or the strip is pinned,
   `useScopeSummary` reads `GET /api/{agency_id}/scope/summary`
   (`api/routers/scope_summary.py`, computed by
-  `pipeline/reports/scope_summary.py` from `agg_route_daily_dist` alone):
+  `pipeline/reports/scope_summary.py`: the figures from
+  `agg_route_daily_dist` alone, `feed_missing` from `agg_daily_trend`):
   - the period control draws the last 90 days of data as bars coloured by
     the delay ramp (`delayRampVar`, `--d0`…`--d4`) with a legend, each bar
     naming its date and mean. A day the agency's feed holds no data on

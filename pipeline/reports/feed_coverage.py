@@ -2,9 +2,11 @@
 
 A day without data is a day the agency's whole feed has no row in
 ``agg_daily_trend``, whatever the scope's routes, timetable or weekdays: a
-route that did not run that day is not a gap in the feed. Every figure that
-counts or marks missing days reads :func:`feed_days`, so the count, the
-sentence that names the days and the marks on the brush cannot disagree.
+route that did not run that day is not a gap in the feed. The period's count
+and sentence (:func:`compute_scope_coverage`), the brush's marks (the scope
+summary's ``feed_missing``) and
+:func:`pipeline.reports.reference.reference_coverage` all read
+:func:`feed_days`, so they cannot disagree.
 """
 
 from __future__ import annotations
@@ -15,8 +17,11 @@ from typing import Any
 
 
 async def feed_days(agency_id: int, from_date: date, to_date: date, conn: Any) -> set[date]:
+    """Probes each calendar day for one row through the primary key, rather
+    than reading every route's rows across the span to deduplicate them."""
     rows = await conn.fetch(
-        "SELECT DISTINCT date FROM agg_daily_trend WHERE agency_id = $1 AND date BETWEEN $2 AND $3",
+        "SELECT d::date AS date FROM generate_series($2::date, $3::date, interval '1 day') d"
+        " WHERE EXISTS (SELECT 1 FROM agg_daily_trend WHERE agency_id = $1 AND date = d::date)",
         agency_id,
         from_date,
         to_date,

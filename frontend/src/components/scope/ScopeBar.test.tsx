@@ -486,6 +486,12 @@ describe("ScopeBar", () => {
     expect(coverage.mock.calls.every((call) => call[3] === false)).toBe(true);
   });
 
+  it("never asks for coverage where the screen does not use the period", () => {
+    const coverage = vi.spyOn(hooks, "useScopeCoverage");
+    mount("?from=2026-08-01&to=2026-08-31", { from: false, to: false });
+    expect(coverage.mock.calls.every((call) => call[3] === false)).toBe(true);
+  });
+
   it("names the feed's missing days in the period's popover", async () => {
     vi.spyOn(hooks, "useScopeCoverage").mockReturnValue({ data: septemberCoverage(["2026-09-01", "2026-09-02"]) } as never);
     vi.spyOn(hooks, "useScopeSummary").mockReturnValue({ data: SUMMARY } as never);

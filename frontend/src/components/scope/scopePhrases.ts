@@ -1,5 +1,5 @@
 import { DEFAULT_WINDOW, EARLY_ANY, type OnTimeWindow } from "../../api/onTimeDefault";
-import type { Scope } from "../../api/scope";
+import { isoDaysBefore, type Scope } from "../../api/scope";
 import type { ScopeCoverage } from "../../api/types";
 import { dowValueLabel, serviceValueLabel, timeBandValueLabel, translationT, type LabelT } from "../../utils/filterValueLabels";
 import { directionLetter } from "../../utils/directionLetter";
@@ -93,13 +93,27 @@ export function periodLabel(scope: Pick<Scope, "from" | "to">, t: LabelT): strin
 
 /** The period's length, and how many of its days the feed holds data on
  *  when that is fewer. */
-export function periodHint(period: Pick<Scope, "from" | "to">, coverage: CoverageDays | undefined, t: LabelT): string {
+export function periodHint(period: Pick<Scope, "from" | "to">, answer: CoverageDays | undefined, t: LabelT): string {
   const days = translationT(t, "scope.period_days", { count: periodDays(period) });
+  const coverage = answer && periodCoverage(answer, period);
   if (!coverage || coverage.observed_days >= coverage.days) return days;
   return days + translationT(t, "common.list_separator") + translationT(t, "scope.observed_days", { count: coverage.observed_days });
 }
 
-type CoverageDays = Pick<ScopeCoverage, "days" | "observed_days" | "first_observed" | "last_observed" | "missing" | "pending">;
+type CoverageDays = Pick<ScopeCoverage, "days" | "observed_days" | "first_observed" | "last_observed" | "missing" | "pending"> & {
+  ctx: Pick<ScopeCoverage["ctx"], "from" | "to">;
+};
+
+/** The answer read against the period the bar shows. The server answers no
+ *  later than today, so the period's days after its span are not in yet.
+ *  An answer that starts elsewhere (a range the server clamped at the start)
+ *  cannot be laid against the period at all. */
+function periodCoverage(coverage: CoverageDays, period: Pick<Scope, "from" | "to">): CoverageDays | undefined {
+  if (coverage.ctx.from !== period.from || coverage.ctx.to > period.to) return undefined;
+  const later: string[] = [];
+  for (let day = isoDaysBefore(coverage.ctx.to, -1); day <= period.to; day = isoDaysBefore(day, -1)) later.push(day);
+  return { ...coverage, days: periodDays(period), pending: [...coverage.pending, ...later] };
+}
 
 /** How many runs of missing days the sentence names before it counts the
  *  rest, so an agency added mid-period reads as one run, not a long list. */
@@ -125,8 +139,9 @@ function runLabel([from, to]: [string, string], withYear: boolean, t: LabelT): s
 /** Which of the period's days the figures rest on, in one sentence: the
  *  observed span, the days without data, and the days not in yet. Null when
  *  the feed holds data on every day. */
-export function coverageSentence(coverage: CoverageDays, period: Pick<Scope, "from" | "to">, t: LabelT): string | null {
-  if (coverage.observed_days >= coverage.days) return null;
+export function coverageSentence(answer: CoverageDays, period: Pick<Scope, "from" | "to">, t: LabelT): string | null {
+  const coverage = periodCoverage(answer, period);
+  if (!coverage || coverage.observed_days >= coverage.days) return null;
   const withYear = period.from.slice(0, 4) !== period.to.slice(0, 4);
   const separator = translationT(t, "scope.coverage.date_separator");
   const listed = (runs: [string, string][]) => runs.map((run) => runLabel(run, withYear, t)).join(separator);

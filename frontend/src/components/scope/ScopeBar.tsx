@@ -263,7 +263,7 @@ export function ScopeBar({
   // A greyed condition's figures would describe data the screen does not cut.
   const wantsSummary = figures && (pinned || (open != null && DATA_KEYS.has(open) && !unusedOf(open)));
   const { data: summary } = useScopeSummary(id, scope, wantsSummary);
-  const { data: coverage } = useScopeCoverage(id, scope.from, scope.to, figures);
+  const { data: coverage } = useScopeCoverage(id, scope.from, scope.to, figures && shows("period") && !unusedOf("period"));
   const changed = layout.conditions.some((c) => c.changed);
   // The band is in use, so the time chip stays live and only the hour is marked unused.
   const hourNote = layout.unusedHour && scope.hour != null ? t("scope.bar.unused_part", { value: hoursLabel(scope.hour, t) }) : null;

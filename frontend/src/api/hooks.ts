@@ -297,12 +297,12 @@ function scopeKey(scope: Scope) {
   return [scopeToQueryString(scope)];
 }
 
-/** The scope controls' data. `enabled` stays false until a control is on
- *  screen, so a page load never pays for visuals nobody opened. The
- *  aggregates behind it rebuild on the analyze schedule, not per minute, so
- *  reopening a popover reuses a recent answer. */
+/** The aggregates behind the scope controls rebuild on the analyze
+ *  schedule, not per minute, so reopening a popover reuses a recent answer. */
 const SCOPE_SUMMARY_STALE_MS = 5 * 60_000;
 
+/** The scope controls' data. `enabled` stays false until a control is on
+ *  screen, so a page load never pays for visuals nobody opened. */
 export function useScopeSummary(
   agencyId: number | null,
   scope: Scope,
