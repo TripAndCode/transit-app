@@ -100,14 +100,16 @@ describe("RouteAnalysisTab", () => {
     expect(screen.getByRole("region", { name: "Report card" })).toBeInTheDocument();
   });
 
-  it("lets an admin freeze the route's page as it is asked for, and shows everyone else no new control", () => {
+  it("offers everyone the route's export menu and an admin alone its snapshot", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useRouteShape").mockReturnValue({ data: shape([]), isPending: false, error: null, refetch: vi.fn() } as never);
     const isAdmin = vi.spyOn(adminHook, "useIsAdmin").mockReturnValue(false);
     const create = vi.spyOn(snapshots, "createSnapshot").mockReturnValue(new Promise(() => {}));
     const path = "/agencies/1/route-analysis?routes=R1&from=2026-09-24&to=2026-10-23&late=120&variant=S2";
     renderTab(path);
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "CSV (.csv)" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Create snapshot" })).toBeNull();
     cleanup();
     isAdmin.mockReturnValue(true);
     renderTab(path);
@@ -676,7 +678,23 @@ describe("RouteAnalysisTab where delay grows", () => {
     });
     expect(screen.getByText("No comparison data available")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Download CSV" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "CSV (.csv)" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("keeps the route's CSV inert while its stops load", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useRouteShape").mockReturnValue({
+      data: undefined, isPending: true, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-09-24&to=2026-10-23");
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "CSV (.csv)" })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("offers no stand-alone CSV button beside the route's actions", () => {
+    renderDossier();
+    expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
   });
 
   it("compares with the previous window on the variant shown", () => {
