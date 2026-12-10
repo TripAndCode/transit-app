@@ -14,7 +14,7 @@ export function TopBar() {
   const { t } = useTranslation();
   const coarsePointer = useMediaQuery(COARSE_POINTER_QUERY);
   const id = useAgencyId();
-  const { data: agencies } = useAgencies();
+  const { data: agencies, isPending: agenciesPending } = useAgencies();
   const through = agencies?.find((a) => a.agency_id === id)?.latest_data_date ?? null;
   return (
     <div
@@ -76,7 +76,7 @@ export function TopBar() {
         </span>
         )}
       </button>
-      {id != null && through && <DataFreshness agencyId={id} through={through} />}
+      {id != null && !agenciesPending && <DataFreshness agencyId={id} through={through} />}
     </div>
   );
 }

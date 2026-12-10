@@ -54,9 +54,9 @@ const EDGE_PX = 16;
  * palette or a typed URL) retires the hint the same way a dismissal does, and
  * it never shows on the manual itself.
  *
- * Rendered as a small fixed corner pill rather than a fourth top banner —
- * DataStalenessBanner/FeedHealthBanner already stack two
- * deep above the content, and this is an orientation aid, not a persistent
+ * Rendered as a small fixed corner pill rather than another top banner —
+ * FeedHealthBanner and the activity strip already sit above the content, and
+ * this is an orientation aid, not a persistent
  * warning or conversion nudge, so it shouldn't compete for that same space.
  * It takes the right-hand corner: the left one holds the rail's account menu
  * and the toasts. On a phone it rides above the bottom tab bar.

@@ -75,7 +75,9 @@ A route you check often can go into **My routes** in the sidebar: press **Pin**,
 
 The field at the top of every agency screen, “Search routes, reports and screens”, opens a search box (shortcut ⌘K on a Mac, Ctrl+K elsewhere). Type to jump to a screen, an agency, a route, a report or a time band.
 
-Next to it, “Analyzed through …” shows the last service day the reports include. Click it to see “How fresh the data is”: how far the reports reach, when the last live reading arrived, and how many readings were set aside as implausible; the figures on screen already leave those out. Days without observations are left out, not counted as on time.
+Next to it, “Analyzed through …” shows the last service day the reports include, followed by when the last live reading arrived: “live HH:MM” when one came today, otherwise “last reading … ago”. Click it to see “How fresh the data is”: how far the reports reach, when the last live reading arrived, and how many readings were set aside as implausible; the figures on screen already leave those out. Days without observations are left out, not counted as on time.
+
+When no new reading has arrived for a day or more, a small dot marks the start of that label, and “How fresh the data is” opens with “No new data has arrived; the last reading came ….” Data collection is running behind; the app itself is working.
 
 ### On a phone
 
@@ -83,10 +85,9 @@ On a narrow screen the sidebar becomes a bar along the bottom with **Pulse**, **
 
 ### Notices at the top
 
-On Pulse, Routes, Time, Why and Day types & agencies, a notice can appear above the screen:
+On Pulse, Routes, Time, Why and Day types & agencies, a notice can appear above the screen.
 
-- “Data is out of date — last ingest: …” appears when no new reading has arrived for a day or more. Data collection is running behind; the app itself is working. Close the notice with ×.
-- “… implausible readings are left out of the figures. The figures shown already exclude them.” appears when 0.1% or more of the readings over the last 7 analyzed days were set aside as implausible (likely a stuck or stale feed). Below that there is no notice, and the count appears only under “How fresh the data is”. × dismisses it.
+“… implausible readings are left out of the figures. The figures shown already exclude them.” appears when 0.1% or more of the readings over the last 7 analyzed days were set aside as implausible (likely a stuck or stale feed). Below that there is no notice, and the count appears only under “How fresh the data is”. × dismisses it.
 
 ---
 

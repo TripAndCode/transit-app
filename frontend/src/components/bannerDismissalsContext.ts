@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-export type BannerKind = "data_stale" | "feed_health";
+export type BannerKind = "feed_health";
 
 export type Dismissals = {
   isDismissed: (kind: BannerKind, agencyId: number) => boolean;
