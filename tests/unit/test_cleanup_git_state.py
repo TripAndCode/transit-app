@@ -457,6 +457,52 @@ def test_a_worktree_holding_ignored_work_is_kept_but_regenerable_files_are_not(
     assert not cached.exists()
 
 
+def test_an_ignored_directory_is_judged_by_the_files_under_it(
+    repository: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+):
+    """Git reports a wholly ignored directory as one entry. A tool's leftover
+    `.gitignore` marker alone holds no worktree back; a plan ledger beside it does."""
+
+    (repository / ".gitignore").write_text(".superpowers/\n", encoding="utf-8")
+    git(repository, "add", ".gitignore")
+    git(repository, "commit", "-m", "ignore")
+    git(repository, "push", "origin", "main")
+    marker_only, ledger = tmp_path / "marker-only", tmp_path / "ledger"
+    for branch, path in (("marker-only", marker_only), ("ledger", ledger)):
+        git(repository, "worktree", "add", "-q", "-b", branch, str(path), "main")
+        (path / ".superpowers" / "sdd").mkdir(parents=True)
+        (path / ".superpowers" / "sdd" / ".gitignore").write_text("*\n", encoding="utf-8")
+    (ledger / ".superpowers" / "sdd" / "plan").mkdir()
+    (ledger / ".superpowers" / "sdd" / "plan" / "progress.md").write_text("Task 1\n", encoding="utf-8")
+    age_worktrees(marker_only, ledger)
+    monkeypatch.setattr(cleanup, "load_pull_requests", lambda _repo: {})
+
+    plan = cleanup.build_plan(repository, base="main", remote="origin", protected={"main", "production"})
+    actions = {decision.branch: decision.action for decision in plan}
+
+    assert (actions["marker-only"], actions["ledger"]) == ("delete", "keep")
+    cleanup.apply_plan(repository, plan)
+    assert not marker_only.exists()
+    assert (ledger / ".superpowers" / "sdd" / "plan" / "progress.md").exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root reads a directory whatever its mode")
+def test_an_ignored_directory_that_cannot_be_read_holds_its_worktree_back(repository: Path, tmp_path: Path):
+    (repository / ".gitignore").write_text(".superpowers/\n", encoding="utf-8")
+    git(repository, "add", ".gitignore")
+    git(repository, "commit", "-m", "ignore")
+    worktree = tmp_path / "locked"
+    git(repository, "worktree", "add", "-q", "-b", "locked", str(worktree), "main")
+    locked = worktree / ".superpowers" / "sdd" / "plan"
+    locked.mkdir(parents=True)
+    (locked / "progress.md").write_text("Task 1\n", encoding="utf-8")
+    locked.chmod(0)
+    try:
+        assert cleanup.worktree_is_dirty(repository, cleanup.Worktree(worktree, "locked"))
+    finally:
+        locked.chmod(0o755)
+
+
 @pytest.mark.parametrize(
     "path, expected",
     [
@@ -468,6 +514,8 @@ def test_a_worktree_holding_ignored_work_is_kept_but_regenerable_files_are_not(
         ("frontend/coverage/", True),
         ("frontend/.vite/", True),
         ("transit_delay_app.egg-info/", True),
+        (".superpowers/sdd/.gitignore", True),
+        (".superpowers/", False),
         ("docs/superpowers/", False),
         (".env", False),
         (".claude/settings.local.json", False),
