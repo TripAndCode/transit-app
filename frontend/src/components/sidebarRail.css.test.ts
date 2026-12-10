@@ -1,0 +1,27 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+import { decl, ruleBody } from "../test/cssRules";
+
+const css = readFileSync(resolve(__dirname, "./sidebarRail.css"), "utf8");
+
+describe("sidebarRail.css", () => {
+  it("lets only the rail's middle scroll, and only vertically", () => {
+    const scroll = ruleBody(css, ".app-sidebar-desktop .rail-scroll {");
+    expect(decl(scroll, "flex")).toBe("1 1 auto");
+    expect(decl(scroll, "min-height")).toBe("0");
+    expect(decl(scroll, "overflow-y")).toBe("auto");
+    expect(decl(scroll, "overflow-x")).toBe("hidden");
+  });
+
+  it("pins the account row below a soft separator", () => {
+    const foot = ruleBody(css, ".app-sidebar-desktop .rail-foot {");
+    expect(decl(foot, "flex")).toBe("none");
+    expect(decl(foot, "border-top")).toBe("1px solid var(--border-soft)");
+  });
+
+  it("draws the focus ring inside the scrolling middle, where an outside ring would be clipped", () => {
+    const ring = ruleBody(css, ".app-sidebar-desktop .rail-scroll :focus-visible {");
+    expect(decl(ring, "outline-offset")).toBe("-2px");
+  });
+});

@@ -1,0 +1,21 @@
+/* Only the rail's middle scrolls. The ticket and the account row stay
+   outside it, so the agency dropdown and the account popover are never
+   clipped by the scroll box. */
+.app-sidebar-desktop .rail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* The scroll box clips all four sides and line-map rows span its full
+   width, so an outside ring would be cut off. */
+.app-sidebar-desktop .rail-scroll :focus-visible {
+  outline-offset: -2px;
+}
+
+.app-sidebar-desktop .rail-foot {
+  flex: none;
+  border-top: 1px solid var(--border-soft);
+  padding-top: var(--space-2);
+}
