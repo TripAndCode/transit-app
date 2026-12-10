@@ -938,6 +938,7 @@ summary:focus-visible,
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
   min-height: 44px;
   padding: 8px 10px;
   border: 0;

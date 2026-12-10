@@ -16,6 +16,13 @@ describe("export menu styles", () => {
     expect(decl(body, "min-height")).toBe("44px");
   });
 
+  // A button's auto width is its label's, even as a flex box, so a row inside a
+  // group's plain block wrapper would fill and click only as wide as its label.
+  it("stretches every item across the panel, inside a group or not", () => {
+    const body = ruleBody(css, ".export-menu__panel button,\n.export-menu__panel a {");
+    expect(decl(body, "width")).toBe("100%");
+  });
+
   it("fills the keyboard-focused row with the same pale fill as a hovered one", () => {
     const body = ruleBody(css, ".export-menu__panel button:focus-visible");
     expect(decl(body, "background")).toBe("var(--bg-soft)");
