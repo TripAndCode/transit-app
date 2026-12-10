@@ -590,8 +590,8 @@ def holds_only_regenerable_files(root: Path, path: str) -> bool:
 
     Git reports a wholly ignored directory as one entry, so a directory holding
     nothing but a tool's own marker file would otherwise keep its worktree.
-    A directory that cannot be read in full, or a link to one that the walk
-    does not follow, counts as holding work.
+    A directory that cannot be read in full, or a link to a non-regenerable
+    one that the walk does not follow, counts as holding work.
     """
 
     if not path.endswith("/"):
