@@ -116,8 +116,8 @@ describe("ScopeBar", () => {
 
   it("shows each condition as a labelled control, when before what", () => {
     mount();
-    expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "On time"]);
-    for (const name of ["Period 9/1 – 9/30 30 days", "Days All", "Time All day", "Routes All", "On time within 5 min"]) {
+    expect(labels()).toEqual(["Period", "Days", "Timetable", "Time", "Routes", "On time"]);
+    for (const name of ["Period 9/1 – 9/30 30 days", "Days All", "Timetable All", "Time All day", "Routes All", "On time within 5 min"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     expect(region().textContent).not.toContain("Aomori");
@@ -229,6 +229,13 @@ describe("ScopeBar", () => {
     expect(screen.getByRole("button", { name: "On time within 1 min" })).toBeInTheDocument();
   });
 
+  it("shows the timetable at its default as an unchanged condition", () => {
+    mount();
+    const timetable = screen.getByRole("button", { name: "Timetable All" });
+    expect(timetable).not.toHaveClass("scope-bar__control--changed");
+    expect(screen.queryByRole("button", { name: "Reset conditions" })).toBeNull();
+  });
+
   it("adds each optional condition only while it is set, in the bar's order", () => {
     mount("?from=2026-09-01&to=2026-09-30&service=%E5%B9%B3%E6%97%A5&stop=S1&dir=0&early=60");
     expect(labels()).toEqual(["Period", "Days", "Timetable", "Time", "Routes", "Stop", "Direction", "On time", "Early"]);
@@ -246,8 +253,8 @@ describe("ScopeBar", () => {
     try {
       mount();
       expect(screen.getByRole("region", { name: "表示の条件" })).toBeInTheDocument();
-      expect(labels()).toEqual(["期間", "曜日", "時間帯", "系統", "定時の幅"]);
-      for (const name of ["曜日 すべて", "時間帯 全日", "系統 すべて"]) {
+      expect(labels()).toEqual(["期間", "曜日", "ダイヤ", "時間帯", "系統", "定時の幅"]);
+      for (const name of ["曜日 すべて", "ダイヤ すべて", "時間帯 全日", "系統 すべて"]) {
         expect(screen.getByRole("button", { name })).toBeInTheDocument();
       }
     } finally {
@@ -310,7 +317,7 @@ describe("ScopeBar", () => {
 
   it("shows every condition while the screen has not said what it used", () => {
     mount("?from=2026-09-01&to=2026-09-30&stop=S1");
-    expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "Stop", "On time"]);
+    expect(labels()).toEqual(["Period", "Days", "Timetable", "Time", "Routes", "Stop", "On time"]);
   });
 
   it("offers a reset when only a greyed condition differs, and clears it", async () => {
@@ -703,7 +710,7 @@ describe("ScopeBar on a phone", () => {
     mount();
     expect(document.querySelector(".scope-summary")).toBeNull();
     expect(document.querySelector(".scope-panel")).toBeNull();
-    expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "On time"]);
+    expect(labels()).toEqual(["Period", "Days", "Timetable", "Time", "Routes", "On time"]);
     expect(screen.getByRole("button", { name: /Saved views/ })).toBeInTheDocument();
   });
 

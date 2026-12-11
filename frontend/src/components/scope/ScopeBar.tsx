@@ -58,7 +58,7 @@ function barValue(tok: Condition, scope: Scope, t: LabelT): string {
     case "time":
       return scope.hour == null && scope.time_band === "all" ? translationT(t, "scope.bar.all_day") : tok.label;
     case "service":
-      return serviceValueLabel(scope.service, t);
+      return scope.service === "all" ? translationT(t, "scope.bar.all") : serviceValueLabel(scope.service, t);
     case "dir":
       return scope.dir == null ? tok.label : directionLetter(scope.dir);
     case "early":
@@ -250,6 +250,9 @@ export function ScopeBar({
       .filter((tok): tok is Condition => tok.key !== "agency")
       .map((tok) => [tok.key, tok]),
   );
+  // Saved-view names and statements name only a timetable that differs, so
+  // `scopeTokens` leaves "all" out; the bar shows it anyway.
+  if (!tokens.has("service")) tokens.set("service", { key: "service", label: translationT(t, "scope.bar.all"), field: "service" });
   const conditions = layout.conditions.flatMap((c) => {
     const token = tokens.get(c.key);
     return token ? [{ ...c, token }] : [];
@@ -287,10 +290,10 @@ export function ScopeBar({
   }
 
   // On a phone the bar folds to one line, in the bar's order, that opens the
-  // controls; the on-time window and early departures are named only once they
-  // differ from the default, and a greyed condition is only counted.
+  // controls; the timetable, the on-time window and early departures are named
+  // only once they differ from the default, and a greyed condition is only counted.
   const summaryLine = conditions
-    .filter((c) => !c.unused && ((c.key !== "tolerance" && c.key !== "early") || c.changed))
+    .filter((c) => !c.unused && ((c.key !== "service" && c.key !== "tolerance" && c.key !== "early") || c.changed))
     .map((c) => c.token.label)
     .join(translationT(t, "common.list_separator"));
   const summaryText = summaryLine || t("scope.label");

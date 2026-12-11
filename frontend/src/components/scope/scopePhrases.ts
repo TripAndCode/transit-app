@@ -303,7 +303,8 @@ export function periodDays({ from, to }: Pick<Scope, "from" | "to">): number {
 }
 
 /** Whether a condition differs from what a reset gives back. The optional
- *  conditions are tokens only while set, so they always differ. A null
+ *  conditions are tokens only while set, so they always differ; the bar shows
+ *  the timetable even at "all", so it answers for itself. A null
  *  `defaultPeriod` means it is not known yet, and the period counts as
  *  unchanged rather than flashing as changed until it is. */
 export function tokenChanged(key: TokenKey, scope: Scope, defaultPeriod: Pick<Scope, "from" | "to"> | null): boolean {
@@ -316,6 +317,8 @@ export function tokenChanged(key: TokenKey, scope: Scope, defaultPeriod: Pick<Sc
       return defaultPeriod != null && (scope.from !== defaultPeriod.from || scope.to !== defaultPeriod.to);
     case "days":
       return scope.dow !== "all";
+    case "service":
+      return scope.service !== "all";
     case "time":
       return scope.hour != null || scope.time_band !== "all";
     case "tolerance":
