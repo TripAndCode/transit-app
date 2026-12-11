@@ -1,5 +1,7 @@
 # Office files and 様式 presets
 
+English | [日本語](office-exports.ja.md)
+
 **Frozen.** Every file on this page stays in the code and keeps working, but nothing
 new is built for them; [Audience and job](audience.md#frozen-features) says why.
 
