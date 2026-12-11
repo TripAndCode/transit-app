@@ -77,10 +77,11 @@ What the user sees/does:
   - Tier 3, Routes to check (below).
 
   Every fact value, the delayed-route count included, prints in ink. The
-  hero shows no feed status: the top bar's `DataFreshness` is the one place
+  hero shows no feed status: the shell strip's `DataFreshness` is the one place
   the app states how fresh the data is.
-- **The period is stated once.** The scope bar and the heading line
-  ("10/16〜11/14（30日）") name the period; no card repeats it. A card names a
+- **The period is stated once.** The scope bar names the period; the line
+  under the title asks the screen's question instead, and no card repeats the
+  period. A card names a
   window only where it differs: when the headline's last day with data falls
   short of the period's end, the basis sentence, the late-routes fact and the
   Routes to check title say which window they cover. Days a scope filter
@@ -200,7 +201,7 @@ What the user sees/does:
 | `frontend/src/components/ServiceSplit.tsx` | The day-type sentence, one bar per day type, and the link to Day types & agencies |
 | `frontend/src/components/OverviewModal.tsx` | Modal chrome the concentration card opens into |
 | `frontend/src/components/overview/RevealSection.tsx` | Scroll-triggered entrance for the concentration card; content stays visible at rest |
-| `frontend/src/components/scope/ScopeBar.tsx` | The scope bar, its popovers and pinned strip |
+| `frontend/src/components/scope/ScopeBar.tsx` | The scope bar and its popovers |
 | `frontend/src/api/hooks.ts` | `useOverviewSummary`, `useReport` |
 | `frontend/src/styles/overview.css` | Overview-specific layout/spacing |
 
@@ -239,7 +240,7 @@ alone for single-origin):
    elsewhere, click "Pulse" in the rail.
 3. Expect three tiers once data exists: the figure card (the figure, one
    comparison line and the sentence giving its definition and basis, the
-   period named only in the scope bar and the heading line) beside the
+   period named only in the scope bar) beside the
    "Average delay by day" card; then the fact card, the day-type bars and the
    concentration bar, already visible; then the "Routes to check" preview.
    With no data yet, expect the empty state instead.

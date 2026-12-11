@@ -2,14 +2,14 @@
  * FeedHealthBanner — calm signal that a GTFS-RT feed emitted implausible
  * (frozen/stale) delay readings that were filtered out before averaging.
  *
- * Reads the same /today/route-summary endpoint as the top bar's freshness
+ * Reads the same /today/route-summary endpoint as the strip's freshness
  * chip (shared cache, no extra request). The `clamp_count` is how many raw observations over
  * the last 7 analyzed days had an implausible |delay| (frozen/stale feed) and
  * were filtered out — a feed-health signal, distinct from the values shown
  * elsewhere (which already exclude these). A 7-day window is used (not just the
  * latest day) because these freezes recur across days. Renders only when that
  * count reaches FEED_HEALTH_BANNER_MIN_SHARE of the window's readings; a
- * smaller count is told in the top bar's freshness panel alone.
+ * smaller count is told in the strip's freshness panel alone.
  *
  * Dismissible for the agency it is shown for, for as long as the page stays
  * loaded: a full reload shows it again.

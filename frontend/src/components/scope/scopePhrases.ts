@@ -74,7 +74,7 @@ function routesLabel(routes: string[], { t, routeLabel, routeGroup }: PhraseCtx)
   return translationT(t, "scope.routes_count", { count: routes.length });
 }
 
-export function daysLabel(dow: Scope["dow"], t: LabelT): string {
+function daysLabel(dow: Scope["dow"], t: LabelT): string {
   if (dow === "all") return translationT(t, "scope.days_all");
   if (dow === "weekday") return translationT(t, "scope.days_weekday");
   if (dow === "weekend") return translationT(t, "scope.days_weekend");
@@ -86,7 +86,7 @@ export function hoursLabel([from, to]: [number, number], t: LabelT): string {
 }
 
 /** The period in words, with years only when it crosses one. */
-export function periodLabel(scope: Pick<Scope, "from" | "to">, t: LabelT): string {
+function periodLabel(scope: Pick<Scope, "from" | "to">, t: LabelT): string {
   const crossesYear = scope.from.slice(0, 4) !== scope.to.slice(0, 4);
   return translationT(t, "scope.period", { from: dateLabel(scope.from, crossesYear), to: dateLabel(scope.to, crossesYear) });
 }
@@ -303,7 +303,8 @@ export function periodDays({ from, to }: Pick<Scope, "from" | "to">): number {
 }
 
 /** Whether a condition differs from what a reset gives back. The optional
- *  conditions are tokens only while set, so they always differ. A null
+ *  conditions are tokens only while set, so they always differ; the bar shows
+ *  the timetable even at "all", so it answers for itself. A null
  *  `defaultPeriod` means it is not known yet, and the period counts as
  *  unchanged rather than flashing as changed until it is. */
 export function tokenChanged(key: TokenKey, scope: Scope, defaultPeriod: Pick<Scope, "from" | "to"> | null): boolean {
@@ -316,6 +317,8 @@ export function tokenChanged(key: TokenKey, scope: Scope, defaultPeriod: Pick<Sc
       return defaultPeriod != null && (scope.from !== defaultPeriod.from || scope.to !== defaultPeriod.to);
     case "days":
       return scope.dow !== "all";
+    case "service":
+      return scope.service !== "all";
     case "time":
       return scope.hour != null || scope.time_band !== "all";
     case "tolerance":

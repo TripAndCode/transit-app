@@ -18,8 +18,9 @@ type Step = {
 };
 
 /** Meaning before controls: what one delay is, what on time means, and what
- *  the screen counts. Each step anchors on a Pulse element marked
- *  `data-tour`, all of which render together with the period's figures. */
+ *  the screen counts. Each step anchors on an element marked `data-tour`:
+ *  the delay and on-time steps on Pulse's figures, the scope step on the bar
+ *  in the strip. */
 const STEPS: readonly Step[] = [
   {
     selector: '[data-tour="pulse-delay"]',

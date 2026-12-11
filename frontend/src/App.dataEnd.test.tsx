@@ -21,7 +21,7 @@ vi.mock("./components/PrintFrame", () => ({
   PrintFrame: () => null,
   PrintFootProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("./components/TopBar", () => ({ TopBar: () => null }));
+vi.mock("./components/ShellStrip", () => ({ ShellStrip: () => null }));
 vi.mock("./components/CommandPalette", () => ({ CommandPalette: () => null }));
 
 const reportRequests = vi.fn<(to: string) => void>();

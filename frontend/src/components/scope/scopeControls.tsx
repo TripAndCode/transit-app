@@ -26,9 +26,7 @@ export type ControlProps = {
   /** How many of the period's days the feed holds data on, while it is loaded. */
   coverage?: ScopeCoverage;
   /** Closes the popover this control renders in. A control that stages a
-   *  draft uses it so its Apply commits and dismisses together. Absent for a
-   *  control rendered pinned in the scope strip, which has no popover to
-   *  close. */
+   *  draft uses it so its Apply commits and dismisses together. */
   close?: () => void;
   /** Set while the scope bar is disabled; a control whose input is not a form
    *  element, which the surrounding fieldset cannot disable, reads it. */
@@ -174,9 +172,8 @@ function ApplyFoot({
 }
 
 /** A draft of the staged weekdays, committed only on Apply. When the
- *  committed days change outside this control (a reset, or the pinned
- *  strip and an open popover sharing one scope), the draft starts over from
- *  them during render. A preset pick is instant, as the timetable select
+ *  committed days change while this control is open (browser back or
+ *  forward, say), the draft starts over from them during render. A preset pick is instant, as the timetable select
  *  already is, and replaces the draft too so a stale toggle can't linger
  *  under a freshly picked preset. No preset shows as checked while a draft is
  *  pending, since the chips no longer match the committed days. */
@@ -284,9 +281,8 @@ function sameRoutes(a: string[], b: string[]): boolean {
 }
 
 /** A draft of the picked routes, committed only on Apply. When the
- *  committed routes change outside this control (a reset, or the pinned
- *  strip and an open popover sharing one scope), the draft starts over from
- *  them during render; the picker's search and expanded lines stay as the
+ *  committed routes change while this control is open (browser back or
+ *  forward, say), the draft starts over from them during render; the picker's search and expanded lines stay as the
  *  user left them. */
 export function RoutesControl({ scope, update, summary, close }: ControlProps) {
   const { t } = useTranslation();

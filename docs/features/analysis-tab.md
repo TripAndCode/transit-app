@@ -606,12 +606,8 @@ count by, so their controls show without them.
   a report's map only once that report's response is the one on screen. A
   snapshot's statement marks an unused condition differently (see
   `docs/features/snapshots.md`).
-- **Pinned strip.** 「すべての条件を表示」 shows the controls of the
-  conditions the screen uses inline under the bar; a greyed condition stays
-  in the bar alone. The choice is kept in localStorage `transit.scopePinned`.
 - **Presets and reset.** Any visitor saves and loads named views, kept in
-  this browser, beside the bar (`PresetMenu`), or on the page heading's
-  row when the page has a `ScopePageHeader`. 「リセット」 (named
+  this browser, at the end of the bar's row (`PresetMenu`). 「リセット」 (named
   「条件をリセット」) appears once a condition the bar shows, the period
   and a greyed condition included, differs from what a reset gives back,
   and resets every condition the bar shows, greyed ones included. A

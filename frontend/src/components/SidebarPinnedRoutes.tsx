@@ -15,7 +15,7 @@ const PLAIN_BADGE = "\u2022";
 
 /** The routes pinned for the agency, each a link to its page with the Routes
  *  screen's remembered scope, beside today's mean delay. That figure shares
- *  the top bar's query for the summary, and the names the route pickers'
+ *  the freshness chip's query for the summary, and the names the route pickers'
  *  query for the agency's routes list, so neither is fetched twice. */
 export function SidebarPinnedRoutes({
   collapsed,

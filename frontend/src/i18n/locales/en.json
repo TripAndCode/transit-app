@@ -20,8 +20,6 @@
     "reports": "Reports",
     "destinations_label": "Destinations",
     "other": "Other",
-    "ticket_agency": "Agency",
-    "ticket_period": "Period",
     "pinned_routes": "My routes",
     "pinned_routes_empty": "Pin a route on its page to open it from here.",
     "pinned_route_label": "{{route}}, today's mean {{delay}}",
@@ -33,7 +31,8 @@
     "compare_short": "Days & agencies",
     "places": "Places",
     "corridors": "Corridors",
-    "experiments": "Pilot evaluations"
+    "experiments": "Pilot evaluations",
+    "search": "Search"
   },
   "compare": {
     "mode_periods": "Weekdays and weekends/holidays",
@@ -630,8 +629,7 @@
       }
     },
     "window_note": "{{range}}, through the latest day with data",
-    "period_line_one": "{{range}} ({{count}} day)",
-    "period_line_other": "{{range}} ({{count}} days)"
+    "subtitle_question": "How did service run this period, and what changed?"
   },
   "markdownMermaid": {
     "diagram_fallback_label": "Diagram"
@@ -2751,7 +2749,6 @@
       "days_apply_one": "Apply · {{count}} day",
       "days_apply_other": "Apply · {{count}} days"
     },
-    "pin": "Show all filters",
     "reset": "Reset conditions",
     "reset_short": "Reset",
     "period_days_one": "{{count}} day",

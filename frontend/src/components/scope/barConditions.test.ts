@@ -13,8 +13,13 @@ const PERIOD_ONLY = { from: true, to: true, dow: false, time_band: false, hour: 
 describe("barConditions", () => {
   it("shows every condition before the screen's first answer", () => {
     const layout = barConditions(scopeOf("dow=weekday"), undefined, D, null);
-    expect(keys(layout)).toEqual(["period", "days", "time", "routes", "tolerance"]);
+    expect(keys(layout)).toEqual(["period", "days", "service", "time", "routes", "tolerance"]);
     expect(layout.conditions.every((c) => !c.unused)).toBe(true);
+  });
+
+  it("shows the timetable at its default wherever the screen uses it, unchanged", () => {
+    const layout = barConditions(scopeOf(""), { from: true, to: true, service: true }, D, null);
+    expect(cond(layout, "service")).toEqual({ key: "service", unused: false, changed: false });
   });
 
   it("hides an unused condition left at its default", () => {
@@ -64,14 +69,19 @@ describe("barConditions", () => {
   });
 
   it.each(["", "hour=7-9", "service=%E5%B9%B3%E6%97%A5", "routes=101&dow=weekday"])(
-    "shows a condition exactly when the scope has a token for it (%s)",
+    "shows a condition exactly when the scope has a token for it, and the timetable always (%s)",
     (qs) => {
       const scope = scopeOf(qs);
       const ctx = { t: i18n.getFixedT("en"), agencyName: "x", routeLabel: (c: string) => c };
-      const tokenKeys = scopeTokens(scope, ctx)
-        .map((tok) => tok.key)
-        .filter((key) => key !== "agency");
-      expect(keys(barConditions(scope, undefined, D, null)).sort()).toEqual(tokenKeys.sort());
+      const tokenKeys = new Set(scopeTokens(scope, ctx).map((tok) => tok.key));
+      tokenKeys.delete("agency");
+      tokenKeys.add("service");
+      expect(keys(barConditions(scope, undefined, D, null)).sort()).toEqual([...tokenKeys].sort());
     },
   );
+
+  it("keeps the timetable out of the scope's tokens at its default, which saved views and statements name", () => {
+    const ctx = { t: i18n.getFixedT("en"), agencyName: "x", routeLabel: (c: string) => c };
+    expect(scopeTokens(scopeOf(""), ctx).map((tok) => tok.key)).not.toContain("service");
+  });
 });

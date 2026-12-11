@@ -27,7 +27,7 @@ describe("GO_TO_TARGETS", () => {
     for (const target of GO_TO_TARGETS) expect(target.sublabelKey, target.to).toBeTruthy();
   });
 
-  it("also includes Ask, which lives in the top bar rather than the rail", () => {
+  it("also includes Ask, which sits outside the rail's destinations", () => {
     expect(GO_TO_TARGETS.some((t) => t.to === "ask")).toBe(true);
   });
 });

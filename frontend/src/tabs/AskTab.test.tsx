@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
@@ -8,6 +8,7 @@ import * as hooks from "../api/hooks";
 import * as config from "../api/config";
 import { conversationsAnon } from "../api/conversationsAnon";
 import type { ConvMessage } from "../api/types";
+import { ShellSlotContext } from "../components/shellSlot";
 
 function mutationStub(overrides: Partial<Record<string, unknown>> = {}) {
   return {
@@ -379,6 +380,37 @@ describe("AskTab scope bar", () => {
     expect(screen.getByRole("button", { name: "Days weekdays" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Days weekends" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^On time/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Show all filters" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Saved views/ })).toBeNull();
+  });
+
+  function renderInStrip() {
+    const slot = document.createElement("div");
+    document.body.append(slot);
+    const view = renderWithProviders(
+      <ShellSlotContext value={{ strip: true, slot }}>
+        <MemoryRouter initialEntries={["/agencies/5/ask?from=2026-09-01&to=2026-09-07"]}>
+          <Routes>
+            <Route path="/agencies/:agencyId/ask" element={<AskTab />} />
+          </Routes>
+        </MemoryRouter>
+      </ShellSlotContext>,
+    );
+    return { ...view, slot };
+  }
+
+  it("disables the bar in the strip while a question runs", () => {
+    vi.spyOn(hooks, "useAppendMessage").mockReturnValue(mutationStub({ isPending: true }));
+    const { slot } = renderInStrip();
+    const bar = within(slot).getByRole("region", { name: "What you're viewing" });
+    expect(within(bar).getByRole("button", { name: /^Period/ })).toBeDisabled();
+    slot.remove();
+  });
+
+  it("leaves no empty padded box in the notebook's column once the bar is in the strip", () => {
+    const { container, slot } = renderInStrip();
+    const column = container.querySelector(".ask-workspace-bar")!.nextElementSibling!;
+    const emptyBoxes = [...column.children].filter((el) => el.childElementCount === 0 && el.textContent === "");
+    expect(emptyBoxes).toEqual([]);
+    slot.remove();
   });
 });
