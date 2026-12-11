@@ -33,7 +33,7 @@ const FIELD_TRIGGER_STYLE: CSSProperties = {
 
 /** A picker given a `className` is dressed by it in every state, and its
  *  trigger then carries none of the field's own chrome. */
-export function AgencyPicker({ className }: { className?: string } = {}) {
+export function AgencyPicker({ className, menuClassName }: { className?: string; menuClassName?: string } = {}) {
   const { t } = useTranslation();
   const { data: agencies, isLoading } = useAgencies();
   const navigate = useNavigate();
@@ -95,6 +95,7 @@ export function AgencyPicker({ className }: { className?: string } = {}) {
       </button>
       {open && (
         <div
+          className={menuClassName}
           style={{
             position: "absolute",
             top: "calc(100% + 4px)",
