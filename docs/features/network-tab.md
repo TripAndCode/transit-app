@@ -316,8 +316,9 @@ default order is still by delay among the comparable agencies.
 7. Visit the bare `/network` URL directly — expect an immediate redirect to
    `/agencies/{lastKnownAgencyId}/compare?by=agencies`.
 8. With no rows in `ridership_weights` for any agency, expect no
-   "Weight by ridership" checkbox at all. In a throwaway database (never the
-   dev one), insert a row (e.g.
+   "Weight by ridership" checkbox at all. This step needs `make serve`
+   reading a throwaway database (never the dev one); with only the dev
+   database, skip it. There, insert a row (e.g.
    `INSERT INTO ridership_weights (agency_id, route_code, weight) VALUES
    (1, NULL, 5)`) for one agency, reload, and expect the checkbox to appear;
    checking it should swap that agency's on-time % for its ridership-weighted
