@@ -1,10 +1,13 @@
 # Notebook (the Ask tab)
 
+English | [日本語](ask-tab.ja.md)
+
 The investigation notebook (English "Notebook" in the nav, 調査ノート everywhere in
 Japanese, which has no short form): ready-made, deterministic analyses of an agency's
 delay data, run from cards and kept as saved investigations (threads), with exports and
 per-stop evidence. It does not promise free-text question answering; an optional LLM
-follow-up exists, gated by its kill switch, `llm_enabled` and per-user approval (see
+follow-up exists, gated by its kill switches (`ASK_FOLLOWUP_ENABLED` and
+`ASK_LLM_ENABLED`, read through `pipeline/flags.py`) and per-user approval (see
 "Who may reach the LLM"), and is never the headline. A card is an analysis; the saved
 thread is an investigation. User-facing copy says "notebook"; routes, components, endpoints, i18n keys
 (`ask.*`, `nav.ask`) and tables keep the `ask` name. See
@@ -23,7 +26,7 @@ this doc expands on with file-level detail.
   entry, or the `g q` chord.
 - Entry points: the notebook is not one of the seven destinations in
   `SIDEBAR_NAV_ITEMS`; the rail shows it as a separate dashed link below
-  them (`frontend/src/components/Sidebar.tsx`), labelled by its name alone,
+  them (`frontend/src/components/SidebarLineMap.tsx`), labelled by its name alone,
   with no 「乗換」 (transfer) tag, which would read as a journey planner. The
   command palette (⌘K, the rail's search `RailSearch` in
   `frontend/src/components/RailSearch.tsx`, or on a phone the shell strip's search button)
@@ -35,9 +38,9 @@ this doc expands on with file-level detail.
   chip (`frontend/src/components/DataFreshness.tsx`): the agency's
   `latest_data_date` and the newest live reading, with a panel that spells both
   out (`topbar.freshness.*`). On a phone the strip opens with the search button
-  instead of the agency picker. On a phone, the notebook is also one of the bottom tabs in
-  `frontend/src/components/Sidebar.tsx`, beside Pulse, Routes, Live and
-  More.
+  instead of the agency picker. On a phone, the notebook has no bottom tab
+  (those are Pulse, Routes, Time and Reports, then More); it is listed in the
+  More sheet in `frontend/src/components/Sidebar.tsx`.
 - Top-level component: `frontend/src/tabs/AskTab.tsx` — owns thread
   selection, the shared filter context (date range / DOW / time-band /
   service / routes), message dispatch, and anon-to-authenticated
@@ -84,8 +87,8 @@ What the user sees/does:
     from the dispatched filters. A card's own `from_date`/`to_date` win over
     them, as they do at dispatch; a card's own route narrows the link to that
     route; a top-N card's `service_type` replaces the service filter, mapped
-    as `_SERVICE_TYPE_MAP` maps it.
-  - A card saved before `conditions` kept the period has no link: a link to
+    as `_SERVICE_TYPE_MAP` (`pipeline/query/tools.py`) maps it.
+  - A saved card whose message has no recorded period has no link: a link to
     the screen's default days would show other figures.
   - Ranking links set `sparse=1`, so the Routes table ranks at
     `MIN_GROUP_SAMPLES` (21), the floor every ranking card applies, the
@@ -115,7 +118,8 @@ What the user sees/does:
   the latest assistant message with a tool result. An unselected
   `route_stop_patterns` result shows a select-a-stop prompt
   (`ask.evidence.select_to_ask`) in its place. Shown only when
-  `ASK_FOLLOWUP_ENABLED` is on (`useFollowupEnabled` hook) and the
+  the follow-up is enabled (`useFollowupEnabled` hook: `GET /ask/followup-enabled`
+  says enabled and the `/api/config` field `llm_enabled` is on) and the
   signed-in caller is `llm_approved` (see "Who may reach the LLM"
   below).
 - There is **no free-text primary input** in the current UI — the primary
@@ -163,12 +167,15 @@ What the user sees/does:
 `POST /api/{agency_id}/conversations/{cid}/messages`
 (`api/routers/conversations.py: append_message_endpoint`) →
 `pipeline.query.tools.dispatch` directly — no router/LLM stages at all,
-since the frontend template already supplies `tool`/`args`.
+since the frontend template already supplies `tool`/`args`. This path also
+upserts the card's user-bubble summary into `ask_intent_cache` as the row's
+`last_question`, in a savepoint, whatever `ask_intent_cache_enabled` says: the
+flag gates the LLM stage's cache reads, not this write.
 
 **Signed-out reader, same templates:** `useAppendMessage`'s anon branch
 calls `POST /api/{agency_id}/ask/card` (`api/routers/conversations.py:
 run_card_endpoint`) with `{tool, args, filter_ctx}`. It runs the same card
-dispatch as the signed-in path (`_run_card`, without the intent-cache write),
+dispatch as the signed-in path (`_run_card`, with no `cache_question`, so no intent-cache write),
 stores nothing, and returns the assistant message's fields, which the browser
 keeps in its localStorage thread (`frontend/src/api/conversationsAnon.ts`).
 
@@ -187,8 +194,8 @@ that report's `DefinitionMeta`, built through
 Every other tool computes figures no report does and carries no stamp. A
 signed-in card stores it in `ask_conversation_messages.definition`; a
 signed-out card keeps the copy `/ask/card` returned, which the sign-in
-migration validates as a `DefinitionMeta` and stores, or drops. A card saved
-before the column existed reads `NULL` and shows no stamp. The evidence card
+migration validates as a `DefinitionMeta` and stores, or drops. A card with
+no stored stamp (the column is `NULL`) shows none. The evidence card
 renders it with the reports' `DefinitionMetaBlock`.
 
 **Free-text / natural-language path (rules, then the LLM)** — reached via
@@ -212,17 +219,22 @@ renders it with the reports' `DefinitionMetaBlock`.
    `top_n`). A match dispatches immediately via `pipeline.query.tools.dispatch`.
 3. **LLM stage**: no rule matched →
    `pipeline/query/chat.py: chat_with_tools(...)` calls the provider ladder (`pipeline/query/llm_client.py`) with the
-   tool-use surface from `pipeline/query/tools.py`. The ladder's order and
+   tool-use surface from `pipeline/query/tools.py`. `_call_llm` first checks
+   the `ask_llm_enabled` kill switch (`ASK_LLM_ENABLED`; off returns
+   `error_kind="disabled"`) and then the caller's approval (below). The ladder's order and
    membership are **env-configured**, not fixed: `CHAT_PROVIDERS` (comma
    list, `.env.example` ships `gemini,openai`; the code's own back-compat
    default if unset is just `gemini`) selects from `gemini` / `openai` —
    `openai` is a supported but optional paid rung, meant to be placed
-   last. The chosen tool call is dispatched the same
+   last. `ASK_CHAT_ALLOWED_PROVIDERS`, unset by default, is a hard allowlist
+   for this path: a request fails when it shares no provider with
+   `CHAT_PROVIDERS`. The chosen tool call is dispatched the same
    way; out-of-scope questions get a friendly refusal with suggestions.
    The API starts with no provider key: the ladder is then empty, a request
    that needs the LLM answers the "no AI provider is configured" message,
    follow-ups report disabled (`POST .../followup` returns 503), and
    `/api/config` reports `llm_enabled: false`, which hides the follow-up box.
+   `llm_enabled` there is `llm_available() and ask_llm_enabled`.
    The notebook's card dispatch (signed in and `/ask/card`), threads and
    exports need no key.
 4. All paths converge on `dispatch()` → a `_tool_*` handler in
@@ -262,7 +274,8 @@ committed). A follow-up writes a `followup` row naming the tool of the result
 it used (NULL when that answer came from no tool), with `latency_ms` of the
 model call and the numeric-guard verdict in `numeric_guard_triggered`. The
 `question` column is empty on every notebook row: the follow-up's text stays in
-the user's own conversation. Notebook rows carry no user id, conversation id,
+the user's own conversation. (`POST /ask` rows, stage `rules`, `llm` or
+`no_history`, do carry the question text.) Notebook rows carry no user id, conversation id,
 arguments or text. The write
 follows the request's transaction and swallows its own failure, so logging
 cannot fail a card or lose a follow-up's answer. The admin Ask ops page reports these as per-tool
@@ -277,7 +290,10 @@ the prior tool result's serialized data (never re-dispatches a tool).
 
 **Other Ask-adjacent endpoints:** `GET /ask/followup-enabled` (in
 `api/routers/conversations.py`) — `{enabled, max_question_chars}`, drives
-`useFollowupEnabled`.
+`useFollowupEnabled`. `enabled` is `ask_followup_enabled` AND `ask_llm_enabled`
+AND at least one provider that `ASK_FOLLOWUP_PROVIDERS` (default
+`gemini,openai`) allows. `POST /followup` answers `503 followup_disabled` when
+that is false, before the `403 llm_not_approved` check.
 
 ## Who may reach the LLM
 
@@ -347,7 +363,7 @@ so it is a separate mechanism to build, not a knob to turn on.
 | `tool_queries.py` | SQL helpers backing several tool handlers |
 | `intent.py` / `intent_cache.py` | Canonical-intent signature/cache (`ASK_INTENT_CACHE_ENABLED`) |
 | `conversations.py` | `ask_conversations`/`ask_conversation_messages` DB access |
-| `followup.py` | LLM-grounded follow-up answerer (`ASK_FOLLOWUP_ENABLED` kill switch) |
+| `followup.py` | LLM-grounded follow-up answerer (`ASK_FOLLOWUP_ENABLED` and `ASK_LLM_ENABLED` kill switches, `ASK_FOLLOWUP_PROVIDERS`) |
 | `labels.py` | `dow_label`/time-band display helpers |
 | `meta_tools.py` | `describe_data`-style meta tools merged into the handler map |
 | `query_log.py` | `ask_query_log` writer (router, card and follow-up rows), gated by `ASK_QUERY_LOG_ENABLED` |
@@ -387,17 +403,19 @@ so it is a separate mechanism to build, not a knob to turn on.
 
 1. `cp .env.example .env`; set a real `GEMINI_API_KEY` (and optionally
    `OPENAI_API_KEY` as the paid fallback per `CHAT_PROVIDERS`) to
-   exercise the LLM stage; with no key the API still boots. `ASK_FOLLOWUP_ENABLED=true` ships as the
-   `.env.example` local-dev default, so the follow-up box works out of the
+   exercise the LLM stage; with no key the API still boots. `.env.example`
+   ships `ASK_FOLLOWUP_ENABLED=true` (the registry's own default is off), so the follow-up box works out of the
    box for a signed-in user an admin has marked `llm_approved`; set it
    `false` to verify the kill-switch (box hidden, `POST /followup` returns
-   503).
+   503). `ASK_LLM_ENABLED=false` switches off every LLM call, the follow-up included.
 2. `make bootstrap && make serve` (FastAPI on `:8000`), or add
    `make frontend-dev` for hot reload on `:5173` (Vite proxies `/api`).
    `make bootstrap` alone leaves the DB empty — load data before clicking
    through, or every card returns an empty result:
    `make fetch-ingest` (or `make load_static` before `ingest_live`), then
-   `make analyze` for the agency.
+   `make analyze` for the agency. These write to the database `DATABASE_URL`
+   names, so point them at your own local or throwaway database, never a
+   shared dev one (`AGENTS.md` ▸ Hard rules).
 3. Open the app — the default route lands on Pulse
    (`/agencies/{id}/pulse`; a fresh/remembered agency selection redirects
    there too). Click the rail's search (or press ⌘K), choose "Notebook",
@@ -427,8 +445,9 @@ so it is a separate mechanism to build, not a knob to turn on.
    should return `"llm"` (needs a working Gemini/OpenAI key) or a
    friendly refusal.
 8. Toggle `ASK_ROUTER_ENABLED=false` to force every question to the LLM stage,
-   or `ASK_HISTORY_ENABLED=false` to disable follow-up-phrase ("もっと")
-   LLM rerouting.
+   `ASK_HISTORY_ENABLED=false` to disable follow-up-phrase ("もっと")
+   LLM rerouting, or `ASK_LLM_ENABLED=false` to confirm the LLM stage then
+   answers as disabled.
 
 ## i18n
 
