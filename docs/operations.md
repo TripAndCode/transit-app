@@ -7,12 +7,13 @@ Loading data, the make targets, and configuring a deployment. The
 
 ## Load data
 
-History and live data each have one command:
+History and live data load like this:
 
 ```bash
 make catch-up-from-r2 APPLY=1 ANALYZE=1               # history: closed days from the R2 archive
 make catch-up-from-r2 SEED_DAYS=3 APPLY=1 ANALYZE=1   # the same, for an empty database: its last 3 days
-poetry run python gtfs_pipeline.py ingest_live        # live: a sample of each agency's feed into updates_live
+poetry run python gtfs_pipeline.py refresh-static     # live: each agency's timetable first,
+poetry run python gtfs_pipeline.py ingest_live        # then a sample of its feed into updates_live
 ```
 
 ### History

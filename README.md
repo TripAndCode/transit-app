@@ -135,9 +135,9 @@ what each command does and refuses, adding an agency, and repairing stored rows.
 ## Deploy
 
 Production runs from the `standalone` Compose profile on one host, the same path
-anyone else deploys with: one machine with Docker runs the whole app for your own
-feeds, with no Oracle collector, R2, VPS or LLM key. Every start applies the
-migrations and the ClickHouse schema, so a deploy needs no manual schema step:
+anyone else deploys with. That path needs no Oracle collector, R2, VPS or LLM key:
+one machine with Docker runs the whole app for your own feeds. Every start applies
+the migrations and the ClickHouse schema, so a deploy needs no manual schema step:
 
 ```bash
 GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build app poller
