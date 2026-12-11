@@ -355,6 +355,19 @@ describe("Sidebar", () => {
         await user.click(within(screen.getByRole("dialog")).getByRole("link", { name: BACK }));
         expect(screen.queryByRole("dialog")).toBeNull();
       });
+
+      it("reaches the admin groups and the agency picker when no agency has been opened yet", async () => {
+        asAdmin();
+        const user = userEvent.setup();
+        renderSidebar("/admin/users");
+        const more = screen.getByRole("button", { name: "More" });
+        expect(more).toHaveAttribute("aria-current", "true");
+        await user.click(more);
+        const dialog = screen.getByRole("dialog");
+        const adminNav = await within(dialog).findByRole("navigation", { name: ADMIN_NAV });
+        expect(within(adminNav).getByRole("link", { name: /Users/ })).toHaveAttribute("aria-current", "page");
+        expect(within(dialog).getByRole("link", { name: BACK })).toHaveAttribute("href", "/");
+      });
     });
   });
 

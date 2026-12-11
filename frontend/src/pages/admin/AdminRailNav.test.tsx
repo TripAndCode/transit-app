@@ -164,7 +164,9 @@ describe("AdminRailNav", () => {
       mockUsers = { data: { total: 2 } };
       wrap("/admin", { collapsed: true });
       const users = screen.getByRole("link", { name: "Users, 2 awaiting approval" });
-      expect(within(users).getByTestId("nav-badge-dot")).toBeInTheDocument();
+      const dot = within(users).getByTestId("nav-badge-dot");
+      expect(dot).toHaveClass("rail-badge-dot");
+      expect(dot.style.boxShadow).toBe("");
       expect(within(users).queryByTestId("nav-badge")).toBeNull();
       expect(users.textContent).not.toMatch(/\d/);
     });

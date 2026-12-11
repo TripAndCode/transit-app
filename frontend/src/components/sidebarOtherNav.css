@@ -19,3 +19,23 @@
 .app-sidebar-desktop .other-nav-link.active:hover {
   background: var(--accent-soft);
 }
+
+/* The collapsed rail's count dot. Its ring is cut in the link's own fill, so
+   it reads as a gap around the dot rather than a halo on a hovered or current
+   pill. */
+.rail-badge-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+.app-sidebar-desktop .other-nav-link:hover .rail-badge-dot {
+  box-shadow: 0 0 0 2px var(--hover-tint), 0 0 0 2px var(--bg-surface);
+}
+.app-sidebar-desktop .other-nav-link.active .rail-badge-dot {
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}

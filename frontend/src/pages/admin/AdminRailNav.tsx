@@ -121,20 +121,7 @@ export function AdminRailNav({
                   >
                     <Icon size={18} strokeWidth={1.5} aria-hidden="true" />
                     {collapsed && count > 0 && (
-                      <span
-                        data-testid="nav-badge-dot"
-                        aria-hidden="true"
-                        style={{
-                          position: "absolute",
-                          top: -2,
-                          right: -3,
-                          width: 7,
-                          height: 7,
-                          borderRadius: 999,
-                          background: "var(--accent)",
-                          boxShadow: "0 0 0 2px var(--bg-surface)",
-                        }}
-                      />
+                      <span data-testid="nav-badge-dot" aria-hidden="true" className="rail-badge-dot" />
                     )}
                   </span>
                   {!collapsed && <span>{label}</span>}

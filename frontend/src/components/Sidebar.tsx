@@ -90,8 +90,7 @@ function writeCollapsedPref(collapsed: boolean): void {
  *  same amount. */
 const MORE_SHEET_PAD_PX = 16;
 
-/** The mobile "…" destination: a bottom sheet holding the agency picker,
- *  the destinations without a tab, and the account controls.
+/** The phone tab bar's "…" sheet, holding whatever the tab slots leave out.
  *
  *  Not the shared `Modal`: its two variants are a centred card and a
  *  full-height side drawer, and this is anchored to the bottom edge above
@@ -151,15 +150,7 @@ export function Sidebar() {
   // almost no room for tab content. isMobile renders only the active
   // variant rather than mounting both and hiding one with CSS `display`,
   // which would double the nav's DOM nodes and listeners at every width.
-  // Pulse, Routes, Time and Reports live in the persistent tab bar on mobile;
-  // only the "more" sheet is mounted on demand, so its contents cannot break
-  // a single-match query while it is closed.
   const isMobile = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
-  // Below BP.sm the rail's nav links move into a persistent bottom tab bar
-  // (thumb-reachable, and it gives the tab content the width the rail
-  // would take); this sheet holds what doesn't fit in the tab slots --
-  // the agency picker, the other destinations, the Other group and the
-  // account controls -- behind "…".
   const [moreOpen, setMoreOpen] = useState(false);
 
   function toggleCollapsed() {
@@ -170,14 +161,9 @@ export function Sidebar() {
     });
   }
 
-  // The destinations, the Other group, and the account menu — everything
-  // below the brand block. Shared by the desktop rail (collapsedFlag
-  // reflects the persisted rail preference) and the mobile "more" sheet (always rendered expanded; onNavigate closes the
-  // sheet after a link is followed, mirroring ThreadSidebar's onSelect-
-  // closes-drawer UX). The rail draws the destinations as a line map and
-  // Ask as its transfer. `inSheet` lists only the destinations the
-  // bottom tab bar leaves out: repeating the bar's links here would put the
-  // same links twice on screen at once.
+  // Everything below the brand block, shared by the desktop rail and the
+  // phone More sheet. The sheet always renders expanded and leaves out what
+  // the tab bar already shows, so no link is on screen twice.
   function renderNavAndFooter(collapsedFlag: boolean, onNavigate?: () => void, inSheet = false) {
     const otherNav = otherNavProps(collapsedFlag, inSheet);
     // For a plain link, which has no router callback to supply isActive:

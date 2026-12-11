@@ -5,11 +5,9 @@ import { I18nextProvider } from "react-i18next";
 import i18n from "../../i18n";
 import { AdminLayout } from "./AdminLayout";
 
-let mockUsers: { data?: { total: number } };
 let mockBoard: { data?: { alerts: unknown[] } };
 
 vi.mock("../../api/admin", () => ({
-  useAdminUsers: () => mockUsers,
   useAdminBoard: () => mockBoard,
   useAckBoardAlert: () => ({ mutateAsync: () => Promise.resolve() }),
 }));
@@ -26,7 +24,6 @@ function wrap(path = "/admin") {
 
 describe("AdminLayout", () => {
   beforeEach(() => {
-    mockUsers = { data: { total: 0 } };
     mockBoard = { data: { alerts: [] } };
   });
 
@@ -38,7 +35,6 @@ describe("AdminLayout", () => {
 
 describe("AdminLayout alert bell", () => {
   beforeEach(() => {
-    mockUsers = { data: { total: 0 } };
     localStorage.clear();
   });
 
