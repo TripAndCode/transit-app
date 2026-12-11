@@ -13,11 +13,11 @@ export type BarLayout = {
 
 const BAR_ORDER: readonly ConditionKey[] = ["period", "days", "service", "time", "routes", "stop", "dir", "tolerance", "early"];
 
-/** Whether the scope holds this condition at all, as `scopeTokens` decides. */
+/** Whether the bar has this condition at all: what `scopeTokens` names, and
+ *  the timetable even at "all", so every screen that counts by timetable
+ *  says which one its figures cover. */
 function present(key: ConditionKey, scope: Scope): boolean {
   switch (key) {
-    case "service":
-      return scope.service !== "all";
     case "stop":
       return Boolean(scope.stop);
     case "dir":

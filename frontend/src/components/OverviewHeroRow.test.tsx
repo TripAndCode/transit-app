@@ -166,7 +166,7 @@ describe("OverviewHeroRow", () => {
     expect(screen.getByText("The average was 3.3 min, 0.5 min (18%) longer than the past 90 days (2.8 min).")).toBeInTheDocument();
   });
 
-  it("labels the primary figure without the period, which the heading line states", () => {
+  it("labels the primary figure without the period, which the scope bar states", () => {
     renderHero();
     expect(document.querySelector(".ov-hero-label")).toHaveTextContent(/^Average delay/);
     expect(document.querySelector(".ov-hero-label")?.textContent).not.toMatch(/\d+\/\d+|days/);

@@ -11,7 +11,6 @@ import { DataEndContext, SCOPE_EXTRAS_NONE, ScopeRouteContext, scopeAfterPatch, 
 import type { ScopeCoverage, ScopeSummary } from "../../api/types";
 import { LIVE_SCOPE_APPLIED } from "../../tabs/map/liveScope";
 import { useTopmostEscape } from "../../hooks/useFocusTrap";
-import { ScopeHeaderProvider, ScopePageHeader } from "./ScopePageHeader";
 import { ScopeBar } from "./ScopeBar";
 import type { ScopeField } from "./scopePhrases";
 
@@ -117,8 +116,8 @@ describe("ScopeBar", () => {
 
   it("shows each condition as a labelled control, when before what", () => {
     mount();
-    expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "On time"]);
-    for (const name of ["Period 9/1 – 9/30 30 days", "Days All", "Time All day", "Routes All", "On time within 5 min"]) {
+    expect(labels()).toEqual(["Period", "Days", "Timetable", "Time", "Routes", "On time"]);
+    for (const name of ["Period 9/1 – 9/30 30 days", "Days All", "Timetable All", "Time All day", "Routes All", "On time within 5 min"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
     expect(region().textContent).not.toContain("Aomori");
@@ -230,6 +229,13 @@ describe("ScopeBar", () => {
     expect(screen.getByRole("button", { name: "On time within 1 min" })).toBeInTheDocument();
   });
 
+  it("shows the timetable at its default as an unchanged condition", () => {
+    mount();
+    const timetable = screen.getByRole("button", { name: "Timetable All" });
+    expect(timetable).not.toHaveClass("scope-bar__control--changed");
+    expect(screen.queryByRole("button", { name: "Reset conditions" })).toBeNull();
+  });
+
   it("adds each optional condition only while it is set, in the bar's order", () => {
     mount("?from=2026-09-01&to=2026-09-30&service=%E5%B9%B3%E6%97%A5&stop=S1&dir=0&early=60");
     expect(labels()).toEqual(["Period", "Days", "Timetable", "Time", "Routes", "Stop", "Direction", "On time", "Early"]);
@@ -247,8 +253,8 @@ describe("ScopeBar", () => {
     try {
       mount();
       expect(screen.getByRole("region", { name: "表示の条件" })).toBeInTheDocument();
-      expect(labels()).toEqual(["期間", "曜日", "時間帯", "系統", "定時の幅"]);
-      for (const name of ["曜日 すべて", "時間帯 全日", "系統 すべて"]) {
+      expect(labels()).toEqual(["期間", "曜日", "ダイヤ", "時間帯", "系統", "定時の幅"]);
+      for (const name of ["曜日 すべて", "ダイヤ すべて", "時間帯 全日", "系統 すべて"]) {
         expect(screen.getByRole("button", { name })).toBeInTheDocument();
       }
     } finally {
@@ -276,13 +282,6 @@ describe("ScopeBar", () => {
     mount(undefined, undefined, <ScopeBar figures={false} />);
     await userEvent.click(screen.getByRole("button", { name: "Days All" }));
     expect(summary.mock.calls.every((call) => call[2] === false)).toBe(true);
-  });
-
-  it("fetches while the strip is pinned", async () => {
-    const summary = vi.spyOn(hooks, "useScopeSummary");
-    mount();
-    await userEvent.click(screen.getByRole("button", { name: "Show all filters" }));
-    expect(summary.mock.calls.at(-1)?.[2]).toBe(true);
   });
 
   it("closes on a click outside", async () => {
@@ -318,7 +317,7 @@ describe("ScopeBar", () => {
 
   it("shows every condition while the screen has not said what it used", () => {
     mount("?from=2026-09-01&to=2026-09-30&stop=S1");
-    expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "Stop", "On time"]);
+    expect(labels()).toEqual(["Period", "Days", "Timetable", "Time", "Routes", "Stop", "On time"]);
   });
 
   it("offers a reset when only a greyed condition differs, and clears it", async () => {
@@ -402,26 +401,11 @@ describe("ScopeBar", () => {
     expect(screen.getByRole("button", { name: "Time 7:00–9:59" })).toHaveClass("scope-bar__control--changed");
   });
 
-  it("pins only the conditions the bar shows", async () => {
-    mount(undefined, { from: true, to: true, dow: false, service: false });
-    await userEvent.click(screen.getByRole("button", { name: "Show all filters" }));
-    const strip = document.querySelector(".scope-strip")!;
-    expect(within(strip as HTMLElement).queryByText("Days and timetable")).toBeNull();
-    expect(within(strip as HTMLElement).getByText("Time of day")).toBeInTheDocument();
-  });
-
-  it("pins every control inline and remembers it", async () => {
-    const view = mount();
-    const pin = screen.getByRole("button", { name: "Show all filters" });
-    expect(pin).toHaveAttribute("aria-pressed", "false");
-    expect(screen.queryByRole("radio", { name: "Weekdays" })).toBeNull();
-    await userEvent.click(pin);
-    expect(pin).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("radio", { name: "Weekdays" })).toBeInTheDocument();
-    expect(localStorage.getItem("transit.scopePinned")).toBe("1");
-    view.unmount();
+  it("has no pin and no second row of controls", () => {
     mount();
-    expect(screen.getByRole("button", { name: "Show all filters" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Show all filters" })).toBeNull();
+    expect(document.querySelector(".scope-strip")).toBeNull();
+    expect(screen.queryByRole("radio", { name: "Weekdays" })).toBeNull();
   });
 
   it("ends the bar with a reset once a condition differs from the default", async () => {
@@ -500,34 +484,9 @@ describe("ScopeBar", () => {
     expect(within(screen.getByRole("dialog")).getByText("Observed on 28 days (9/3 – 9/30). No data on 9/1 – 9/2.")).toBeInTheDocument();
   });
 
-  it("names the feed's missing days in the pinned strip", async () => {
-    vi.spyOn(hooks, "useScopeCoverage").mockReturnValue({ data: septemberCoverage(["2026-09-01", "2026-09-02"]) } as never);
-    vi.spyOn(hooks, "useScopeSummary").mockReturnValue({ data: SUMMARY } as never);
+  it("keeps its saved views inside the bar", () => {
     mount();
-    await userEvent.click(screen.getByRole("button", { name: "Show all filters" }));
-    expect(screen.getByText("Observed on 28 days (9/3 – 9/30). No data on 9/1 – 9/2.")).toBeInTheDocument();
-  });
-
-  it("keeps its saved views and pin with the bar when the page gives them no other place", () => {
-    mount();
-    expect(region()).toContainElement(screen.getByRole("button", { name: "Show all filters" }));
-  });
-
-  it("puts its saved views and pin on the page heading's row when the page has one", async () => {
-    const { container } = mount(
-      undefined,
-      undefined,
-      <ScopeHeaderProvider>
-        <ScopePageHeader title="Time" />
-        <ScopeBar />
-      </ScopeHeaderProvider>,
-    );
-    const header = container.querySelector("header")!;
-    const pin = screen.getByRole("button", { name: "Show all filters" });
-    expect(header).toContainElement(pin);
-    expect(region()).not.toContainElement(pin);
-    await userEvent.click(pin);
-    expect(region()).toContainElement(screen.getByRole("radio", { name: "Weekdays" }));
+    expect(region()).toContainElement(screen.getByRole("button", { name: /Saved views/ }));
   });
 
   it("shows Live's own conditions alone while the period is untouched", () => {
@@ -548,12 +507,9 @@ describe("ScopeBar", () => {
     expect(summary.mock.calls.at(-1)?.[2]).toBe(false);
   });
 
-  it("leaves a greyed condition off the pinned strip, and shows no figures in its popover", async () => {
+  it("shows no figures in a greyed condition's popover", async () => {
     vi.spyOn(hooks, "useScopeSummary").mockReturnValue({ data: SUMMARY } as never);
     mount("?from=2026-09-01&to=2026-09-30&dow=weekday", PERIOD_ONLY);
-    await userEvent.click(screen.getByRole("button", { name: "Show all filters" }));
-    const strip = document.querySelector(".scope-strip") as HTMLElement;
-    expect(within(strip).queryByText("Days and timetable")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Days weekdays Not used on this screen" }));
     const dialog = screen.getByRole("dialog", { name: "Days and timetable" });
     expect(within(dialog).queryByText("Colour = average delay on that weekday")).toBeNull();
@@ -652,27 +608,6 @@ describe("ScopeBar routes condition", () => {
     expect(params().has("routes")).toBe(false);
   });
 
-  it("keeps the pinned strip's own draft in step with a commit made through the bar's own popover", async () => {
-    mountRoutes();
-    await userEvent.click(screen.getByRole("button", { name: "Show all filters" }));
-    const strip = () => within(document.querySelector(".scope-strip")!);
-    // The days control shares the strip and stages its own Apply, so the
-    // routes cell is scoped by its search box, not the strip as a whole.
-    const routesCell = () => within(strip().getByRole("textbox", { name: "Search routes" }).closest(".scope-strip__cell")!);
-    await userEvent.click(strip().getByRole("button", { name: /^2 ?Hill$/ }));
-    expect(routesCell().getByRole("button", { name: /^Apply/ })).toBeEnabled();
-
-    await userEvent.click(screen.getByRole("button", { name: "Routes All" }));
-    const dialog = screen.getByRole("dialog", { name: "Routes" });
-    await userEvent.click(within(dialog).getByRole("button", { name: /^1 ?Coast$/ }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Apply · 1 route" }));
-    expect(params().get("routes")).toBe("101");
-
-    expect(strip().getByRole("checkbox", { name: /^1 ?Coast$/ })).toBeChecked();
-    expect(strip().getByRole("checkbox", { name: /^2 ?Hill$/ })).not.toBeChecked();
-    expect(routesCell().getByRole("button", { name: /^Apply/ })).toBeDisabled();
-  });
-
   it("names several picked routes by their count", () => {
     mountRoutes("?from=2026-09-01&to=2026-09-30&routes=101,102");
     expect(screen.getByRole("button", { name: "Routes 2 routes" })).toBeInTheDocument();
@@ -731,10 +666,10 @@ describe("ScopeBar on a phone", () => {
     const panel = document.getElementById(summary().getAttribute("aria-controls")!)!;
     expect(panel).toHaveAttribute("hidden");
     expect(screen.queryByRole("button", { name: "Days All" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Show all filters" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Saved views/ })).not.toBeInTheDocument();
   });
 
-  it("opens the controls, with the saved views and the pin inside, and folds again", async () => {
+  it("opens the controls, with the saved views inside, and folds again", async () => {
     phoneWidth(true);
     mount();
     await userEvent.click(summary());
@@ -742,24 +677,9 @@ describe("ScopeBar on a phone", () => {
     const panel = document.getElementById(open.getAttribute("aria-controls")!)!;
     expect(panel).not.toHaveAttribute("hidden");
     expect(within(panel).getByRole("button", { name: "Days All" })).toBeVisible();
-    expect(within(panel).getByRole("button", { name: "Show all filters" })).toBeInTheDocument();
     expect(within(panel).getByRole("button", { name: /Saved views/ })).toBeInTheDocument();
     await userEvent.click(open);
     expect(panel).toHaveAttribute("hidden");
-  });
-
-  it("keeps the actions beside the controls on a phone even when the page heading has a slot", async () => {
-    phoneWidth(true);
-    mount(
-      undefined,
-      undefined,
-      <ScopeHeaderProvider>
-        <ScopePageHeader title="Pulse" />
-        <ScopeBar />
-      </ScopeHeaderProvider>,
-    );
-    await userEvent.click(summary());
-    expect(document.querySelector(".scope-page-head")).not.toContainElement(screen.getByRole("button", { name: "Show all filters" }));
   });
 
   it("names a changed condition in the line", () => {
@@ -790,8 +710,8 @@ describe("ScopeBar on a phone", () => {
     mount();
     expect(document.querySelector(".scope-summary")).toBeNull();
     expect(document.querySelector(".scope-panel")).toBeNull();
-    expect(labels()).toEqual(["Period", "Days", "Time", "Routes", "On time"]);
-    expect(screen.getByRole("button", { name: "Show all filters" })).toBeInTheDocument();
+    expect(labels()).toEqual(["Period", "Days", "Timetable", "Time", "Routes", "On time"]);
+    expect(screen.getByRole("button", { name: /Saved views/ })).toBeInTheDocument();
   });
 
   it("leaves a greyed condition out of the folded line", () => {

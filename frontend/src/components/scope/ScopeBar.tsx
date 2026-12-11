@@ -24,9 +24,8 @@ import { ScopePopover } from "./ScopePopover";
 import { EARLY_ANY } from "../../api/onTimeDefault";
 import { directionLetter } from "../../utils/directionLetter";
 import { serviceValueLabel, translationT, type LabelT } from "../../utils/filterValueLabels";
-import { readScopePinned, writeScopePinned } from "./scopePin";
 import { durationLabel, hoursLabel, periodHint, scopeTokens, type ConditionKey, type ScopeApplied, type ScopeToken } from "./scopePhrases";
-import { useScopeActionsSlot } from "./scopeSlot";
+import { useShellSlot } from "../shellSlot";
 import "./scope.css";
 
 type Condition = ScopeToken & { key: ConditionKey };
@@ -59,7 +58,7 @@ function barValue(tok: Condition, scope: Scope, t: LabelT): string {
     case "time":
       return scope.hour == null && scope.time_band === "all" ? translationT(t, "scope.bar.all_day") : tok.label;
     case "service":
-      return serviceValueLabel(scope.service, t);
+      return scope.service === "all" ? translationT(t, "scope.bar.all") : serviceValueLabel(scope.service, t);
     case "dir":
       return scope.dir == null ? tok.label : directionLetter(scope.dir);
     case "early":
@@ -189,14 +188,13 @@ function Item({
  *  from its default, and leaves it otherwise (`barConditions`). While the
  *  screen reloads, its last answer stands, so the row does not grow every
  *  condition and shrink back on each change; before its first answer every
- *  condition shows. The saved views and the pin go on the page
- *  heading's row when the page has a ScopePageHeader, and beside the row
- *  otherwise.
+ *  condition shows. The saved views sit at the row's end. Under the shell's
+ *  strip the whole bar renders there, so every screen shows its conditions
+ *  in the same place; elsewhere it renders where it is mounted.
  *
  *  The scope is the URL's unless `source` supplies another, as a notebook
  *  thread does with the conditions it keeps for itself. `actions={false}`
- *  leaves out the saved views and the pin, which hold and lay out the URL's
- *  scope. `figures={false}` keeps the controls from drawing the scope
+ *  leaves out the saved views, which hold the URL's scope. `figures={false}` keeps the controls from drawing the scope
  *  summary, one agency's daily figures over the period, and the period from
  *  counting the days the feed holds data on, on a screen that counts by
  *  neither (Live, the agencies board). */
@@ -206,12 +204,14 @@ export function ScopeBar({
   actions: showActions = true,
   figures = true,
   disabled = false,
+  tourAnchor,
 }: {
   applied?: ScopeApplied;
   source?: { scope: Scope; update: (patch: ScopePatch) => void };
   actions?: boolean;
   figures?: boolean;
   disabled?: boolean;
+  tourAnchor?: string;
 }) {
   const { t } = useTranslation();
   const [heldApplied, setHeldApplied] = useState<ScopeApplied>(undefined);
@@ -223,7 +223,7 @@ export function ScopeBar({
   const pageRoute = use(ScopeRouteContext);
   const { data: agencies } = useAgencies();
   const dataEnd = use(DataEndContext);
-  const slot = useScopeActionsSlot();
+  const shell = useShellSlot();
   // The data's last day, which ends the default period, arrives with the
   // agencies; until then the period is not judged against a guess.
   const resetPeriod = agencies ? defaultPeriod(dataEnd) : null;
@@ -235,8 +235,6 @@ export function ScopeBar({
   const names = useRouteNames(shows("routes") || showActions ? id : null);
   const place = usePlaceLabels(id, scope.stop != null && (shows("stop") || showActions));
   const [openKey, setOpenKey] = useState<ConditionKey | null>(null);
-  const [pinnedPref, setPinned] = useState(readScopePinned);
-  const pinned = showActions && pinnedPref;
   const sectionRef = useRef<HTMLElement>(null);
   const phone = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
   const [expanded, setExpanded] = useState(false);
@@ -254,6 +252,9 @@ export function ScopeBar({
       .filter((tok): tok is Condition => tok.key !== "agency")
       .map((tok) => [tok.key, tok]),
   );
+  // Saved-view names and statements name only a timetable that differs, so
+  // `scopeTokens` leaves "all" out; the bar shows it anyway.
+  if (!tokens.has("service")) tokens.set("service", { key: "service", label: translationT(t, "scope.bar.all"), field: "service" });
   const conditions = layout.conditions.flatMap((c) => {
     const token = tokens.get(c.key);
     return token ? [{ ...c, token }] : [];
@@ -261,7 +262,7 @@ export function ScopeBar({
   // A condition that was cleared, or left the row, has no popover to show.
   const open = openKey != null && shows(openKey) ? openKey : null;
   // A greyed condition's figures would describe data the screen does not cut.
-  const wantsSummary = figures && (pinned || (open != null && DATA_KEYS.has(open) && !unusedOf(open)));
+  const wantsSummary = figures && open != null && DATA_KEYS.has(open) && !unusedOf(open);
   const { data: summary } = useScopeSummary(id, scope, wantsSummary);
   const { data: coverage } = useScopeCoverage(id, scope.from, scope.to, figures && shows("period") && !unusedOf("period"));
   const changed = layout.conditions.some((c) => c.changed);
@@ -290,17 +291,11 @@ export function ScopeBar({
     sectionRef.current?.focus();
   }
 
-  function togglePinned() {
-    const next = !pinnedPref;
-    setPinned(next);
-    writeScopePinned(next);
-  }
-
   // On a phone the bar folds to one line, in the bar's order, that opens the
-  // controls; the on-time window and early departures are named only once they
-  // differ from the default, and a greyed condition is only counted.
+  // controls; the timetable, the on-time window and early departures are named
+  // only once they differ from the default, and a greyed condition is only counted.
   const summaryLine = conditions
-    .filter((c) => !c.unused && ((c.key !== "tolerance" && c.key !== "early") || c.changed))
+    .filter((c) => !c.unused && ((c.key !== "service" && c.key !== "tolerance" && c.key !== "early") || c.changed))
     .map((c) => c.token.label)
     .join(translationT(t, "common.list_separator"));
   const summaryText = summaryLine || t("scope.label");
@@ -314,76 +309,52 @@ export function ScopeBar({
     setExpanded(!expanded);
   }
 
-  const actions = (
-    <>
-      {id != null && (
-        <PresetMenu
-          agencyId={id}
-          currentRangeCtx={scope}
-          phrases={phrases}
-          defaultPeriod={resetPeriod}
-          onSelect={(rc) => update(presetScopePatch(rc))}
-        />
-      )}
-      <button type="button" className="btn btn--secondary btn--sm" aria-pressed={pinned} onClick={togglePinned}>
-        {t("scope.pin")}
-      </button>
-    </>
+  const actions = id != null && (
+    <PresetMenu
+      agencyId={id}
+      currentRangeCtx={scope}
+      phrases={phrases}
+      defaultPeriod={resetPeriod}
+      onSelect={(rc) => update(presetScopePatch(rc))}
+    />
   );
 
   const folded = phone && !expanded;
   const body = (
-    <>
-      <div className="scope-row">
-        {/* A div, not a <p>: each item's popover holds block content. */}
-        <div className="scope-bar">
-          {conditions.map((c) => (
-            <Item
-              key={c.key}
-              token={c.token}
-              value={barValue(c.token, layout.shown, t)}
-              hint={c.key === "period" && !c.unused ? periodHint(scope, coverage, t) : null}
-              note={c.unused ? t("scope.unapplied") : c.key === "time" ? hourNote : null}
-              changed={c.changed}
-              unused={c.unused}
-              open={open === c.key}
-              onToggle={() => setOpenKey(open === c.key ? null : c.key)}
-              onClose={() => setOpenKey(null)}
-              disabled={disabled}
-              scope={layout.shown}
-              update={apply}
-              summary={c.unused ? undefined : summary}
-              coverage={c.unused ? undefined : coverage}
-            />
-          ))}
-          {(changed || layout.unusedHour) && (
-            <button type="button" className="scope-reset" aria-label={t("scope.reset")} disabled={disabled} onClick={reset}>
-              {t("scope.reset_short")}
-            </button>
-          )}
-        </div>
-        {showActions && (slot && !phone ? createPortal(actions, slot) : <div className="scope-actions">{actions}</div>)}
+    <div className="scope-row">
+      {/* A div, not a <p>: each item's popover holds block content. */}
+      <div className="scope-bar">
+        {conditions.map((c) => (
+          <Item
+            key={c.key}
+            token={c.token}
+            value={barValue(c.token, layout.shown, t)}
+            hint={c.key === "period" && !c.unused ? periodHint(scope, coverage, t) : null}
+            note={c.unused ? t("scope.unapplied") : c.key === "time" ? hourNote : null}
+            changed={c.changed}
+            unused={c.unused}
+            open={open === c.key}
+            onToggle={() => setOpenKey(open === c.key ? null : c.key)}
+            onClose={() => setOpenKey(null)}
+            disabled={disabled}
+            scope={layout.shown}
+            update={apply}
+            summary={c.unused ? undefined : summary}
+            coverage={c.unused ? undefined : coverage}
+          />
+        ))}
+        {(changed || layout.unusedHour) && (
+          <button type="button" className="scope-reset" aria-label={t("scope.reset")} disabled={disabled} onClick={reset}>
+            {t("scope.reset_short")}
+          </button>
+        )}
       </div>
-      {pinned && (
-        <div className="scope-strip">
-          {conditions
-            .filter((c) => !c.unused && c.key !== "service")
-            .map((c) => {
-              const Control = CONTROLS[c.key];
-              return (
-                <div key={c.key} className="scope-strip__cell">
-                  <div className="scope-strip__label">{t(`scope.popover.${c.key}`)}</div>
-                  <Control scope={layout.shown} update={apply} summary={summary} coverage={coverage} />
-                </div>
-              );
-            })}
-        </div>
-      )}
-    </>
+      {showActions && actions && <div className="scope-actions">{actions}</div>}
+    </div>
   );
 
-  return (
-    <section ref={sectionRef} tabIndex={-1} aria-label={t("scope.label")} className="scope">
+  const section = (
+    <section ref={sectionRef} tabIndex={-1} aria-label={t("scope.label")} className="scope" data-tour={tourAnchor}>
       {phone ? (
         <>
           <button
@@ -412,4 +383,7 @@ export function ScopeBar({
       )}
     </section>
   );
+
+  if (!shell?.strip) return section;
+  return shell.slot ? createPortal(section, shell.slot) : null;
 }

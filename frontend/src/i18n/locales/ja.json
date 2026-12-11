@@ -20,8 +20,6 @@
     "reports": "レポート",
     "destinations_label": "画面",
     "other": "その他",
-    "ticket_agency": "事業者",
-    "ticket_period": "期間",
     "pinned_routes": "マイ系統",
     "pinned_routes_empty": "系統のページでピン留めすると、ここからすぐ開けます。",
     "pinned_route_label": "{{route}}、今日の平均 {{delay}}",
@@ -33,7 +31,8 @@
     "compare_short": "日種別・事業者",
     "places": "停留所（全事業者）",
     "corridors": "路線軸（全事業者）",
-    "experiments": "実証運行の評価"
+    "experiments": "実証運行の評価",
+    "search": "検索"
   },
   "compare": {
     "mode_periods": "平日と土日祝",
@@ -630,8 +629,7 @@
       }
     },
     "window_note": "{{range}}（データのある最新日まで）",
-    "period_line_one": "{{range}}（{{count}}日）",
-    "period_line_other": "{{range}}（{{count}}日）"
+    "subtitle_question": "この期間の運行はどうだったか。何が変わったか。"
   },
   "markdownMermaid": {
     "diagram_fallback_label": "図"
@@ -2751,7 +2749,6 @@
       "days_apply_one": "適用 · {{count}}曜日",
       "days_apply_other": "適用 · {{count}}曜日"
     },
-    "pin": "すべての条件を表示",
     "reset": "条件をリセット",
     "reset_short": "リセット",
     "period_days_one": "{{count}}日",

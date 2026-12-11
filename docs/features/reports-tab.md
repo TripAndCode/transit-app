@@ -400,7 +400,7 @@ than issuing their own requests.
 | `frontend/src/components/analysis/savedAnalyses.ts` | Browser-local saved-analysis read/write/delete |
 | `frontend/src/components/analysis/csv.ts` | `downloadCsv()`, the browser-side CSV download this screen shares with the route dossier, Live and Ask (the `AnalysisTab` screens link to the API's `?format=csv` instead) |
 | `frontend/src/components/DefinitionMetaBlock.tsx` | Renders the on-time/late definition metadata block |
-| `frontend/src/components/scope/ScopeBar.tsx` | The scope bar, its popovers and pinned strip |
+| `frontend/src/components/scope/ScopeBar.tsx` | The scope bar and its popovers |
 | `frontend/src/api/hooks.ts` | `useReport`, `useAgencies` |
 
 **Backend**

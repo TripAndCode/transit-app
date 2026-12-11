@@ -86,6 +86,13 @@ describe("AgencyPicker", () => {
     expect(container.querySelector(".ticket-agency button")?.getAttribute("style") ?? null).toBeNull();
   });
 
+  it("holds the agency's name and the caret in elements of their own, so a style can cut the name short", () => {
+    renderPicker("/agencies/1/pulse", { className: "ticket-agency" });
+    const trigger = screen.getByRole("button", { name: /Aomori City Bus/ });
+    expect(trigger.querySelector(".agency-picker__name")?.textContent).toBe("Aomori City Bus");
+    expect(trigger.querySelector(".agency-picker__caret")?.textContent).toBe("▾");
+  });
+
   it("finds an agency typed with full-width letters", async () => {
     const user = userEvent.setup();
     renderPicker("/agencies/1/pulse");

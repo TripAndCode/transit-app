@@ -24,16 +24,18 @@ this doc expands on with file-level detail.
 - Entry points: the notebook is not one of the seven destinations in
   `SIDEBAR_NAV_ITEMS`; the rail shows it as a separate dashed link below
   them (`frontend/src/components/Sidebar.tsx`), labelled by its name alone,
-  with no 「乗換」 (transfer) tag, which would read as a journey planner. The top bar
-  (`frontend/src/components/TopBar.tsx`) above every agency screen carries
-  a search field (`topbar.ask_placeholder`) that opens the command palette
-  (also ⌘K); the palette's "Go to" group lists the notebook after the rail
-  destinations (`GO_TO_TARGETS` in
-  `frontend/src/components/paletteNavTargets.ts`, `nav.ask` i18n key —
-  "Notebook" / "調査ノート"). The bar's right side holds the data-freshness
+  with no 「乗換」 (transfer) tag, which would read as a journey planner. The
+  command palette (⌘K, the rail's search `RailSearch` in
+  `frontend/src/components/RailSearch.tsx`, or on a phone the shell strip's search button)
+  lists the notebook in its "Go to" group after the rail destinations
+  (`GO_TO_TARGETS` in `frontend/src/components/paletteNavTargets.ts`, `nav.ask`
+  i18n key — "Notebook" / "調査ノート"). The shell strip
+  (`frontend/src/components/ShellStrip.tsx`) above every agency screen holds the
+  agency picker, the screen's scope bar, and at its right end the data-freshness
   chip (`frontend/src/components/DataFreshness.tsx`): the agency's
-  `latest_data_date` and the newest live reading, with a panel that spells
-  both out (`topbar.freshness.*`). On a phone, the notebook is also one of the bottom tabs in
+  `latest_data_date` and the newest live reading, with a panel that spells both
+  out (`topbar.freshness.*`). On a phone the strip opens with the search button
+  instead of the agency picker. On a phone, the notebook is also one of the bottom tabs in
   `frontend/src/components/Sidebar.tsx`, beside Pulse, Routes, Live and
   More.
 - Top-level component: `frontend/src/tabs/AskTab.tsx` — owns thread
@@ -398,7 +400,7 @@ so it is a separate mechanism to build, not a knob to turn on.
    `make analyze` for the agency.
 3. Open the app — the default route lands on Pulse
    (`/agencies/{id}/pulse`; a fresh/remembered agency selection redirects
-   there too). Click the top bar's search field (or press ⌘K), choose "Notebook",
+   there too). Click the rail's search (or press ⌘K), choose "Notebook",
    and expect `/agencies/{id}/ask`; pressing `g` then `q` goes there directly.
 4. On the empty-thread landing view, click an instant card (e.g.
    "Top-N delays") — expect an immediate assistant bubble with a ranked

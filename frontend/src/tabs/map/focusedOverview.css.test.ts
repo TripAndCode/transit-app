@@ -23,3 +23,9 @@ describe("focusedOverview.css phone layout (BP.sm)", () => {
     expect(desktopGap).toBe("10px");
   });
 });
+
+describe("focusedOverview.css and the scope bar", () => {
+  it("leaves the bar's spacing to the shell's strip, where the bar renders", () => {
+    expect(css).not.toMatch(/\.focused-overview\s*>\s*\.scope\b/);
+  });
+});

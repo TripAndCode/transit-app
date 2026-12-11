@@ -1,4 +1,4 @@
-import { Suspense, useRef, ViewTransition } from "react";
+import { Suspense, useRef, useState, ViewTransition } from "react";
 import { Outlet, useMatch, useLocation, useMatches } from "react-router-dom";
 import { AgencyDataEndProvider } from "./api/AgencyDataEndProvider";
 import { useDefaultPeriodPending } from "./api/useDefaultPeriodPending";
@@ -11,7 +11,8 @@ import { Sidebar } from "./components/Sidebar";
 import { NavPendingProvider } from "./components/navPending";
 import { PrintCredit, PrintFootProvider, PrintFrame } from "./components/PrintFrame";
 import "./styles/viewTransitions.css";
-import { TopBar } from "./components/TopBar";
+import { ShellStrip } from "./components/ShellStrip";
+import { ShellSlotContext } from "./components/shellSlot";
 import { FOCUSED_TAB_PATTERN } from "./routes/focusedTabs";
 import { CommandPalette } from "./components/CommandPalette";
 import { useDocumentLocale } from "./i18n/useDocumentLocale";
@@ -35,6 +36,7 @@ export default function App() {
   const periodPending = useDefaultPeriodPending();
   useDocumentLocale([titleKey ? t(titleKey) : null, agencyName]);
   const mainRef = useRef<HTMLElement>(null);
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   useRoutedPaneScroll(mainRef, routedPage(useMatches()));
   return (
     <AgencyDataEndProvider>
@@ -45,7 +47,7 @@ export default function App() {
             <PrintFrame />
             <Sidebar />
             <main ref={mainRef} className="app-main" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}>
-              {agencyIdNum != null && <TopBar />}
+              {agencyIdNum != null && <ShellStrip onSlot={setSlot} />}
               <NoticeStack focused={focused} />
               {!focused && <HelpHint />}
               {/* flex: 1, not height: "100%" — main is now a flex column whose
@@ -61,6 +63,7 @@ export default function App() {
                   the incoming chunk resolves. A navigation started through
                   navPending.tsx then commits as a view transition of this pane
                   (styles/viewTransitions.css), without remounting it. */}
+              <ShellSlotContext value={{ strip: agencyIdNum != null, slot }}>
               <ViewTransition default={{ nav: "page-nav", default: "none" }}>
                 <div style={{ display: "flex", flexDirection: "column", padding: "clamp(16px, 4vw, 24px)", flex: 1, minHeight: 0, boxSizing: "border-box" }}>
                   <Suspense fallback={<ChunkLoading />}>
@@ -68,6 +71,7 @@ export default function App() {
                   </Suspense>
                 </div>
               </ViewTransition>
+              </ShellSlotContext>
               {/* Inside main, so the print stylesheet's room for the fixed
                   footer keeps the credit clear of it. */}
               <PrintCredit />

@@ -550,7 +550,7 @@ input[type="date"] { color-scheme: light; }
 .language-toggle__options button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-strong); font-weight: 600; }
 .language-toggle__error { margin: 6px 0 0; font-size: var(--text-xs); color: var(--text-secondary); }
 
-/* The top bar's data-freshness chip belongs to the app shell, not to any one
+/* The strip's data-freshness chip belongs to the app shell, not to any one
    route, so its styling lives here rather than in a route-lazy-loaded
    stylesheet. */
 .data-freshness { position: relative; margin-left: auto; min-width: 0; }

@@ -103,11 +103,23 @@ describe("OverviewTab", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Pulse" })).toBeInTheDocument();
   });
 
-  it("puts the scope bar in the heading's column, with its saved views and pin on the heading's row", () => {
+  it("keeps the saved views inside the scope bar, not in the heading", () => {
     renderOverview(summary());
     const heading = screen.getByRole("heading", { level: 1, name: "Pulse" });
-    expect(heading.closest(".ov-page-head")).toContainElement(screen.getByRole("region", { name: "What you're viewing" }));
-    expect(heading.closest("header")).toContainElement(screen.getByRole("button", { name: "Show all filters" }));
+    const bar = screen.getByRole("region", { name: "What you're viewing" });
+    expect(bar).toContainElement(screen.getByRole("button", { name: /Saved views/ }));
+    expect(heading.closest("header")?.querySelector("button")).toBeNull();
+  });
+
+  it("anchors the tour's scope step on the scope bar itself", () => {
+    renderOverview(summary());
+    expect(document.querySelector('[data-tour="pulse-scope"]')).toBe(screen.getByRole("region", { name: "What you're viewing" }));
+  });
+
+  it("asks the screen's question under the title", () => {
+    renderOverview(summary());
+    const heading = screen.getByRole("heading", { level: 1, name: "Pulse" });
+    expect(heading.closest("header")).toHaveTextContent("How did service run this period, and what changed?");
   });
 
   it("greys the scope conditions the summary did not use", () => {
@@ -181,21 +193,11 @@ describe("OverviewTab", () => {
       });
     const range = formatDateRange("2026-05-11", "2026-06-09", { year: false });
 
-    it("names the period and its length in the heading line", () => {
+    it("leaves the period out of the heading, which the scope bar already names", () => {
       renderOverview(full("2026-06-09"));
-      expect(screen.getByText(`${range} (30 days)`)).toBeInTheDocument();
-    });
-
-    it("counts a one-day period in the singular", () => {
-      renderOverview(
-        summary({
-          period_from: "2026-06-09",
-          period_to: "2026-06-09",
-          headline: { avg_min: 3.2, baseline_avg_min: 2.8, delta_min: 0.4, delta_pct: 14.3, samples: 50, window_from: "2026-06-09", window_to: "2026-06-09" },
-        }),
-      );
-      const day = formatDateRange("2026-06-09", "2026-06-09", { year: false });
-      expect(screen.getByText(`${day} (1 day)`)).toBeInTheDocument();
+      const header = screen.getByRole("heading", { level: 1, name: "Pulse" }).closest("header");
+      expect(header?.textContent).not.toContain(range);
+      expect(header?.textContent).not.toContain("30 days");
     });
 
     it("leaves the period out of every card, the hero and the routes to check when the headline covers it", () => {

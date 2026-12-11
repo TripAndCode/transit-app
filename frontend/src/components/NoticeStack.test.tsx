@@ -57,7 +57,7 @@ describe("NoticeStack", () => {
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull();
   });
 
-  it("leaves a feed that has gone quiet to the top bar's freshness chip", () => {
+  it("leaves a feed that has gone quiet to the strip's freshness chip", () => {
     vi.spyOn(hooks, "useTodayRouteSummary").mockReturnValue({
       data: summary({ latest_captured_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString(), clamp_count: 0 }),
     } as never);
