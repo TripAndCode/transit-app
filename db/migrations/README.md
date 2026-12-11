@@ -1,5 +1,7 @@
 # db/migrations
 
+English | [日本語](README.ja.md)
+
 Plain-SQL migrations applied by `db/migrate.py` via `gtfs_pipeline.py migrate up|down`
 (see `make migrate` / `make migrate-down`). Each migration is a pair of files named
 `NNNN_name.up.sql` and `NNNN_name.down.sql`; `NNNN` is a zero-padded, strictly
@@ -44,6 +46,17 @@ destructive rollback has to be asked for explicitly. One flag covers every
 marked migration down to `--target`; without it, nothing in the range runs.
 
 `tests/unit/test_migration_destructive_markers.py` holds every down file to this: one that drops a table or column, or deletes rows, outside the aggregate tables analyze rebuilds in full (`db.migrate.rebuildable_agg_tables`) must carry the line. Its classifier, `db.migrate.data_losing_tables`, reads only some statement shapes, listed in its docstring; data loss through any other shape needs the line by hand. `scripts/dev_upgrade.py` applies the same classifier to pending up files.
+
+## On a database with a retention floor
+
+The marker is judged without a floor, as a migration file is written once
+for every database. A database where the `updates` prune has recorded a
+drop refuses more than the marker covers: there `migrate down` refuses any
+down file `data_losing_tables` flags, marked or not, without
+`--force-destructive`, and `migrate up` applies nothing while a pending up
+file it flags is not named by the owner. `docs/ops-monitoring-deploy.md`,
+"The retention floor and the `updates` prune", says which migrations count
+and how the owner names one.
 
 ## `CONCURRENTLY` is not available here
 
