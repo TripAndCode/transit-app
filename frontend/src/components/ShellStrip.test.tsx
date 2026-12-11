@@ -54,14 +54,14 @@ const SEARCH = "Search routes, reports and screens";
 describe("ShellStrip", () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it("lays out the agency, the scope slot and the data's freshness, left to right", () => {
+  it("reads the agency, then the data's freshness, then the scope slot", () => {
     const { container } = renderStrip();
     const strip = container.querySelector(".shell-strip")!;
     const parts = [...strip.children].map((el) => el.className);
     expect(parts).toEqual([
       expect.stringContaining("shell-strip__agency"),
-      "shell-strip__slot",
       "data-freshness",
+      "shell-strip__slot",
     ]);
     expect(screen.getByRole("button", { name: /Agency 9/ })).toBeInTheDocument();
   });

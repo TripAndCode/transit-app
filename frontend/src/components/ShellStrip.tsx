@@ -8,10 +8,11 @@ import { openCommandPalette } from "./commandPaletteEvents";
 import { DataFreshness } from "./DataFreshness";
 import "./shellStrip.css";
 
-/** The one row above every agency screen: which agency, the screen's scope
- *  (portaled into the slot by `ScopeBar`), and how fresh the data is. A phone
- *  has no rail, so search and the agency picker trade places there: search
- *  opens the row, and the picker stays in the More sheet. */
+/** The band above every agency screen: which agency and how fresh its data
+ *  is, then the screen's scope (portaled into the slot by `ScopeBar`) on a
+ *  line of its own, so the scope starts at the same edge whatever the
+ *  agency's name. A phone has no rail, so search takes the picker's place
+ *  there and the picker stays in the More sheet. */
 export function ShellStrip({ onSlot }: { onSlot: (el: HTMLElement | null) => void }) {
   const { t } = useTranslation();
   const phone = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
@@ -32,8 +33,8 @@ export function ShellStrip({ onSlot }: { onSlot: (el: HTMLElement | null) => voi
       ) : (
         <AgencyPicker className="shell-strip__agency print-hide" menuClassName="shell-strip__agency-menu" />
       )}
-      <div ref={onSlot} className="shell-strip__slot" />
       {id != null && !agenciesPending && <DataFreshness agencyId={id} through={through} />}
+      <div ref={onSlot} className="shell-strip__slot" />
     </div>
   );
 }

@@ -42,8 +42,12 @@
 }
 
 .shell-strip__slot {
-  flex: 1;
+  flex-basis: 100%;
   min-width: 0;
+}
+
+.shell-strip__slot:empty {
+  display: none;
 }
 
 .shell-strip .scope {
@@ -65,11 +69,4 @@
   background: var(--bg-page);
   color: var(--text-secondary);
   cursor: pointer;
-}
-
-@media (max-width: 640px) {
-  .shell-strip__slot {
-    flex-basis: 100%;
-    order: 3;
-  }
 }

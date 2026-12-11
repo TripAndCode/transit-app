@@ -6,11 +6,16 @@ import { decl, ruleBody } from "../test/cssRules";
 const css = readFileSync(resolve(__dirname, "./shellStrip.css"), "utf8");
 
 describe("shellStrip.css", () => {
-  it("lets the scope slot take the row's free width and sits flush with the strip", () => {
+  it("gives the scope a full-width line of its own at every width, flush with the strip", () => {
     const slot = ruleBody(css, ".shell-strip__slot {");
-    expect(decl(slot, "flex")).toBe("1");
+    expect(decl(slot, "flex-basis")).toBe("100%");
     expect(decl(slot, "min-width")).toBe("0");
+    expect(css).not.toMatch(/@media[^{]*\{\s*\.shell-strip__slot\s*\{/);
     expect(decl(ruleBody(css, ".shell-strip .scope {"), "margin-bottom")).toBe("0");
+  });
+
+  it("drops the scope's line on a screen with no bar, so no empty gap is left", () => {
+    expect(decl(ruleBody(css, ".shell-strip__slot:empty {"), "display")).toBe("none");
   });
 
   it("scrolls with the pane and never clips the scope bar's popovers", () => {
