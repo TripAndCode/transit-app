@@ -1185,8 +1185,8 @@ def _has_real_content(text: str) -> bool:
 
 
 def _iter_feature_docs() -> Iterator[tuple[Path, str]]:
-    """Yield ``(path, content)`` for every `docs/features/*.md` file with real
-    content, sorted by filename for a stable, deterministic sidebar order.
+    """Yield ``(path, content)`` for every `docs/features/*.md` base doc with real
+    content, translations excluded, sorted by filename for a stable sidebar order.
     Never cached at import time -- a doc file added while the server is
     already running shows up on the next request with no restart needed. Reads each
     file's content exactly once, so callers should consume this instead of
@@ -1203,8 +1203,9 @@ def _iter_feature_docs() -> Iterator[tuple[Path, str]]:
 
 
 def _list_feature_docs() -> list[Path]:
-    """Enumerate `docs/features/*.md` fresh on every call. Skips files with
-    no real content (e.g. HTML-comment-only placeholders)."""
+    """Enumerate the `docs/features/*.md` base docs fresh on every call. Skips
+    `*.ja.md` translations and files with no real content (e.g.
+    HTML-comment-only placeholders)."""
     return [path for path, _ in _iter_feature_docs()]
 
 
