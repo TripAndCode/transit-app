@@ -6,7 +6,9 @@ import { OnboardingGate } from "./OnboardingGate";
 import * as hooks from "../api/hooks";
 import * as config from "../api/config";
 import * as auth from "../api/auth";
-import type { Agency } from "../api/types";
+import type { Agency, AgencyTotalsRow } from "../api/types";
+import i18n from "../i18n";
+import { dedupSentence, exclusionSentence } from "./definitionSentences";
 
 const HIROSHIMA_FEED = "https://ajt-mobusta-gtfs.mcapps.jp/realtime/9/trip_updates.bin";
 const AOMORI_FEED = "https://aomoricitybus.com/TripUpdate.pb";
@@ -56,10 +58,37 @@ function mockAgencies(
   } as never);
 }
 
+const TOTALS_DEFINITION = {
+  preset: null,
+  early_tolerance_sec: null,
+  late_tolerance_sec: null,
+  early_departure_sec: null,
+  exclusion_threshold_sec: 7200,
+  measurement_point: "departure",
+  dedup_rule: "latest_observation_per_stop_event",
+  method_version: "1",
+  source: "aggregates",
+  built_at: null,
+  value_basis: "feed_prediction",
+  timetable_versions: null,
+  source_mix: null,
+};
+
+function mockTotals(totals: AgencyTotalsRow[] | "pending" | "failed") {
+  vi.spyOn(hooks, "useAgencyTotals").mockReturnValue(
+    (totals === "pending"
+      ? { data: undefined, isPending: true, isError: false }
+      : totals === "failed"
+        ? { data: undefined, isPending: false, isError: true }
+        : { data: { definition: TOTALS_DEFINITION, agencies: totals }, isPending: false, isError: false }) as never,
+  );
+}
+
 describe("OnboardingGate", () => {
   beforeEach(() => {
     localStorage.clear();
     mockVisitor();
+    mockTotals("pending");
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -162,13 +191,11 @@ describe("OnboardingGate", () => {
     mockAgencies([
       agency({ agency_id: 1, agency_name: "First", latest_data_date: "2026-10-23", capability_tier: "full" }),
       agency({ agency_id: 2, agency_name: "Second", latest_data_date: "2026-10-22", capability_tier: "full" }),
-      agency({ agency_id: 3, agency_name: "Never collected" }),
     ]);
     renderGate();
     expect(screen.getAllByText(/Data through/)).toHaveLength(1);
     expect(screen.getByText(/Data through/)).toHaveTextContent("Data through Oct 23");
     expect(screen.getByRole("button", { name: /^First/ })).not.toHaveTextContent(/Data through|No updates/);
-    expect(screen.getByRole("button", { name: /^Never collected/ })).toHaveTextContent("No data collected yet");
   });
 
   it("notes only the agency whose data stopped well behind the others", () => {
@@ -228,8 +255,11 @@ describe("OnboardingGate", () => {
       agency({ agency_id: 3, agency_name: "Full one", latest_data_date: "2026-10-03", capability_tier: "full" }),
     ]);
     renderGate();
-    const names = screen.getAllByRole("button").map((b) => b.textContent ?? "").filter((n) => /one|two/.test(n));
-    expect(names).toEqual(["Full one", "Full two", "Empty oneNo data collected yet"]);
+    const names = screen
+      .getAllByRole("button", { hidden: true })
+      .map((b) => b.textContent ?? "")
+      .filter((n) => /one|two/.test(n));
+    expect(names).toEqual(["Full one", "Full two", "Empty one"]);
   });
 
   it("explains the app, and offers help, about and the admin sign-in to a signed-out guest", () => {
@@ -311,5 +341,117 @@ describe("OnboardingGate", () => {
     mockAgencies([agency({ agency_id: 1, agency_name: "A" }), agency({ agency_id: 2, agency_name: "B" })]);
     renderGate();
     expect(screen.getByRole("group", { name: "Language" })).toBeInTheDocument();
+  });
+
+  it("folds the agencies with no data into one closed row below the cards", () => {
+    vi.useFakeTimers();
+    mockAgencies([
+      agency({ agency_id: 1, agency_name: "Alpha", latest_data_date: "2026-10-23" }),
+      agency({ agency_id: 2, agency_name: "Beta", latest_data_date: "2026-10-23" }),
+      agency({ agency_id: 3, agency_name: "Gamma", latest_data_date: "2026-10-22" }),
+      agency({ agency_id: 4, agency_name: "Zeta empty" }),
+      agency({ agency_id: 5, agency_name: "Eta empty" }),
+    ]);
+    renderGate();
+    const fold = screen.getByText("No data yet (2)").closest("details") as HTMLDetailsElement;
+    expect(fold.open).toBe(false);
+    expect(within(fold).getAllByRole("button", { hidden: true }).map((b) => b.textContent)).toEqual(["Eta empty", "Zeta empty"]);
+    const sections = document.querySelectorAll("section");
+    expect(sections.length).toBeGreaterThan(0);
+    for (const section of sections) expect(section).not.toHaveTextContent(/empty/);
+    expect(screen.queryByText("No data collected yet")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^(Alpha|Beta|Gamma)/ })).toHaveLength(3);
+
+    fireEvent.click(within(fold).getByRole("button", { name: "Eta empty", hidden: true }));
+    expect(localStorage.getItem("transit.lastAgency")).toBe("5");
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    expect(screen.getByText("landed:5:pulse")).toBeTruthy();
+    vi.useRealTimers();
+  });
+
+  it("keeps every agency a card when none has data yet", () => {
+    mockAgencies([agency({ agency_id: 1, agency_name: "A" }), agency({ agency_id: 2, agency_name: "B" })]);
+    renderGate();
+    expect(screen.queryByText(/^No data yet \(/)).toBeNull();
+    expect(screen.getByRole("button", { name: /^A/ })).toHaveTextContent("No data collected yet");
+  });
+
+  it("shows a searched-for agency as a card even when it has no data", () => {
+    mockAgencies([
+      ...Array.from({ length: 6 }, (_, i) =>
+        agency({ agency_id: i + 1, agency_name: `Live ${i + 1}`, latest_data_date: "2026-10-23" }),
+      ),
+      ...Array.from({ length: 8 }, (_, i) => agency({ agency_id: i + 7, agency_name: `Quiet ${i + 7}` })),
+    ]);
+    renderGate();
+    expect(screen.getByText("No data yet (8)")).toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "quiet 9" } });
+    expect(screen.getByRole("button", { name: /^Quiet 9/ })).toHaveTextContent("No data collected yet");
+    expect(screen.queryByText(/^No data yet \(/)).toBeNull();
+  });
+
+  it("gives each card its period and observation count, naming the end only when it is not already shown", () => {
+    mockAgencies([
+      agency({ agency_id: 1, agency_name: "Current", latest_data_date: "2026-10-23" }),
+      agency({ agency_id: 2, agency_name: "A day late", latest_data_date: "2026-10-22" }),
+    ]);
+    mockTotals([
+      { agency_id: 1, data_from: "2026-04-01", data_to: "2026-10-23", samples: 123456 },
+      { agency_id: 2, data_from: "2025-12-20", data_to: "2026-10-22", samples: 1 },
+    ]);
+    renderGate();
+    expect(screen.getByRole("button", { name: /^Current/ })).toHaveTextContent("Since Apr 1 · 123,456 observations");
+    expect(screen.getByRole("button", { name: /^A day late/ })).toHaveTextContent(
+      /Dec 20, 2025 – Oct 22, 2026 · 1 observation$/,
+    );
+  });
+
+  it.each(["pending", "failed"] as const)("leaves out the count and its definition while totals are %s", (state) => {
+    mockAgencies([
+      agency({ agency_id: 1, agency_name: "Alpha", latest_data_date: "2026-10-23" }),
+      agency({ agency_id: 2, agency_name: "Beta", latest_data_date: "2026-10-23" }),
+    ]);
+    mockTotals(state);
+    renderGate();
+    expect(screen.getByRole("button", { name: /^Alpha/ })).not.toHaveTextContent(/observation/);
+    expect(screen.queryByText("How this is calculated")).toBeNull();
+  });
+
+  it("puts the count's definition in a closed disclosure beside the newest day", () => {
+    mockAgencies([
+      agency({ agency_id: 1, agency_name: "Alpha", latest_data_date: "2026-10-23" }),
+      agency({ agency_id: 2, agency_name: "Beta", latest_data_date: "2026-10-23" }),
+    ]);
+    mockTotals([{ agency_id: 1, data_from: "2026-04-01", data_to: "2026-10-23", samples: 10 }]);
+    renderGate();
+    const disclosure = screen.getByText("How this is calculated").closest("details") as HTMLDetailsElement;
+    expect(disclosure.open).toBe(false);
+    const t = i18n.t.bind(i18n);
+    expect(disclosure).toHaveTextContent(i18n.t("network.col_samples"));
+    expect(disclosure).toHaveTextContent(dedupSentence(TOTALS_DEFINITION, t));
+    expect(disclosure).toHaveTextContent(exclusionSentence(TOTALS_DEFINITION, t));
+  });
+
+  it("leaves out the count on a card whose agency has no totals row yet", () => {
+    mockAgencies([
+      agency({ agency_id: 1, agency_name: "Alpha", latest_data_date: "2026-10-23" }),
+      agency({ agency_id: 2, agency_name: "Beta", latest_data_date: "2026-10-23" }),
+    ]);
+    mockTotals([{ agency_id: 1, data_from: "2026-04-01", data_to: "2026-10-23", samples: 10 }]);
+    renderGate();
+    expect(screen.getByRole("button", { name: /^Alpha/ })).toHaveTextContent("10 observations");
+    expect(screen.getByRole("button", { name: /^Beta/ })).not.toHaveTextContent(/observation/);
+  });
+
+  it("widens the column and the cards, and keeps the intro at a readable measure", () => {
+    mockAgencies([agency({ agency_id: 1, agency_name: "A" }), agency({ agency_id: 2, agency_name: "B" })]);
+    renderGate();
+    const column = screen.getByRole("heading", { level: 1 }).parentElement!;
+    expect(column.style.maxWidth).toBe("1240px");
+    const grid = screen.getByRole("button", { name: /^A/ }).parentElement!;
+    expect(grid.style.gridTemplateColumns).toContain("minmax(300px, 1fr)");
+    expect((screen.getByText(/Look up bus delays/) as HTMLElement).style.maxWidth).toBe("60ch");
   });
 });

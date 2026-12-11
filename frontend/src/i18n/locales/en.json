@@ -80,7 +80,12 @@
     "group_count_one": "{{count}} agency",
     "group_count_other": "{{count}} agencies",
     "other_prefecture": "Other",
-    "links": "More"
+    "links": "More",
+    "basis_since_one": "Since {{from}} · {{n}} observation",
+    "basis_since_other": "Since {{from}} · {{n}} observations",
+    "basis_range_one": "{{range}} · {{n}} observation",
+    "basis_range_other": "{{range}} · {{n}} observations",
+    "no_data_fold": "No data yet ({{n}})"
   },
   "prefectures": {
     "aomori": "Aomori",

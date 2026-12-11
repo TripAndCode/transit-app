@@ -3,17 +3,18 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import { Trans, useTranslation } from "react-i18next";
 import { Z_INDEX } from "../styles/zIndex";
-import { useAgencies } from "../api/hooks";
+import { useAgencies, useAgencyTotals } from "../api/hooks";
 import { useConfig } from "../api/config";
 import { useSession } from "../api/auth";
 import { readLastAgency, writeLastAgency } from "../api/lastAgency";
 import { IndexLoadingPlaceholder } from "./RoutePlaceholders";
 import { ErrorBanner } from "./ErrorBanner";
-import type { Agency } from "../api/types";
-import { formatDate } from "../utils/format";
+import type { Agency, AgencyTotalsRow } from "../api/types";
+import { formatDate, formatDateRange, formatNumber } from "../utils/format";
 import { LanguageToggle } from "./LanguageToggle";
 import { searchKey } from "../utils/searchText";
-import { groupAgencies, hasStopped, newestDataDate } from "./agencyDirectory";
+import { basisForm, byAgencyName, groupAgencies, hasData, hasStopped, newestDataDate } from "./agencyDirectory";
+import { dedupSentence, exclusionSentence } from "./definitionSentences";
 
 // Selection→navigate delay: must stay >= --transition (global.css) so the
 // dim/highlight finishes before the route changes. Not derived from the CSS
@@ -45,6 +46,7 @@ export function OnboardingGate() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: agencies, isLoading, isError, error, refetch } = useAgencies();
+  const { data: totals } = useAgencyTotals();
   const { data: config } = useConfig();
   const { data: session } = useSession();
   const headingId = useId();
@@ -101,7 +103,13 @@ export function OnboardingGate() {
   const needle = searchKey(query);
   const shown = agencies.filter((a) => !searchable || searchKey(a.agency_name).includes(needle));
   const newest = newestDataDate(agencies);
-  const groups = groupAgencies(shown, newest);
+  // Agencies without data fold away only beside some that have it, and never
+  // from a search: typing a name is asking for that agency.
+  const folding = agencies.some(hasData) && !needle;
+  const cards = folding ? shown.filter(hasData) : shown;
+  const folded = folding ? shown.filter((a) => !hasData(a)).sort(byAgencyName) : [];
+  const groups = groupAgencies(cards, newest);
+  const totalsByAgency = new Map(totals?.agencies.map((row) => [row.agency_id, row]));
   // A lone group of agencies with no known prefecture has nothing to be told apart from.
   const headed = groups.some((g) => g.prefectureKey != null);
   // Only a visitor known to be signed out is told login is unneeded, and
@@ -127,7 +135,7 @@ export function OnboardingGate() {
       <div
         style={{
           width: "100%",
-          maxWidth: 760,
+          maxWidth: 1240,
           margin: "0 auto",
           padding: "16px clamp(16px, 4vw, 32px) 40px",
           boxSizing: "border-box",
@@ -158,7 +166,15 @@ export function OnboardingGate() {
         >
           {t("onboarding.title")}
         </h1>
-        <p style={{ margin: 0, fontSize: "var(--text-base)", lineHeight: 1.6, color: "var(--text-secondary)" }}>
+        <p
+          style={{
+            margin: 0,
+            maxWidth: "60ch",
+            fontSize: "var(--text-base)",
+            lineHeight: 1.6,
+            color: "var(--text-secondary)",
+          }}
+        >
           {signedOut ? (
             // The second sentence wraps as a whole, never inside a word.
             <Trans t={t} i18nKey="onboarding.intro_guest" components={{ unit: <span style={{ display: "inline-block" }} /> }} />
@@ -177,11 +193,24 @@ export function OnboardingGate() {
           />
         )}
         {newest && (
-          <p style={{ margin: "12px 0 0", fontSize: "var(--text-sm)", color: "var(--text-tertiary)" }}>
-            {/* The newest day any agency has is the latest data there is, so
-                its year goes without saying. */}
-            {t("onboarding.data_through", { date: shortDay(newest, { year: false }) })}
-          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: "4px 16px", marginTop: 12 }}>
+            <p style={{ margin: 0, fontSize: "var(--text-sm)", color: "var(--text-tertiary)" }}>
+              {/* The newest day any agency has is the latest data there is, so
+                  its year goes without saying. */}
+              {t("onboarding.data_through", { date: shortDay(newest, { year: false }) })}
+            </p>
+            {totals && (
+              <details className="definition-meta">
+                <summary>{t("definitionMeta.summary")}</summary>
+                <p>{t("network.col_samples")}</p>
+                <p>
+                  {[dedupSentence(totals.definition, t), exclusionSentence(totals.definition, t)].join(
+                    t("definitionMeta.sentence_separator"),
+                  )}
+                </p>
+              </details>
+            )}
+          </div>
         )}
         {shown.length === 0 && (
           <p role="status" style={{ margin: "24px 0 0", color: "var(--text-tertiary)", fontSize: "var(--text-sm)" }}>
@@ -213,7 +242,7 @@ export function OnboardingGate() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(200px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
                 gap: 10,
               }}
             >
@@ -222,6 +251,7 @@ export function OnboardingGate() {
                   key={a.agency_id}
                   agency={a}
                   newest={newest}
+                  totals={totalsByAgency.get(a.agency_id)}
                   selectedId={selectedId}
                   onSelect={() => select(a)}
                 />
@@ -229,6 +259,45 @@ export function OnboardingGate() {
             </div>
           </section>
         ))}
+        {folded.length > 0 && (
+          <details style={{ marginTop: 28 }}>
+            <summary
+              style={{
+                width: "fit-content",
+                cursor: "pointer",
+                fontSize: "var(--text-sm)",
+                fontWeight: 600,
+                color: "var(--text-secondary)",
+              }}
+            >
+              {t("onboarding.no_data_fold", { n: formatNumber(folded.length) })}
+            </summary>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 10 }}>
+              {folded.map((a) => (
+                <button
+                  key={a.agency_id}
+                  type="button"
+                  onClick={() => select(a)}
+                  disabled={selectedId != null}
+                  style={{
+                    background: selectedId === a.agency_id ? "var(--accent-soft)" : "var(--bg-surface)",
+                    border: `1px solid ${selectedId === a.agency_id ? "var(--accent)" : "var(--border-subtle)"}`,
+                    borderRadius: "var(--radius)",
+                    padding: "6px 12px",
+                    cursor: selectedId != null ? "default" : "pointer",
+                    color: "var(--text-primary)",
+                    font: "inherit",
+                    fontSize: "var(--text-sm)",
+                    opacity: selectedId != null && selectedId !== a.agency_id ? 0.25 : 1,
+                    transition: "background var(--transition), border-color var(--transition), opacity var(--transition)",
+                  }}
+                >
+                  {a.agency_name}
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
         <nav
           aria-label={t("onboarding.links")}
           style={{
@@ -270,11 +339,13 @@ export function OnboardingGate() {
 function AgencyCard({
   agency,
   newest,
+  totals,
   selectedId,
   onSelect,
 }: {
   agency: Agency;
   newest: string | null;
+  totals: AgencyTotalsRow | undefined;
   selectedId: number | null;
   onSelect: () => void;
 }) {
@@ -333,6 +404,26 @@ function AgencyCard({
           {t("onboarding.no_data_yet")}
         </div>
       )}
+      {totals && newest && (
+        <div style={{ fontSize: "var(--text-xs)", marginTop: 4, color: "var(--text-tertiary)" }}>
+          <BasisLine totals={totals} latest={latest} newest={newest} />
+        </div>
+      )}
     </button>
   );
+}
+
+/** The period and observation count a card's figures would rest on. The end
+ *  date is named only when it differs from the day the page or the card's own
+ *  stopped note already shows. */
+function BasisLine({ totals, latest, newest }: { totals: AgencyTotalsRow; latest: string | null; newest: string }) {
+  const { t } = useTranslation();
+  const count = { count: totals.samples, n: formatNumber(totals.samples) };
+  const thisYear = newest.slice(0, 4);
+  if (basisForm(totals, latest, newest) === "since") {
+    const from = shortDay(totals.data_from, { year: totals.data_from.slice(0, 4) !== thisYear });
+    return <>{t("onboarding.basis_since", { ...count, from })}</>;
+  }
+  const range = formatDateRange(totals.data_from, totals.data_to, { year: totals.data_to.slice(0, 4) !== thisYear });
+  return <>{t("onboarding.basis_range", { ...count, range })}</>;
 }
