@@ -8,7 +8,7 @@ const css = readFileSync(resolve(__dirname, "./viewTransitions.css"), "utf-8");
 const reportTableCss = readFileSync(resolve(__dirname, "../components/ReportTable.css"), "utf-8");
 
 describe("screen transitions", () => {
-  it("animate only the routed pane, leaving the rail and top bar live and clickable", () => {
+  it("animate only the routed pane, leaving the rail and the strip live and clickable", () => {
     expect(decl(ruleBody(css, "html {"), "view-transition-name")).toBe("none");
     expect(decl(ruleBody(css, "::view-transition {"), "pointer-events")).toBe("none");
   });

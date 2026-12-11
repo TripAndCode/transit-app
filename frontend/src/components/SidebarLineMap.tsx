@@ -47,7 +47,7 @@ export function SidebarLineMap({
   const askLabel = t("nav.ask");
   const askChord = chordFor("ask");
   const figureId = useId();
-  // Today's figures share the top bar's query for the summary, so the two
+  // Today's figures share the freshness chip's query for the summary, so the two
   // never fetch it twice.
   const { data: today } = useTodayRouteSummary(Number(agencyId), { autoRefresh: false });
   const meanMinutes = todayMeanMinutes(today?.routes);
@@ -102,7 +102,7 @@ export function SidebarLineMap({
           );
         })}
       </nav>
-      {/* Outside the destinations: the top bar's field searches but does not
+      {/* Outside the destinations: search opens the palette, which does not
           take a question, so Ask is reached from here. */}
       <div className="rail-transfer">
         <RailTooltip collapsed={collapsed} label={askLabel}>
