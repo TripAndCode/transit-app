@@ -1,5 +1,5 @@
-/* The desktop rail's Other group links:
-   the same soft accent pill the destinations above give their current entry,
+/* The desktop rail's secondary links (the Other group, the admin groups, Back):
+   the same soft accent pill the reader destinations give their current entry,
    so the active state isn't a colour change alone. Scoped to the desktop
    rail -- the phone "more" sheet keeps `railLinkStyle` for these links
    instead. */
@@ -18,4 +18,24 @@
 }
 .app-sidebar-desktop .other-nav-link.active:hover {
   background: var(--accent-soft);
+}
+
+/* The collapsed rail's count dot. Its ring is cut in the link's own fill, so
+   it reads as a gap around the dot rather than a halo on a hovered or current
+   pill. */
+.rail-badge-dot {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg-surface);
+}
+.app-sidebar-desktop .other-nav-link:hover .rail-badge-dot {
+  box-shadow: 0 0 0 2px var(--hover-tint), 0 0 0 2px var(--bg-surface);
+}
+.app-sidebar-desktop .other-nav-link.active .rail-badge-dot {
+  box-shadow: 0 0 0 2px var(--accent-soft);
 }
