@@ -1525,8 +1525,7 @@
       "include_zero_delay_one": "遅れが常に0と報告される系統{{count}}件も含める",
       "include_zero_delay_other": "遅れが常に0と報告される系統{{count}}件も含める",
       "left_out_lead": "既定で除いている系統：",
-      "rows_shown": "{{total}}件中{{shown}}件を表示",
-      "show_all": "すべて表示"
+      "rows_shown": "{{total}}件中{{shown}}件を表示"
     },
     "download_csv": "CSVダウンロード",
     "council": {

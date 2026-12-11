@@ -290,8 +290,10 @@ per route over the scope:
   route the table ranks, not the shown prefix, so they stay the same across
   sorts and lengths. The line above the table says how many each reason
   leaves out. `rows_total` is the count the table ranks under the current
-  toggles. The table shows 50 rows, and 「すべて表示」 asks for the API's
-  maximum.
+  toggles. The screen asks for the API's maximum (`REPORT_ROWS_MAX`) and
+  pages it twenty routes at a time, ranks running on across pages; the
+  pager's show-all lists every route it holds in one table, and its CSV and
+  workbook carry all of them. A new sort, filter or window opens on page 1.
 - **Context.** One line under the heading names the window
   (「30日間（…）の集計です。」) and the observation floor below which a route
   is not ranked. Naming the window keeps the figures from being mistaken for
