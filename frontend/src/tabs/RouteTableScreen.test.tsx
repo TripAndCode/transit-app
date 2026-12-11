@@ -333,7 +333,7 @@ describe("RouteTableScreen", () => {
       expect(screen.getByText(/compare it with the route’s own past 90 days \(.+\)\. Point at one/)).toBeInTheDocument();
       const better = within(rowOf("42")).getByText("Better");
       expect(better).toHaveClass("reference-chip");
-      expect(better.closest("td")).toHaveTextContent(/^12\.3%/);
+      expect(better.closest("td")).toHaveTextContent(/12\.3%$/);
       expect(within(rowOf("70-3")).getByText("About the same")).toHaveClass("reference-chip");
       act(() => better.focus());
       expect(screen.getByRole("tooltip")).toHaveTextContent(/^Past 90 days \(.+\): on time 10\.0%$/);

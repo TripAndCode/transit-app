@@ -21,7 +21,7 @@ function mockRoutes(data: RouteRecord[]) {
 }
 
 type TableProps = Partial<
-  Pick<Parameters<typeof ReportTable>[0], "minSamples" | "sortBy" | "sortDirection" | "earlyDepartureSec" | "showStatistics">
+  Pick<Parameters<typeof ReportTable>[0], "minSamples" | "sortBy" | "sortDirection" | "earlyDepartureSec" | "showStatistics" | "firstRank" | "rowCap">
 >;
 
 function renderTable(rows: unknown[][], reportType = "route_table", props: TableProps = {}) {
@@ -91,11 +91,11 @@ describe("ReportTable route link travel", () => {
     mockRoutes([]);
     const go = vi.fn();
     renderWithNav(rows, go);
-    await userEvent.click(screen.getByRole("link", { name: /Unnamed route \(ID 3\)/ }));
+    await userEvent.click(screen.getByRole("link", { name: /Unnamed route ID 3/ }));
     expect(go).toHaveBeenCalledWith("/agencies/1/routes/3?from=2026-09-01");
     const shared = screen.getAllByTestId("route-title-transition");
     expect(shared).toHaveLength(1);
-    expect(shared[0]).toHaveTextContent("Unnamed route (ID 3)");
+    expect(shared[0]).toHaveTextContent("Unnamed route ID 3");
     // The travelling link is one box, chevron included; the rest wrap as text.
     expect(shared[0].firstElementChild).toHaveClass("report-route-link", "report-route-link--travelling");
     expect(document.querySelectorAll(".report-route-link--travelling")).toHaveLength(1);
@@ -104,7 +104,7 @@ describe("ReportTable route link travel", () => {
   it("holds the name only while that row's navigation is pending, so a superseded one leaves nothing named", async () => {
     mockRoutes([]);
     renderWithNav(rows, vi.fn());
-    await userEvent.click(screen.getByRole("link", { name: /Unnamed route \(ID 3\)/ }));
+    await userEvent.click(screen.getByRole("link", { name: /Unnamed route ID 3/ }));
     expect(screen.getByTestId("route-title-transition")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "settle" }));
     expect(screen.queryByTestId("route-title-transition")).toBeNull();
@@ -130,7 +130,7 @@ describe("ReportTable route link travel", () => {
     stubReducedMotion();
     const go = vi.fn();
     renderWithNav(rows, go);
-    await userEvent.click(screen.getByRole("link", { name: /Unnamed route \(ID 3\)/ }));
+    await userEvent.click(screen.getByRole("link", { name: /Unnamed route ID 3/ }));
     expect(go).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId("route-title-transition")).toBeNull();
   });
@@ -141,7 +141,7 @@ describe("ReportTable route link travel", () => {
     renderWithNav(rows, go);
     const user = userEvent.setup();
     await user.keyboard("{Control>}");
-    await user.click(screen.getByRole("link", { name: /Unnamed route \(ID 3\)/ }));
+    await user.click(screen.getByRole("link", { name: /Unnamed route ID 3/ }));
     await user.keyboard("{/Control}");
     expect(go).not.toHaveBeenCalled();
     expect(screen.queryByTestId("route-title-transition")).toBeNull();
@@ -179,20 +179,20 @@ describe("ReportTable route column", () => {
   });
 
   it("falls back to the bare route_code when no static route matches (data gap, not a crash)", () => {
-    // A route_code with no matching
-    // static_routes row (via api/routers/static.py's regexp_replace(route_id)
-    // extraction) must still render something readable rather than throwing —
-    // "Route <code>" is the documented, accepted fallback for a genuine gap.
+    // A route_code with no matching static_routes row (via
+    // api/routers/static.py's regexp_replace(route_id) extraction) still
+    // reads as a route: unnamed, over its ID.
     mockRoutes([
       { route_id: "T50線(39061)", route_short_name: "T50", route_long_name: "石江・新城線", route_code: "39061", trip_headsigns: [] },
     ]);
     renderTable([tableRow("53011", 5.2)]);
-    expect(screen.getByText("Unnamed route (ID 53011)")).toBeInTheDocument();
+    expect(screen.getByText("Unnamed route")).toHaveClass("route-label__line");
+    expect(screen.getByText("ID 53011")).toHaveClass("route-label__ends");
   });
 
-  // One line per row: where the route runs moves into the tooltip, so a long
-  // pair of terminals never makes its row taller than the rest.
-  it("names a Routes table row by its plate and line on one line, where it runs in the tooltip", () => {
+  // The Routes table is where a reader finds a route, so a row names it the
+  // way its own page does: plate and line, then where it runs.
+  it("names a Routes table row by its plate and line, with where it runs beneath", () => {
     mockRoutes([
       {
         route_id: "1471981638",
@@ -207,12 +207,8 @@ describe("ReportTable route column", () => {
     renderTable([tableRow("1471981638", 5.2)]);
     expect(screen.getByText("70-3")).toHaveClass("route-label__plate");
     expect(screen.getByText("あさひが丘線")).toHaveClass("route-label__line");
-    expect(screen.getByText("70-3").closest("td")).toHaveClass("report-route-cell--compact");
-    expect(screen.queryByText("広島バスセンター → あさひが丘下")).toBeNull();
-    expect(screen.getByText("70-3").closest(".route-label")).toHaveAttribute(
-      "title",
-      expect.stringContaining("広島バスセンター → あさひが丘下"),
-    );
+    expect(screen.getByText("広島バスセンター → あさひが丘下").closest(".route-label__ends")).toBeInTheDocument();
+    expect(screen.getByText("70-3").closest("td")).not.toHaveClass("report-route-cell--compact");
   });
 });
 
@@ -228,7 +224,7 @@ describe("ReportTable on-time margin", () => {
     renderTable([tableRow("39061", 0.5, { onTime: 59.8, samples: 189, wide: true, margin: 7.0 })]);
     const badge = screen.getByText("wide margin");
     expect(badge).toHaveClass("caveat-badge");
-    expect(badge.closest("td")).toHaveTextContent(/^59\.8%/);
+    expect(badge.closest("td")).toHaveTextContent(/59\.8%$/);
     expect(screen.queryByRole("columnheader", { name: "Margin" })).not.toBeInTheDocument();
     expect(screen.queryByText("few data")).not.toBeInTheDocument();
     // Past the row's route link, the badge is the next stop on the keyboard.
@@ -337,10 +333,17 @@ describe("ReportTable units and route names", () => {
     expect(screen.getByText("2.4%")).toBeInTheDocument();
   });
 
+  it("numbers its rows from firstRank", () => {
+    mockRoutes([]);
+    renderTable([tableRow("A", 5.2), tableRow("B", 4.1)], "route_table", { firstRank: 21 });
+    const ranks = screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent);
+    expect(ranks).toEqual(["21", "22"]);
+  });
+
   it("keeps the route column readable when the table scrolls sideways", () => {
     mockRoutes([]);
     renderTable([tableRow("33101", 6.0)]);
-    const cell = screen.getByText("Unnamed route (ID 33101)").closest("td") as HTMLElement;
+    const cell = screen.getByText("ID 33101").closest("td") as HTMLElement;
     expect(cell.style.position).toBe("sticky");
     expect(cell.style.wordBreak).toBe("keep-all");
   });
@@ -526,6 +529,18 @@ describe("ReportTable on a phone", () => {
     expect(within(item).getByText("—")).toBeInTheDocument();
   });
 
+  it("numbers its cards from firstRank", () => {
+    renderTable([tableRow("39061", 5.2), tableRow("39061", 4.1)], "route_table", { firstRank: 21 });
+    expect([...document.querySelectorAll(".report-cards__rank")].map((el) => el.textContent)).toEqual(["21", "22"]);
+  });
+
+  it("shows every row given a rowCap", () => {
+    const rows = Array.from({ length: 30 }, (_, i) => tableRow("39061", 5 - i / 10, { samples: 100 + i }));
+    renderTable(rows, "route_table", { rowCap: 30 });
+    expect(screen.getAllByRole("listitem")).toHaveLength(30);
+    expect(screen.queryByRole("button", { name: /Show \d+ more/ })).toBeNull();
+  });
+
   it("shows 25 rows first and the rest on request", async () => {
     const rows = Array.from({ length: 30 }, (_, i) => tableRow("39061", 5 - i / 10, { samples: 100 + i }));
     renderTable(rows);
@@ -597,6 +612,24 @@ describe("ReportTable thinly observed rows", () => {
     const badge = within(sparseRow).getByText("few data");
     expect(badge.closest("td")).toHaveClass("report-cell--basis");
     expect(within(solidRow).queryByText("few data")).not.toBeInTheDocument();
+  });
+
+  // A right-aligned column lines its figures up on their last character,
+  // which a badge after the figure would push out of line.
+  it("puts a right-aligned cell's badge before its figure", () => {
+    renderTable([tableRow("SPARSE", 4.0, { onTime: 50.0, samples: 30, wide: true, margin: 9.4 })], "route_table", {
+      minSamples: 100,
+      sortBy: "on_time",
+    });
+    const [row] = screen.getAllByRole("row").slice(1);
+    for (const [mark, figure] of [
+      ["wide margin", "50.0%"],
+      ["few data", "30"],
+    ]) {
+      const text = within(row).getByText(mark).closest("td")!.textContent!;
+      expect(text.indexOf(mark)).toBeGreaterThanOrEqual(0);
+      expect(text.indexOf(mark)).toBeLessThan(text.indexOf(figure));
+    }
   });
 
   it("marks nothing when the report states no floor", () => {
