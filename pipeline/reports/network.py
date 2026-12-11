@@ -388,10 +388,38 @@ async def compute_agency_feed_quality(conn, agency_id: int, from_date: date, to_
     return feed_quality_of(agency_id, figures, observed=observed)
 
 
+@async_lru_cache(maxsize=1, ttl_seconds=300)
+async def compute_agency_totals(conn) -> list[dict[str, Any]]:
+    """Every live agency's whole history in the aggregates: its first and last
+    filed day and its deduped observation count, summed over every route and
+    service type of ``agg_route_daily_dist``, the population ``samples`` counts
+    on the board. An agency with no row there is absent, and so is a deleted one."""
+    rows = await conn.fetch(
+        """
+        SELECT r.agency_id, MIN(r.date) AS data_from, MAX(r.date) AS data_to,
+               SUM(r.samples) AS samples
+        FROM agg_route_daily_dist r
+        JOIN agencies a ON a.agency_id = r.agency_id AND a.deleted_at IS NULL
+        GROUP BY r.agency_id
+        ORDER BY r.agency_id
+        """
+    )
+    return [
+        {
+            "agency_id": r["agency_id"],
+            "data_from": r["data_from"],
+            "data_to": r["data_to"],
+            "samples": int(r["samples"]),
+        }
+        for r in rows
+    ]
+
+
 def invalidate_network_summary() -> None:
-    """Forget every cached board, and every agency's figures read the board's
-    way, after a write to what they read (an agency's row, or its ridership
-    weights), so the next load shows the change instead of waiting out the
-    cache's TTL."""
+    """Forget every cached board, every agency's figures read the board's way,
+    and every agency's observation totals, after a write to what they read (an
+    agency's row, or its ridership weights), so the next load shows the change
+    instead of waiting out the cache's TTL."""
     compute_network_summary.cache_clear()  # type: ignore[attr-defined]
     compute_agency_feed_quality.cache_clear()  # type: ignore[attr-defined]
+    compute_agency_totals.cache_clear()  # type: ignore[attr-defined]

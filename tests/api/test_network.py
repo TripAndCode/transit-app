@@ -9,7 +9,7 @@ from httpx import ASGITransport
 from pipeline.agg_registry import METHOD_VERSION
 from pipeline.reports import comparability
 from pipeline.reports.comparability import assess
-from pipeline.reports.network import compute_network_summary
+from pipeline.reports.network import compute_agency_totals, compute_network_summary, invalidate_network_summary
 from tests.conftest import _test_pool, confirm_rt_field_coverage
 
 _TRUNCATE_SQL = (
@@ -30,6 +30,7 @@ async def net_pool(apply_schema):
     # In-process compute cache is keyed on (from_date, to_date) only, so two
     # tests sharing a date range would leak results — clear it per test.
     compute_network_summary.cache_clear()
+    compute_agency_totals.cache_clear()
     pool = await _test_pool()
     async with pool.acquire() as c:
         await c.execute(_TRUNCATE_SQL)
@@ -1321,3 +1322,82 @@ async def test_network_summary_endpoint_carries_the_gate_and_its_thresholds(net_
     }
     assert dense["comparable_reason"] is None
     assert (rows[1]["comparable"], rows[1]["comparable_reason"]) == (False, "ci_wide")
+
+
+async def _seed_dist_rows(pool, aid, rows):
+    """rows: (date_iso, route_code, service_type, samples), one per stored grain row."""
+    async with pool.acquire() as c:
+        await c.executemany(
+            "INSERT INTO agg_route_daily_dist (agency_id, date, route_code, service_type, "
+            "samples, sum_delay_sec, on_time_count, late5_count, hist) "
+            "VALUES ($1,$2,$3,$4,$5,0,$5,0,$6)",
+            [(aid, date.fromisoformat(d), r, st, n, [0] * 37) for d, r, st, n in rows],
+        )
+
+
+async def test_agency_totals_sums_every_route_and_service_type(net_client):
+    """The table holds one row per agency, day, route and service type with no
+    roll-up beside them, so each agency's total is the plain sum of its rows
+    and its span runs from its first to its last stored day."""
+    client, pool, a, b, _cc = net_client
+    await _seed_dist_rows(
+        pool,
+        a,
+        [
+            ("2026-04-01", "R1", "平日", 10),
+            ("2026-04-01", "R1", "土日", 7),
+            ("2026-04-01", "R2", "平日", 5),
+            ("2026-04-02", "R1", "平日", 3),
+        ],
+    )
+    await _seed_dist_rows(pool, b, [("2026-04-02", "R1", "平日", 4)])
+
+    r = await client.get("/api/network/agency-totals")
+
+    assert r.status_code == 200
+    assert r.json()["agencies"] == [
+        {"agency_id": a, "data_from": "2026-04-01", "data_to": "2026-04-02", "samples": 25},
+        {"agency_id": b, "data_from": "2026-04-02", "data_to": "2026-04-02", "samples": 4},
+    ]
+
+
+async def test_agency_totals_omit_deleted_agency(net_client):
+    client, pool, a, b, _cc = net_client
+    await _seed_dist_rows(pool, a, [("2026-04-01", "R1", "平日", 10)])
+    await _seed_dist_rows(pool, b, [("2026-04-01", "R1", "平日", 4)])
+    async with pool.acquire() as c:
+        await c.execute("UPDATE agencies SET deleted_at = now() WHERE agency_id = $1", b)
+
+    rows = (await client.get("/api/network/agency-totals")).json()["agencies"]
+
+    assert [row["agency_id"] for row in rows] == [a]
+
+
+async def test_agency_totals_definition_is_tolerance_free(net_client):
+    """An observation count has no on-time window; what one observation is
+    comes from the code's own dedup rule and exclusion threshold."""
+    client, _pool, _a, _b, _cc = net_client
+
+    definition = (await client.get("/api/network/agency-totals")).json()["definition"]
+
+    assert (definition["preset"], definition["early_tolerance_sec"], definition["late_tolerance_sec"]) == (
+        None,
+        None,
+        None,
+    )
+    assert definition["exclusion_threshold_sec"] == 7200
+    assert definition["dedup_rule"] == "latest_observation_per_stop_event"
+
+
+async def test_agency_totals_forgotten_on_invalidate(net_client):
+    client, pool, a, _b, _cc = net_client
+    await _seed_dist_rows(pool, a, [("2026-04-01", "R1", "平日", 10)])
+    assert (await client.get("/api/network/agency-totals")).json()["agencies"][0]["samples"] == 10
+
+    await _seed_dist_rows(pool, a, [("2026-04-02", "R1", "平日", 3)])
+    cached = (await client.get("/api/network/agency-totals")).json()["agencies"][0]
+    assert (cached["samples"], cached["data_to"]) == (10, "2026-04-01")
+
+    invalidate_network_summary()
+    fresh = (await client.get("/api/network/agency-totals")).json()["agencies"][0]
+    assert (fresh["samples"], fresh["data_to"]) == (13, "2026-04-02")

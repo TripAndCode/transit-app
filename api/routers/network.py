@@ -36,7 +36,12 @@ from pipeline.reports.comparability import (
 from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
 from pipeline.reports.monitoring_layout import DEFAULT_LAYOUT as MONITORING_LAYOUT
 from pipeline.reports.monitoring_layout import monitoring_document
-from pipeline.reports.network import board_feed_quality, compute_network_summary, coverage_through
+from pipeline.reports.network import (
+    board_feed_quality,
+    compute_agency_totals,
+    compute_network_summary,
+    coverage_through,
+)
 from pipeline.reports.rankings import DEFAULT_EARLY_TOLERANCE_SEC, DEFAULT_LATE_TOLERANCE_SEC
 from pipeline.reports.schedule_revision import read_schedule_days
 from pipeline.reports.service_delivered import DeliveredMissing
@@ -181,6 +186,33 @@ async def network_summary(
         coverage_through=through.isoformat() if through else None,
         definition=definition,
         scope_applied=_NETWORK_SCOPE,
+    )
+
+
+class AgencyTotalsRow(BaseModel):
+    agency_id: int
+    data_from: date
+    data_to: date
+    samples: int
+
+
+class AgencyTotals(BaseModel):
+    # A count with no on-time window: the dedup and exclusion rules still say
+    # what one observation is.
+    definition: DefinitionMeta
+    # Only agencies with observations in the aggregates, in agency_id order.
+    agencies: list[AgencyTotalsRow]
+
+
+@router.get("/agency-totals", response_model=AgencyTotals)
+@limiter.limit(DEFAULT_LIMIT)
+async def agency_totals(request: Request, conn: asyncpg.Connection = Depends(get_conn)) -> AgencyTotals:
+    """Each live agency's first and last observed day and its whole-history
+    observation count, the basis an agency picker shows beside each name."""
+    rows = await compute_agency_totals(conn)
+    return AgencyTotals(
+        definition=DefinitionMeta(preset=None, early_tolerance_sec=None, late_tolerance_sec=None),
+        agencies=[AgencyTotalsRow.model_validate(r) for r in rows],
     )
 
 
