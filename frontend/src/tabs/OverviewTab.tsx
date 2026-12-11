@@ -22,7 +22,7 @@ import { RevealSection } from "../components/overview/RevealSection";
 import { RoutesPreview } from "../components/overview/RoutesPreview";
 import { ServiceSplit } from "../components/ServiceSplit";
 import { SkeletonKpiRow, SkeletonTable } from "../components/Skeleton";
-import { ScopeHeaderProvider, ScopePageHeader } from "../components/scope/ScopePageHeader";
+import { PageHeader } from "../components/ui/PageHeader";
 import { ScopeBar } from "../components/scope/ScopeBar";
 import { periodDays } from "../components/scope/scopePhrases";
 import { reportHref } from "../routes/destinations";
@@ -130,11 +130,11 @@ export function OverviewTab() {
 
 
   return (
-    <ScopeHeaderProvider>
+    <>
       {/* The heading and the scope bar share the page's column, so they line
           up with each other and with the cards below. */}
       <div className="ov-page-head" data-tour="pulse-scope">
-        <ScopePageHeader title={t("nav.pulse")} subtitle={data ? periodLine(t, data) : undefined} />
+        <PageHeader title={t("nav.pulse")} subtitle={data ? periodLine(t, data) : undefined} />
         <ScopeBar applied={query.data?.scope_applied} />
       </div>
       <div className="ov-page">
@@ -229,6 +229,6 @@ export function OverviewTab() {
           />
         )}
       </OverviewModal>
-    </ScopeHeaderProvider>
+    </>
   );
 }

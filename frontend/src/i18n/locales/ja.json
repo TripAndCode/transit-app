@@ -2751,7 +2751,6 @@
       "days_apply_one": "適用 · {{count}}曜日",
       "days_apply_other": "適用 · {{count}}曜日"
     },
-    "pin": "すべての条件を表示",
     "reset": "条件をリセット",
     "reset_short": "リセット",
     "period_days_one": "{{count}}日",

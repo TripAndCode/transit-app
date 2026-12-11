@@ -103,11 +103,13 @@ describe("OverviewTab", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Pulse" })).toBeInTheDocument();
   });
 
-  it("puts the scope bar in the heading's column, with its saved views and pin on the heading's row", () => {
+  it("puts the scope bar in the heading's column, with its saved views inside the bar", () => {
     renderOverview(summary());
     const heading = screen.getByRole("heading", { level: 1, name: "Pulse" });
-    expect(heading.closest(".ov-page-head")).toContainElement(screen.getByRole("region", { name: "What you're viewing" }));
-    expect(heading.closest("header")).toContainElement(screen.getByRole("button", { name: "Show all filters" }));
+    const bar = screen.getByRole("region", { name: "What you're viewing" });
+    expect(heading.closest(".ov-page-head")).toContainElement(bar);
+    expect(bar).toContainElement(screen.getByRole("button", { name: /Saved views/ }));
+    expect(heading.closest("header")?.querySelector("button")).toBeNull();
   });
 
   it("greys the scope conditions the summary did not use", () => {

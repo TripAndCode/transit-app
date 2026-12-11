@@ -379,6 +379,6 @@ describe("AskTab scope bar", () => {
     expect(screen.getByRole("button", { name: "Days weekdays" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Days weekends" })).toBeNull();
     expect(screen.queryByRole("button", { name: /^On time/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Show all filters" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Saved views/ })).toBeNull();
   });
 });

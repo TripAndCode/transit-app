@@ -2751,7 +2751,6 @@
       "days_apply_one": "Apply · {{count}} day",
       "days_apply_other": "Apply · {{count}} days"
     },
-    "pin": "Show all filters",
     "reset": "Reset conditions",
     "reset_short": "Reset",
     "period_days_one": "{{count}} day",

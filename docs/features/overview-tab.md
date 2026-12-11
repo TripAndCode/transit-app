@@ -200,7 +200,7 @@ What the user sees/does:
 | `frontend/src/components/ServiceSplit.tsx` | The day-type sentence, one bar per day type, and the link to Day types & agencies |
 | `frontend/src/components/OverviewModal.tsx` | Modal chrome the concentration card opens into |
 | `frontend/src/components/overview/RevealSection.tsx` | Scroll-triggered entrance for the concentration card; content stays visible at rest |
-| `frontend/src/components/scope/ScopeBar.tsx` | The scope bar, its popovers and pinned strip |
+| `frontend/src/components/scope/ScopeBar.tsx` | The scope bar and its popovers |
 | `frontend/src/api/hooks.ts` | `useOverviewSummary`, `useReport` |
 | `frontend/src/styles/overview.css` | Overview-specific layout/spacing |
 
