@@ -180,7 +180,7 @@ touch, how a change reaches `main`, and what CI must pass before a merge.
 | Loading data, the make targets, configuration and kill switches | [Operations](docs/operations.md) |
 | Running it on your own host | [Standalone deployment](docs/deploy-standalone.en.md) ([日本語](docs/deploy-standalone.md)) |
 | Each feature in depth | [Feature guides](docs/features/) |
-| Which public feeds are known to work | [Feed catalogue](feeds/README.en.md) |
+| Which public feeds are known to work | [Feed directory](feeds/README.en.md) |
 
 ## Repository map
 

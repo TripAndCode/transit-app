@@ -1,76 +1,60 @@
 # How delay analysis works
 
-An overview of what this app actually does with transit delays. For the architecture
-details see `docs/architecture.md`; for AI-assist conventions see `AGENTS.md`.
+English | [日本語](DELAY_ANALYSIS.ja.md)
+
+Where the code turns the feeds' delays into the app's figures, and what only a developer
+needs to know about it. The figures and the rules a reader needs are defined once, in the
+methodology ([en](docs/methodology.en.md), [ja](docs/methodology.md)); this file points
+there rather than restating them. For the architecture see `docs/architecture.md`; for
+agent conventions see `AGENTS.md`.
 
 ## The raw data
 
 We poll each agency's real-time feed (GTFS-RT) on a schedule. The readings the app
 receives land in `updates_live`, and each closed day is promoted into the `updates`
-table. One row means: **"this trip, at this stop, was N seconds late."**
+table. One row is one poll's report on one trip at one stop: mostly **"this trip, at this
+stop, is N seconds late"**, otherwise that the trip was cancelled or the stop skipped.
 
-That number — `dep_delay` (seconds) = actual departure − scheduled departure — comes
-straight from the feed. **We don't compute the delay; the feed gives it to us. We
-collect and summarize it.**
+That number, `dep_delay` (seconds), is the delay the feed predicted for the stop's
+departure as of that poll, not a departure anyone saw: see the methodology's
+[value basis](docs/methodology.en.md#value-basis-and-validation-status). **We don't
+compute the delay; the feed gives it to us. We collect and summarize it.**
 
 ## The processing (`pipeline/analyze.py`)
 
-After ingest, `analyze` turns the raw readings into summary tables:
+After ingest, `analyze` turns the raw readings into summary tables. The rules each step
+applies are the methodology's [Processing](docs/methodology.en.md#processing); below is
+where they live in code and what the code adds.
 
-1. **dedup** — the same trip + stop + day is observed many times; keep only the latest
-   reading per trip-stop-day. When that latest report says the trip was cancelled or the
-   stop skipped, the stop has no departure, however it was predicted before. A trip the
-   feed cancels without listing any stop is stored as a cancellation of each stop its
-   timetable schedules it at whose scheduled departure is still to come when the
-   cancellation arrives, so an earlier prediction of such a stop no longer counts as a
-   departure. A stop whose scheduled departure has passed keeps its departure, so a
-   late-running trip cancelled between a stop's scheduled and its delayed departure keeps
-   that stop's last prediction: the cancellation carries no delay, and ingest goes by the
-   timetable alone. The departures are those of the trip's own service day, the one its
-   first departure is filed under, so a cancellation received shortly before the 04:00
-   cutover for a trip starting soon after it withdraws that run's stops. Only the stops
-   whose own report files under that day are withdrawn by that poll; a later poll, nearer
-   their departure, withdraws the rest, except a stop with no scheduled time, whose report
-   always files under the day it is captured in. A trip with no
-   stop still to come, or with no stops in the timetable,
-   is stored as one trip-level row: it counts as not run, and is not a stop. It carries the
-   trip's last scheduled departure, so it is filed under the trip's own day. Days ingested
-   before method `2026.11.6` keep the earlier shape, the one trip-level row, unless they
-   are ingested again from the archive. Each stop's cancellation takes the route the
-   feed's cancellation names, or the timetable's when it names none, so it replaces a
-   prediction filed under the same route. A feed that names one route on its predictions
-   and a different one on the cancellation files the two apart, and the predictions keep
-   counting.
-
-   The day is the trip's service day, which turns over at 04:00 JST: a 00:15 departure
-   belongs to the day that began the previous morning. A stop event is filed under the
-   service day of its scheduled departure, not of the moment each reading was captured,
-   since a feed predicts a stop from before 04:00 for a departure after it, and reports
-   a late night departure after 04:00. A reading counts toward the service day on either
-   side of its capture's when the stop's scheduled departure on that day is within four
-   hours of the capture, which only a reading captured between 00:00 and 08:00 can be.
-   A reading with no scheduled time, a trip the timetable did not match, stays on its
-   capture's service day. A count of readings as such, the feed-health rows and the
-   implausible share, keeps each reading on its capture's service day.
-
-   A reading captured more than 130 minutes after its stop's scheduled departure, on the
-   day it is filed under, is no reading of that departure, and the stop keeps its last
-   reading captured before then. A departure within the 120-minute clamp is last read
-   by its scheduled time plus the clamp, and the feeds drop a departed stop within
-   minutes, so ten minutes cover that. Some feeds list a trip again hours after it ran,
-   at a delay of its own, which would otherwise replace the stop's last real reading. A
-   stop read only that late has no departure, and is no stop event reported on the
-   feed-quality scorecard. A cancellation listing no stop is held to the trip's last
-   scheduled departure that day, the latest its stops carry, by the same 130 minutes, so
-   one received after a trip ran does not count it as not run; a trip none of whose stops
-   was reported keeps its cancellation. A reading of a stop with no stored scheduled departure is
-   never ignored for its lateness: a trip the timetable did not match, and the
-   `aomori_regex` feed, whose scheduled time is the trip's first departure rather than
-   the stop's. A count of readings as such, the feed-health rows, the implausible share
-   and message age, still counts every reading.
-2. **clamp** — drop impossible values (more than 120 minutes late), which come from
-   frozen/stale feeds re-sending the same stuck estimate, not from real delays.
-3. **aggregate** — precompute averages and p90 sliced different ways into `agg_*` tables:
+1. **clamp**: drop impossible values, more than 120 minutes early or late
+   (`MAX_PLAUSIBLE_DELAY_SEC` in `pipeline/db.py`), before dedup picks a reading. They
+   come from frozen or stale feeds re-sending the same stuck estimate, not from real
+   delays ([Excluding implausible values](docs/methodology.en.md#excluding-implausible-values)).
+2. **dedup**: the same trip + stop + day is observed many times; keep only the latest
+   reading per trip-stop-day. When a cancellation or skip withdraws a departure, which
+   service day a reading is filed under, and when a reading comes too late to count are
+   the methodology's
+   [Deduplication and withdrawal](docs/methodology.en.md#deduplication-and-withdrawal),
+   [Service day and time](docs/methodology.en.md#service-day-and-time) and
+   [Reports received after the departure](docs/methodology.en.md#reports-received-after-the-departure).
+   What the code adds:
+   - **A cancellation listing no stop** is stored as a cancellation of each stop its
+     timetable schedules the trip at whose scheduled departure is still to come when it
+     arrives. A trip with no stop still to come, or with no stops in the timetable, is
+     stored as one trip-level row: it counts as not run, and is not a stop. Days ingested
+     before method `2026.11.6` store every such cancellation as that one row, unless they
+     are ingested again from the archive.
+   - **Its route.** Each stop's cancellation takes the route the feed's cancellation
+     names, or the timetable's when it names none, so it replaces a prediction filed under
+     the same route. A feed that names one route on its predictions and a different one on
+     the cancellation files the two apart, and the predictions keep counting.
+   - **Counts of readings as such.** The feed-health rows and the implausible share keep
+     each reading on its capture's service day, and they and message age count every
+     reading, however late it came.
+   - **The `aomori_regex` feed** stores no `scheduled_sec`, and its `scheduled_time` is the
+     trip's first departure rather than the stop's, so, like a trip the timetable did not
+     match, its readings are never ignored for their lateness.
+3. **aggregate**: precompute averages and p90 sliced different ways into `agg_*` tables:
    - `agg_route_hour` — route × service type (weekday / Saturday / Sunday-holiday) ×
      scheduled departure time → average delay
    - `agg_route_hour_dow` — route × day-of-week × scheduled hour → average delay
@@ -89,62 +73,57 @@ After ingest, `analyze` turns the raw readings into summary tables:
    gaps for an even count (`PERCENTILE_CONT(0.5)` on the scheduled side,
    `statistics.median` on the actual one).
 
-   A day's headways are judged by the timetable in force that day: the one most of the
-   route's readings that day are filed under, with the calendar archived for it. Its
-   scheduled gaps are those of every trip of every service that calendar runs that day
-   (`calendar.txt` and `calendar_dates.txt`), at every stop but each trip's last one, per
-   stop (`pipeline/scheduled_headways.py`); a terminus is found by stop_sequence, so a
-   stop that ends one trip and lies mid-route on another keeps the other's departures.
-   They class the route high-frequency or not that day through the one classifier,
-   `pipeline.headways.is_high_frequency`: gaps of 12 minutes or less cover half of the
-   gap time or more, all stops added together, and the median over the stops of each
-   one's longest run of consecutive service-day hours with five distinct departures or
-   more is three hours or more. Either engine's SQL yields only its inputs (each stop's
-   departures); the thresholds live in Python. A route with no gap that day, one the
-   timetable does not run included, is not high-frequency. The route is classed as a whole, so a
-   frequent trunk with sparse branch stops is not high-frequency (docs/methodology.md,
-   "Headway metrics"). Their median sets the long-gap and bunching thresholds, and their
-   sum and sum of squares give the scheduled mean wait.
-   Headway quality pools, per route, the days it is high-frequency on; its excess wait is
-   the pooled actual mean wait minus the same days' scheduled mean wait, the sum of their
-   squared scheduled gaps over twice the sum of those gaps. A day whose timetable,
-   calendar or schedule the archive does not keep is judged by no other timetable:
-   headway quality leaves it out and counts it. A calendar archived later
-   (`scripts/backfill_timetable_archive.py --calendars`) reaches its days at the next
-   analyze. Whether the agency has a high-frequency route at all, which an empty panel
-   says, is judged by the class each timetable keeps (`pipeline/static_headways.py`,
-   `route_headway_by_content.is_high_frequency`, each route's dominant service) over the
-   period, for every route they plan: the loaded timetable stands in only for a day no
-   recorded timetable covers, or whose timetable kept no class at the current version. A
-   timetable recorded before method `2026.12.1` kept no class, so the loaded timetable
-   stands in for its days until it is recorded again from its kept zip
-   (`scripts/backfill_timetable_archive.py --headways`). The day type a route's days are
-   pooled by still comes from the timetable loaded now.
+   The headway rules (which timetable and calendar judge a day, which gaps count, the
+   high-frequency test, excess waiting time, and why a route is classed as a whole) are
+   the methodology's "Headway metrics", under
+   [Main metrics](docs/methodology.en.md#main-metrics). In code:
+   - A day's scheduled gaps come from `pipeline/scheduled_headways.py`, over the services
+     its archived calendar runs that day (`calendar.txt` and `calendar_dates.txt`). A
+     terminus is found by stop_sequence, so a stop that ends one trip and lies mid-route
+     on another keeps the other's departures.
+   - One classifier, `pipeline.headways.is_high_frequency`, classes a route on a day.
+     Either engine's SQL yields only its inputs (each stop's departures); the thresholds
+     live in Python.
+   - The day's scheduled median sets the long-gap and bunching thresholds, and the sum
+     and sum of squares of its scheduled gaps give the scheduled mean wait, so headway
+     quality can pool a route's high-frequency days across timetables.
+   - A day whose timetable, calendar or schedule the archive does not keep is judged by
+     no other timetable: headway quality leaves it out and counts it. A calendar archived
+     later (`scripts/backfill_timetable_archive.py --calendars`) reaches its days at the
+     next analyze.
+   - Whether the agency has a high-frequency route at all, which an empty panel says, is
+     judged by the class each timetable keeps (`pipeline/static_headways.py`,
+     `route_headway_by_content.is_high_frequency`, each route's dominant service) over
+     the period, for every route they plan. The loaded timetable stands in only for a day
+     no recorded timetable covers, or whose timetable kept no class at the current
+     version: a timetable recorded before method `2026.12.1` kept none, until it is
+     recorded again from its kept zip (`scripts/backfill_timetable_archive.py --headways`).
+   - The day type a route's days are pooled by comes from the timetable loaded now.
 
 ## Method versions
 
 Every report, CSV export and council document names the method version its figures were
 made with, and the day their aggregates last changed: a run that rebuilds nothing leaves
-that day alone. The version covers every
-`agg_*` table's logic version and the plausibility clamp. A change to any of them is a
-new version: `METHOD_VERSIONS` in `pipeline/agg_registry.py` records what each version
-set, `tests/unit/method_versions.json` pins each released one, and
-`tests/unit/test_method_version.py` keeps them, the registry and this table in step. A
-rebuild replaces the stored aggregates, so figures exported under an earlier version
-may differ from today's for the same period. The analyze run that rebuilds an agency's
-history records its headline on-time rate and average delay before and after, over the
-days it rewrote, on the admin board's run timeline (`pipeline/rebuild_headline.py`).
-Figures from a live scan of the
-observations, such as a time-band view or the delay record, name the version but no
-build day. The stamp also names each timetable in force over the period: its version
-name, the day it was fetched, and the first eight hex digits of the content hash the
-timetable archive maps the name to (`static_version_map`), read from its Postgres mirror
-`static_version_contents` rather than from ClickHouse. A name the archive does not map
-shows no hash. Beside aggregates, a hash is shown only when they were built under that
-content: once a name is remapped to new content, aggregates built before the remap still
-hold figures of the old one, so their stamp shows no hash until analyze rebuilds them. A
-live scan shows the content of the join that filed its rows, which can lag a remap made in
-another process for as long as that join stays cached.
+that day alone. Figures from a live scan of the observations, such as a time-band view or
+the delay record, name the version but no build day. What the stamp states and how to
+read it are the methodology's [Definition stamp](docs/methodology.en.md#definition-stamp).
+
+The version covers every `agg_*` table's logic version and the plausibility clamp. A
+change to any of them is a new version: `METHOD_VERSIONS` in `pipeline/agg_registry.py`
+records what each version set, `tests/unit/method_versions.json` pins each released one,
+and `tests/unit/test_method_version.py` keeps them, the registry, this table and its
+Japanese copy's in step. What a rebuild does to earlier exports, and the headline it
+records on the admin board's run timeline, are the methodology's
+[Rebuild record](docs/methodology.en.md#rebuild-record); `pipeline/rebuild_headline.py`
+records it.
+
+The stamp's timetable hash is the first eight hex digits of the content hash the
+timetable archive maps the version name to (`static_version_map`), read from its Postgres
+mirror `static_version_contents` rather than from ClickHouse. When a hash is shown, and
+when it is not, is the methodology's
+[Matching the timetable](docs/methodology.en.md#matching-the-timetable). A live scan shows
+the content of the join that filed its rows, which can lag a remap made in another process
+for as long as that join stays cached.
 
 The stamp also states the period's realtime completeness and clamp share for the whole
 agency, whatever filter narrows the figures beside it, by the comparability gate's own
@@ -208,11 +187,11 @@ Stating them changes no aggregate, so it is not a method version.
 
 ## What counts as on time
 
-A departure is on time when it leaves no more than 1 minute early and no more than 5
-minutes late: the `standard_m1_p5` preset, the window operators publish. Every on-time
-figure uses it unless its request names another: the reports, the Routes table, the
-council report, the scope summary's tolerance curve, the performance standards, the
-agencies board and its comparability gate, and the Ask tools. `DEFAULT_PRESET` in
+The on-time windows, the default `standard_m1_p5` preset and the legacy one, are the
+methodology's [On-time definition](docs/methodology.en.md#on-time-definition). Every
+on-time figure uses the default unless its request names another: the reports, the Routes
+table, the council report, the scope summary's tolerance curve, the performance standards,
+the agencies board and its comparability gate, and the Ask tools. `DEFAULT_PRESET` in
 `pipeline/reports/rankings.py` is the one place that says so;
 `frontend/src/api/onTimeDefault.json` mirrors it for the screens, and
 `tests/unit/test_on_time_default.py` keeps the two in step.

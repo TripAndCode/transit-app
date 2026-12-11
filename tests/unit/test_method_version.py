@@ -23,7 +23,8 @@ import pytest
 from pipeline import agg_registry, db
 from pipeline.agg_registry import METHOD_VERSION, METHOD_VERSIONS, MethodVersion, method_inputs
 
-DOC = Path(__file__).parents[2] / "DELAY_ANALYSIS.md"
+ROOT = Path(__file__).parents[2]
+DOC_TABLES = (("DELAY_ANALYSIS.md", "Method versions"), ("DELAY_ANALYSIS.ja.md", "算出方法の版"))
 RECORD = Path(__file__).with_name("method_versions.json")
 RECORD_CMD = "poetry run python -m tests.unit.test_method_version --record"
 _VERSION = re.compile(r"^\d{4}\.\d{1,2}\.\d+$")
@@ -40,6 +41,10 @@ def _fold(history: tuple[MethodVersion, ...]) -> dict[str, int]:
     return inputs
 
 
+def _doc_tables() -> str:
+    return " and ".join(f'the "{heading}" table in {name}' for name, heading in DOC_TABLES)
+
+
 def _verdict(history: tuple[MethodVersion, ...], live: dict[str, int]) -> str | None:
     """Why *live* is not the method *history*'s newest version records, or None."""
     recorded = _fold(history)
@@ -49,7 +54,7 @@ def _verdict(history: tuple[MethodVersion, ...], live: dict[str, int]) -> str | 
     return (
         f"The method's inputs moved since {history[-1].version} ({', '.join(moved)}). Append a MethodVersion "
         "to METHOD_VERSIONS in pipeline/agg_registry.py with a later version and what it sets, and add its row "
-        f'to the "Method versions" table in {DOC.name}. Never edit a recorded version: exports name it.'
+        f"to {_doc_tables()}. Never edit a recorded version: exports name it."
     )
 
 
@@ -78,8 +83,8 @@ def _key(version: str) -> tuple[int, ...]:
     return tuple(int(part) for part in version.split("."))
 
 
-def _doc_versions() -> list[str]:
-    section = DOC.read_text().split("\n## Method versions\n", 1)[1].split("\n## ", 1)[0]
+def _doc_versions(name: str, heading: str) -> list[str]:
+    section = (ROOT / name).read_text(encoding="utf-8").split(f"\n## {heading}\n", 1)[1].split("\n## ", 1)[0]
     rows = [line for line in section.splitlines() if line.startswith("|")]
     # The header row and the separator row come first.
     return [row.split("|")[1].strip().strip("`") for row in rows[2:]]
@@ -170,9 +175,10 @@ def test_every_later_version_changes_an_input():
         assert not unchanged, f"{entry.version} sets {', '.join(unchanged)} to the value it already had"
 
 
-def test_the_doc_lists_every_method_version_in_order():
-    assert _doc_versions() == [entry.version for entry in METHOD_VERSIONS], (
-        f'{DOC.name}\'s "Method versions" table must have one row per METHOD_VERSIONS entry, oldest first'
+@pytest.mark.parametrize(("name", "heading"), DOC_TABLES)
+def test_the_doc_lists_every_method_version_in_order(name, heading):
+    assert _doc_versions(name, heading) == [entry.version for entry in METHOD_VERSIONS], (
+        f'{name}\'s "{heading}" table must have one row per METHOD_VERSIONS entry, oldest first'
     )
 
 
