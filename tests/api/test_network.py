@@ -14,7 +14,7 @@ from tests.conftest import _test_pool, confirm_rt_field_coverage
 
 _TRUNCATE_SQL = (
     "TRUNCATE agencies, agg_route_daily_dist, agg_feed_health, agg_service_delivered_daily, "
-    "ridership_weights, updates CASCADE"
+    "ridership_weights, updates, updates_pruned_months CASCADE"
 )
 
 
@@ -27,8 +27,8 @@ def observed_basis(monkeypatch):
 
 @pytest.fixture
 async def net_pool(apply_schema):
-    # In-process compute cache is keyed on (from_date, to_date) only, so two
-    # tests sharing a date range would leak results — clear it per test.
+    # The compute caches are in-process and ignore the connection, so an entry
+    # built from one test's rows would answer the next. Clear them per test.
     compute_network_summary.cache_clear()
     compute_agency_totals.cache_clear()
     pool = await _test_pool()
@@ -1401,3 +1401,59 @@ async def test_agency_totals_forgotten_on_invalidate(net_client):
     invalidate_network_summary()
     fresh = (await client.get("/api/network/agency-totals")).json()["agencies"][0]
     assert (fresh["samples"], fresh["data_to"]) == (13, "2026-04-02")
+
+
+async def _record_build(pool, aid, built_at):
+    async with pool.acquire() as c:
+        await c.execute(
+            "INSERT INTO agg_table_state (agency_id, table_name, fingerprint, built_at) "
+            "VALUES ($1, 'agg_route_daily_dist', 'x', $2) "
+            "ON CONFLICT (agency_id, table_name) DO UPDATE SET built_at = EXCLUDED.built_at",
+            aid,
+            built_at,
+        )
+
+
+async def test_agency_totals_follow_a_rebuild_and_name_its_build(net_client):
+    """The totals are cached, and analyze's rebuild does not reach a running
+    API's cache, so a totals read forgets what a build since it last looked
+    can have made stale, and names the newest build its rows rest on."""
+    client, pool, a, _b, _cc = net_client
+    built = datetime(2026, 11, 5, 15, 30, tzinfo=timezone.utc)
+    await _seed_dist_rows(pool, a, [("2026-04-01", "R1", "平日", 10)])
+    await _record_build(pool, a, built)
+    # Two reads, so the build is already seen and the read after the rebuild meets a cached entry.
+    await client.get("/api/network/agency-totals")
+    before = (await client.get("/api/network/agency-totals")).json()
+    assert before["agencies"][0]["samples"] == 10
+    assert datetime.fromisoformat(before["definition"]["built_at"]) == built
+
+    rebuilt = built + timedelta(hours=1)
+    await _seed_dist_rows(pool, a, [("2026-04-02", "R1", "平日", 3)])
+    await _record_build(pool, a, rebuilt)
+    after = (await client.get("/api/network/agency-totals")).json()
+
+    assert (after["agencies"][0]["samples"], after["agencies"][0]["data_to"]) == (13, "2026-04-02")
+    assert datetime.fromisoformat(after["definition"]["built_at"]) == rebuilt
+
+
+async def test_agency_totals_name_the_method_their_frozen_days_were_kept_under(net_client):
+    """A total reaching days before a retention floor counts rows frozen under
+    the method that drop recorded, which the stamp names as the board's does."""
+    client, pool, a, b, _cc = net_client
+    await _seed_dist_rows(pool, a, [("2025-01-10", "R1", "平日", 10), ("2025-03-10", "R1", "平日", 5)])
+    await _seed_dist_rows(pool, b, [("2025-03-10", "R1", "平日", 4)])
+    async with pool.acquire() as c:
+        await c.execute(
+            "INSERT INTO updates_pruned_months "
+            "(partition_id, agency_ids, retention_floor, rows, bytes, method_version) "
+            "VALUES ('202501', $1, $2, 1, 1, '2026.11.0')",
+            [a],
+            date(2025, 2, 1),
+        )
+
+    definition = (await client.get("/api/network/agency-totals")).json()["definition"]
+
+    assert definition["pre_floor_methods"] == [
+        {"agency_id": a, "from_date": "2025-01-10", "to_date": "2025-01-31", "method_version": "2026.11.0"}
+    ]

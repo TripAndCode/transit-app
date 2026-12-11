@@ -33,7 +33,13 @@ from pipeline.reports.comparability import (
     MIN_COVERAGE_PCT,
     ComparableReason,
 )
-from pipeline.reports.definition import DefinitionMeta, forget_stale_builds, resolve_definition_meta, stamp_build
+from pipeline.reports.definition import (
+    DefinitionMeta,
+    forget_stale_builds,
+    read_pre_floor,
+    resolve_definition_meta,
+    stamp_build,
+)
 from pipeline.reports.monitoring_layout import DEFAULT_LAYOUT as MONITORING_LAYOUT
 from pipeline.reports.monitoring_layout import monitoring_document
 from pipeline.reports.network import (
@@ -209,11 +215,21 @@ class AgencyTotals(BaseModel):
 async def agency_totals(request: Request, conn: asyncpg.Connection = Depends(get_conn)) -> AgencyTotals:
     """Each live agency's first and last observed day and its whole-history
     observation count, the basis an agency picker shows beside each name."""
+    built_at = await forget_stale_builds(conn)
     rows = await compute_agency_totals(conn)
-    return AgencyTotals(
-        definition=DefinitionMeta(preset=None, early_tolerance_sec=None, late_tolerance_sec=None),
-        agencies=[AgencyTotalsRow.model_validate(r) for r in rows],
+    pre_floor = (
+        await read_pre_floor(conn, None, min(r["data_from"] for r in rows), max(r["data_to"] for r in rows))
+        if rows
+        else None
     )
+    definition = DefinitionMeta(
+        preset=None,
+        early_tolerance_sec=None,
+        late_tolerance_sec=None,
+        built_at=built_at,
+        pre_floor_methods=pre_floor,
+    )
+    return AgencyTotals(definition=definition, agencies=[AgencyTotalsRow.model_validate(r) for r in rows])
 
 
 class SupplyStopColumns(BaseModel):

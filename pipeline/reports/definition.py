@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import json
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from itertools import groupby
 from pathlib import Path
 from typing import Literal
@@ -380,7 +380,7 @@ async def stamp_build(
     one with its content's short hash, the source of each of those days'
     observations, ``built_at``: the newest time analyze rewrote any
     aggregate, and ``pre_floor_methods``: the method each of its dates before a
-    retention floor was frozen under (:func:`_read_pre_floor`), all for
+    retention floor was frozen under (:func:`read_pre_floor`), all for
     *agency_id*, or for every agency the board lists when it is None.
     *schedule* is that scope's
     :func:`pipeline.reports.schedule_revision.read_schedule_days`. A live scan
@@ -418,11 +418,8 @@ async def stamp_build(
         "prediction_validations": await _read_validations(conn, agency_id),
     }
     if meta.source == "aggregates":
-        rows = await conn.fetch(_BUILDS_SQL)
-        _note_builds({row[0]: (row[1], row[2]) for row in rows})
-        built = [row[3] for row in rows if row[0] == agency_id or (agency_id is None and row[4])]
-        update["built_at"] = max(built, default=None)
-        update["pre_floor_methods"] = await _read_pre_floor(conn, agency_id, schedule.from_date, schedule.to_date)
+        update["built_at"] = await _read_builds(conn, agency_id)
+        update["pre_floor_methods"] = await read_pre_floor(conn, agency_id, schedule.from_date, schedule.to_date)
     if agency_id is not None and read_feed_quality:
         # Imported here: pipeline.reports.network reads the gate, whose module imports this one.
         from pipeline.reports import network
@@ -435,7 +432,7 @@ async def stamp_build(
     return meta.model_copy(update=update)
 
 
-async def _read_pre_floor(conn, agency_id: int | None, from_date: date, to_date: date) -> list[PreFloorMethod] | None:
+async def read_pre_floor(conn, agency_id: int | None, from_date: date, to_date: date) -> list[PreFloorMethod] | None:
     """The :class:`PreFloorMethod` spans of [*from_date*, *to_date*] for
     *agency_id*, or every agency the board lists when it is None, or None when
     the range reaches no date before a floor or the database is not yet
@@ -612,12 +609,22 @@ def _source_mix(rows: list, from_date: date, to_date: date) -> list[SourceMix]:
     return mix
 
 
-async def forget_stale_builds(conn) -> None:
+async def forget_stale_builds(conn) -> datetime | None:
     """For a read that stamps no build of its own: forget, as stamp_build
     does, the cached results a build since this process last looked can have
-    made stale. Call it before reading a cache."""
+    made stale, and return the newest build of every agency the board lists,
+    which a read over all of them can name. Call it before reading a cache."""
+    return await _read_builds(conn, None)
+
+
+async def _read_builds(conn, agency_id: int | None) -> datetime | None:
+    """The newest time analyze rewrote an aggregate of *agency_id*, or of any
+    agency the board lists when it is None, after forgetting what the builds
+    since this process last looked can have made stale."""
     rows = await conn.fetch(_BUILDS_SQL)
     _note_builds({row[0]: (row[1], row[2]) for row in rows})
+    built = [row[3] for row in rows if row[0] == agency_id or (agency_id is None and row[4])]
+    return max(built, default=None)
 
 
 def _note_builds(builds: dict[int, tuple]) -> None:
