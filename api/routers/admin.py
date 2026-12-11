@@ -1280,8 +1280,8 @@ async def get_architecture_doc(
 
     ``slug`` is validated against a strict charset and resolved directly to
     `docs/features/<slug>.md` (see ``_resolve_feature_doc_path``), so this
-    reads exactly the one file requested instead of scanning every doc in
-    the directory to find it by filename.
+    reads only the requested doc and its translation instead of scanning
+    every doc in the directory to find it by filename.
     """
     text = _read_feature_doc(slug, locale)
     if text is None:

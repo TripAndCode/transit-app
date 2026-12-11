@@ -10,6 +10,7 @@ near the top so a reader can switch language.
 
 from __future__ import annotations
 
+import html
 import os
 import re
 import subprocess
@@ -34,6 +35,9 @@ _SWITCH_WINDOW = 5
 _FENCE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
 _HEADING = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
 _INLINE_CODE = re.compile(r"`[^`]*`")
+_CODE_SPAN_SPLIT = re.compile(f"({_INLINE_CODE.pattern})")
+# Paired `_`/`__` emphasis only: a lone `_` inside or after a word stays, as in `snake_case_`.
+_EMPHASIS = re.compile(r"(?<!\w)(_{1,2})(?=\S)(.+?)(?<=\S)\1(?!\w)")
 _LINK = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"]*")?\s*\)')
 _PLACEHOLDER = re.compile(r"<[^<>\n]+>")
 _SCHEME = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
@@ -129,10 +133,20 @@ def _links(prose: list[str]) -> Iterator[tuple[bool, str]]:
             yield match.group(1) == "!", match.group(3)
 
 
+def _slug_char(c: str) -> bool:
+    # GitHub keeps letters, marks, decimal and letter numbers (Ⅰ, １) and connector
+    # punctuation (_, ＿); other numbers such as ① and ² drop like punctuation.
+    category = unicodedata.category(c)
+    return c in " -" or category[0] in "LM" or category in ("Nd", "Nl", "Pc")
+
+
 def github_slug(heading_text: str) -> str:
-    text = _LINK.sub(lambda m: m.group(2), heading_text.replace("`", "")).strip().lower()
-    kept = "".join(c for c in text if c in " -_" or unicodedata.category(c)[0] in "LMN")
-    return kept.replace(" ", "-")
+    text = _LINK.sub(lambda m: m.group(2), heading_text)
+    pieces = _CODE_SPAN_SPLIT.split(text)
+    plain = "".join(
+        piece[1:-1] if i % 2 else _EMPHASIS.sub(r"\2", html.unescape(piece)) for i, piece in enumerate(pieces)
+    )
+    return "".join(c for c in plain.strip().lower() if _slug_char(c)).replace(" ", "-")
 
 
 def _anchors(text: str) -> set[str]:
@@ -327,6 +341,19 @@ def test_github_slug_matches_github():
     assert github_slug("`make check` and CI") == "make-check-and-ci"
     assert github_slug("`agg_route_daily` rows") == "agg_route_daily-rows"
     assert github_slug("The [Ask](ask-tab.md) tab") == "the-ask-tab"
+    assert github_slug("手順①") == "手順"
+    assert github_slug("例 ①②") == "例-"
+    assert github_slug("x²") == "x"
+    assert github_slug("a＿b") == "a＿b"
+    assert github_slug("ステップ１") == "ステップ１"
+    assert github_slug("第Ⅰ部") == "第ⅰ部"
+    assert github_slug("Q&amp;A") == "qa"
+    assert github_slug("`a&amp;b` code") == "aampb-code"
+    assert github_slug("_emphasis_ heading") == "emphasis-heading"
+    assert github_slug("__bold__ and _it_ x") == "bold-and-it-x"
+    assert github_slug("__init__ method") == "init-method"
+    assert github_slug("`__init__` method") == "__init__-method"
+    assert github_slug("snake_case_ end") == "snake_case_-end"
 
 
 def test_clean_pair_has_no_problems():
