@@ -96,9 +96,10 @@ What the user sees/does:
   `frontend/src/components/overview/storySentence.ts`: under 0.1 min or under
   5%), and judges nothing when either average is below 0 min, where a lower
   figure is no longer a better one. It is the one baseline: the
-  story sentence's branch and figures come from it too. A withheld or
-  missing reference leaves "No comparison data" with no chip; a reference
-  figure beside a negative average leaves no sentence and no chip.
+  story sentence's branch and figures come from it too. A withheld
+  reference states its reason in the reference line, with no story sentence
+  and no chip; a missing one leaves no reference line; a reference figure
+  beside a negative average leaves no sentence and no chip.
   - The figure is withheld, with a stated reason, when the agency's feed has
     data on fewer than four fifths of the window's days the scope selects
     (`insufficient_days`: a new agency, or a long outage), when it rests on
@@ -112,9 +113,10 @@ What the user sees/does:
     where the calendar changed its weekend timetables between the window and
     the period, a filter such as 土曜 can select a different set of day types
     in each.
-  - The fact rows take no reference: their populations (the routes over a
-    sample floor) and the concentration's spread change with the window's
-    length, so a 90-day value is not the same statistic as the period's.
+  - The fact cards and the concentration card take no reference: their
+    populations (the routes over a sample floor) and the concentration's
+    spread change with the window's length, so a 90-day value is not the
+    same statistic as the period's.
   - The window and the withholding rules live in
     `pipeline/reports/reference.py`, which each route's own reference on
     Routes and the route page reads as well (`analysis-tab.md` ▸ The Routes
@@ -143,7 +145,7 @@ What the user sees/does:
   「（系統 {{code}}）」. A route the static routes lack reads
   「名称未登録の系統（ID {{id}}）」, and a list that sorts by name puts such
   routes after the named ones.
-- **Tier-2 modules** — two modules beside the fact card, each always
+- **Tier-2 modules** — two modules beside the fact cards, each always
   visible when it has data:
   - `frontend/src/components/ConcentrationBar.tsx` — Pareto-style "which
     routes account for most of the delay" bar (card shows 5; clicking it
@@ -243,7 +245,7 @@ alone for single-origin):
    With no data yet, expect the empty state instead.
 4. Click the concentration bar card — expect `OverviewModal` to open with
    the larger variant.
-5. Follow "See all … routes", the heaviest-hour row, "See the trend
+5. Follow "See all … routes", the heaviest-hour card, "See the trend
    on Time" and the day-type card's link — expect each destination to show
    the same period and filters, and the Routes table to open with the
    preview's routes and figures at its top.

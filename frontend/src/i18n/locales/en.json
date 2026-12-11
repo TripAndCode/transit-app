@@ -279,7 +279,7 @@
     "dismiss": "Dismiss this tour",
     "delay": {
       "title": "What a delay is here",
-      "body": "A delay is how many minutes after its timetable a bus left a stop, as the operator's own real-time feed reports it. Each departure from a stop counts once, and an early departure counts as a negative delay. The large figure is the average of those departures over the period."
+      "body": "A delay is how many minutes after its timetable a bus left a stop, as the operator's own real-time feed last reported it: the feed's prediction, not a measured departure. Each departure from a stop counts once, and an early departure counts as a negative delay. The large figure is the average of those departures over the period."
     },
     "on_time": {
       "title": "What on time means",

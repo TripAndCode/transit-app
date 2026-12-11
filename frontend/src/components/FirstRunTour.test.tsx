@@ -93,6 +93,12 @@ describe("FirstRunTour", () => {
     expect([i18n.t("tour.delay.body", { lng: "ja" }), i18n.t("tour.scope.body", { lng: "ja" })].join("")).not.toContain("種別");
   });
 
+  it("calls the delay the feed's prediction, as the figure's own definition does", () => {
+    renderTourWithAnchors();
+    expect(screen.getByRole("dialog").textContent).toContain("the feed's prediction, not a measured departure");
+    expect(i18n.t("tour.delay.body", { lng: "ja" })).toContain("実測ではなく配信の予測値");
+  });
+
   it("advances through all three steps and persists on the final 'Got it'", async () => {
     const user = userEvent.setup();
     renderTourWithAnchors();
