@@ -84,8 +84,8 @@ type Props = {
    *  a row only one side lists says which. A row only today lists has no
    *  rank in the snapshot's order. */
   marks?: readonly RowMark[];
-  /** A caller's own mark after a column's figure, by the column's row index:
-   *  the Routes table's comparison of a route's on-time rate with the
+  /** A caller's own mark beside a column's figure, by the column's row
+   *  index: the Routes table's comparison of a route's on-time rate with the
    *  route's own reference. */
   cellMarks?: Readonly<Record<number, (row: unknown[]) => Caveat | undefined>>;
   /** Whether the statistics-only columns show: the reader's setting on a
@@ -93,12 +93,13 @@ type Props = {
   showStatistics: boolean;
   /** The rank the first row carries, for a page of a longer table. */
   firstRank?: number;
-  /** How many rows show before a "show more", in place of the defaults: a
-   *  caller that pages the rows itself shows every row it passes. */
-  rowCap?: number;
+  /** Draw every row given, with no "show more": for a caller that pages
+   *  its rows itself. */
+  uncapped?: boolean;
 };
 
-/** A mark after a figure: a muted caveat, or with a `judgement` a
+/** A mark beside a figure, before it where the figure is right-aligned in
+ *  the table and after it elsewhere: a muted caveat, or with a `judgement` a
  *  `ReferenceChip` comparing the figure with a reference. */
 type Caveat = { mark: string; tip?: string; judgement?: ReferenceJudgement };
 
@@ -125,7 +126,7 @@ function Table({
   cellMarks,
   showStatistics,
   firstRank = 1,
-  rowCap,
+  uncapped = false,
 }: Props & { names: RouteNames }) {
   const { t } = useTranslation();
   const id = useAgencyId();
@@ -137,11 +138,9 @@ function Table({
   const [travelling, setTravelling] = useState<number | null>(null);
 
   const compact = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
-  const cappedRows = useCappedList(
-    rows,
-    rowCap ?? (compact ? PHONE_ROWS_CAP : ROWS_CAP),
-    `${reportType}:${compact ? "phone" : "wide"}`,
-  );
+  const cappedRows = useCappedList(rows, compact ? PHONE_ROWS_CAP : ROWS_CAP, `${reportType}:${compact ? "phone" : "wide"}`);
+  const visibleRows = uncapped ? rows : cappedRows.visible;
+  const remaining = uncapped ? 0 : cappedRows.remaining;
 
   if (!schema) {
     // Unknown type: render nothing.
@@ -174,9 +173,9 @@ function Table({
     if (mark?.side !== "both" || !mark.today.has(c.index)) return undefined;
     return t("snapshot.compare.today_value", { value: format(c, mark.today.get(c.index), t) });
   };
-  const showMore = cappedRows.remaining > 0 && (
+  const showMore = remaining > 0 && (
     <button type="button" className="btn btn--secondary btn--sm" onClick={cappedRows.showMore}>
-      {t("common.show_more", { count: cappedRows.remaining })}
+      {t("common.show_more", { count: remaining })}
     </button>
   );
 
@@ -190,7 +189,7 @@ function Table({
     return (
       <div>
         <ol className="report-cards">
-          {cappedRows.visible.map((row, i) => (
+          {visibleRows.map((row, i) => (
             <li key={i} className="report-cards__item">
               <div className="report-cards__head">
                 <span className="report-cards__rank">{sideOf(i) === "today" ? "" : firstRank + i}</span>
@@ -270,7 +269,7 @@ function Table({
           </tr>
         </thead>
         <tbody>
-          {cappedRows.visible.map((row, i) => (
+          {visibleRows.map((row, i) => (
             <tr
               key={i}
               className={schema.some((c) => c.route) ? "report-row--link" : undefined}

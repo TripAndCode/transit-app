@@ -269,6 +269,23 @@ describe("RouteTableScreen", () => {
       expect(ranks()).toEqual(range(21, 40));
       await userEvent.click(screen.getByRole("button", { name: "On-time rate" }));
       expect(ranks()).toEqual(range(1, 20));
+      await userEvent.click(screen.getByRole("button", { name: "Average delay" }));
+      expect(ranks()).toEqual(range(1, 20));
+    });
+
+    it("shows every route on a phone too, past the cards' own first batch", async () => {
+      vi.spyOn(window, "matchMedia").mockReturnValue({
+        matches: true,
+        media: "(max-width: 640px)",
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      } as unknown as MediaQueryList);
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(47), rows_total: 47 }));
+      const cardRanks = () => [...document.querySelectorAll(".report-cards__rank")].map((el) => el.textContent);
+      expect(cardRanks()).toEqual(range(1, 20));
+      await userEvent.click(screen.getByRole("button", { name: "Show all 47 routes" }));
+      expect(cardRanks()).toEqual(range(1, 47));
+      expect(screen.queryByRole("button", { name: /Show \d+ more/ })).not.toBeInTheDocument();
     });
 
     it("shows every route on request without fetching again, and back to twenty", async () => {

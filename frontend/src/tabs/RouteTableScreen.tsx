@@ -36,8 +36,8 @@ import { formatDateRange, formatDuration, formatNumber } from "../utils/format";
 import "./analysisTab.css";
 import "./routeTable.css";
 
-/** How many routes one page of the table lists. The whole table arrives at
- *  once; pages only divide what is drawn. */
+/** How many routes one page of the table lists. Up to `REPORT_ROWS_MAX`
+ *  routes arrive at once; pages only divide what is drawn. */
 const PAGE_ROWS = 20;
 
 const ORDERS = [
@@ -81,11 +81,12 @@ export function RouteTableScreen() {
   // window opens on the first page.
   const pageKey = `${id}?${reportQueryString(ctx, options)}`;
   const [paging, setPaging] = useState({ key: pageKey, page: 0 });
+  if (paging.key !== pageKey) setPaging({ key: pageKey, page: 0 });
   const tableTop = useRef<HTMLDivElement>(null);
-  const rowCount = data?.rows.length ?? 0;
-  const lastPage = Math.max(0, Math.ceil(rowCount / PAGE_ROWS) - 1);
+  const allRows = data?.rows ?? [];
+  const lastPage = Math.max(0, Math.ceil(allRows.length / PAGE_ROWS) - 1);
   const page = paging.key === pageKey ? Math.min(paging.page, lastPage) : 0;
-  const pageRows = showAll ? data?.rows : data?.rows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS);
+  const pageRows = showAll ? allRows : allRows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS);
 
   /** Turns to `next`, bringing the table's head back into view when the
    *  reader has scrolled past it, so the new page reads from its first rank. */
@@ -212,9 +213,9 @@ export function RouteTableScreen() {
             <div ref={tableTop} className="route-table__body" aria-busy={report.isFetching || undefined}>
               <ReportTable
                 reportType="route_table"
-                rows={pageRows ?? data.rows}
+                rows={pageRows}
                 firstRank={showAll ? 1 : page * PAGE_ROWS + 1}
-                rowCap={showAll ? data.rows.length : undefined}
+                uncapped
                 minSamples={data.reliable_min_samples}
                 sortBy={shown.sort}
                 sortDirection={routeTableSortDirection(shown)}

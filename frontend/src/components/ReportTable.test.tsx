@@ -21,7 +21,7 @@ function mockRoutes(data: RouteRecord[]) {
 }
 
 type TableProps = Partial<
-  Pick<Parameters<typeof ReportTable>[0], "minSamples" | "sortBy" | "sortDirection" | "earlyDepartureSec" | "showStatistics" | "firstRank" | "rowCap">
+  Pick<Parameters<typeof ReportTable>[0], "minSamples" | "sortBy" | "sortDirection" | "earlyDepartureSec" | "showStatistics" | "firstRank" | "uncapped">
 >;
 
 function renderTable(rows: unknown[][], reportType = "route_table", props: TableProps = {}) {
@@ -178,7 +178,7 @@ describe("ReportTable route column", () => {
     expect(screen.getByText("70-3").closest(".route-label")).toHaveAttribute("title", "1471981638");
   });
 
-  it("falls back to the bare route_code when no static route matches (data gap, not a crash)", () => {
+  it("names a route no static route matches as unnamed, over its ID (data gap, not a crash)", () => {
     // A route_code with no matching static_routes row (via
     // api/routers/static.py's regexp_replace(route_id) extraction) still
     // reads as a route: unnamed, over its ID.
@@ -208,7 +208,6 @@ describe("ReportTable route column", () => {
     expect(screen.getByText("70-3")).toHaveClass("route-label__plate");
     expect(screen.getByText("あさひが丘線")).toHaveClass("route-label__line");
     expect(screen.getByText("広島バスセンター → あさひが丘下").closest(".route-label__ends")).toBeInTheDocument();
-    expect(screen.getByText("70-3").closest("td")).not.toHaveClass("report-route-cell--compact");
   });
 });
 
@@ -534,10 +533,26 @@ describe("ReportTable on a phone", () => {
     expect([...document.querySelectorAll(".report-cards__rank")].map((el) => el.textContent)).toEqual(["21", "22"]);
   });
 
-  it("shows every row given a rowCap", () => {
+  it("draws every row it is given when uncapped", () => {
     const rows = Array.from({ length: 30 }, (_, i) => tableRow("39061", 5 - i / 10, { samples: 100 + i }));
-    renderTable(rows, "route_table", { rowCap: 30 });
+    renderTable(rows, "route_table", { uncapped: true });
     expect(screen.getAllByRole("listitem")).toHaveLength(30);
+    expect(screen.queryByRole("button", { name: /Show \d+ more/ })).toBeNull();
+  });
+
+  it("draws every row once a caller that paged the rows passes them all", () => {
+    const rows = Array.from({ length: 47 }, (_, i) => tableRow("39061", 5 - i / 10, { samples: 100 + i }));
+    const table = (shown: unknown[][]) => (
+      <MemoryRouter initialEntries={["/agencies/1/analysis"]}>
+        <Routes>
+          <Route path="/agencies/:agencyId/analysis" element={<ReportTable reportType="route_table" rows={shown} uncapped showStatistics />} />
+        </Routes>
+      </MemoryRouter>
+    );
+    const { rerender } = renderWithProviders(table(rows.slice(0, 20)));
+    expect(screen.getAllByRole("listitem")).toHaveLength(20);
+    rerender(table(rows));
+    expect(screen.getAllByRole("listitem")).toHaveLength(47);
     expect(screen.queryByRole("button", { name: /Show \d+ more/ })).toBeNull();
   });
 

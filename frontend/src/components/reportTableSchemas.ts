@@ -29,8 +29,8 @@ export type Schema = {
   service?: true;
   /** The cell holds a route_code, shown as the route's label. */
   route?: true;
-  /** The row's caveat on this cell's figure, shown as a muted badge after it,
-   *  with what it measures when the badge is hovered or focused. */
+  /** The row's caveat on this cell's figure, shown as a muted badge beside
+   *  it, with what it measures when the badge is hovered or focused. */
   caveat?: (row: unknown[], t: TFunction) => { mark: string; tip?: string } | undefined;
   /** The cell is the row's observation count. Its value under the report's
    *  floor decides the few-data badge, which this cell carries while it is
