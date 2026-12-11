@@ -7,6 +7,7 @@ import { I18nextProvider } from "react-i18next";
 import i18n from "../../i18n";
 import { AdminUsersPage } from "./AdminUsersPage";
 import { AdminLayout } from "./AdminLayout";
+import { AdminRailNav } from "./AdminRailNav";
 import { PENDING_APPROVAL_FILTER } from "./pendingApprovals";
 import { ToastProvider } from "../../components/ui/Toast";
 import { ApiError } from "../../api/client";
@@ -599,6 +600,7 @@ describe("AdminUsersPage", () => {
           <QueryClientProvider client={new QueryClient()}>
             <MemoryRouter initialEntries={["/admin/users"]}>
               <ToastProvider>
+                <AdminRailNav collapsed={false} inSheet={false} />
                 <Routes>
                   <Route path="/admin" element={<AdminLayout />}>
                     <Route path="users" element={<AdminUsersPage />} />

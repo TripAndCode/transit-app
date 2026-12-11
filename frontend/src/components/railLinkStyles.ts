@@ -22,7 +22,7 @@ export function railLinkStyle(collapsedFlag: boolean) {
  *  soft accent pill and hover come from sidebarOtherNav.css's `.other-nav-link`,
  *  since what can't go inline is the `:hover` rule and the `.active` class
  *  NavLink merges in automatically. */
-export function otherLinkStyle(collapsedFlag: boolean): CSSProperties {
+function otherLinkStyle(collapsedFlag: boolean): CSSProperties {
   return {
     display: "flex",
     alignItems: collapsedFlag ? "center" : "flex-start",
