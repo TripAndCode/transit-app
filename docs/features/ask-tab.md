@@ -8,7 +8,7 @@ follow-up exists, gated by its kill switch, `llm_enabled` and per-user approval 
 "Who may reach the LLM"), and is never the headline. A card is an analysis; the saved
 thread is an investigation. User-facing copy says "notebook"; routes, components, endpoints, i18n keys
 (`ask.*`, `nav.ask`) and tables keep the `ask` name. See
-`README.md` ▸ "Data Flow" (the Ask-tab bullet) for the architecture summary
+`docs/architecture.md` ▸ "Notebook and the LLM" for the architecture summary
 this doc expands on with file-level detail.
 
 ## How a user reaches it
@@ -414,7 +414,7 @@ so it is a separate mechanism to build, not a knob to turn on.
    ```bash
    # `csrf_guard` rejects a POST with no Origin header (403 "origin required").
    # The session cookie is needed only for an LLM-grounded answer; see the
-   # README's API example.
+   # API example in docs/architecture.md.
    curl -X POST localhost:8000/api/1/ask \
      -H 'Content-Type: application/json' \
      -H 'Origin: http://localhost:8000' \
