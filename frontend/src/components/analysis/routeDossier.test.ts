@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { RouteShapeStop, RouteVariant, ReportResponse, OverviewConcentration } from "../../api/types";
+import { REPORT_ROWS_MAX } from "../../api/hooks";
+import type { RouteShapeStop, RouteVariant, ReportResponse } from "../../api/types";
 import { initialStop, largestRises, missingStopKey, pickableVariants, previousWindow, reverseVariant, routeStanding } from "./routeDossier";
 
 function stop(stop_sequence: number, stop_name: string, avg_min: number | null): RouteShapeStop {
@@ -102,40 +103,98 @@ function envelope(report_type: string, rows: unknown[], rows_total: number | nul
 }
 
 describe("routeStanding", () => {
-  const ranking = envelope("ranking", [["A", null, "5.10", "4", "9", 500], ["R", null, "3.06", "2", "8", 143516]], 174);
-  const onTime = envelope("on_time", [["R", null, "49.0", "3.06", 143516, false, 0.3]]);
-  const worst = envelope("worst_5min", [["R", null, 26192, "3.06", 143516]]);
-  const concentration: OverviewConcentration = {
-    top_routes: [{ route_code: "R", route_short_name: "3", share_pct: 5 }, { route_code: "A", route_short_name: null, share_pct: 4 }],
-    rest_share_pct: 91,
-  };
+  const ranking = envelope("ranking", [["A", null, "5.10", "4", "9", 500], ["R", null, "3.06", "2", "8", 143516]]);
+  const onTime = envelope("on_time", [["A", null, "41.7", "5.10", 500, false, 0.3], ["R", null, "49.0", "3.06", 143516, false, 0.3]]);
+  const worst = envelope("worst_5min", [["A", null, 300, "5.10", 500], ["R", null, 26192, "3.06", 143516]]);
 
   it("reads the route's figures from the agency's own route lists", () => {
-    expect(routeStanding("R", { ranking, onTime, worst, concentration })).toEqual({
+    expect(routeStanding("R", { ranking, onTime, worst })).toEqual({
       avgMin: 3.06,
       rank: 2,
-      ranked: 174,
+      ranked: 2,
+      rankingComplete: true,
       onTimePct: 49,
+      onTimeRank: 2,
       late5Pct: (26192 / 143516) * 100,
-      sharePct: 5,
-      shareRank: 1,
+      late5Count: 26192,
+      p50Min: 2,
+      p90Min: 8,
+      samples: 143516,
+      listed: true,
     });
   });
 
   it("reads a route no list names as having no figures", () => {
-    expect(routeStanding("Z", { ranking, onTime, worst, concentration })).toEqual({
-      avgMin: null, rank: null, ranked: null, onTimePct: null, late5Pct: null, sharePct: null, shareRank: null,
+    expect(routeStanding("Z", { ranking, onTime, worst })).toEqual({
+      avgMin: null, rank: null, ranked: null, rankingComplete: true, onTimePct: null, onTimeRank: null,
+      late5Pct: null, late5Count: null, p50Min: null, p90Min: null, samples: null, listed: false,
     });
   });
 
-  it("reads a listed route missing from the late list as never more than 5 minutes late", () => {
-    const standing = routeStanding("R", { ranking, onTime, worst: envelope("worst_5min", []), concentration });
-    expect(standing.late5Pct).toBe(0);
+  it("ranks by competition: one plus the routes strictly more delayed", () => {
+    const four = envelope("ranking", [["A", null, "5.1"], ["B", null, "3.06"], ["R", null, "3.06"], ["C", null, "1.0"]]);
+    expect(routeStanding("R", { ranking: four })).toMatchObject({ rank: 2, ranked: 4 });
+    expect(routeStanding("C", { ranking: four })).toMatchObject({ rank: 4 });
+  });
+
+  it("gives every route tied at the top the first place", () => {
+    const tied = envelope("ranking", [["A", null, "5.1"], ["R", null, "5.1"], ["C", null, "1.0"]]);
+    expect(routeStanding("R", { ranking: tied }).rank).toBe(1);
+    expect(routeStanding("A", { ranking: tied }).rank).toBe(1);
+  });
+
+  it("counts the routes a cut list leaves out, and claims no reason for a route missing from it", () => {
+    const cut = envelope("ranking", [["A", null, "5.1"], ["B", null, "4.0"]], 300);
+    expect(routeStanding("A", { ranking: cut })).toMatchObject({ rank: 1, ranked: 300, rankingComplete: false });
+    expect(routeStanding("R", { ranking: cut, onTime })).toMatchObject({ rank: null, ranked: null, rankingComplete: false });
+  });
+
+  it("reads a list without a total as complete while it is shorter than the page limit", () => {
+    expect(routeStanding("Q", { ranking: envelope("ranking", [["A", null, "5.1"]]) }).rankingComplete).toBe(true);
+    const full = envelope("ranking", Array.from({ length: REPORT_ROWS_MAX }, (_, i) => [`r${i}`, null, "1.0"]));
+    expect(routeStanding("Q", { ranking: full }).rankingComplete).toBe(false);
+  });
+
+  it("ranks the on-time rate lowest first among the ranked routes only", () => {
+    const withUnranked = envelope("on_time", [["U", null, "10.0", "9.0", 30], ...(onTime.rows as unknown[][])]);
+    expect(routeStanding("A", { ranking, onTime: withUnranked })).toMatchObject({ onTimeRank: 1 });
+    expect(routeStanding("R", { ranking, onTime: withUnranked })).toMatchObject({ onTimeRank: 2 });
+  });
+
+  it("gives every route tied at the lowest on-time rate the first place", () => {
+    const tied = envelope("on_time", [["A", null, "49.0"], ["R", null, "49.0"]]);
+    expect(routeStanding("R", { ranking, onTime: tied }).onTimeRank).toBe(1);
+  });
+
+  it("shows no on-time rank unless it is out of the same routes as the delay rank", () => {
+    const missingOne = envelope("on_time", [["R", null, "49.0", "3.06", 143516]]);
+    expect(routeStanding("R", { ranking, onTime: missingOne }).onTimeRank).toBeNull();
+    const cutOnTime = envelope("on_time", onTime.rows, 9);
+    expect(routeStanding("R", { ranking, onTime: cutOnTime }).onTimeRank).toBeNull();
+    const cutRanking = envelope("ranking", ranking.rows, 9);
+    expect(routeStanding("R", { ranking: cutRanking, onTime }).onTimeRank).toBeNull();
+    const unrankedRoute = envelope("on_time", [["U", null, "10.0", "9.0", 30], ...(onTime.rows as unknown[][])]);
+    expect(routeStanding("U", { ranking, onTime: unrankedRoute }).onTimeRank).toBeNull();
+  });
+
+  it("reads a listed route missing from a complete late list as never more than 5 minutes late", () => {
+    const standing = routeStanding("R", { ranking, onTime, worst: envelope("worst_5min", []) });
+    expect(standing).toMatchObject({ late5Pct: 0, late5Count: 0 });
+  });
+
+  it("claims nothing about lateness when the late list is cut", () => {
+    const full = envelope("worst_5min", Array.from({ length: REPORT_ROWS_MAX }, (_, i) => [`r${i}`, null, 9, "1.0", 90]));
+    expect(routeStanding("R", { ranking, onTime, worst: full })).toMatchObject({ late5Pct: null, late5Count: null });
   });
 
   it("takes the average from the on-time list for a route observed too rarely to rank", () => {
-    const standing = routeStanding("R", { ranking: envelope("ranking", [], 0), onTime, worst, concentration });
-    expect(standing).toMatchObject({ avgMin: 3.06, rank: null, ranked: null });
+    const standing = routeStanding("R", { ranking: envelope("ranking", [], 0), onTime, worst });
+    expect(standing).toMatchObject({ avgMin: 3.06, rank: null, ranked: null, rankingComplete: true, p50Min: null, samples: 143516 });
+  });
+
+  it("takes the average and count from the late list for a route only it names", () => {
+    const standing = routeStanding("S", { ranking, onTime, worst: envelope("worst_5min", [["S", null, 4, "-0.30", 15]]) });
+    expect(standing).toMatchObject({ avgMin: -0.3, late5Count: 4, samples: 15, rank: null, listed: true });
   });
 });
 

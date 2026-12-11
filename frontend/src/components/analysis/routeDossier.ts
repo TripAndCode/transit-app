@@ -1,6 +1,6 @@
 import { isoDaysBefore } from "../../api/scope";
 import { REPORT_ROWS_MAX } from "../../api/hooks";
-import type { OverviewConcentration, ReportFigures, RouteSegment, RouteShapeStop, RouteVariant } from "../../api/types";
+import type { ReportFigures, RouteSegment, RouteShapeStop, RouteVariant } from "../../api/types";
 
 const DAY_MS = 86_400_000;
 
@@ -82,48 +82,88 @@ export function initialStop(stops: RouteShapeStop[]): RouteShapeStop | undefined
 
 export type RouteStanding = {
   avgMin: number | null;
-  /** Place among the agency's ranked routes, most delayed first. */
+  /** Competition ranks among the agency's ranked routes: the mean most
+   *  delayed first, the on-time rate lowest first. */
   rank: number | null;
   ranked: number | null;
+  rankingComplete: boolean;
   onTimePct: number | null;
+  onTimeRank: number | null;
   late5Pct: number | null;
-  /** Share of the agency's total lateness, and its place by that share. */
-  sharePct: number | null;
-  shareRank: number | null;
+  late5Count: number | null;
+  p50Min: number | null;
+  p90Min: number | null;
+  samples: number | null;
+  listed: boolean;
 };
 
 type StandingSources = {
   ranking?: ReportFigures;
   onTime?: ReportFigures;
   worst?: ReportFigures;
-  concentration?: OverviewConcentration;
 };
 
-function rowOf(report: ReportFigures | undefined, route: string): { row: unknown[]; index: number } | null {
-  const rows = (report?.rows ?? []) as unknown[][];
-  const index = rows.findIndex((r) => r[0] === route);
-  return index < 0 ? null : { row: rows[index], index };
+function rowsOf(report: ReportFigures | undefined): unknown[][] {
+  return (report?.rows ?? []) as unknown[][];
+}
+
+function rowOf(report: ReportFigures | undefined, route: string): unknown[] | null {
+  return rowsOf(report).find((r) => r[0] === route) ?? null;
+}
+
+/** A list without a total is cut exactly when it fills the page limit. */
+function isComplete(report: ReportFigures | undefined): boolean {
+  if (!report) return false;
+  const total = report.rows_total;
+  return total != null ? report.rows.length >= total : report.rows.length < REPORT_ROWS_MAX;
+}
+
+function numberOr(value: unknown): number | null {
+  return value == null ? null : Number(value);
 }
 
 /** One route's figures as the agency's own route lists state them, so the
  *  route's page and the Routes lists cannot disagree. A list leaves out a
  *  route it does not rank (too few observations, a retired code, a feed that
- *  never reports delay), and the route then has no figure from it. The
- *  lateness share covers the routes the overview names, the largest few. */
+ *  never reports delay), and the route then has no figure from it.
+ *
+ *  A route tied with others shares their place, so every route at the
+ *  extreme reads first. The ranking list is sorted most delayed first, so a
+ *  cut list still holds every route above a route it names. The on-time rank
+ *  needs the whole of both lists and the same set of routes, or it would
+ *  count places out of a different N than the delay rank. */
 export function routeStanding(route: string, sources: StandingSources): RouteStanding {
-  const ranked = rowOf(sources.ranking, route);
-  const onTime = rowOf(sources.onTime, route);
-  const worst = rowOf(sources.worst, route);
-  const worstComplete = (sources.worst?.rows.length ?? REPORT_ROWS_MAX) < REPORT_ROWS_MAX;
-  const shareIndex = sources.concentration?.top_routes.findIndex((r) => r.route_code === route) ?? -1;
-  const avg = ranked?.row[2] ?? onTime?.row[3];
+  const rankingRow = rowOf(sources.ranking, route);
+  const onTimeRow = rowOf(sources.onTime, route);
+  const worstRow = rowOf(sources.worst, route);
+  const rankingRows = rowsOf(sources.ranking);
+  const ranks = (rows: unknown[][], worse: (other: number) => boolean) =>
+    1 + rows.filter((r) => worse(Number(r[2]))).length;
+  const avg = rankingRow ? Number(rankingRow[2]) : null;
+  const rank = avg == null ? null : ranks(rankingRows, (other) => other > avg);
+  const rankedCount = rankingRow ? (sources.ranking?.rows_total ?? rankingRows.length) : null;
+
+  const rankedRoutes = new Set(rankingRows.map((r) => r[0]));
+  const onTimeAmongRanked = rowsOf(sources.onTime).filter((r) => rankedRoutes.has(r[0]));
+  const onTimePct = onTimeRow ? Number(onTimeRow[2]) : null;
+  const sameRoutes =
+    isComplete(sources.ranking) && isComplete(sources.onTime) && onTimeAmongRanked.length === rankedCount;
+  const onTimeRank =
+    onTimePct != null && rankingRow && sameRoutes ? ranks(onTimeAmongRanked, (other) => other < onTimePct) : null;
+
+  const late5Fallback = (rankingRow || onTimeRow) && isComplete(sources.worst);
   return {
-    avgMin: avg == null ? null : Number(avg),
-    rank: ranked ? ranked.index + 1 : null,
-    ranked: ranked ? (sources.ranking?.rows_total ?? sources.ranking?.rows.length ?? null) : null,
-    onTimePct: onTime ? Number(onTime.row[2]) : null,
-    late5Pct: worst ? (Number(worst.row[2]) / Number(worst.row[4])) * 100 : onTime && worstComplete ? 0 : null,
-    sharePct: shareIndex < 0 ? null : sources.concentration!.top_routes[shareIndex].share_pct,
-    shareRank: shareIndex < 0 ? null : shareIndex + 1,
+    avgMin: numberOr(rankingRow?.[2] ?? onTimeRow?.[3] ?? worstRow?.[3]),
+    rank,
+    ranked: rankedCount,
+    rankingComplete: isComplete(sources.ranking),
+    onTimePct,
+    onTimeRank,
+    late5Pct: worstRow ? (Number(worstRow[2]) / Number(worstRow[4])) * 100 : late5Fallback ? 0 : null,
+    late5Count: worstRow ? Number(worstRow[2]) : late5Fallback ? 0 : null,
+    p50Min: numberOr(rankingRow?.[3]),
+    p90Min: numberOr(rankingRow?.[4]),
+    samples: numberOr(onTimeRow?.[4] ?? rankingRow?.[5] ?? worstRow?.[4]),
+    listed: Boolean(rankingRow || onTimeRow || worstRow),
   };
 }
