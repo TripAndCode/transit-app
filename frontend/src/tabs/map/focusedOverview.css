@@ -1,10 +1,10 @@
 .focused-overview .ops-header { flex-wrap: wrap; }
 .focused-overview .ops-heading h1 { font: 650 28px/1.4 var(--font-body, sans-serif); }
 .focused-overview .ops-freshness { margin-left: auto; }
-/* The subtraction is the chrome above the workspace: the page header, the
-   scope bar's row and the column gaps. This rule, not the base
-   `.ops-workspace` one, is what sizes this screen -- it overrides height,
-   min-height and max-height together. */
+/* The workspace fills what the pane leaves below the page header (`flex: 1`);
+   the max-height is only a ceiling. This rule, not the base `.ops-workspace`
+   one, is what sizes this screen -- it overrides height, min-height and
+   max-height together. */
 .focused-overview .ops-workspace { display: grid; grid-template-columns: minmax(0, 1fr) 11px var(--ops-queue-width, 380px); flex: 1; height: auto; min-height: 340px; max-height: calc(100dvh - 150px); border: 0; background: var(--bg-surface); }
 .focused-overview .ops-map { min-height: 340px; height: 100%; }
 /* Drag handle between map and panel. The hit area spans the full column while
