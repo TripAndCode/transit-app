@@ -670,7 +670,7 @@ analyze や昇格は、列に並ぶのではなく断られます。スタンド
 Railway では代わりに、そのコミットを `production` に昇格させ、デプロイされた取り込みのジョブが
 `ALTER TABLE updates DELETE` を実行しないことを確かめ（delete は下限を設定しないので、次の
 analyze が、消した行の集計を消してしまいます）、そのジョブの `analyze_all` の後に
-`python gtfs_pipeline.py prune-updates` を加えます（`docs/deploy-railway.md` の手順 5）。
+`python gtfs_pipeline.py prune-updates` を加えます（`docs/deploy-railway.ja.md` の手順 4）。
 ドライラン、スイッチ、確認は同じです。
 
 削除した月の行は、R2 からの再生でしか戻りません。その集計には再生は要りません。

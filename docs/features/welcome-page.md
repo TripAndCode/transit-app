@@ -1,14 +1,16 @@
 # Welcome page (`/welcome`)
 
+English | [日本語](welcome-page.ja.md)
+
 Public landing page, rendered outside `<App />` (`frontend/src/main.tsx`) so
 it owns the full viewport. One CTA decision
 (`frontend/src/pages/landing/useCtaKind.ts`) drives both the header button and
 the hero's primary CTA. Both go to the dashboard (`/`), which every visitor
 reaches; only the wording follows the session:
 
-- **Signed in:** "Open the dashboard".
+- **Signed in:** "Open the dashboard" (`landing.hero.open_dashboard`).
 - **Anyone else, a session still loading included:** "View the dashboard (no
-  sign-in needed)". The page asks nothing else of a reader: sign-in is for the
+  sign-in needed)" (`landing.hero.view_dashboard`). The page asks nothing else of a reader: sign-in is for the
   site's administrators, so the hero carries no sign-in note.
 
 Below 720px the header hides its copy of the CTA, since the hero's sits in the
@@ -42,8 +44,8 @@ stay on the admin pages.
 The one link that leaves the page for a real destination is the Bus Town
 section's own CTA (`BusTownTeaser.tsx`): it goes straight to Bus Town for
 the visitor's last-chosen agency (`readLastAgency`), or to `/` to choose one
-when none is stored yet, signed in or not (`busTownLink.ts`). Every other link on the page — the header nav, the three
-"who it's for" cards, each section's own in-page link — points at an anchor
+when none is stored yet, signed in or not (`busTownLink.ts`). Every other link on the page (the header nav, the three
+"who it's for" cards, each section's own in-page link) points at an anchor
 (`#observatory`, `#explore`, `#bus-town`, `#method`) on this same page, never
 a destination the product doesn't have.
 
@@ -61,8 +63,8 @@ whether or not reduced motion is already in effect.
 
 ## Ways back to it
 
-- **Signing out** (`AccountPage`) reloads onto `/welcome`.
-- **The rail's Other section** (and the mobile More sheet, which shares it)
+- **Signing out** (`AccountPage` and the user menu in `SidebarUserMenu.tsx`) reloads onto `/welcome`.
+- **The rail's "Other" section** (and the mobile More sheet, which shares it)
   links "About this app" to `/welcome`.
 - **The login card's wordmark** links to `/welcome`.
 
@@ -120,7 +122,7 @@ Every visible string on the page lives under `landing.*`
 (`frontend/src/i18n/locales/{ja,en}.json`), one sub-key per section
 (`landing.hero.*`, `landing.stage.*`, `landing.status.*`, `landing.doors.*`,
 `landing.observatory.*`, `landing.explore.*`, `landing.method.*`, `landing.bustown.*`, `landing.pause_toggle.*`,
-`landing.footer.*`), plus `landing.nav.*` for the header's in-page links and
+`landing.footer.*`, `landing.chips.*`), plus `landing.nav.*` for the header's in-page links and
 `landing.sample_tag` for the shared "Sample data" label. The page reuses
 three strings that already exist for the rest of the app rather than
 duplicating them: `header.app_title`/`header.app_tagline` for the brand, and
