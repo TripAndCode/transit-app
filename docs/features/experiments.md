@@ -1,5 +1,7 @@
 # Pilot evaluations (実証運行)
 
+English | [日本語](experiments.ja.md)
+
 **Frozen.** The pilot evaluation stays in the code and keeps working, but nothing
 new is built for it; [Audience and job](audience.md#frozen-features) says why.
 
@@ -105,7 +107,7 @@ the agency routes, reached from the sidebar and from the corridor list. The
 page prints on one A4 sheet (`experiment.css`) with its definitions and
 caveats as footnotes. Admins define experiments at `/admin/experiments`.
 
-## Not here yet
+## Not supported
 
 - variants of one route code (by headsign or shape), which the route
   aggregates do not keep; 広島バス 29 runs both its 矢賀 and 大内越峠 variants
