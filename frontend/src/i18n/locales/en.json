@@ -1666,7 +1666,9 @@
       "next_one": "Next route",
       "next_other": "Next {{count}} routes",
       "show_all": "Show all {{count}} routes",
-      "paged": "Show {{count}} at a time"
+      "paged": "Show {{count}} at a time",
+      "show_top": "Show the top {{count}} routes",
+      "top": "Top {{count}} routes shown"
     }
   },
   "routeReference": {

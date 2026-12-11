@@ -292,8 +292,12 @@ per route over the scope:
   leaves out. `rows_total` is the count the table ranks under the current
   toggles. The screen asks for the API's maximum (`REPORT_ROWS_MAX`) and
   pages it twenty routes at a time, ranks running on across pages; the
-  pager's show-all lists every route it holds in one table, and its CSV and
-  workbook carry all of them. A new sort, filter or window opens on page 1.
+  pager's show-all lists every route it holds in one table. When more
+  routes qualify than it holds, the pager counts its ranks against
+  `rows_total` and its show-all names the top it holds instead. The Export
+  menu's CSV and workbook carry every route whichever page is open, and a
+  bar's length is measured against the whole table on every page. A new
+  sort, filter or window opens on page 1.
 - **Context.** One line under the heading names the window
   (「30日間（…）の集計です。」) and the observation floor below which a route
   is not ranked. Naming the window keeps the figures from being mistaken for
@@ -330,9 +334,10 @@ per route over the scope:
     `frontend/src/components/analysis/routeReferenceText.ts`), with the
     reference's rate in its tip, and a line inside the 「集計のしかた」
     disclosure says what the chips compare with, or why no route is
-    compared, beside an ⓘ for the rules. A chip with a tip keeps each row
-    on one line, as the 「誤差大」 badge and its margin do; the rule and the
-    window are stated once, in that disclosure, rather than on every row.
+    compared, beside an ⓘ for the rules. A chip with a tip adds no words
+    to the row, as the 「誤差大」 badge does, and sits before the figure so
+    the column's figures stay aligned on their last character; the rule and
+    the window are stated once, in that disclosure, rather than on every row.
     A route without a reference has no chip.
   - The judgement is a fixed tolerance in points
     (`onTimeReferenceJudgement` in

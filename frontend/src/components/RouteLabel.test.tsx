@@ -162,6 +162,11 @@ describe("RouteLabel", () => {
     expect(container).toHaveTextContent(/^Unnamed route ID 53011$/);
   });
 
+  it("shows a dash, not an unnamed route with a blank ID, for a row that carries no route", () => {
+    const { container } = render(<RouteLabel code="" names={names} />);
+    expect(container).toHaveTextContent(/^—$/);
+  });
+
   it("keeps a route nothing names on one line where the label is one line", () => {
     const { container } = render(<RouteLabel code="53011" names={names} oneLine />);
     expect(container).toHaveTextContent(/^Unnamed route \(ID 53011\)$/);

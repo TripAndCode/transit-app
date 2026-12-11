@@ -65,7 +65,8 @@ export function RouteTableScreen() {
   const view = routeTableView(searchParams);
   const includeSparse = searchParams.get("sparse") === "1";
   const kept = { retired: searchParams.get("retired") === "1", zero_delay: searchParams.get("zero_delay") === "1" };
-  // "Show all" lasts while the agency does; a new sort keeps the length.
+  // Showing every route outlasts a new sort, filter or window; only another
+  // agency resets it, since the screen remounts per agency.
   const [showAll, setShowAll] = useState(false);
   const options: ReportOptions = {
     sort: view.sort,
@@ -86,7 +87,7 @@ export function RouteTableScreen() {
   const allRows = data?.rows ?? [];
   const lastPage = Math.max(0, Math.ceil(allRows.length / PAGE_ROWS) - 1);
   const page = paging.key === pageKey ? Math.min(paging.page, lastPage) : 0;
-  const pageRows = showAll ? allRows : allRows.slice(page * PAGE_ROWS, (page + 1) * PAGE_ROWS);
+  const range = showAll ? { start: 0, end: allRows.length } : { start: page * PAGE_ROWS, end: (page + 1) * PAGE_ROWS };
 
   /** Turns to `next`, bringing the table's head back into view when the
    *  reader has scrolled past it, so the new page reads from its first rank. */
@@ -213,9 +214,8 @@ export function RouteTableScreen() {
             <div ref={tableTop} className="route-table__body" aria-busy={report.isFetching || undefined}>
               <ReportTable
                 reportType="route_table"
-                rows={pageRows}
-                firstRank={showAll ? 1 : page * PAGE_ROWS + 1}
-                uncapped
+                rows={allRows}
+                range={range}
                 minSamples={data.reliable_min_samples}
                 sortBy={shown.sort}
                 sortDirection={routeTableSortDirection(shown)}
@@ -228,6 +228,7 @@ export function RouteTableScreen() {
                   page={page}
                   pageSize={PAGE_ROWS}
                   count={data.rows.length}
+                  total={data.rows_total ?? data.rows.length}
                   showAll={showAll}
                   onPage={turnTo}
                   onShowAll={(on) => {

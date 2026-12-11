@@ -308,11 +308,24 @@ describe("RouteTableScreen", () => {
       expect(ranks()).toEqual(range(1, 47));
     });
 
-    it("says how many routes the fetch left out, with no way to fetch more", () => {
+    it("says how many routes the fetch left out, with no way to fetch more", async () => {
       setup("/agencies/1/routes", tableResponse({ rows: manyRows(500), rows_total: 600 }));
       expect(screen.getByText("Showing 500 of 600")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: "Show all" })).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Show all 500 routes" })).toBeInTheDocument();
+      expect(screen.getByText("Ranks 1–20 of 600 routes")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Show all/ })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "Show the top 500 routes" }));
+      expect(ranks()).toHaveLength(500);
+      expect(screen.getByText("Top 500 routes shown")).toBeInTheDocument();
+    });
+
+    it("draws a later page's bars against the whole table, as showing every route does", async () => {
+      const rows = manyRows(47).map((row, i) => (i === 0 ? ["R1", "10.00", ...row.slice(2)] : row));
+      setup("/agencies/1/routes", tableResponse({ rows, rows_total: 47 }));
+      const fills = () => screen.getAllByTestId("bar-track").map((track) => (track.firstElementChild as HTMLElement).style.width);
+      await userEvent.click(screen.getByRole("button", { name: "Next 20 routes" }));
+      expect(fills()[0]).toBe("50%");
+      await userEvent.click(screen.getByRole("button", { name: "Show all 47 routes" }));
+      expect(fills()[20]).toBe("50%");
     });
 
     it("has no pages for twenty routes or fewer", () => {

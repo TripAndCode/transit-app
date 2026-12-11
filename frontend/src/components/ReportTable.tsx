@@ -91,11 +91,10 @@ type Props = {
   /** Whether the statistics-only columns show: the reader's setting on a
    *  screen that offers the toggle. */
   showStatistics: boolean;
-  /** The rank the first row carries, for a page of a longer table. */
-  firstRank?: number;
-  /** Draw every row given, with no "show more": for a caller that pages
-   *  its rows itself. */
-  uncapped?: boolean;
+  /** Draw only rows [start, end), ranked from start + 1, with no "show
+   *  more": for a caller that pages the rows itself. Every row given still
+   *  sets the bars' scale, so a page draws them as the whole table does. */
+  range?: { start: number; end: number };
 };
 
 /** A mark beside a figure, before it where the figure is right-aligned in
@@ -125,22 +124,24 @@ function Table({
   marks,
   cellMarks,
   showStatistics,
-  firstRank = 1,
-  uncapped = false,
+  range,
 }: Props & { names: RouteNames }) {
   const { t } = useTranslation();
   const id = useAgencyId();
   const { search } = useLocation();
   const fullSchema = SCHEMAS[reportType]?.filter((c) => !c.early || earlyDepartureSec != null);
   const schema = fullSchema?.filter((c) => showStatistics || !c.stat);
-  // The visible row last clicked to travel; by row, not route, since a route
-  // can fill several rows (a delay certificate lists each departure).
+  // The row last clicked to travel, by its place in `rows`; by row, not
+  // route, since a route can fill several rows (a delay certificate lists
+  // each departure).
   const [travelling, setTravelling] = useState<number | null>(null);
 
   const compact = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
   const cappedRows = useCappedList(rows, compact ? PHONE_ROWS_CAP : ROWS_CAP, `${reportType}:${compact ? "phone" : "wide"}`);
-  const visibleRows = uncapped ? rows : cappedRows.visible;
-  const remaining = uncapped ? 0 : cappedRows.remaining;
+  const start = range?.start ?? 0;
+  const visibleRows = range ? rows.slice(range.start, range.end) : cappedRows.visible;
+  const remaining = range ? 0 : cappedRows.remaining;
+  const numbered = visibleRows.map((row, at) => ({ row, i: start + at }));
 
   if (!schema) {
     // Unknown type: render nothing.
@@ -189,10 +190,10 @@ function Table({
     return (
       <div>
         <ol className="report-cards">
-          {visibleRows.map((row, i) => (
+          {numbered.map(({ row, i }) => (
             <li key={i} className="report-cards__item">
               <div className="report-cards__head">
-                <span className="report-cards__rank">{sideOf(i) === "today" ? "" : firstRank + i}</span>
+                <span className="report-cards__rank">{sideOf(i) === "today" ? "" : i + 1}</span>
                 {titleCol && (
                   <span className="report-cards__route">
                     <RouteCell agencyId={id} code={String(row[titleCol.index] ?? "")} names={names} oneLine search={search} travels={travelling === i} onTravel={() => setTravelling(i)} />
@@ -269,14 +270,14 @@ function Table({
           </tr>
         </thead>
         <tbody>
-          {visibleRows.map((row, i) => (
+          {numbered.map(({ row, i }) => (
             <tr
               key={i}
               className={schema.some((c) => c.route) ? "report-row--link" : undefined}
               onClick={schema.some((c) => c.route) ? openRowRoute : undefined}
               style={{ borderTop: "1px solid var(--border-soft)" }}
             >
-              <td style={{ ...td({ align: "right" }), color: "var(--text-tertiary)" }}>{sideOf(i) === "today" ? "" : firstRank + i}</td>
+              <td style={{ ...td({ align: "right" }), color: "var(--text-tertiary)" }}>{sideOf(i) === "today" ? "" : i + 1}</td>
               {schema.map((c) => {
                 if (c.route) {
                   return (

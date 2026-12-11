@@ -59,7 +59,7 @@ export function RouteLabel({
         </span>
       );
     }
-    if (compact) return <>{names.format(code)}</>;
+    if (compact || !code) return <>{names.format(code)}</>;
     return (
       <span className="route-label route-label--full route-label--has-ends" title={names.format(code)}>
         <span className="route-label__line clamp-2">{t("common.route_unnamed_name")}</span>{" "}

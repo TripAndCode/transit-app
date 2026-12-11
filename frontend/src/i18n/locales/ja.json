@@ -1666,7 +1666,9 @@
       "next_one": "次の{{count}}系統",
       "next_other": "次の{{count}}系統",
       "show_all": "{{count}}系統をすべて表示",
-      "paged": "{{count}}系統ずつ表示"
+      "paged": "{{count}}系統ずつ表示",
+      "show_top": "上位{{count}}系統を表示",
+      "top": "上位{{count}}系統を表示中"
     }
   },
   "routeReference": {

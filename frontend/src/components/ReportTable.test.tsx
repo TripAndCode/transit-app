@@ -21,7 +21,7 @@ function mockRoutes(data: RouteRecord[]) {
 }
 
 type TableProps = Partial<
-  Pick<Parameters<typeof ReportTable>[0], "minSamples" | "sortBy" | "sortDirection" | "earlyDepartureSec" | "showStatistics" | "firstRank" | "uncapped">
+  Pick<Parameters<typeof ReportTable>[0], "minSamples" | "sortBy" | "sortDirection" | "earlyDepartureSec" | "showStatistics" | "range" | "marks">
 >;
 
 function renderTable(rows: unknown[][], reportType = "route_table", props: TableProps = {}) {
@@ -332,11 +332,30 @@ describe("ReportTable units and route names", () => {
     expect(screen.getByText("2.4%")).toBeInTheDocument();
   });
 
-  it("numbers its rows from firstRank", () => {
+  it("draws only the rows in its range, ranked from where the range starts", () => {
     mockRoutes([]);
-    renderTable([tableRow("A", 5.2), tableRow("B", 4.1)], "route_table", { firstRank: 21 });
-    const ranks = screen.getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent);
-    expect(ranks).toEqual(["21", "22"]);
+    renderTable([tableRow("A", 5.2), tableRow("B", 4.1), tableRow("C", 3.0)], "route_table", { range: { start: 1, end: 3 } });
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map((r) => within(r).getAllByRole("cell")[0].textContent)).toEqual(["2", "3"]);
+    expect(screen.queryByText("ID A")).toBeNull();
+  });
+
+  it("scales a range's bars to every row it is given, not to the range alone", () => {
+    mockRoutes([]);
+    renderTable([tableRow("A", 10.0), tableRow("B", 5.0)], "route_table", { sortBy: "avg", range: { start: 1, end: 2 } });
+    const fills = screen.getAllByTestId("bar-track").map((track) => (track.firstElementChild as HTMLElement).style.width);
+    expect(fills).toEqual(["50%"]);
+  });
+
+  it("reads a snapshot's marks by each row's place in the whole list, not in the range", () => {
+    mockRoutes([]);
+    const both = { side: "both", today: new Map() } as const;
+    renderTable([tableRow("A", 5.2), tableRow("B", 4.1), tableRow("C", 3.0)], "route_table", {
+      range: { start: 2, end: 3 },
+      marks: [both, both, { side: "today" }],
+    });
+    const [row] = screen.getAllByRole("row").slice(1);
+    expect(within(row).getAllByRole("cell")[0].textContent).toBe("");
   });
 
   it("keeps the route column readable when the table scrolls sideways", () => {
@@ -528,30 +547,31 @@ describe("ReportTable on a phone", () => {
     expect(within(item).getByText("—")).toBeInTheDocument();
   });
 
-  it("numbers its cards from firstRank", () => {
-    renderTable([tableRow("39061", 5.2), tableRow("39061", 4.1)], "route_table", { firstRank: 21 });
+  it("numbers its cards from where its range starts", () => {
+    const rows = Array.from({ length: 22 }, (_, i) => tableRow("39061", 5 - i / 10));
+    renderTable(rows, "route_table", { range: { start: 20, end: 22 } });
     expect([...document.querySelectorAll(".report-cards__rank")].map((el) => el.textContent)).toEqual(["21", "22"]);
   });
 
-  it("draws every row it is given when uncapped", () => {
+  it("draws its whole range past the cards' first batch, with no show more", () => {
     const rows = Array.from({ length: 30 }, (_, i) => tableRow("39061", 5 - i / 10, { samples: 100 + i }));
-    renderTable(rows, "route_table", { uncapped: true });
+    renderTable(rows, "route_table", { range: { start: 0, end: 30 } });
     expect(screen.getAllByRole("listitem")).toHaveLength(30);
     expect(screen.queryByRole("button", { name: /Show \d+ more/ })).toBeNull();
   });
 
-  it("draws every row once a caller that paged the rows passes them all", () => {
+  it("draws every row once a caller that paged the rows widens its range to all of them", () => {
     const rows = Array.from({ length: 47 }, (_, i) => tableRow("39061", 5 - i / 10, { samples: 100 + i }));
-    const table = (shown: unknown[][]) => (
+    const table = (end: number) => (
       <MemoryRouter initialEntries={["/agencies/1/analysis"]}>
         <Routes>
-          <Route path="/agencies/:agencyId/analysis" element={<ReportTable reportType="route_table" rows={shown} uncapped showStatistics />} />
+          <Route path="/agencies/:agencyId/analysis" element={<ReportTable reportType="route_table" rows={rows} range={{ start: 0, end }} showStatistics />} />
         </Routes>
       </MemoryRouter>
     );
-    const { rerender } = renderWithProviders(table(rows.slice(0, 20)));
+    const { rerender } = renderWithProviders(table(20));
     expect(screen.getAllByRole("listitem")).toHaveLength(20);
-    rerender(table(rows));
+    rerender(table(47));
     expect(screen.getAllByRole("listitem")).toHaveLength(47);
     expect(screen.queryByRole("button", { name: /Show \d+ more/ })).toBeNull();
   });
