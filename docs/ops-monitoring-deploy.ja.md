@@ -70,7 +70,7 @@ ssh -i $KEY $VM 'chmod +x /home/opc/collector/bin/*.sh'
 ```bash
 scp -i $KEY oracle_cloud/v3/etc/agencies.tsv.example $VM:/home/opc/collector/etc/agencies.tsv
 # replace the FILL-ME ping URLs in etc/agencies.tsv, then expect no BAD ROW and a count of 0:
-ssh -i $KEY $VM "awk -F'\t' '!/^#/ && NF!=6 {print \"BAD ROW: \" \$0}' /home/opc/collector/etc/agencies.tsv"
+ssh -i $KEY $VM "awk -F'\t' '/^#/{next} NF!=6 {print \"BAD ROW: \" \$0}' /home/opc/collector/etc/agencies.tsv"
 ssh -i $KEY $VM 'grep -c FILL-ME /home/opc/collector/etc/agencies.tsv'
 ```
 
@@ -88,7 +88,7 @@ sudo systemctl daemon-reload
 （任意で `CRON_ALERT_PING_URL` も）、`ORACLE_STATUS_GH_TOKEN`、下で説明する 2 つの
 `COLLECTOR_INGEST_*` の値です。ユニットは `EnvironmentFile=` でこのファイルを読みます。
 R2 や GitHub に接続する crontab の行は自分でこのファイルを読み込み、`health-check.sh` を
-含むほかのジョブは cron の PAM セッション（`pam_env`）を通してだけ値を受け取ります。
+含むほかのジョブは cron の PAM 設定（`pam_env`）を通してだけ値を受け取ります。
 そのため、これらの値を使うジョブを crontab に足すときは、同じように読み込ませます。
 スニペットのジョブはインストールした時点ですべて動き出すので、インストールする前に
 これらを設定します。インストールは crontab 全体を置き換えます：
@@ -208,6 +208,9 @@ ALERT_PING_URL=https://hc-ping.com/<collector-health-uuid>
 `cron-wrap.sh` は、包んだジョブが失敗すると、ジョブの終了状態と出力の末尾を付けて
 `<url>/fail` に ping します。`CRON_ALERT_PING_URL` が設定されていれば、`cron-wrap.sh` は
 代わりにそちらへ報告するので、ジョブの失敗に専用のチェックを持たせられます。
+このチェックには正常を知らせる ping がどこからも届かないので、ping がないことを
+失敗と見なさないよう期間を十分長く取り、失敗したジョブを直したら URL そのものに
+手で ping して戻します。
 `health-check.sh` は包まれずに 30 分ごとに動き、すべてが新しければ
 URL そのものに、そうでなければ理由を付けて `<url>/fail` に ping します。`ALERT_PING_URL` が
 未設定なら、コレクターは記録するだけです。何も失敗せず、何も通知しません。

@@ -71,7 +71,7 @@ would replace the live roster and its ping URLs with the example's:
 ```bash
 scp -i $KEY oracle_cloud/v3/etc/agencies.tsv.example $VM:/home/opc/collector/etc/agencies.tsv
 # replace the FILL-ME ping URLs in etc/agencies.tsv, then expect no BAD ROW and a count of 0:
-ssh -i $KEY $VM "awk -F'\t' '!/^#/ && NF!=6 {print \"BAD ROW: \" \$0}' /home/opc/collector/etc/agencies.tsv"
+ssh -i $KEY $VM "awk -F'\t' '/^#/{next} NF!=6 {print \"BAD ROW: \" \$0}' /home/opc/collector/etc/agencies.tsv"
 ssh -i $KEY $VM 'grep -c FILL-ME /home/opc/collector/etc/agencies.tsv'
 ```
 
@@ -90,7 +90,7 @@ The settings go in `/etc/environment` (cron does not source `~/.bashrc`):
 `ORACLE_STATUS_GH_TOKEN` and the two `COLLECTOR_INGEST_*` values described
 below. The units load the file with `EnvironmentFile=`. The crontab lines
 that reach R2 or GitHub source it themselves; the other jobs, `health-check.sh`
-among them, see it only through cron's PAM session (`pam_env`), so a job added
+among them, see it only through cron's PAM stack (`pam_env`), so a job added
 to the crontab that needs one of these values sources it the same way. Every
 job in the snippet is live once it is installed, so set them before installing
 it. Installing it replaces the whole crontab:
@@ -216,10 +216,12 @@ ALERT_PING_URL=https://hc-ping.com/<collector-health-uuid>
 `cron-wrap.sh` pings `<url>/fail` with the job's exit status and the tail of
 its output when a wrapped job fails. When `CRON_ALERT_PING_URL` is set,
 `cron-wrap.sh` reports to it instead, which gives job failures a check of
-their own. `health-check.sh` runs unwrapped every 30 minutes and pings the
-bare URL when everything is fresh, or `<url>/fail` with the reasons when
-something is not. With `ALERT_PING_URL` unset the collector only logs:
-nothing fails and nothing pages.
+their own. Nothing ever sends that check an all-clear, so give it a period
+long enough that silence never counts as a failure, and ping its bare URL by
+hand once a failed job is fixed. `health-check.sh` runs unwrapped every 30
+minutes and pings the bare URL when everything is fresh, or `<url>/fail`
+with the reasons when something is not. With `ALERT_PING_URL` unset the
+collector only logs: nothing fails and nothing pages.
 
 The thresholds are overridable in `/etc/environment`, with their defaults in
 `health-check.sh`. `SYNC_R2_MAX_STALE_DAYS` is shared with `prune.sh`, so the
