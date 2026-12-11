@@ -57,10 +57,6 @@ function computeColumnMaxes(schema: Schema[] | undefined, rows: unknown[][]): Ma
   return m;
 }
 
-// The share of the table a compact route column takes: the room where a
-// route runs has before its ellipsis, beside figures that never wrap.
-const COMPACT_ROUTE_SHARE = "45%";
-
 // The route column stays in view while a table wider than its panel
 // scrolls sideways. It needs an opaque background for rows to pass under:
 // the page's, since the table sits directly on it.
@@ -88,16 +84,21 @@ type Props = {
    *  a row only one side lists says which. A row only today lists has no
    *  rank in the snapshot's order. */
   marks?: readonly RowMark[];
-  /** A caller's own mark after a column's figure, by the column's row index:
-   *  the Routes table's comparison of a route's on-time rate with the
+  /** A caller's own mark beside a column's figure, by the column's row
+   *  index: the Routes table's comparison of a route's on-time rate with the
    *  route's own reference. */
   cellMarks?: Readonly<Record<number, (row: unknown[]) => Caveat | undefined>>;
   /** Whether the statistics-only columns show: the reader's setting on a
    *  screen that offers the toggle. */
   showStatistics: boolean;
+  /** Draw only rows [start, end), ranked from start + 1, with no "show
+   *  more": for a caller that pages the rows itself. Every row given still
+   *  sets the bars' scale, so a page draws them as the whole table does. */
+  range?: { start: number; end: number };
 };
 
-/** A mark after a figure: a muted caveat, or with a `judgement` a
+/** A mark beside a figure, before it where the figure is right-aligned in
+ *  the table and after it elsewhere: a muted caveat, or with a `judgement` a
  *  `ReferenceChip` comparing the figure with a reference. */
 type Caveat = { mark: string; tip?: string; judgement?: ReferenceJudgement };
 
@@ -123,22 +124,24 @@ function Table({
   marks,
   cellMarks,
   showStatistics,
+  range,
 }: Props & { names: RouteNames }) {
   const { t } = useTranslation();
   const id = useAgencyId();
   const { search } = useLocation();
   const fullSchema = SCHEMAS[reportType]?.filter((c) => !c.early || earlyDepartureSec != null);
   const schema = fullSchema?.filter((c) => showStatistics || !c.stat);
-  // The visible row last clicked to travel; by row, not route, since a route
-  // can fill several rows (a delay certificate lists each departure).
+  // The row last clicked to travel, by its place in `rows`; by row, not
+  // route, since a route can fill several rows (a delay certificate lists
+  // each departure).
   const [travelling, setTravelling] = useState<number | null>(null);
 
   const compact = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
-  const cappedRows = useCappedList(
-    rows,
-    compact ? PHONE_ROWS_CAP : ROWS_CAP,
-    `${reportType}:${compact ? "phone" : "wide"}`,
-  );
+  const cappedRows = useCappedList(rows, compact ? PHONE_ROWS_CAP : ROWS_CAP, `${reportType}:${compact ? "phone" : "wide"}`);
+  const start = range?.start ?? 0;
+  const visibleRows = range ? rows.slice(range.start, range.end) : cappedRows.visible;
+  const remaining = range ? 0 : cappedRows.remaining;
+  const numbered = visibleRows.map((row, at) => ({ row, i: start + at }));
 
   if (!schema) {
     // Unknown type: render nothing.
@@ -171,9 +174,9 @@ function Table({
     if (mark?.side !== "both" || !mark.today.has(c.index)) return undefined;
     return t("snapshot.compare.today_value", { value: format(c, mark.today.get(c.index), t) });
   };
-  const showMore = cappedRows.remaining > 0 && (
+  const showMore = remaining > 0 && (
     <button type="button" className="btn btn--secondary btn--sm" onClick={cappedRows.showMore}>
-      {t("common.show_more", { count: cappedRows.remaining })}
+      {t("common.show_more", { count: remaining })}
     </button>
   );
 
@@ -187,13 +190,13 @@ function Table({
     return (
       <div>
         <ol className="report-cards">
-          {cappedRows.visible.map((row, i) => (
+          {numbered.map(({ row, i }) => (
             <li key={i} className="report-cards__item">
               <div className="report-cards__head">
                 <span className="report-cards__rank">{sideOf(i) === "today" ? "" : i + 1}</span>
                 {titleCol && (
                   <span className="report-cards__route">
-                    <RouteCell agencyId={id} code={String(row[titleCol.index] ?? "")} names={names} compact={titleCol.route === "compact"} oneLine search={search} travels={travelling === i} onTravel={() => setTravelling(i)} />
+                    <RouteCell agencyId={id} code={String(row[titleCol.index] ?? "")} names={names} oneLine search={search} travels={travelling === i} onTravel={() => setTravelling(i)} />
                     <RowSide side={sideOf(i)} />
                   </span>
                 )}
@@ -258,7 +261,6 @@ function Table({
                   textAlign: c.align ?? "left",
                   whiteSpace: "nowrap",
                   ...(c === basis ? { color: "var(--text-primary)" } : null),
-                  ...(c.route === "compact" ? { width: COMPACT_ROUTE_SHARE } : null),
                   ...(c === schema[0] && c.route ? STICKY_HEAD : null),
                 }}
               >
@@ -268,7 +270,7 @@ function Table({
           </tr>
         </thead>
         <tbody>
-          {cappedRows.visible.map((row, i) => (
+          {numbered.map(({ row, i }) => (
             <tr
               key={i}
               className={schema.some((c) => c.route) ? "report-row--link" : undefined}
@@ -281,25 +283,26 @@ function Table({
                   return (
                     <td
                       key={c.labelKey}
-                      className={c.route === "compact" ? "report-route-cell--compact" : undefined}
-                      // A full label names the line and where it goes; below
-                      // this width it breaks onto a third line. A compact
-                      // label holds one line.
+                      // A label names the line and where it goes; below this
+                      // width it breaks onto a third line.
                       style={{
                         ...td(),
                         ...(c === schema[0] ? STICKY_CELL : null),
-                        ...(c.route === "compact" ? { minWidth: "15em", width: COMPACT_ROUTE_SHARE } : { minWidth: "16em" }),
+                        minWidth: "16em",
                         fontWeight: 500,
                         wordBreak: "keep-all",
                       }}
                     >
-                      <RouteCell agencyId={id} code={String(row[c.index] ?? "")} names={names} compact={c.route === "compact"} search={search} travels={travelling === i} onTravel={() => setTravelling(i)} />
+                      <RouteCell agencyId={id} code={String(row[c.index] ?? "")} names={names} search={search} travels={travelling === i} onTravel={() => setTravelling(i)} />
                       <RowSide side={sideOf(i)} />
                     </td>
                   );
                 }
                 const raw = row[c.index];
-                const value = <CellValue column={c} raw={raw} text={cellText(c, raw, t)} caveats={caveatsOf(c, row)} today={todayOf(i, c, cellText)} />;
+                const align = c.align ?? (barred(c) ? "right" : "left");
+                const value = (
+                  <CellValue column={c} raw={raw} text={cellText(c, raw, t)} caveats={caveatsOf(c, row)} today={todayOf(i, c, cellText)} marksFirst={align === "right"} />
+                );
                 const className = c === basis ? "report-cell--basis" : undefined;
                 if (barred(c)) {
                   // A delay bar is drawn from the minutes the cell prints.
@@ -307,7 +310,7 @@ function Table({
                   const max = maxes.get(c.index) ?? 1;
                   const ratio = isFinite(v) ? Math.min(1, Math.abs(v) / max) : 0;
                   return (
-                    <td key={c.labelKey} className={className} style={td({ align: c.align ?? "right" })}>
+                    <td key={c.labelKey} className={className} style={td({ align })}>
                       <BarCell
                         ratio={ratio}
                         marked={!!c.severeMarker && isSevere(raw)}
@@ -318,7 +321,7 @@ function Table({
                   );
                 }
                 return (
-                  <td key={c.labelKey} className={className} style={td({ align: c.align ?? "left" })}>
+                  <td key={c.labelKey} className={className} style={td({ align })}>
                     {value}
                   </td>
                 );
@@ -359,7 +362,6 @@ function RouteCell({
   agencyId,
   code,
   names,
-  compact,
   oneLine = false,
   search,
   travels,
@@ -368,14 +370,13 @@ function RouteCell({
   agencyId: number | null;
   code: string;
   names: ReturnType<typeof useRouteNames>;
-  compact: boolean;
   oneLine?: boolean;
   search: string;
   travels: boolean;
   onTravel: () => void;
 }) {
   const pendingTo = usePendingNavTarget();
-  if (agencyId == null || !code) return <RouteLabel code={code} names={names} compact={compact} oneLine={oneLine} />;
+  if (agencyId == null || !code) return <RouteLabel code={code} names={names} oneLine={oneLine} />;
   const href = routeHref(agencyId, code, search);
   const travelling = travels && pendingTo === href;
   const link = (
@@ -387,7 +388,7 @@ function RouteCell({
         if (isPlainLeftClick(e) && !prefersReducedMotion()) onTravel();
       }}
     >
-      <RouteLabel code={code} names={names} compact={compact} oneLine={oneLine} />
+      <RouteLabel code={code} names={names} oneLine={oneLine} />
       <span className="report-route-link__chevron" aria-hidden="true">
         {" ›"}
       </span>
@@ -409,46 +410,56 @@ function cardValue(c: Schema, raw: unknown, t: TFunction): string {
 }
 
 /** A plain cell: a service in the UI's language where it has copy, anything
- *  else as its formatted text, followed by the row's caveats on it as muted
- *  badges, then, on a snapshot compared with today, today's figure where it
- *  moved. A badge with a tip takes keyboard focus, so the tip is reachable
- *  without a pointer. */
+ *  else as its formatted text with the row's caveats on it as muted badges,
+ *  then, on a snapshot compared with today, today's figure where it moved.
+ *  In a right-aligned column the badges come before the figure, so the
+ *  figures still line up on their last character. A badge with a tip takes
+ *  keyboard focus, so the tip is reachable without a pointer. */
 function CellValue({
   column,
   raw,
   text,
   caveats,
   today,
+  marksFirst = false,
 }: {
   column: Schema;
   raw: unknown;
   text: string;
   caveats: Caveat[];
   today?: string;
+  marksFirst?: boolean;
 }) {
   if (column.service && raw != null) return <ServiceName value={String(raw)} />;
+  const badges = caveats.map(({ mark, tip, judgement }) => {
+    const tabIndex = tip ? 0 : undefined;
+    const badge =
+      judgement != null ? (
+        <ReferenceChip judgement={judgement} tabIndex={tabIndex}>
+          {mark}
+        </ReferenceChip>
+      ) : (
+        <span className="caveat-badge" tabIndex={tabIndex}>
+          {mark}
+        </span>
+      );
+    const shown = tip ? <Tooltip label={tip}>{badge}</Tooltip> : badge;
+    return marksFirst ? (
+      <span key={mark}>
+        {shown}{" "}
+      </span>
+    ) : (
+      <span key={mark}>
+        {" "}
+        {shown}
+      </span>
+    );
+  });
   return (
     <>
+      {marksFirst && badges}
       {text}
-      {caveats.map(({ mark, tip, judgement }) => {
-        const tabIndex = tip ? 0 : undefined;
-        const badge =
-          judgement != null ? (
-            <ReferenceChip judgement={judgement} tabIndex={tabIndex}>
-              {mark}
-            </ReferenceChip>
-          ) : (
-            <span className="caveat-badge" tabIndex={tabIndex}>
-              {mark}
-            </span>
-          );
-        return (
-          <span key={mark}>
-            {" "}
-            {tip ? <Tooltip label={tip}>{badge}</Tooltip> : badge}
-          </span>
-        );
-      })}
+      {!marksFirst && badges}
       {today != null && (
         <>
           {" "}

@@ -14,7 +14,9 @@ import "./RouteLabel.css";
  *
  *  `fallbackName` is a name the caller's own payload carries, read like a
  *  short name until the static routes load or when they lack the code; with
- *  neither, the label reads "Unnamed route (ID <code>)".
+ *  neither, the label says it is an unnamed route over its ID, on one line
+ *  where the label is compact or one line. A row that carries no route at all
+ *  reads as a dash.
  *
  *  `oneLine` keeps the label to a single line, cut short with an ellipsis, with
  *  the whole name in the tooltip; it implies `compact`.
@@ -37,6 +39,7 @@ export function RouteLabel({
   oneLine?: boolean;
   plateColumn?: boolean;
 }) {
+  const { t } = useTranslation();
   const parts =
     names.parts.get(code) ??
     (fallbackName ? payloadRouteLabelParts(code, fallbackName, names.agencyName) : null);
@@ -50,12 +53,19 @@ export function RouteLabel({
       );
     }
     // Bare text in the list's grid would land in the plate's track.
-    return plateColumn ? (
-      <span className="route-label route-label--full route-label--plate-column">
-        <span className="route-label__line">{names.format(code)}</span>
+    if (plateColumn) {
+      return (
+        <span className="route-label route-label--full route-label--plate-column">
+          <span className="route-label__line">{names.format(code)}</span>
+        </span>
+      );
+    }
+    if (compact || !code) return <>{names.format(code)}</>;
+    return (
+      <span className="route-label route-label--full route-label--has-ends" title={names.format(code)}>
+        <span className="route-label__line clamp-2">{t("common.route_unnamed_name")}</span>{" "}
+        <span className="route-label__ends clamp-2">{t("common.route_id", { id: code })}</span>
       </span>
-    ) : (
-      <>{names.format(code)}</>
     );
   }
   return <RoutePartsLabel parts={parts} compact={compact} oneLine={oneLine} plateColumn={plateColumn} />;
@@ -109,6 +119,7 @@ export function RoutePartsLabel({
         {routeQualifierText(qualifier, t)}
       </span>
     ),
+    parts.disambiguator && <span key="code">{t("common.route_code_suffix", { code: parts.disambiguator })}</span>,
   ].filter(Boolean);
   return (
     <span className={className} title={title}>

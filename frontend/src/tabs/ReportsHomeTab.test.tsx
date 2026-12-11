@@ -163,7 +163,7 @@ describe("ReportsHomeTab", () => {
     expect(screen.queryByRole("link", { name: "Open analysis →" })).toBeNull();
     const rows = document.querySelectorAll("tr.report-row--link");
     expect(rows).toHaveLength(2);
-    expect(within(rows[0] as HTMLElement).getByRole("link", { name: /Unnamed route \(ID 101\)/ })).toHaveAttribute("href", expect.stringMatching(/^\/agencies\/1\/routes\/101/));
+    expect(within(rows[0] as HTMLElement).getByRole("link", { name: /Unnamed route ID 101/ })).toHaveAttribute("href", expect.stringMatching(/^\/agencies\/1\/routes\/101/));
     expect(screen.queryByRole("columnheader", { name: "Service" })).toBeNull();
     // The observation count is a statistic, shown on request.
     expect(screen.queryByRole("cell", { name: "12,345" })).toBeNull();
@@ -361,7 +361,7 @@ describe("ReportsHomeTab", () => {
       tableResponse([tableRow("101", 2, 90, 5, 6, 4)]),
     );
     renderTab("/agencies/1/reports?from=2026-06-01&to=2026-06-07&service=平日");
-    const open = new URL(screen.getByRole("link", { name: /Unnamed route \(ID 101\)/ }).getAttribute("href")!, "http://x");
+    const open = new URL(screen.getByRole("link", { name: /Unnamed route ID 101/ }).getAttribute("href")!, "http://x");
     expect(open.pathname).toBe("/agencies/1/routes/101");
     expect(open.searchParams.has("routes")).toBe(false);
     expect(open.searchParams.get("service")).toBe("平日");

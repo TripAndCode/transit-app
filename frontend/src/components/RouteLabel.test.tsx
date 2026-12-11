@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import i18n from "../i18n";
-import { buildRouteNames } from "../api/useRouteNames";
+import { buildRouteNames, routeWhereText } from "../api/useRouteNames";
 import type { Route } from "../api/types";
 import { RouteLabel, RoutePartsLabel } from "./RouteLabel";
 
@@ -144,6 +144,23 @@ describe("RouteLabel", () => {
     expect(container).toHaveTextContent(/^A1 国道・古川線$/);
   });
 
+  it("names the code on the second line of two routes nothing else tells apart", () => {
+    const loop = { route_short_name: "横内環状線", route_long_name: null, origin_name: "青森駅", is_loop: true };
+    const pair = buildRouteNames([route("18142", loop), route("18143", loop)], i18n.t);
+    const first = render(<RouteLabel code="18142" names={pair} />).container;
+    const second = render(<RouteLabel code="18143" names={pair} />).container;
+    expect(first.querySelector(".route-label__ends")).toHaveTextContent(routeWhereText(pair.parts.get("18142")!, i18n.t)!);
+    expect(first.querySelector(".route-label__ends")).toHaveTextContent("(ID 18142)");
+    expect(first.textContent).not.toBe(second.textContent);
+  });
+
+  it("names the code on the second line when it is all that tells two routes apart", () => {
+    const twin = { route_short_name: "99", route_long_name: "同名線" };
+    const pair = buildRouteNames([route("501", twin), route("502", twin)], i18n.t);
+    const { container } = render(<RouteLabel code="501" names={pair} />);
+    expect(container.querySelector(".route-label__ends")).toHaveTextContent(/^\(ID 501\)$/);
+  });
+
   it("uses the caller's name until the static routes know the code", () => {
     const empty = buildRouteNames([], i18n.t);
     const { container } = render(<RouteLabel code="1471981638" names={empty} fallbackName="70-3" />);
@@ -153,9 +170,25 @@ describe("RouteLabel", () => {
     expect(long.container).toHaveTextContent(/^あさひが丘線$/);
   });
 
-  it("reads as Unnamed route (ID <code>) when nothing names it", () => {
+  it("names a route nothing names on two lines, what it is over its ID", () => {
     const { container } = render(<RouteLabel code="53011" names={names} />);
+    const label = container.firstElementChild;
+    expect(label).toHaveClass("route-label", "route-label--full", "route-label--has-ends");
+    expect(label?.querySelector(".route-label__line")).toHaveTextContent(/^Unnamed route$/);
+    expect(label?.querySelector(".route-label__ends")).toHaveTextContent(/^ID 53011$/);
+    expect(container).toHaveTextContent(/^Unnamed route ID 53011$/);
+  });
+
+  it("shows a dash, not an unnamed route with a blank ID, for a row that carries no route", () => {
+    const { container } = render(<RouteLabel code="" names={names} />);
+    expect(container).toHaveTextContent(/^—$/);
+  });
+
+  it("keeps a route nothing names on one line where the label is one line", () => {
+    const { container } = render(<RouteLabel code="53011" names={names} oneLine />);
     expect(container).toHaveTextContent(/^Unnamed route \(ID 53011\)$/);
+    const compact = render(<RouteLabel code="53011" names={names} compact />);
+    expect(compact.container).toHaveTextContent(/^Unnamed route \(ID 53011\)$/);
   });
 
   describe("in a list's plate column", () => {
@@ -180,7 +213,7 @@ describe("RouteLabel", () => {
       const { container } = render(<RouteLabel code="1471981638" names={names} />);
       expect(container.firstElementChild).not.toHaveClass("route-label--plate-column");
       const bare = render(<RouteLabel code="53011" names={names} />);
-      expect(bare.container.firstElementChild).toBeNull();
+      expect(bare.container.firstElementChild).not.toHaveClass("route-label--plate-column");
     });
   });
 });

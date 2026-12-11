@@ -184,7 +184,7 @@ describe("RouteAnalysisTab", () => {
       refetch: vi.fn(),
     } as never);
     renderTab("/agencies/1/route-analysis?routes=R1");
-    expect(screen.getByRole("heading", { level: 1, name: "R1" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Unnamed route ID R1" })).toBeInTheDocument();
     expect(screen.getByText("Delay by stop")).toBeInTheDocument();
   });
 

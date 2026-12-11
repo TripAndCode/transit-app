@@ -95,17 +95,12 @@ export function LeftOutToggle({
   );
 }
 
-/** How much of the ranking is on screen, with the rest one click away. */
-export function RowsShown({ shown, total, onShowAll }: { shown: number; total: number; onShowAll?: () => void }) {
+/** How much of the ranking arrived, when the ranking holds more than one request returns. */
+export function RowsShown({ shown, total }: { shown: number; total: number }) {
   const { t } = useTranslation();
   return (
     <div className="ranking-rows-shown">
       <span>{t("reports.ranking_coverage.rows_shown", { shown, total })}</span>
-      {onShowAll && (
-        <button type="button" className="btn btn--secondary btn--sm" onClick={onShowAll}>
-          {t("reports.ranking_coverage.show_all")}
-        </button>
-      )}
     </div>
   );
 }

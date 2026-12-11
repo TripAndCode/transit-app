@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { REPORT_ROWS_MAX, reportQueryString, useHeadwayQuality, useReport, type ReportOptions } from "../api/hooks";
@@ -21,6 +21,7 @@ import { PerformanceStandardPanel } from "../components/PerformanceStandardPanel
 import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
 import { useShowStatistics } from "../api/statisticsPref";
 import { LeftOutLine, RowsShown, SparseToggle } from "../components/analysis/RankingCoverage";
+import { TablePager } from "../components/analysis/TablePager";
 import { RouteReferenceLegend } from "../components/analysis/RouteReference";
 import { onTimeReferenceMark } from "../components/analysis/routeReferenceText";
 import {
@@ -35,8 +36,9 @@ import { formatDateRange, formatDuration, formatNumber } from "../utils/format";
 import "./analysisTab.css";
 import "./routeTable.css";
 
-/** How many routes the table lists before "show all". */
-const TABLE_ROWS = 50;
+/** How many routes one page of the table lists. Up to `REPORT_ROWS_MAX`
+ *  routes arrive at once; pages only divide what is drawn. */
+const PAGE_ROWS = 20;
 
 const ORDERS = [
   ["worst", "routeTable.order.worst"],
@@ -63,7 +65,8 @@ export function RouteTableScreen() {
   const view = routeTableView(searchParams);
   const includeSparse = searchParams.get("sparse") === "1";
   const kept = { retired: searchParams.get("retired") === "1", zero_delay: searchParams.get("zero_delay") === "1" };
-  // "Show all" lasts while the agency does; a new sort keeps the length.
+  // Showing every route outlasts a new sort, filter or window, for as long as
+  // the screen stays mounted.
   const [showAll, setShowAll] = useState(false);
   const options: ReportOptions = {
     sort: view.sort,
@@ -71,10 +74,28 @@ export function RouteTableScreen() {
     includeSparse,
     includeRetired: kept.retired,
     includeZeroDelay: kept.zero_delay,
-    limit: showAll ? REPORT_ROWS_MAX : TABLE_ROWS,
+    limit: REPORT_ROWS_MAX,
   };
   const report = useReport(id, "route_table", ctx, options);
   const data = report.data?.report_type === "route_table" ? report.data : undefined;
+  // A page belongs to the table it was turned in: any other sort, filter or
+  // window opens on the first page.
+  const pageKey = `${id}?${reportQueryString(ctx, options)}`;
+  const [paging, setPaging] = useState({ key: pageKey, page: 0 });
+  if (paging.key !== pageKey) setPaging({ key: pageKey, page: 0 });
+  const tableTop = useRef<HTMLDivElement>(null);
+  const allRows = data?.rows ?? [];
+  const lastPage = Math.max(0, Math.ceil(allRows.length / PAGE_ROWS) - 1);
+  const page = paging.key === pageKey ? Math.min(paging.page, lastPage) : 0;
+  const range = showAll ? { start: 0, end: allRows.length } : { start: page * PAGE_ROWS, end: (page + 1) * PAGE_ROWS };
+
+  /** Turns to `next`, bringing the table's head back into view when the
+   *  reader has scrolled past it, so the new page reads from its first rank. */
+  function turnTo(next: number) {
+    setPaging({ key: pageKey, page: next });
+    const top = tableTop.current;
+    if (top && top.getBoundingClientRect().top < 0) top.scrollIntoView?.({ block: "start" }); // jsdom has no scrollIntoView
+  }
   // The table's sort marks follow the rows on screen: while another sort
   // loads, the rows held are still in the order they arrived in.
   const shown: RouteTableView = data?.sort ? { sort: data.sort, order: data.order ?? "worst" } : view;
@@ -190,10 +211,11 @@ export function RouteTableScreen() {
         )}
         {data &&
           (data.rows.length > 0 ? (
-            <div className="route-table__body" aria-busy={report.isFetching || undefined}>
+            <div ref={tableTop} className="route-table__body" aria-busy={report.isFetching || undefined}>
               <ReportTable
                 reportType="route_table"
-                rows={data.rows}
+                rows={allRows}
+                range={range}
                 minSamples={data.reliable_min_samples}
                 sortBy={shown.sort}
                 sortDirection={routeTableSortDirection(shown)}
@@ -201,12 +223,22 @@ export function RouteTableScreen() {
                 cellMarks={reference ? { 2: (row) => onTimeReferenceMark(reference, row, t) } : undefined}
                 showStatistics={showStatistics}
               />
-              {data.rows_total != null && data.rows_total > data.rows.length && (
-                <RowsShown
-                  shown={data.rows.length}
-                  total={data.rows_total}
-                  onShowAll={showAll ? undefined : () => setShowAll(true)}
+              {data.rows.length > PAGE_ROWS && (
+                <TablePager
+                  page={page}
+                  pageSize={PAGE_ROWS}
+                  count={data.rows.length}
+                  total={data.rows_total ?? data.rows.length}
+                  showAll={showAll}
+                  onPage={turnTo}
+                  onShowAll={(on) => {
+                    setShowAll(on);
+                    if (!on) turnTo(0);
+                  }}
                 />
+              )}
+              {(showAll || data.rows.length <= PAGE_ROWS) && data.rows_total != null && data.rows_total > data.rows.length && (
+                <RowsShown shown={data.rows.length} total={data.rows_total} />
               )}
               <div className="route-table__notes">
                 <OnTimeDefinition definition={data.definition} />

@@ -26,7 +26,7 @@ export function RoutesIndex() {
       <PageHeader title={t("nav.routes")} />
       {isAdmin && <ByModeSwitch label={t("nav.routes")} modes={ROUTES_MODES} current={mode} onChange={setMode} />}
       <div style={{ flex: 1, minHeight: 0 }}>
-        {/* key={id}: an agency switch starts the table at its default length. */}
+        {/* key={id}: an agency switch starts the table on its first page. */}
         {mode === "report_cards" ? <ReportCardsView /> : <RouteTableScreen key={id} />}
       </div>
     </div>
