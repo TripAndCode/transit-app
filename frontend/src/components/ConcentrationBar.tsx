@@ -6,8 +6,9 @@ import { payloadRouteLabelParts, routeNameText } from "../api/routeDisplayName";
 import { useRouteNames } from "../api/useRouteNames";
 import { InlineSparkline } from "./InlineSparkline";
 import { RouteLabel } from "./RouteLabel";
-import { CONCENTRATION_TOP_N } from "./overview/concentrationTopN";
 import { fixedTenth } from "../utils/format";
+
+const TOP_N = 5;
 
 type Props = {
   concentration: OverviewConcentration;
@@ -29,7 +30,7 @@ export function ConcentrationBar({
   concentration,
   minSamples,
   movers,
-  limit = CONCENTRATION_TOP_N,
+  limit = TOP_N,
   variant = "card",
   onClick,
 }: Props) {
@@ -72,6 +73,12 @@ export function ConcentrationBar({
       }
     : {};
 
+  const explainer = variant === "modal" && (
+    <p className="ov-modal-explainer">
+      {t("overview.concentration_explainer")}
+    </p>
+  );
+
   // Case B — single-route spotlight
   if (concentration.top_routes.length === 1) {
     const only = concentration.top_routes[0];
@@ -95,6 +102,7 @@ export function ConcentrationBar({
             {t("overview.section_concentration")}
           </p>
         )}
+        {explainer}
         <p className="ov-conc-spotlight">
           {t("overview.concentration.single_route", { name: displayName })}
         </p>
@@ -122,11 +130,7 @@ export function ConcentrationBar({
           {t("overview.section_concentration")}
         </p>
       )}
-      {variant === "modal" && (
-        <p className="ov-modal-explainer">
-          {t("overview.concentration_explainer")}
-        </p>
-      )}
+      {explainer}
       <p className="ov-conc-headline">
         {t("overview.concentration_legend", {
           count: visibleRoutes.length,

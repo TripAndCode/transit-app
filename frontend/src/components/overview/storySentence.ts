@@ -1,11 +1,9 @@
 import type { TFunction } from "i18next";
 import type {
-  OverviewConcentration,
   OverviewHeadline,
   OverviewHeadlineReference,
   OverviewServiceSplitDay,
 } from "../../api/types";
-import { CONCENTRATION_TOP_N } from "./concentrationTopN";
 import { fixedTenth, roundTo } from "../../utils/format";
 
 /** A change under this many minutes is about the same: the figures print to
@@ -156,15 +154,4 @@ export function latestDayStanding(
   if (peers.length < LATEST_DAY_MIN_PEERS || latest.samples < median(peers) * LATEST_DAY_MIN_SHARE) return null;
   const rank = 1 + daily.filter((d) => d.avg_min > latest.avg_min).length;
   return rank <= LATEST_DAY_MAX_RANK ? { date: latest.date, avgMin: latest.avg_min, rank, days: daily.length } : null;
-}
-
-/** The share of delay (whole percent) carried by the routes the concentration
- *  card lists, and how many routes that is; null when there are none. */
-export function topRoutesShare(concentration: OverviewConcentration | null): { share: number; count: number } | null {
-  const topRoutes = concentration?.top_routes.slice(0, CONCENTRATION_TOP_N) ?? [];
-  if (topRoutes.length === 0) return null;
-  return {
-    share: Math.round(topRoutes.reduce((sum, r) => sum + r.share_pct, 0)),
-    count: topRoutes.length,
-  };
 }

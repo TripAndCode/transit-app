@@ -180,7 +180,8 @@ class OverviewSummary(BaseModel):
     """Magazine payload — 5 modules + sparkline + range echo.
 
     ``service_split_daily`` is each day's mean with its day type, which the
-    headline's latest-day standing reads.
+    headline's latest-day standing reads and whose length is the days its
+    basis sentence counts.
 
     ``movers`` is None, like the headline's baseline, when the window before
     the period could not be read: a time-band request whose ClickHouse grain

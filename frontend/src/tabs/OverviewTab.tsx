@@ -16,7 +16,7 @@ import { EmptyState } from "../components/EmptyState";
 import { FirstRunTour } from "../components/FirstRunTour";
 import { buildFilterCtxRecoveries, buildFilterCtxReasons } from "../components/emptyStateRecoveries";
 import { AsyncSection } from "../components/AsyncSection";
-import { OverviewHeroRow, type HeroFact } from "../components/OverviewHeroRow";
+import { OverviewHeroRow } from "../components/OverviewHeroRow";
 import { OverviewModal } from "../components/OverviewModal";
 import { RevealSection } from "../components/overview/RevealSection";
 import { RoutesPreview } from "../components/overview/RoutesPreview";
@@ -74,14 +74,10 @@ export function OverviewTab() {
   const [tourLater, setTourLater] = useState(false);
   const routesToCheckRef = useRef<HTMLDivElement>(null);
 
-  // The routes-to-check preview is inline rather than behind a modal, so its
-  // fact row brings it into view and moves focus there, where a keyboard
-  // reader continues into its route links.
-  function openFact(fact: HeroFact) {
-    if (fact !== "late_routes") {
-      setOpen(fact);
-      return;
-    }
+  // The routes-to-check preview is inline rather than behind a modal, so the
+  // late-routes card brings it into view and moves focus there, where a
+  // keyboard reader continues into its route links.
+  function showRoutes() {
     const list = routesToCheckRef.current;
     if (!list) return;
     list.scrollIntoView?.({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" }); // jsdom has no scrollIntoView
@@ -95,7 +91,7 @@ export function OverviewTab() {
   // movers is intentionally excluded here: it drives no main-view content
   // (it's only consumed inside ConcentrationBar). Checking it would let an
   // agency with movers but no other signal skip EmptyState and render a
-  // hero row of "—" plus an empty routes list and no revealed sections.
+  // hero of "—" plus an empty routes list and nothing beside it.
   const hasAnyData = (summary: NonNullable<typeof data>) =>
     summary.headline.samples > 0 ||
     summary.concentration.top_routes.length > 0 ||
@@ -182,54 +178,36 @@ export function OverviewTab() {
               periodAvgMin={data.period_avg_min ?? null}
               headlineWindow={headlineWindow(data)}
               peakHour={data.peak_hour}
-              concentration={data.concentration}
               daily={data.service_split_daily ?? []}
               trendHref={reportHref(agencyId, "trend", periodQuery)}
-              onOpenFact={openFact}
-            />
-            <div ref={routesToCheckRef} className="ov-routes-anchor" tabIndex={-1}>
-              <RoutesPreview
-                agencyId={agencyId}
-                scope={countedScope(ctx, data.headline.window_from, data.headline.window_to)}
-                windowRange={headlineWindow(data)}
-              />
-            </div>
-            {/* The stagger index counts the sections that actually render.
-                Any of these can be absent for an agency, and a fixed index
-                would hand whichever one appears first a delay with nothing
-                in front of it to follow. */}
-            {[
-              data.concentration.top_routes.length > 0
-                ? {
-                    key: "concentration",
-                    node: (
-                      <ConcentrationBar
-                        concentration={data.concentration}
-                        minSamples={data.top_delayed.min_samples}
-                        movers={data.movers}
-                        onClick={() => setOpen("concentration")}
-                      />
-                    ),
-                  }
-                : null,
-              data.service_split.some((entry) => entry.samples > 0)
-                ? {
-                    key: "service_split",
-                    node: (
-                      <ServiceSplit
-                        service_split={data.service_split}
-                        compareHref={reportHref(agencyId, "compare_ranking", periodQuery)}
-                      />
-                    ),
-                  }
-                : null,
-            ]
-              .filter((section) => section !== null)
-              .map((section, index) => (
-                <RevealSection key={section.key} index={index}>
-                  {section.node}
+              onShowRoutes={showRoutes}
+            >
+              {data.service_split.some((entry) => entry.samples > 0) && (
+                <ServiceSplit
+                  service_split={data.service_split}
+                  compareHref={reportHref(agencyId, "compare_ranking", periodQuery)}
+                />
+              )}
+              {data.concentration.top_routes.length > 0 && (
+                <RevealSection>
+                  <ConcentrationBar
+                    concentration={data.concentration}
+                    minSamples={data.top_delayed.min_samples}
+                    movers={data.movers}
+                    onClick={() => setOpen("concentration")}
+                  />
                 </RevealSection>
-              ))}
+              )}
+            </OverviewHeroRow>
+            <div className="ov-tier">
+              <div ref={routesToCheckRef} className="ov-routes-anchor" tabIndex={-1}>
+                <RoutesPreview
+                  agencyId={agencyId}
+                  scope={countedScope(ctx, data.headline.window_from, data.headline.window_to)}
+                  windowRange={headlineWindow(data)}
+                />
+              </div>
+            </div>
           </>
           );
           }}

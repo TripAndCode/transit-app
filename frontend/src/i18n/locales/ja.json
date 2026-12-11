@@ -279,7 +279,7 @@
     "dismiss": "このツアーを閉じる",
     "delay": {
       "title": "ここでいう遅れとは",
-      "body": "遅れは、バスが停留所を定刻より何分遅れて出発したかです。事業者自身が公開しているリアルタイムのデータをそのまま使います。1つの便が1つの停留所を出発するごとに1件と数え、早く出発した分はマイナスとして入ります。大きな数字は、期間中のそれらの平均です。"
+      "body": "遅れは、バスが停留所を定刻より何分遅れて出発したかです。事業者自身が公開しているリアルタイムのデータがその出発について最後に伝えた値で、実測ではなく配信の予測値です。1つの便が1つの停留所を出発するごとに1件と数え、早く出発した分はマイナスとして入ります。大きな数字は、期間中のそれらの平均です。"
     },
     "on_time": {
       "title": "定時とは",
@@ -530,11 +530,7 @@
     "concentration_rest_other": "残り {{count}} 系統で {{rest}}%",
     "section_service_split": "サービス日別",
     "hero_row": {
-      "avg_delay_no_baseline": "比較データなし",
       "fact_peak_hour": "最も遅れた時間帯",
-      "fact_concentration_one": "上位{{count}}系統への遅延の集中",
-      "fact_concentration_other": "上位{{count}}系統への遅延の集中",
-      "fact_share_unit": "%",
       "fact_late_routes": "平均{{min}}分以上の遅れ",
       "fact_late_routes_of_one": "/ {{count}}系統",
       "fact_late_routes_of_other": "/ {{count}}系統",
@@ -542,7 +538,15 @@
       "sparkline_baseline": "期間の平均 {{value}}分",
       "on_time_pointer": "定時率は「<routes>路線</routes>」タブと各路線のページで確認できます。",
       "see_trend": "推移を「時間」で見る →",
-      "avg_delay_label": "平均遅延"
+      "avg_delay_label": "平均遅延",
+      "trend_title": "日ごとの平均遅延",
+      "basis_days_one": "データのある{{count}}日・{{observations}}に基づきます。",
+      "basis_days_other": "データのある{{count}}日・{{observations}}に基づきます。",
+      "basis_days_range_one": "データのある{{count}}日（{{range}}）・{{observations}}に基づきます。",
+      "basis_days_range_other": "データのある{{count}}日（{{range}}）・{{observations}}に基づきます。",
+      "basis_samples": "{{observations}}に基づきます。",
+      "basis_observations_one": "{{count, number}}件の観測",
+      "basis_observations_other": "{{count, number}}件の観測"
     },
     "story": {
       "change_pct": "{{delta}}分（{{pct}}%）",
@@ -604,22 +608,17 @@
       "concentration": "遅延の集中度 (上位20)"
     },
     "empty": "この期間の観測データがありません。期間を広げてください。",
-    "concentration_explainer": "集計した各系統の遅延合計が、その総和に占める割合です。時刻表にない運行終了の系統コードと、遅れが常に0と報告される系統は集計しません。下のローレンツ曲線は偏りを表し、点線 (均等に遅延した場合) から離れるほど、少数の系統に遅延が集中していることを意味します。",
+    "concentration_explainer": "集計した各系統の遅延合計が、その総和に占める割合です（早発は0分として数えます）。時刻表にない運行終了の系統コードと、遅れが常に0と報告される系統は集計しません。下のローレンツ曲線は偏りを表し、点線 (均等に遅延した場合) から離れるほど、少数の系統に遅延が集中していることを意味します。",
     "never_collected": "{{agency}}のデータはまだ収集していません。",
     "choose_another_agency": "別の事業者を選ぶ",
     "definition": {
       "more": "利用マニュアルで詳しく",
       "avg_delay": {
-        "title": "平均遅延",
-        "body": "期間中のすべての出発の遅れ（各停留所を定刻より何分遅れて出発したか）を平均した値（分）です。早発はマイナスのまま平均に含めます。"
+        "body": "期間中のすべての出発の遅れを平均した値（分）です。出発ごとの遅れは、事業者のリアルタイム配信がその出発について最後に報告した時刻表との差で、実測ではなく配信の予測値です。早発はマイナスのまま平均に含めます。"
       },
       "peak_hour": {
         "title": "最も遅れた時間帯",
-        "body": "期間中、出発の平均遅延が最も大きかった1時間です。画面上部の条件で数えます。行をクリックすると「時間」が開き、曜日・時間帯ごとの遅れを表示します。"
-      },
-      "concentration": {
-        "title": "遅延の集中",
-        "body": "期間中に出発が遅れた分数の合計のうち、これらの系統が占める割合です。早発は0分として数えます。割合が高いほど、遅れが一部の系統に集中しています。"
+        "body": "期間中、出発の平均遅延が最も大きかった1時間です。画面上部の条件で数えます。カードをクリックすると「時間」が開き、曜日・時間帯ごとの遅れを表示します。"
       },
       "late_routes": {
         "title": "平均で遅れた系統",

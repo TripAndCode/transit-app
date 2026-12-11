@@ -279,7 +279,7 @@
     "dismiss": "Dismiss this tour",
     "delay": {
       "title": "What a delay is here",
-      "body": "A delay is how many minutes after its timetable a bus left a stop, as the operator's own real-time feed reports it. Each departure from a stop counts once, and an early departure counts as a negative delay. The large figure is the average of those departures over the period."
+      "body": "A delay is how many minutes after its timetable a bus left a stop, as the operator's own real-time feed last reported it: the feed's prediction, not a measured departure. Each departure from a stop counts once, and an early departure counts as a negative delay. The large figure is the average of those departures over the period."
     },
     "on_time": {
       "title": "What on time means",
@@ -530,11 +530,7 @@
     "concentration_rest_other": "Remaining {{count}} routes: {{rest}}%",
     "section_service_split": "By service day",
     "hero_row": {
-      "avg_delay_no_baseline": "No comparison data",
       "fact_peak_hour": "Heaviest hour",
-      "fact_concentration_one": "Share of delay in the top route",
-      "fact_concentration_other": "Share of delay in the top {{count}} routes",
-      "fact_share_unit": "%",
       "fact_late_routes": "Averaging {{min}} min or more late",
       "fact_late_routes_of_one": "/ {{count}} route",
       "fact_late_routes_of_other": "/ {{count}} routes",
@@ -542,7 +538,15 @@
       "sparkline_baseline": "Period average {{value}} min",
       "on_time_pointer": "On-time % is on <routes>Routes</routes> and on each route's page.",
       "see_trend": "See the trend on Time →",
-      "avg_delay_label": "Average delay"
+      "avg_delay_label": "Average delay",
+      "trend_title": "Average delay by day",
+      "basis_days_one": "Based on {{observations}} on {{count}} day.",
+      "basis_days_other": "Based on {{observations}} on {{count}} days.",
+      "basis_days_range_one": "Based on {{observations}} on {{count}} day ({{range}}).",
+      "basis_days_range_other": "Based on {{observations}} on {{count}} days ({{range}}).",
+      "basis_samples": "Based on {{observations}}.",
+      "basis_observations_one": "{{count, number}} observation",
+      "basis_observations_other": "{{count, number}} observations"
     },
     "story": {
       "change_pct": "{{delta}} min ({{pct}}%)",
@@ -604,22 +608,17 @@
       "concentration": "Delay concentration (top 20)"
     },
     "empty": "No observations in this range. Try a wider window.",
-    "concentration_explainer": "Each route's share of the delay summed over the routes counted in the selected range. Route codes the current timetable no longer runs, and routes whose feed always reports zero delay, are not counted. The Lorenz curve below shows the skew: the dotted diagonal would be a perfectly even spread, and the further the curve bows away from it, the more the delay sits with a few routes.",
+    "concentration_explainer": "Each route's share of the delay summed over the routes counted in the selected range, with an early departure counted as no delay. Route codes the current timetable no longer runs, and routes whose feed always reports zero delay, are not counted. The Lorenz curve below shows the skew: the dotted diagonal would be a perfectly even spread, and the further the curve bows away from it, the more the delay sits with a few routes.",
     "never_collected": "We haven't collected any data for {{agency}} yet.",
     "choose_another_agency": "Choose another agency",
     "definition": {
       "more": "More in the user manual",
       "avg_delay": {
-        "title": "Average delay",
-        "body": "The mean of every departure delay in the period, in minutes: how late each bus left each stop against its timetable. Early departures stay in the mean as negative delays."
+        "body": "The mean of every departure delay in the period, in minutes. A departure's delay is the last one the operator's real-time feed reported for it against the timetable: the feed's prediction, not a measured departure. Early departures stay in the mean as negative delays."
       },
       "peak_hour": {
         "title": "Heaviest hour",
-        "body": "The hour of the day whose departures had the highest average delay over the period, under the conditions above. The row opens Time, which shows every hour by day."
-      },
-      "concentration": {
-        "title": "Share of delay",
-        "body": "Of all the minutes departures left late in the period, the share these routes account for. Early departures count as zero. The higher the share, the more the delay sits with a few routes."
+        "body": "The hour of the day whose departures had the highest average delay over the period, under the conditions above. The card opens Time, which shows every hour by day."
       },
       "late_routes": {
         "title": "Routes averaging late",

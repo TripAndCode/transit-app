@@ -6,6 +6,15 @@ import { ruleBody, decl } from "../test/cssRules";
 const css = readFileSync(resolve(__dirname, "./overview.css"), "utf-8");
 const uiCss = readFileSync(resolve(__dirname, "../components/ui/ui.css"), "utf-8");
 
+/** Body of the rule whose whole selector is `selector`, not a group that
+ *  lists it or a longer selector ending in it. */
+function ownRule(selector: string): string {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const at = css.search(new RegExp(`(?:^|[}/])\\s*${escaped}\\s*\\{`));
+  if (at === -1) throw new Error(`no rule of its own: ${selector}`);
+  return ruleBody(css.slice(at), selector);
+}
+
 describe("overview.css page width", () => {
   it(".ov-page fills its parent, so a long headline cannot widen it past a phone screen", () => {
     const body = css.match(/\.ov-page\s*\{([^}]*)\}/)?.[1] ?? "";
@@ -47,13 +56,40 @@ describe("overview.css hero", () => {
     expect(decl(spark, "position")).toBeNull();
     expect(decl(spark, "display")).toBe("block");
   });
-  it("the fact list sits on the card's plain surface, which does not clip the rows' focus ring", () => {
-    const hero = ruleBody(css, ".ov-hero {");
-    expect(decl(hero, "background")).toBe("var(--bg-surface)");
-    expect(decl(hero, "overflow")).toBeNull();
-    const text = ruleBody(css, ".ov-hero-text {");
-    expect(decl(text, "background")).toBeNull();
-    expect(decl(text, "overflow")).toBeNull();
+});
+
+describe("overview.css tiers", () => {
+  it("lays each tier out as a row of cards that wraps, so a narrow column stacks them in reading order", () => {
+    const tiers = ruleBody(css, ".ov-hero,\n.ov-tier {");
+    expect(decl(tiers, "display")).toBe("flex");
+    expect(decl(tiers, "flex-wrap")).toBe("wrap");
+    expect(css).not.toMatch(/\.ov-hero\s*\{[^}]*grid-template-columns/);
+  });
+
+  it("gives every card in the tiers the card surface, and none clips a focused control's ring", () => {
+    const cards = ruleBody(css, ".ov-hero-figure,\n.ov-hero-trend,\n.ov-hero-facts > li,\n.ov-routes-anchor {");
+    expect(decl(cards, "background")).toBe("var(--bg-surface)");
+    expect(decl(cards, "box-shadow")).toBe("var(--el-1)");
+    expect(cards).not.toMatch(/overflow/);
+    expect(css).not.toMatch(/\.ov-hero-facts li \+ li/);
+  });
+
+  it("lets a tier's cards shrink below their content's width rather than overflow the row", () => {
+    for (const sel of [".ov-hero-figure", ".ov-hero-trend", ".ov-hero-facts", ".ov-hero-facts > li", ".ov-routes-anchor", ".ov-tier > .reveal"]) {
+      expect(decl(ownRule(sel), "min-width"), sel).toBe("0");
+    }
+  });
+
+  it("stacks the two fact cards in one column of the row, splitting its height between them", () => {
+    const facts = ownRule(".ov-hero-facts");
+    expect(decl(facts, "flex-direction")).toBe("column");
+    expect(decl(facts, "flex-wrap")).toBeNull();
+    expect(decl(ownRule(".ov-hero-facts > li"), "flex")).toBe("1");
+  });
+
+  it("stretches a revealed card to its row's height, as its neighbours are", () => {
+    expect(decl(ownRule(".ov-tier > .reveal"), "display")).toBe("flex");
+    expect(decl(ownRule(".ov-tier > .reveal > .ov-card"), "flex")).toBe("1");
   });
 });
 
@@ -78,9 +114,13 @@ describe("overview.css hero facts", () => {
     expect(decl(ruleBody(css, ".ov-hero-fact-unit {"), "color")).toBe("var(--text-tertiary)");
   });
 
-  it("stacks the figure above the facts at the phone breakpoint", () => {
-    const phone = css.match(/@media \(max-width: 640px\) \{\s*\.ov-hero \{([^}]*)\}/)?.[1] ?? "";
-    expect(decl(phone, "grid-template-columns")).toBe("minmax(0, 1fr)");
+  it("stacks a fact's label over its value at every width, the chevron spanning both", () => {
+    expect(decl(ownRule(".ov-hero-fact"), "grid-template-columns")).toBe("minmax(0, 1fr) 14px");
+    expect(decl(ownRule(".ov-hero-fact-label"), "grid-row")).toBe("1");
+    expect(decl(ownRule(".ov-hero-fact-value"), "grid-row")).toBe("2");
+    const go = ownRule(".ov-hero-fact-go");
+    expect(decl(go, "grid-row")).toBe("1 / span 2");
+    expect(decl(go, "align-self")).toBe("center");
   });
 });
 
@@ -122,13 +162,8 @@ describe("overview.css phone layout (BP.sm)", () => {
     expect(decl(ruleBody(css, ".ov-page-head .ui-page-header__title {"), "font-size")).toBe("var(--text-xl)");
   });
 
-  it("stacks a fact row's label over its value at the phone breakpoint, the chevron spanning both", () => {
-    expect(decl(ruleBody(heroPhone, ".ov-hero-fact {"), "grid-template-columns")).toBe("minmax(0, 1fr) 14px");
-    expect(decl(ruleBody(heroPhone, ".ov-hero-fact-label {"), "grid-row")).toBe("1");
-    expect(decl(ruleBody(heroPhone, ".ov-hero-fact-value {"), "grid-row")).toBe("2");
-    const go = ruleBody(heroPhone, ".ov-hero-fact-go {");
-    expect(decl(go, "grid-row")).toBe("1 / span 2");
-    expect(decl(go, "align-self")).toBe("center");
+  it("keeps the fact cards' stacked layout to the base rules, with no phone override of it", () => {
+    expect(heroPhone).not.toMatch(/\.ov-hero-fact\s*\{/);
   });
 });
 
