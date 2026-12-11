@@ -59,12 +59,20 @@ const EN_VARIANTS = [
   [/\bmeasurements\b/i, "observations"],
 ];
 
-/** Every tracked Markdown doc of one language. A file names its language
- *  (`X.ja.md`, `ja.md`) or takes the other one from its partner: `X.md` is
- *  English beside `X.ja.md` and Japanese beside `X.en.md`. */
+const PROCESS_DOCS = new Set(["AGENTS.md", "CLAUDE.md"]);
+const PROCESS_DIRS = [".claude/", ".agents/", ".codex/", ".github/", "docs/superpowers/"];
+
+/** Every tracked human Markdown doc of one language, by the rule of
+ *  `discover_pairs` in tests/unit/test_doc_translations.py: agent process docs
+ *  are left out, and a file names its language (`X.ja.md`, `ja.md`) or takes
+ *  the other one from its partner: `X.md` is English beside `X.ja.md` and
+ *  Japanese beside `X.en.md`. */
 function markdownDocs(lang) {
   const other = lang === "ja" ? "en" : "ja";
-  const tracked = new Set(execFileSync("git", ["ls-files", "-z", "*.md"], { encoding: "utf8" }).split("\0"));
+  const listed = execFileSync("git", ["ls-files", "-z", "*.md"], { encoding: "utf8" }).split("\0");
+  const tracked = new Set(
+    listed.filter((path) => !PROCESS_DOCS.has(path) && !PROCESS_DIRS.some((dir) => path.startsWith(dir))),
+  );
   const marks = (path, l) => path === `${l}.md` || path.endsWith(`/${l}.md`) || path.endsWith(`.${l}.md`);
   const docs = [];
   for (const path of tracked) {
@@ -91,8 +99,8 @@ function copyText(file, { skipAdmin = false } = {}) {
   }
   if (file.endsWith(".md")) {
     return text
-      .replace(/^ *(`{3,}|~{3,})[\s\S]*?^ *\1 *$/gm, " ")
-      .replace(/`[^`\n]*`/g, " ")
+      .replace(/^[> ]*((`|~)\2{2,})[\s\S]*?^[> ]*\1\2* *$/gm, " ")
+      .replace(/`(?:[^`\n]|\n(?! *\n))*`/g, " ")
       .replace(/\]\([^)]*\)/g, "]");
   }
   return text;
