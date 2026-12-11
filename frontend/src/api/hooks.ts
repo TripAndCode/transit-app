@@ -284,10 +284,11 @@ export function useAgencies(): UseQueryResult<Agency[]> {
   });
 }
 
-export function useAgencyTotals(): UseQueryResult<AgencyTotals> {
+export function useAgencyTotals(enabled: boolean): UseQueryResult<AgencyTotals> {
   return useQuery({
     queryKey: ["agencyTotals"],
     queryFn: ({ signal }) => apiGet<AgencyTotals>("/api/network/agency-totals", { signal }),
+    enabled,
     staleTime: 5 * 60 * 1000,
   });
 }

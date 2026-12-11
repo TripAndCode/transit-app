@@ -58,7 +58,7 @@ export function basisForm(totals: AgencyTotalsRow, latest: string | null, newest
 /** 0 for current data, 1 for data that stopped, 2 for none: an agency a
  *  visitor can use today comes before one they can only look back on. */
 function dataRank(agency: Agency, newest: string | null): number {
-  if (!agency.latest_data_date) return 2;
+  if (!hasData(agency)) return 2;
   return hasStopped(agency.latest_data_date, newest) ? 1 : 0;
 }
 

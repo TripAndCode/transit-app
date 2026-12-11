@@ -137,6 +137,21 @@ describe("OnboardingGate", () => {
     expect(screen.getByText("landed:2:pulse")).toBeTruthy();
   });
 
+  it.each([
+    ["a remembered agency is listed", "2", [1, 2], false],
+    ["there is one agency", null, [1], false],
+    ["the visitor has a choice to make", null, [1, 2], true],
+    ["the remembered agency is gone", "999", [1, 2], true],
+  ] as const)("asks for the totals only when the picker shows: %s", (_case, stored, ids, asked) => {
+    vi.mocked(hooks.useAgencyTotals).mockRestore();
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockReturnValue(new Promise(() => {}));
+    if (stored) localStorage.setItem("transit.lastAgency", stored);
+    mockAgencies(ids.map((id) => agency({ agency_id: id, agency_name: `Agency ${id}` })));
+    renderGate();
+    const urls = fetchSpy.mock.calls.map(([url]) => String(url));
+    expect(urls.some((url) => url.includes("/api/network/agency-totals"))).toBe(asked);
+  });
+
   it("falls through to the overlay when the stored preference no longer exists", () => {
     localStorage.setItem("transit.lastAgency", "999");
     mockAgencies([agency({ agency_id: 1, agency_name: "First" }), agency({ agency_id: 2, agency_name: "Second" })]);
@@ -371,6 +386,36 @@ describe("OnboardingGate", () => {
     vi.useRealTimers();
   });
 
+  it.each([
+    ["a card", "Beta"],
+    ["a folded agency", "Eta empty"],
+  ])("highlights %s once chosen and dims and holds every other agency, card or folded", (_, chosen) => {
+    vi.useFakeTimers();
+    mockAgencies([
+      agency({ agency_id: 1, agency_name: "Alpha", latest_data_date: "2026-10-23" }),
+      agency({ agency_id: 2, agency_name: "Beta", latest_data_date: "2026-10-23" }),
+      agency({ agency_id: 3, agency_name: "Gamma", latest_data_date: "2026-10-22" }),
+      agency({ agency_id: 4, agency_name: "Zeta empty" }),
+      agency({ agency_id: 5, agency_name: "Eta empty" }),
+    ]);
+    renderGate();
+    const button = (name: string) => screen.getByRole("button", { name: new RegExp(`^${name}`), hidden: true });
+    const names = ["Alpha", "Beta", "Gamma", "Eta empty", "Zeta empty"];
+    for (const name of names) expect(button(name).style.opacity).toBe("1");
+
+    fireEvent.click(button(chosen));
+
+    for (const name of names) {
+      expect(button(name)).toBeDisabled();
+      expect(button(name).style.opacity).toBe(name === chosen ? "1" : "0.25");
+      expect(button(name).style.background).toBe(name === chosen ? "var(--accent-soft)" : "var(--bg-surface)");
+    }
+    act(() => {
+      vi.advanceTimersByTime(250);
+    });
+    vi.useRealTimers();
+  });
+
   it("keeps every agency a card when none has data yet", () => {
     mockAgencies([agency({ agency_id: 1, agency_name: "A" }), agency({ agency_id: 2, agency_name: "B" })]);
     renderGate();
@@ -390,6 +435,21 @@ describe("OnboardingGate", () => {
     fireEvent.change(screen.getByRole("searchbox"), { target: { value: "quiet 9" } });
     expect(screen.getByRole("button", { name: /^Quiet 9/ })).toHaveTextContent("No data collected yet");
     expect(screen.queryByText(/^No data yet \(/)).toBeNull();
+  });
+
+  it("gives a card that says it has no data no period or count, even when totals name one", () => {
+    mockAgencies([
+      ...Array.from({ length: 8 }, (_, i) =>
+        agency({ agency_id: i + 1, agency_name: `Live ${i + 1}`, latest_data_date: "2026-10-23" }),
+      ),
+      agency({ agency_id: 9, agency_name: "Quiet" }),
+    ]);
+    mockTotals([{ agency_id: 9, data_from: "2026-04-01", data_to: "2026-04-02", samples: 5 }]);
+    renderGate();
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "quiet" } });
+    const card = screen.getByRole("button", { name: /^Quiet/ });
+    expect(card).toHaveTextContent("No data collected yet");
+    expect(card).not.toHaveTextContent(/observation/);
   });
 
   it("gives each card its period and observation count, naming the end only when it is not already shown", () => {
@@ -451,7 +511,8 @@ describe("OnboardingGate", () => {
     const column = screen.getByRole("heading", { level: 1 }).parentElement!;
     expect(column.style.maxWidth).toBe("1240px");
     const grid = screen.getByRole("button", { name: /^A/ }).parentElement!;
-    expect(grid.style.gridTemplateColumns).toContain("minmax(300px, 1fr)");
+    // A screen narrower than one column plus the page padding gets a full-width card, not a sideways scroll.
+    expect(grid.style.gridTemplateColumns).toContain("minmax(min(300px, 100%), 1fr)");
     expect((screen.getByText(/Look up bus delays/) as HTMLElement).style.maxWidth).toBe("60ch");
   });
 });

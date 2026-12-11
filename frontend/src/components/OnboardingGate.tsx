@@ -46,7 +46,16 @@ export function OnboardingGate() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: agencies, isLoading, isError, error, refetch } = useAgencies();
-  const { data: totals } = useAgencyTotals();
+  // Snapshotted once at mount (lazy initializer), not re-read on every render:
+  // select() below writes a fresh choice to localStorage synchronously, and a
+  // live read here would immediately match that write on the next render,
+  // short-circuiting straight to <Navigate> and skipping the transition.
+  const [remembered] = useState(() => readLastAgency());
+  // The totals are a whole-history scan, asked for only when the picker may
+  // show; a visitor about to be sent straight on never starts one.
+  const picking =
+    agencies == null ? remembered == null : agencies.length > 1 && !agencies.some((a) => a.agency_id === remembered);
+  const { data: totals } = useAgencyTotals(picking);
   const { data: config } = useConfig();
   const { data: session } = useSession();
   const headingId = useId();
@@ -54,11 +63,6 @@ export function OnboardingGate() {
   // here, above the early returns below, rather than next to select() where
   // it's used.
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  // Snapshotted once at mount (lazy initializer), not re-read on every render:
-  // select() below writes a fresh choice to localStorage synchronously, and a
-  // live read here would immediately match that write on the next render,
-  // short-circuiting straight to <Navigate> and skipping the transition.
-  const [remembered] = useState(() => readLastAgency());
   const [query, setQuery] = useState("");
 
   // Deferred navigate lives in an effect (not the click handler's own
@@ -242,7 +246,7 @@ export function OnboardingGate() {
             <div
               style={{
                 display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))",
+                gridTemplateColumns: "repeat(auto-fill, minmax(min(300px, 100%), 1fr))",
                 gap: 10,
               }}
             >
@@ -279,18 +283,7 @@ export function OnboardingGate() {
                   type="button"
                   onClick={() => select(a)}
                   disabled={selectedId != null}
-                  style={{
-                    background: selectedId === a.agency_id ? "var(--accent-soft)" : "var(--bg-surface)",
-                    border: `1px solid ${selectedId === a.agency_id ? "var(--accent)" : "var(--border-subtle)"}`,
-                    borderRadius: "var(--radius)",
-                    padding: "6px 12px",
-                    cursor: selectedId != null ? "default" : "pointer",
-                    color: "var(--text-primary)",
-                    font: "inherit",
-                    fontSize: "var(--text-sm)",
-                    opacity: selectedId != null && selectedId !== a.agency_id ? 0.25 : 1,
-                    transition: "background var(--transition), border-color var(--transition), opacity var(--transition)",
-                  }}
+                  style={{ ...selectionStyle(selectedId, a.agency_id), padding: "6px 12px", fontSize: "var(--text-sm)" }}
                 >
                   {a.agency_name}
                 </button>
@@ -336,6 +329,21 @@ export function OnboardingGate() {
   );
 }
 
+/** The chosen agency highlighted and every other dimmed while the page moves on. */
+function selectionStyle(selectedId: number | null, agencyId: number): CSSProperties {
+  const chosen = selectedId === agencyId;
+  return {
+    background: chosen ? "var(--accent-soft)" : "var(--bg-surface)",
+    border: `1px solid ${chosen ? "var(--accent)" : "var(--border-subtle)"}`,
+    borderRadius: "var(--radius)",
+    cursor: selectedId != null ? "default" : "pointer",
+    color: "var(--text-primary)",
+    font: "inherit",
+    opacity: selectedId != null && !chosen ? 0.25 : 1,
+    transition: "background var(--transition), border-color var(--transition), opacity var(--transition)",
+  };
+}
+
 function AgencyCard({
   agency,
   newest,
@@ -351,7 +359,6 @@ function AgencyCard({
 }) {
   const { t } = useTranslation();
   const isSelected = selectedId === agency.agency_id;
-  const isDimmed = selectedId != null && !isSelected;
   const latest = agency.latest_data_date;
   const stopped = latest != null && newest != null && hasStopped(latest, newest);
   return (
@@ -360,20 +367,13 @@ function AgencyCard({
       onClick={onSelect}
       disabled={selectedId != null}
       style={{
+        ...selectionStyle(selectedId, agency.agency_id),
         position: "relative",
         display: "flex",
         flexDirection: "column",
         justifyContent: "flex-start",
-        background: isSelected ? "var(--accent-soft)" : "var(--bg-surface)",
-        border: `1px solid ${isSelected ? "var(--accent)" : "var(--border-subtle)"}`,
-        borderRadius: "var(--radius)",
         padding: "14px 16px",
         textAlign: "left",
-        cursor: selectedId != null ? "default" : "pointer",
-        color: "var(--text-primary)",
-        font: "inherit",
-        opacity: isDimmed ? 0.25 : 1,
-        transition: "background var(--transition), border-color var(--transition), opacity var(--transition)",
       }}
     >
       {isSelected && (
@@ -407,7 +407,7 @@ function AgencyCard({
           {t("onboarding.no_data_yet")}
         </div>
       )}
-      {totals && newest && (
+      {latest != null && totals && newest && (
         <div style={{ fontSize: "var(--text-xs)", marginTop: 4, color: "var(--text-tertiary)" }}>
           <BasisLine totals={totals} latest={latest} newest={newest} />
         </div>
