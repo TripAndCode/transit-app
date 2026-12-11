@@ -1,5 +1,7 @@
 # Methodology and corrections policy
 
+English | [日本語](methodology.md)
+
 ## About this document
 
 This document sets out two things about the figures Delay Dashboard ("the Service") produces: what they are computed from and by which rules, and how an error in them is reported and corrected and how the method changes.

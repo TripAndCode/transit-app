@@ -1,6 +1,6 @@
 # Feed directory
 
-[日本語](README.md)
+English | [日本語](README.md)
 
 `japan.csv` lists GTFS-RT feeds with their GTFS static zips, so a new deployment can pick agencies from a list ([deploy guide](../docs/deploy-standalone.en.md)). It is the source: `agencies.csv` is a copy of the rows that have an `agency_id`, and `tests/unit/test_feeds_catalogue.py` fails when the two differ. `scripts/bus_kyo_association_feeds.py` reads the association's rows from it.
 
