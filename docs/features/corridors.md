@@ -1,11 +1,12 @@
 # Corridors
 
+English | [日本語](corridors.ja.md)
+
 A corridor is a run of places ([places.md](places.md)) in order that an admin
 names, such as 広島駅 → 紙屋町, read across every operator running along it.
 The corridor screen reads it outside any agency's scope. The methodology's
-section on corridors (路線軸, [ja](../methodology.md#路線軸),
-[en](../methodology.en.md#corridors)) is the definition readers see; this page
-is how it is stored and served.
+section on [corridors](../methodology.en.md#corridors) (路線軸) is the
+definition readers see; this page is how it is stored and served.
 
 ## Tables
 
