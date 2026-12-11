@@ -1,12 +1,15 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { renderHook, act, waitFor } from "@testing-library/react";
 import { createElement } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, type UseQueryResult } from "@tanstack/react-query";
+import i18n from "../i18n";
 import {
   fetchAllAdminAudit,
   healthRefetchInterval,
   useAckBoardAlert,
   useAgencyDiagnostics,
+  useArchitectureDoc,
+  useArchitectureDocs,
   useBulkPatchUsers,
   useClearFeatureFlag,
   useCreateAgencyAdmin,
@@ -372,5 +375,36 @@ describe("feature flag mutations", () => {
     const { result } = renderHook(() => useClearFeatureFlag(), { wrapper });
     await act(async () => result.current.mutate({ key: "weather_ingest_enabled" }));
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["config"] }));
+  });
+});
+
+// Both endpoints serve the doc in the request's Accept-Language, so a cached
+// copy must not survive a language switch.
+describe("architecture doc hooks", () => {
+  afterEach(() => mockApiGet.mockReset());
+
+  it.each<[string, () => UseQueryResult<unknown>, unknown]>([
+    ["useArchitectureDocs", () => useArchitectureDocs(), []],
+    ["useArchitectureDoc", () => useArchitectureDoc("ask-tab"), { slug: "ask-tab", title: "Ask", content: "" }],
+  ])("%s fetches again after a language switch", async (_name, useHook, response) => {
+    mockApiGet.mockResolvedValue(response);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(useHook, {
+      wrapper: ({ children }) => createElement(QueryClientProvider, { client: queryClient }, children),
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockApiGet).toHaveBeenCalledTimes(1);
+    const before = i18n.language;
+    const other = before.startsWith("ja") ? "en" : "ja";
+    try {
+      await act(async () => {
+        await i18n.changeLanguage(other);
+      });
+      await waitFor(() => expect(mockApiGet).toHaveBeenCalledTimes(2));
+    } finally {
+      await act(async () => {
+        await i18n.changeLanguage(before);
+      });
+    }
   });
 });

@@ -62,7 +62,7 @@ from api.admin_runs import (
     shape_run,
     today_jst,
 )
-from api.deps import get_ch, get_conn
+from api.deps import get_ch, get_conn, get_locale
 from api.middleware.ratelimit import ADMIN_ACTION_LIMIT, limiter
 from api.routers.agencies import AdminAgencyOut
 from api.security import User, csrf_guard, require_admin
@@ -1146,6 +1146,10 @@ _FEATURE_DOCS_DIR = Path(__file__).resolve().parents[2] / "docs" / "features"
 _DOC_H1_RE = re.compile(r"^#\s+(.+?)\s*$")
 _HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _DOC_SLUG_RE = re.compile(r"^[a-z0-9-]+$")
+_LANGUAGE_SWITCH_RE = re.compile(
+    r"^(?:English|\[English\]\([^)]*\)) \| (?:日本語|\[日本語\]\([^)]*\))[ \t]*\n(?:[ \t]*\n)?",
+    re.MULTILINE,
+)
 
 
 class ArchitectureDocSummary(BaseModel):
@@ -1190,6 +1194,9 @@ def _iter_feature_docs() -> Iterator[tuple[Path, str]]:
     if not _FEATURE_DOCS_DIR.is_dir():
         return
     for path in sorted(_FEATURE_DOCS_DIR.glob("*.md")):
+        # `<slug>.ja.md` is the Japanese text of `<slug>.md`, not a doc of its own.
+        if "." in path.stem:
+            continue
         text = path.read_text(encoding="utf-8")
         if _has_real_content(text):
             yield path, text
@@ -1218,32 +1225,68 @@ def _resolve_feature_doc_path(slug: str) -> Path | None:
     return candidate
 
 
+def _japanese_text(slug: str) -> str | None:
+    """`docs/features/<slug>.ja.md` when it holds real content and resolves
+    inside the docs directory, else ``None``."""
+    variant = (_FEATURE_DOCS_DIR / f"{slug}.ja.md").resolve()
+    if not variant.is_relative_to(_FEATURE_DOCS_DIR.resolve()) or not variant.is_file():
+        return None
+    text = variant.read_text(encoding="utf-8")
+    return text if _has_real_content(text) else None
+
+
+def _read_feature_doc(slug: str, locale: str) -> str | None:
+    """The text of `docs/features/<slug>.md` in ``locale``, or ``None`` when the
+    slug names no doc with real content. A Japanese request gets the Japanese text when
+    there is one, and the English base otherwise."""
+    path = _resolve_feature_doc_path(slug)
+    if path is None or not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    if not _has_real_content(text):
+        return None
+    if locale == "ja":
+        return _japanese_text(slug) or text
+    return text
+
+
+def _strip_language_switch(text: str) -> str:
+    """Drop the `English | [日本語](...)` line a doc carries for readers on
+    GitHub. The admin page switches language itself, and the line's relative
+    link would lead nowhere inside the app."""
+    return _LANGUAGE_SWITCH_RE.sub("", text, count=1)
+
+
 @router.get("/architecture/docs", response_model=list[ArchitectureDocSummary])
-async def list_architecture_docs(_admin: User = Depends(require_admin)) -> list[ArchitectureDocSummary]:
+async def list_architecture_docs(
+    locale: str = Depends(get_locale), _admin: User = Depends(require_admin)
+) -> list[ArchitectureDocSummary]:
     """List every `docs/features/*.md` file for the architecture page's
-    sidebar. Read-only and filesystem-only -- no DB round trip."""
-    return [
-        ArchitectureDocSummary(slug=path.stem, title=_feature_doc_title(text, path.stem))
-        for path, text in _iter_feature_docs()
-    ]
+    sidebar, titled in the request's language. Read-only and filesystem-only
+    -- no DB round trip."""
+    docs = []
+    for path, text in _iter_feature_docs():
+        served = (_japanese_text(path.stem) if locale == "ja" else None) or text
+        docs.append(ArchitectureDocSummary(slug=path.stem, title=_feature_doc_title(served, path.stem)))
+    return docs
 
 
 @router.get("/architecture/docs/{slug}", response_model=ArchitectureDocDetail)
-async def get_architecture_doc(slug: str, _admin: User = Depends(require_admin)) -> ArchitectureDocDetail:
-    """Serve one feature doc's raw Markdown by slug (filename minus `.md`).
+async def get_architecture_doc(
+    slug: str, locale: str = Depends(get_locale), _admin: User = Depends(require_admin)
+) -> ArchitectureDocDetail:
+    """Serve one feature doc's raw Markdown by slug (filename minus `.md`), in
+    the request's language when a translation exists.
 
     ``slug`` is validated against a strict charset and resolved directly to
     `docs/features/<slug>.md` (see ``_resolve_feature_doc_path``), so this
     reads exactly the one file requested instead of scanning every doc in
     the directory to find it by filename.
     """
-    path = _resolve_feature_doc_path(slug)
-    if path is None or not path.is_file():
+    text = _read_feature_doc(slug, locale)
+    if text is None:
         raise HTTPException(404, "doc not found")
-    text = path.read_text(encoding="utf-8")
-    if not _has_real_content(text):
-        raise HTTPException(404, "doc not found")
-    return ArchitectureDocDetail(slug=slug, title=_feature_doc_title(text, slug), content=text)
+    return ArchitectureDocDetail(slug=slug, title=_feature_doc_title(text, slug), content=_strip_language_switch(text))
 
 
 # ── Control board ────────────────────────────────────────────────────────
