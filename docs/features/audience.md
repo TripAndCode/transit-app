@@ -1,5 +1,7 @@
 # Audience and job
 
+English | [日本語](audience.ja.md)
+
 Who the app is for, the one job it does for them, and what that means for each
 screen. A screen, a default or a new feature that serves no one here needs a reason
 before it is built.
@@ -42,8 +44,8 @@ They come on their own initiative and explore. They need:
 ## Not the primary user
 
 - **Council and transport-policy staff preparing 地域公共交通協議会 material.**
-  The app was once built around them. The features made for that paperwork are
-  frozen (below), and nothing new is built for it.
+  The features made for that paperwork are frozen (below), and nothing new is
+  built for it.
 - **Operators.** Nothing is made for an operator's use or for dealing with
   operators: no notices, letters or deliverables addressed to them. Anyone,
   operators included, can report an error in a figure through the methodology's
