@@ -1,11 +1,12 @@
-# Deploy to Railway (tag-gated push-to-deploy)
+# Deploy to Railway
+
+English | [日本語](deploy-railway.ja.md)
 
 > **Production runs the `standalone` Compose profile on one host**
 > ([deploy-standalone.en.md](deploy-standalone.en.md), 日本語:
 > [deploy-standalone.md](deploy-standalone.md)), which also covers its
-> upgrades, their cadence, backups and starting from the R2 archive. This page
-> describes the Railway deployment production ran on before. It is the
-> fallback when a public URL is needed and no host is available.
+> upgrades, their cadence, backups and starting from the R2 archive. Railway
+> is the fallback when a public URL is needed and no host is available.
 
 Lowest-effort path: Railway runs your **existing Docker images** — the app
 (`Dockerfile`, with the SPA baked in) and the custom PostGIS+pgvector DB
@@ -13,20 +14,16 @@ Lowest-effort path: Railway runs your **existing Docker images** — the app
 domain. No box to harden, no Caddy, no SSH.
 
 **Point every Railway service at the `production` branch, not `main`.**
-Sessions may squash-merge a PR themselves once the required
-`/review-branch` pass is clean, CI is green and it's mergeable/clean, with no
-separate human go-ahead required (see AGENTS.md "Git and pull requests"). If Railway watched `main` directly, every one of
-those merges — reviewed but not yet soak-tested in a real deploy — would
-auto-deploy and run `preDeployCommand` migrations immediately, with no
-remaining checkpoint before production traffic sees it. Instead, `main` is
-just the integration branch; `production` only ever moves when a human
-deliberately promotes a reviewed, merged commit to it (see step 6) — that
-promotion is the only human checkpoint left before a deploy, and that is
-what actually triggers a Railway deploy. The `production` branch already
-exists in this repo for exactly this purpose.
+An agent session may squash-merge a reviewed PR into `main` with no separate
+human go-ahead (AGENTS.md, "Git and pull requests"). A service watching
+`main` would deploy each of those merges, and run its `preDeployCommand`
+migrations, before anyone had tried it in a real deploy. `main` is the
+integration branch; `production` moves only when a person promotes a
+merged commit to it (step 6). That promotion is the last human checkpoint
+before a deploy, and its push is what triggers one.
 
-Cost: ~$10–18/mo usage-based, in exchange for zero server ops and git-push
-deploys — pick this if you'd rather not manage a Linux box yourself.
+Cost: usage-based, in exchange for zero server ops and git-push deploys —
+pick this if you'd rather not manage a Linux box yourself.
 
 > **Why not a managed Postgres add-on?** Migration `0001` does
 > `CREATE EXTENSION postgis / vector`, and `0012` adds `pg_trgm`. Not every
@@ -38,7 +35,7 @@ deploys — pick this if you'd rather not manage a Linux box yourself.
 
 ## 0. Prereqs
 
-- A [Railway](https://railway.com) account (Hobby plan, $5/mo minimum, covers this).
+- A [Railway](https://railway.com) account (the Hobby plan covers this).
 - The repo pushed to GitHub.
 - `railway.json` (in repo root) — pins the app service to the Dockerfile
   builder, the `/health` healthcheck, and runs `gtfs_pipeline.py schema-up`
@@ -120,10 +117,9 @@ side. Unlike `db`, ClickHouse needs no custom extensions, so this service
 deploys straight from the official image: no Dockerfile, no repo checkout.
 
 1. **+ New → Empty Service**. Name it `clickhouse`.
-2. `clickhouse` → **Settings → Source → Source Image**: set it to
-   `clickhouse/clickhouse-server:26.8` — the same tag `compose.yml` and the
-   Makefile's `ch-test` pin locally, so dev and production run identical
-   ClickHouse behavior.
+2. `clickhouse` → **Settings → Source → Source Image**: set it to the
+   `clickhouse/clickhouse-server` image and tag that `compose.yml` pins, so
+   dev and production run identical ClickHouse behavior.
 3. `clickhouse` → **Variables** (the official image's own bootstrap vars,
    read once on first start):
    ```
@@ -220,8 +216,8 @@ Open the domain in a browser — SPA loads. Tabs are empty until data lands
 `migrate up` only creates the schema; the DB is empty until you ingest.
 
 **Production data path — the live path, promoted daily.** The Oracle Cloud
-VM keeps collecting GTFS-RT (every 30–60 s, set per agency in
-`agencies.tsv`) and streams polls to `app`, which stores them in
+VM keeps collecting GTFS-RT (every 30–60 s, set per agency in the
+collector's `etc/agencies.tsv`) and streams polls to `app`, which stores them in
 `updates_live` (step 4, "Continuous freshness"). The cron poke
 (step 4) promotes each closed JST day into `updates` and runs `analyze`, so
 until the day's archive replaces it, history holds the polls the collector
@@ -274,9 +270,9 @@ railway run --service app python gtfs_pipeline.py load_static <zip-or-dir> --age
 > **Which object store? Use Cloudflare R2.** The pattern is write-once /
 > read-once-a-day, cross-provider (Railway pulls from the bucket) — so the cost
 > that matters is *egress*, and R2 charges **zero egress** (every daily pull and
-> backup restore is free; S3 would bill ~$0.09/GB each pull). It's S3-compatible,
+> backup restore is free; S3 bills egress on every pull). It's S3-compatible,
 > so the `aws s3` commands below work unchanged against its endpoint; storage is
-> ~$0.015/GB-mo with a free tier that likely covers early use. Alternative:
+> billed per GB-month, with a free tier that likely covers early use. Alternative:
 > **Backblaze B2** (cheapest storage + egress-free to Cloudflare) if you end up
 > retaining many months of raw archives. Avoid plain AWS S3 here (egress cost)
 > and Wasabi (90-day minimum-storage charge). **Set no
@@ -300,6 +296,7 @@ DB stays private (step 1). Add a third service that runs once a day and exits:
    Sketch (adjust to your bucket client; the image needs an S3 client +
    `postgresql-client` added to the Dockerfile for this service):
    ```bash
+   export AWS_ACCESS_KEY_ID="$OBJECT_STORE_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$OBJECT_STORE_SECRET_ACCESS_KEY"
    for id in $AGENCY_IDS; do
      aws s3 sync "s3://$OBJECT_STORE_BUCKET/rt/$id/" "/tmp/zips/$id" \
        --endpoint-url "$OBJECT_STORE_ENDPOINT" --exclude '*' \
@@ -316,8 +313,10 @@ DB stays private (step 1). Add a third service that runs once a day and exits:
    `docs/ops-monitoring-deploy.md` ("Data retention"). It drops nothing unless
    `updates_prune_enabled` is on as well.
 6. `ingest` → **Variables**: the same `DATABASE_URL` (private host) plus the
-   same `CLICKHOUSE_*` variables as `app` (step 2.4), the `OBJECT_STORE_*`
-   creds, and `AGENCY_IDS` (see `.env.example`).
+   same `CLICKHOUSE_*` variables as `app` (step 2.4),
+   `OBJECT_STORE_ENDPOINT`, `OBJECT_STORE_BUCKET` and the bucket's read-only
+   key pair `OBJECT_STORE_ACCESS_KEY_ID`/`OBJECT_STORE_SECRET_ACCESS_KEY`,
+   and `AGENCY_IDS` (see `.env.example`).
 
 > **This job writes closed JST days only.** An archive is named for a UTC
 > day, so it runs to 09:00 JST the next day. `ingest` skips any file whose
@@ -438,7 +437,7 @@ DB stays private (step 1). Add a third service that runs once a day and exits:
 2. Railway `app` → **Settings → Networking → Custom Domain** → enter it.
 3. Add the CNAME Railway shows you at your registrar. TLS issues
    automatically once DNS resolves.
-4. If SSO is on, set `PUBLIC_BASE_URL=https://transit-delay.app` in app
+4. If SSO is on, set `PUBLIC_BASE_URL=https://<your-domain>` in app
    Variables and add the new callback URIs at Google/GitHub. (The ingest job
    talks to the DB on the private network, so a domain change doesn't touch
    it.)
@@ -454,19 +453,30 @@ when you deliberately promote a reviewed `main` commit:
 ```bash
 # 1. Review what's new since the last promotion.
 git fetch origin --tags
-git diff "$(git describe --tags --match 'deploy-*' --abbrev=0)"..origin/main
+git diff "$(git describe --tags --match 'deploy-*' --abbrev=0 origin/main)"..origin/main
 
 # 2. If it looks good, tag it (the durable "reviewed up to here" marker)
 #    and promote — this push is what actually triggers the Railway deploy.
 TAG="deploy-$(date -u +%Y-%m-%dT%H%M%SZ)"
 git tag "$TAG" origin/main
 git push origin "$TAG"
-git push origin origin/main:production
+PROMOTION=$(git commit-tree 'origin/main^{tree}' -p origin/production -p origin/main \
+  -m "Promote main to production")
+git push origin "$PROMOTION:production"
 ```
 
-(First-ever promotion: there's no prior `deploy-*` tag yet, so just skip
-the `git diff` step and review `main`'s full history, or `git log`, before
-tagging and promoting.)
+The promotion is a commit of its own, with `main`'s tree and two parents,
+`production` and `main`. Pushing `origin/main` to `production` directly is
+refused: `production` already holds earlier promotion commits that `main`
+does not. With `main` as a parent, the next promotion starts from the
+commit promoted last. Never squash a promotion: a squash leaves
+`production` with one parent, an older `main` commit, and the next
+promotion then reports conflicts on files neither side changed.
+
+(First-ever promotion: there's no prior `deploy-*` tag yet, so skip the
+`git diff` step and review `main`'s history with `git log` before tagging.
+With no `production` branch yet, `git push origin origin/main:production`
+creates it.)
 
 Before step 2, if the diff adds a migration that builds an index on a table
 that already holds production data, pre-build it: `migrate up` builds indexes
@@ -495,12 +505,17 @@ railway run --service db pg_dump -U transit transit | gzip > transit-$(date +%F)
 ```
 
 For automation, add a fourth scheduled service (like the `ingest` one in
-step 4) whose start command dumps and uploads to the same object storage:
+step 4) whose start command dumps and uploads to a backup bucket. It is not
+the archive bucket: its key writes, where the archive's is read-only, and
+the backup bucket's own lifecycle rule expires old dumps, where the archive
+bucket has none (step 4). Give the service the `BACKUP_STORE_*` variables
+`.env.example` names:
 
 ```bash
+export AWS_ACCESS_KEY_ID="$BACKUP_STORE_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$BACKUP_STORE_SECRET_ACCESS_KEY"
 pg_dump "$DATABASE_URL" | gzip | \
-  aws s3 cp - "s3://$OBJECT_STORE_BUCKET/backups/transit-$(date -u +%F).sql.gz" \
-  --endpoint-url "$OBJECT_STORE_ENDPOINT"
+  aws s3 cp - "s3://$BACKUP_STORE_BUCKET/backups/transit-$(date -u +%F).sql.gz" \
+  --endpoint-url "$BACKUP_STORE_ENDPOINT"
 ```
 
 Skip entirely if it's only demo data.
