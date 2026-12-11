@@ -27,6 +27,7 @@ import { serviceValueLabel, translationT, type LabelT } from "../../utils/filter
 import { readScopePinned, writeScopePinned } from "./scopePin";
 import { durationLabel, hoursLabel, periodHint, scopeTokens, type ConditionKey, type ScopeApplied, type ScopeToken } from "./scopePhrases";
 import { useScopeActionsSlot } from "./scopeSlot";
+import { useShellSlot } from "../shellSlot";
 import "./scope.css";
 
 type Condition = ScopeToken & { key: ConditionKey };
@@ -224,6 +225,7 @@ export function ScopeBar({
   const { data: agencies } = useAgencies();
   const dataEnd = use(DataEndContext);
   const slot = useScopeActionsSlot();
+  const shell = useShellSlot();
   // The data's last day, which ends the default period, arrives with the
   // agencies; until then the period is not judged against a guess.
   const resetPeriod = agencies ? defaultPeriod(dataEnd) : null;
@@ -382,7 +384,7 @@ export function ScopeBar({
     </>
   );
 
-  return (
+  const section = (
     <section ref={sectionRef} tabIndex={-1} aria-label={t("scope.label")} className="scope">
       {phone ? (
         <>
@@ -412,4 +414,7 @@ export function ScopeBar({
       )}
     </section>
   );
+
+  if (!shell?.strip) return section;
+  return shell.slot ? createPortal(section, shell.slot) : null;
 }
