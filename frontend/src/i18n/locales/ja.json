@@ -32,7 +32,8 @@
     "places": "停留所（全事業者）",
     "corridors": "路線軸（全事業者）",
     "experiments": "実証運行の評価",
-    "search": "検索"
+    "search": "検索",
+    "back_to_analysis": "分析に戻る"
   },
   "compare": {
     "mode_periods": "平日と土日祝",
@@ -1839,7 +1840,8 @@
       "corridors": "路線軸",
       "experiments": "実証運行",
       "ridership": "乗降データ",
-      "model": "モデル評価"
+      "model": "モデル評価",
+      "users_awaiting": "{{label}}、承認待ち{{count}}件"
     },
     "ops": {
       "title": "運用状況",

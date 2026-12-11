@@ -17,4 +17,15 @@ describe("sidebarOtherNav.css", () => {
     expect(decl(hover, "background")).toBe("var(--hover-tint)");
     expect(decl(hover, "text-decoration")).toBe("none");
   });
+
+  it("cuts the collapsed count dot's ring in the link's own fill, so no halo shows on a hovered or active pill", () => {
+    expect(decl(ruleBody(css, "\n.rail-badge-dot {"), "box-shadow")).toBe("0 0 0 2px var(--bg-surface)");
+    const hoverSel = ".app-sidebar-desktop .other-nav-link:hover .rail-badge-dot {";
+    const activeSel = ".app-sidebar-desktop .other-nav-link.active .rail-badge-dot {";
+    // The hover tint is translucent; stacking it over the surface repaints the hovered pill exactly.
+    expect(decl(ruleBody(css, hoverSel), "box-shadow")).toBe("0 0 0 2px var(--hover-tint), 0 0 0 2px var(--bg-surface)");
+    expect(decl(ruleBody(css, activeSel), "box-shadow")).toBe("0 0 0 2px var(--accent-soft)");
+    // Equal specificity: the active rule comes last so a hovered current link keeps its pill's fill.
+    expect(css.indexOf(activeSel)).toBeGreaterThan(css.indexOf(hoverSel));
+  });
 });

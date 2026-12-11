@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { PendingNavLink } from "./navPending";
 import { NavIndicator } from "./NavIndicator";
@@ -34,7 +34,7 @@ import { RailTooltip } from "./RailTooltip";
 import { SidebarLineMap } from "./SidebarLineMap";
 import { SidebarPinnedRoutes } from "./SidebarPinnedRoutes";
 import { readStorage, writeStorage } from "../utils/safeStorage";
-import "./sidebarOtherNav.css";
+import { otherNavProps, railLinkStyle } from "./railLinkStyles";
 import "./sidebarRail.css";
 
 type SidebarNavItem = (typeof SIDEBAR_NAV_ITEMS)[number];
@@ -55,6 +55,14 @@ const MORE_SHEET_ITEMS = [
   { to: "bus-town", labelKey: "nav.bus-town", Icon: Bus },
 ] as const;
 const MORE_SHEET_PATH = new RegExp(`^/agencies/[^/]+/(${MORE_SHEET_ITEMS.map((item) => item.to).join("|")})(/|$)`);
+
+/** The admin screens, where an admin's rail carries the admin groups in place
+ *  of the reader's destinations and Other group. `/model` is routed outside
+ *  `/admin` but is one of the admin destinations. */
+const ADMIN_PATH = /^\/(admin|model)(\/|$)/;
+
+// Loaded on demand so the admin API client stays out of the entry chunk.
+const AdminRailNav = lazy(() => import("../pages/admin/AdminRailNav").then((m) => ({ default: m.AdminRailNav })));
 
 const COLLAPSED_PREF_KEY = "transit.sidebarCollapsed";
 
@@ -82,8 +90,7 @@ function writeCollapsedPref(collapsed: boolean): void {
  *  same amount. */
 const MORE_SHEET_PAD_PX = 16;
 
-/** The mobile "…" destination: a bottom sheet holding the agency picker,
- *  the destinations without a tab, and the account controls.
+/** The phone tab bar's "…" sheet, holding whatever the tab slots leave out.
  *
  *  Not the shared `Modal`: its two variants are a centred card and a
  *  full-height side drawer, and this is anchored to the bottom edge above
@@ -126,55 +133,12 @@ function MoreSheet({
   );
 }
 
-/** The current destination's fill and accent bar are the shared
- *  NavIndicator behind the links; a link itself only changes colour. */
-function railLinkStyle(collapsedFlag: boolean) {
-  return ({ isActive }: { isActive: boolean }): CSSProperties => ({
-    position: "relative",
-    display: "flex",
-    alignItems: collapsedFlag ? "center" : "flex-start",
-    justifyContent: collapsedFlag ? "center" : "flex-start",
-    gap: 12,
-    padding: collapsedFlag ? "10px 0" : "10px 22px",
-    color: isActive ? "var(--accent-strong)" : "var(--text-primary)",
-    borderLeft: "3px solid transparent",
-    textDecoration: "none",
-    transition: "color var(--transition)",
-  });
-}
-
-/** Layout only, for the desktop rail's Other group links -- their own
- *  soft accent pill and hover come from sidebarOtherNav.css's `.other-nav-link`,
- *  since what can't go inline is the `:hover` rule and the `.active` class
- *  NavLink merges in automatically. */
-function otherLinkStyle(collapsedFlag: boolean): CSSProperties {
-  return {
-    display: "flex",
-    alignItems: collapsedFlag ? "center" : "flex-start",
-    justifyContent: collapsedFlag ? "center" : "flex-start",
-    gap: 12,
-    margin: "0 8px",
-    padding: collapsedFlag ? "10px 0" : "10px 14px",
-    textDecoration: "none",
-  };
-}
-
-/** `className`/`style` for one of the Other group links, shared by the
- *  desktop rail's `.other-nav-link` pill and the phone sheet's plain
- *  `railLinkStyle` row. In the sheet, `style` is `railLinkStyle`'s function,
- *  for a `NavLink`/`PendingNavLink` to call with its own `isActive`. */
-function otherNavProps(collapsedFlag: boolean, inSheet: boolean): { className?: string; style: CSSProperties | ReturnType<typeof railLinkStyle> } {
-  return {
-    className: inSheet ? undefined : "other-nav-link",
-    style: inSheet ? railLinkStyle(collapsedFlag) : otherLinkStyle(collapsedFlag),
-  };
-}
-
 export function Sidebar() {
   const { t } = useTranslation();
   const agencyId = useRailAgencyId();
   const { pathname } = useLocation();
   const isAdmin = useIsAdmin();
+  const adminMode = isAdmin && ADMIN_PATH.test(pathname);
   const feedbackUrl = useConfig().data?.feedback_url;
   // Each screen opens with its own last filters (see api/screenScope), so
   // nothing set on the screen being left follows the visitor elsewhere.
@@ -186,15 +150,7 @@ export function Sidebar() {
   // almost no room for tab content. isMobile renders only the active
   // variant rather than mounting both and hiding one with CSS `display`,
   // which would double the nav's DOM nodes and listeners at every width.
-  // Pulse, Routes, Time and Reports live in the persistent tab bar on mobile;
-  // only the "more" sheet is mounted on demand, so its contents cannot break
-  // a single-match query while it is closed.
   const isMobile = useMediaQuery(MOBILE_BREAKPOINT_QUERY);
-  // Below BP.sm the rail's nav links move into a persistent bottom tab bar
-  // (thumb-reachable, and it gives the tab content the width the rail
-  // would take); this sheet holds what doesn't fit in the tab slots --
-  // the agency picker, the other destinations, the Other group and the
-  // account controls -- behind "…".
   const [moreOpen, setMoreOpen] = useState(false);
 
   function toggleCollapsed() {
@@ -205,20 +161,37 @@ export function Sidebar() {
     });
   }
 
-  // The destinations, the Other group, and the account menu — everything
-  // below the brand block. Shared by the desktop rail (collapsedFlag
-  // reflects the persisted rail preference) and the mobile "more" sheet (always rendered expanded; onNavigate closes the
-  // sheet after a link is followed, mirroring ThreadSidebar's onSelect-
-  // closes-drawer UX). The rail draws the destinations as a line map and
-  // Ask as its transfer. `inSheet` lists only the destinations the
-  // bottom tab bar leaves out: repeating the bar's links here would put the
-  // same links twice on screen at once.
+  // Everything below the brand block, shared by the desktop rail and the
+  // phone More sheet. The sheet always renders expanded and leaves out what
+  // the tab bar already shows, so no link is on screen twice.
   function renderNavAndFooter(collapsedFlag: boolean, onNavigate?: () => void, inSheet = false) {
     const otherNav = otherNavProps(collapsedFlag, inSheet);
-    // Not a NavLink, so there is no router callback to supply isActive: an
-    // external link is never the current route.
-    const feedbackStyle = typeof otherNav.style === "function" ? otherNav.style({ isActive: false }) : otherNav.style;
-    const middle = (
+    // For a plain link, which has no router callback to supply isActive:
+    // Feedback is external, and Back always leaves the screen it sits on.
+    const plainLinkStyle = typeof otherNav.style === "function" ? otherNav.style({ isActive: false }) : otherNav.style;
+    const backLabel = t("nav.back_to_analysis");
+    // The groups suspend on their own, so a cold load of the admin chunk
+    // leaves the routed pane and the way back on screen.
+    const adminMiddle = (
+      <>
+        <RailTooltip collapsed={collapsedFlag} label={backLabel}>
+          <Link
+            to={agencyId ? screenHref("pulse") : "/"}
+            aria-label={collapsedFlag ? backLabel : undefined}
+            onClick={() => onNavigate?.()}
+            className={otherNav.className}
+            style={{ ...plainLinkStyle, color: "var(--accent-strong)" }}
+          >
+            <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" style={{ marginTop: collapsedFlag ? 0 : 2, flexShrink: 0 }} />
+            {!collapsedFlag && <span>{backLabel}</span>}
+          </Link>
+        </RailTooltip>
+        <Suspense fallback={null}>
+          <AdminRailNav collapsed={collapsedFlag} inSheet={inSheet} onNavigate={onNavigate} />
+        </Suspense>
+      </>
+    );
+    const middle = adminMode ? adminMiddle : (
       <>
         {agencyId && !inSheet && (
           <>
@@ -312,7 +285,7 @@ export function Sidebar() {
                 aria-label={collapsedFlag ? t("nav.feedback") : undefined}
                 onClick={() => onNavigate?.()}
                 className={otherNav.className}
-                style={feedbackStyle}
+                style={plainLinkStyle}
               >
                 <MessageSquare
                   size={18}
@@ -356,12 +329,12 @@ export function Sidebar() {
         {/* On the phone sheet the account row leads, so it shows on the
             sheet's first screen. */}
         {inSheet && <SidebarUserMenu />}
-        {inSheet ? (
+        {!inSheet && <RailSearch collapsed={collapsedFlag} />}
+        {/* Admin screens choose no agency, so the sheet leaves the picker out. */}
+        {inSheet && !adminMode && (
           <div style={{ padding: "0 22px 16px" }}>
             <AgencyPicker />
           </div>
-        ) : (
-          <RailSearch collapsed={collapsedFlag} />
         )}
         {/* The sheet already scrolls as a whole; only the rail pins its top
             and its account row around a scrolling middle. */}
@@ -446,8 +419,8 @@ export function Sidebar() {
     });
 
     // A screen reached through the sheet leaves every tab unlit, so the
-    // More tab carries the highlight.
-    const moreIsCurrent = MORE_SHEET_PATH.test(pathname);
+    // More tab carries the highlight. The admin groups live only in the sheet.
+    const moreIsCurrent = adminMode || MORE_SHEET_PATH.test(pathname);
 
     return (
       <>
