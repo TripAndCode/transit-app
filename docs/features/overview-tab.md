@@ -77,7 +77,7 @@ What the user sees/does:
   - Tier 3, Routes to check (below).
 
   Every fact value, the delayed-route count included, prints in ink. The
-  hero shows no feed status: the top bar's `DataFreshness` is the one place
+  hero shows no feed status: the shell strip's `DataFreshness` is the one place
   the app states how fresh the data is.
 - **The period is stated once.** The scope bar and the heading line
   ("10/16〜11/14（30日）") name the period; no card repeats it. A card names a

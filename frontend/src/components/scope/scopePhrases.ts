@@ -74,7 +74,7 @@ function routesLabel(routes: string[], { t, routeLabel, routeGroup }: PhraseCtx)
   return translationT(t, "scope.routes_count", { count: routes.length });
 }
 
-export function daysLabel(dow: Scope["dow"], t: LabelT): string {
+function daysLabel(dow: Scope["dow"], t: LabelT): string {
   if (dow === "all") return translationT(t, "scope.days_all");
   if (dow === "weekday") return translationT(t, "scope.days_weekday");
   if (dow === "weekend") return translationT(t, "scope.days_weekend");
@@ -86,7 +86,7 @@ export function hoursLabel([from, to]: [number, number], t: LabelT): string {
 }
 
 /** The period in words, with years only when it crosses one. */
-export function periodLabel(scope: Pick<Scope, "from" | "to">, t: LabelT): string {
+function periodLabel(scope: Pick<Scope, "from" | "to">, t: LabelT): string {
   const crossesYear = scope.from.slice(0, 4) !== scope.to.slice(0, 4);
   return translationT(t, "scope.period", { from: dateLabel(scope.from, crossesYear), to: dateLabel(scope.to, crossesYear) });
 }

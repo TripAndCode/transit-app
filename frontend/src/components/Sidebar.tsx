@@ -29,10 +29,10 @@ import { OverlayBase } from "./ui/OverlayBase";
 import { Z_INDEX } from "../styles/zIndex";
 import { prefetchRouteChunk } from "../routes/lazyTabs";
 import { SIDEBAR_NAV_ITEMS } from "./sidebarNavItems";
+import { RailSearch } from "./RailSearch";
 import { RailTooltip } from "./RailTooltip";
 import { SidebarLineMap } from "./SidebarLineMap";
 import { SidebarPinnedRoutes } from "./SidebarPinnedRoutes";
-import { SidebarTicket } from "./SidebarTicket";
 import { readStorage, writeStorage } from "../utils/safeStorage";
 import "./sidebarOtherNav.css";
 import "./sidebarRail.css";
@@ -356,10 +356,12 @@ export function Sidebar() {
         {/* On the phone sheet the account row leads, so it shows on the
             sheet's first screen. */}
         {inSheet && <SidebarUserMenu />}
-        {!collapsedFlag && (
-          <div style={{ padding: inSheet ? "0 22px 16px" : "0 14px 14px" }}>
-            {inSheet ? <AgencyPicker /> : <SidebarTicket />}
+        {inSheet ? (
+          <div style={{ padding: "0 22px 16px" }}>
+            <AgencyPicker />
           </div>
+        ) : (
+          <RailSearch collapsed={collapsedFlag} />
         )}
         {/* The sheet already scrolls as a whole; only the rail pins its top
             and its account row around a scrolling middle. */}

@@ -40,9 +40,9 @@ Click a card to open that agency’s **Pulse** screen (section 4). The app remem
 
 ### Switching agencies
 
-Open the agency menu at the top of the sidebar (the agency’s name with ▾), type part of a name to narrow the list, and pick another agency. You stay on the same screen, now for the new agency. From a route’s page you land on the **Routes** list instead, because routes belong to one agency. On a phone, the agency menu is under **More**.
+Open the agency menu at the left end of the strip above each screen (the agency’s name with ▾), type part of a name to narrow the list, and pick another agency. You stay on the same screen, now for the new agency. From a route’s page you land on the **Routes** list instead, because routes belong to one agency. On a phone, the agency menu is under **More**.
 
-You can also type an agency’s name into the search field at the top of the screen (section 2).
+You can also type an agency’s name into **Search** at the top of the sidebar (section 2).
 
 ---
 
@@ -73,9 +73,11 @@ A route you check often can go into **My routes** in the sidebar: press **Pin**,
 
 ### Searching and jumping
 
-The field at the top of every agency screen, “Search routes, reports and screens”, opens a search box (shortcut ⌘K on a Mac, Ctrl+K elsewhere). Type to jump to a screen, an agency, a route, a report or a time band.
+**Search** at the top of the sidebar opens a search box (shortcut ⌘K on a Mac, Ctrl+K elsewhere). With the sidebar collapsed to icons it is the magnifier icon; on a phone it is the search button at the left end of the strip at the top of the screen. Type to jump to a screen, an agency, a route, a report or a time band.
 
-Next to it, “Analyzed through …” shows the last service day the reports include, followed by when the last live reading arrived: “live HH:MM” when one came today, otherwise “last reading … ago”. Click it to see “How fresh the data is”: how far the reports reach, when the last live reading arrived, and how many readings were set aside as implausible; the figures on screen already leave those out. Days without observations are left out, not counted as on time.
+### How fresh the data is
+
+At the right end of the strip above every agency screen, “Analyzed through …” shows the last service day the reports include, followed by when the last live reading arrived: “live HH:MM” when one came today, otherwise “last reading … ago”. Click it to see “How fresh the data is”: how far the reports reach, when the last live reading arrived, and how many readings were set aside as implausible; the figures on screen already leave those out. Days without observations are left out, not counted as on time.
 
 When no new reading has arrived for a day or more, a small dot marks the start of that label, and “How fresh the data is” opens with “No new data has arrived; the last reading came ….” Data collection is running behind; the app itself is working.
 
@@ -93,9 +95,9 @@ On Pulse, Routes, Time, Why and Day types & agencies, a notice can appear above 
 
 ## 3. The scope bar: what a screen shows
 
-**Pulse**, **Routes**, **Time**, **Why** and **Day types & agencies** (weekdays and weekends/holidays), and the period summary and council report in **Reports**, open with a bar that shows the conditions the screen is counting under (the delay record for reference has none, since the date and route chosen on it are its conditions). With the default conditions, Pulse’s bar reads like this:
+**Pulse**, **Routes**, **Time**, **Why** and **Day types & agencies** (weekdays and weekends/holidays), and the period summary and council report in **Reports**, show the conditions the screen is counting under in one bar, in the strip at the top of the screen (the agency menu at its left end, how fresh the data is at its right) (the delay record for reference has none, since the date and route chosen on it are its conditions). With the default conditions, Pulse’s bar reads like this:
 
-> Period [(period) 30 days ▾]  Days [All ▾]  Time [All day ▾]  Routes [All ▾]
+> Period [(period) 30 days ▾]  Days [All ▾]  Timetable [All ▾]  Time [All day ▾]  Routes [All ▾]  Saved views ▾
 
 ![The scope bar with its period open](./03-scope-bar.en.png)
 
@@ -111,20 +113,17 @@ Each condition is a label followed by a button with a ▾ that shows its current
 
 The “Timetable type” choices follow the agency’s own timetable: weekdays, Saturdays, and Sundays & holidays, or weekdays and weekends & holidays for an agency whose Saturdays and Sundays share one timetable. Each day counts under the timetable the agency’s schedule ran that day, so a public holiday falls under the Sunday or weekend one.
 
-By default a screen covers the 30 days up to the latest complete day with data, and the period choices end on that day too. A timetable type, a stop, direction or early-departure allowance set by a link, and “Count early departures as on time” each add their own condition to the bar: **Timetable**, **Stop**, **Direction** and **Early**. A link or saved view that sets only one of the late and early tolerances takes the default for the other (5 min late, 1 min early).
+By default a screen covers the 30 days up to the latest complete day with data, and the period choices end on that day too. A screen that uses the timetable type names it in the bar as **Timetable** even at its default, every timetable. A stop, direction or early-departure allowance set by a link, and “Count early departures as on time” each add their own condition to the bar: **Stop**, **Direction** and **Early**. A link or saved view that sets only one of the late and early tolerances takes the default for the other (5 min late, 1 min early).
 
 Once a condition in the bar differs from its default, **Reset** appears at the end of the bar and returns every condition in the bar to its default, the greyed ones included. On a route’s page the route stays.
 
-To the right of the screen's heading:
-
-- **Saved views ▾** lists the views you have saved. Each shows its conditions under its name, and the one matching the current conditions has a ✓. Pick one to switch to it, or × to delete it. “Save current conditions” fills in a name suggested from the current conditions; keep it or change it, then press “Save”. Views are kept in this browser, so no account is needed to save one.
-- **Show all filters** lays out the controls for every condition the screen uses in a row under the bar. It stays on until you turn it off.
+**Saved views ▾**, at the bar's right end, lists the views you have saved. Each shows its conditions under its name, and the one matching the current conditions has a ✓. Pick one to switch to it, or × to delete it. “Save current conditions” fills in a name suggested from the current conditions; keep it or change it, then press “Save”. Views are kept in this browser, so no account is needed to save one.
 
 A condition the screen does not use is not applied. While it is at its default it stays out of the bar; once it differs, the bar shows it greyed, marked “Not used on this screen”, and **Reset** returns it to its default. The weekday and weekend reports, for instance, choose their own days, so days of the week chosen on another screen show greyed in their bar. Where a screen uses the time of day but not an hour range, an hour range set on another screen or by a link shows beside the time of day, as in “7:00–9:59 is not used on this screen”, and **Reset** clears it.
 
 Each screen keeps its own conditions while this browser tab stays open, so changing the period on **Routes** does not change it on **Time**. The conditions are also part of the page address, so a copied link opens the same view.
 
-Live, a route’s page, the agency comparison and the notebook use the same bar and the same controls, each greying a condition it does not use once it differs from its default; their sections describe them. None of the four has **Saved views** or **Show all filters**.
+Live, a route’s page, the agency comparison and the notebook use the same bar and the same controls, each greying a condition it does not use once it differs from its default; their sections describe them. None of the four has **Saved views**.
 
 ---
 

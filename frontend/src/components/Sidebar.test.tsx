@@ -51,13 +51,15 @@ function renderSidebar(path = "/agencies/1/live") {
 describe("Sidebar", () => {
   beforeEach(() => sessionStorage.clear());
 
-  it("renders the seven destinations in rail order, with the palette left to the top bar", () => {
+  it("renders the seven destinations in rail order, under the search", () => {
     renderSidebar();
     const nav = screen.getByRole("navigation", { name: "Destinations" });
     const links = within(nav).getAllByRole("link");
     expect(links).toHaveLength(RAIL_ORDER.length);
     expect(RAIL_ORDER.map((name) => links.indexOf(within(nav).getByRole("link", { name })))).toEqual(RAIL_ORDER.map((_, i) => i));
     expect(screen.queryByRole("button", { name: /Open the command palette/ })).toBeNull();
+    const search = screen.getByRole("button", { name: "Search routes, reports and screens" });
+    expect(search.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it.each([
@@ -119,7 +121,7 @@ describe("Sidebar", () => {
     });
   });
 
-  it("leaves data freshness to the top bar", () => {
+  it("leaves data freshness to the shell strip", () => {
     renderSidebar();
     expect(screen.queryByText("Data status")).toBeNull();
   });
@@ -324,13 +326,13 @@ describe("Sidebar", () => {
   describe("rail scroll", () => {
     beforeEach(() => localStorage.clear());
 
-    it("scrolls the destinations and Other between a pinned ticket and a pinned account row", async () => {
+    it("scrolls the destinations and Other between a pinned search and a pinned account row", async () => {
       const { container } = renderSidebar();
       const scroll = container.querySelector(".app-sidebar-desktop .rail-scroll")!;
       expect(scroll).not.toBeNull();
       expect(scroll.contains(screen.getByRole("navigation", { name: "Destinations" }))).toBe(true);
       expect(scroll.contains(screen.getByRole("navigation", { name: "Other" }))).toBe(true);
-      expect(scroll.contains(container.querySelector(".rail-ticket"))).toBe(false);
+      expect(scroll.contains(screen.getByRole("button", { name: "Search routes, reports and screens" }))).toBe(false);
       const account = await screen.findByRole("button", { name: "Account menu" });
       expect(scroll.contains(account)).toBe(false);
       expect(account.closest(".rail-foot")).not.toBeNull();
@@ -527,16 +529,11 @@ describe("Sidebar", () => {
       expect(screen.queryByText("Transfer")).toBeNull();
     });
 
-    it("shows the period of the screen on show beside the agency", () => {
-      renderSidebar("/agencies/8/live?from=2026-06-01&to=2026-06-07&dow=weekend");
-      expect(screen.getByText("Period")).toBeTruthy();
-      expect(screen.getByText("6/1 – 6/7")).toBeTruthy();
-      expect(screen.getByText("weekends")).toBeTruthy();
-    });
-
-    it("leaves the period off pages outside any agency", () => {
-      renderSidebar("/help");
+    it("leaves the agency and period to the shell strip", () => {
+      const { container } = renderSidebar("/agencies/8/live?from=2026-06-01&to=2026-06-07&dow=weekend");
+      expect(container.querySelector(".rail-ticket")).toBeNull();
       expect(screen.queryByText("Period")).toBeNull();
+      expect(screen.queryByText("6/1 – 6/7")).toBeNull();
     });
   });
 
@@ -678,6 +675,23 @@ describe("Sidebar", () => {
       // The nav destinations already live in the tab bar underneath; the
       // sheet must not repeat them.
       expect(within(dialog).queryByRole("link", { name: "Reports" })).toBeNull();
+    });
+
+    it("keeps the agency picker in the sheet, where the phone's strip has no room for it, and no rail search", async () => {
+      vi.spyOn(hooks, "useAgencies").mockReturnValue({
+        data: [
+          { agency_id: 1, agency_name: "North Bus" },
+          { agency_id: 2, agency_name: "South Bus" },
+        ],
+        isLoading: false,
+        isPending: false,
+      } as never);
+      const user = userEvent.setup();
+      renderSidebar();
+      await user.click(screen.getByRole("button", { name: "More" }));
+      const dialog = screen.getByRole("dialog");
+      expect(within(dialog).getByRole("button", { name: /North Bus/ })).toBeTruthy();
+      expect(within(dialog).queryByRole("button", { name: "Search routes, reports and screens" })).toBeNull();
     });
 
     it("keeps the sheet's own layout, with no rail scroll or rail foot", async () => {

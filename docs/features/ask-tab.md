@@ -25,7 +25,8 @@ this doc expands on with file-level detail.
   `SIDEBAR_NAV_ITEMS`; the rail shows it as a separate dashed link below
   them (`frontend/src/components/Sidebar.tsx`), labelled by its name alone,
   with no 「乗換」 (transfer) tag, which would read as a journey planner. The
-  command palette (⌘K, or the search control labelled `topbar.ask_placeholder`)
+  command palette (⌘K, the rail's search `RailSearch` in
+  `frontend/src/components/RailSearch.tsx`, or on a phone the shell strip's search button)
   lists the notebook in its "Go to" group after the rail destinations
   (`GO_TO_TARGETS` in `frontend/src/components/paletteNavTargets.ts`, `nav.ask`
   i18n key — "Notebook" / "調査ノート"). The shell strip
@@ -399,7 +400,7 @@ so it is a separate mechanism to build, not a knob to turn on.
    `make analyze` for the agency.
 3. Open the app — the default route lands on Pulse
    (`/agencies/{id}/pulse`; a fresh/remembered agency selection redirects
-   there too). Click the top bar's search field (or press ⌘K), choose "Notebook",
+   there too). Click the rail's search (or press ⌘K), choose "Notebook",
    and expect `/agencies/{id}/ask`; pressing `g` then `q` goes there directly.
 4. On the empty-thread landing view, click an instant card (e.g.
    "Top-N delays") — expect an immediate assistant bubble with a ranked
