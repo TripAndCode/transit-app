@@ -212,9 +212,13 @@ def test_a_moved_grade_threshold_is_not_what_the_documents_state(locale, moved):
     assert _unstated_grade_rows(locale, *moved)
 
 
-def test_delay_analysis_points_to_the_grade_thresholds_rather_than_repeating_them():
+@pytest.mark.parametrize(
+    ("name", "heading"),
+    [("DELAY_ANALYSIS.md", "## Feed-quality scorecard"), ("DELAY_ANALYSIS.ja.md", "## 月次フィード品質")],
+)
+def test_delay_analysis_points_to_the_grade_thresholds_rather_than_repeating_them(name, heading):
     """The methodology is the thresholds' one home in prose."""
-    scorecard = (ROOT / "DELAY_ANALYSIS.md").read_text(encoding="utf-8").split("## Feed-quality scorecard", 1)[1]
+    scorecard = (ROOT / name).read_text(encoding="utf-8").split(f"\n{heading}\n", 1)[1]
     scorecard = scorecard.split("\n## ", 1)[0]
     assert "docs/methodology.en.md#feed-quality" in scorecard
     assert "docs/methodology.md#フィードの品質" in scorecard
