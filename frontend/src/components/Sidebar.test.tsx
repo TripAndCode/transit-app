@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { I18nextProvider } from "react-i18next";
@@ -16,6 +16,23 @@ import { togglePinnedRoute } from "../api/pinnedRoutes";
 import { blockStorage } from "../test/blockStorage";
 
 const RAIL_ORDER = ["Pulse", "Routes", "Time", "Why", "Day types & agencies", "Live", "Reports"];
+
+const adminUsersCalls = vi.fn();
+
+vi.mock("../api/admin", () => ({
+  useAdminUsers: (params: unknown) => {
+    adminUsersCalls(params);
+    return { data: { total: 0 } };
+  },
+}));
+
+function asAdmin() {
+  vi.spyOn(config, "useConfig").mockReturnValue({ data: { auth_enabled: true }, isLoading: false } as never);
+  vi.spyOn(auth, "useSession").mockReturnValue({
+    data: { email: "admin@example.test", name: "", role: "admin" },
+    isLoading: false,
+  } as never);
+}
 
 function mockMatchMedia(matches: boolean) {
   vi.spyOn(window, "matchMedia").mockReturnValue({
@@ -40,6 +57,8 @@ function renderSidebar(path = "/agencies/1/live") {
             <Routes>
               <Route path="/agencies/:agencyId/*" element={<Sidebar />} />
               <Route path="/help" element={<Sidebar />} />
+              <Route path="/admin/*" element={<Sidebar />} />
+              <Route path="/model" element={<Sidebar />} />
             </Routes>
           </MemoryRouter>
         </ToastProvider>
@@ -174,14 +193,6 @@ describe("Sidebar", () => {
   describe("with an admin session", () => {
     afterEach(() => vi.restoreAllMocks());
 
-    function asAdmin() {
-      vi.spyOn(config, "useConfig").mockReturnValue({ data: { auth_enabled: true }, isLoading: false } as never);
-      vi.spyOn(auth, "useSession").mockReturnValue({
-        data: { email: "admin@example.test", name: "", role: "admin" },
-        isLoading: false,
-      } as never);
-    }
-
     it("lists Admin under Other", () => {
       asAdmin();
       renderSidebar();
@@ -219,6 +230,131 @@ describe("Sidebar", () => {
       const scroll = container.querySelector(".app-sidebar-desktop .rail-scroll");
       expect(scroll).not.toBeNull();
       expect(scroll!.contains(screen.getByRole("link", { name: "Admin" }))).toBe(true);
+    });
+  });
+
+  describe("on admin screens", () => {
+    const BACK = "Back to analysis";
+    const ADMIN_NAV = "Admin navigation";
+
+    // The rail loads the admin groups lazily, so a test that expects them
+    // absent first lets a wrongly started load finish.
+    async function settleLazyAdminNav() {
+      await act(async () => {
+        await import("../pages/admin/AdminRailNav");
+      });
+    }
+
+    const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    beforeEach(() => {
+      localStorage.clear();
+      adminUsersCalls.mockClear();
+    });
+
+    afterEach(() => {
+      clearLastAgency();
+      vi.restoreAllMocks();
+    });
+
+    it("carries the admin groups in place of the reader's nav, under the search and a way back", async () => {
+      asAdmin();
+      writeLastAgency(1);
+      renderSidebar("/admin");
+      const adminNav = await screen.findByRole("navigation", { name: ADMIN_NAV });
+      expect(screen.queryByRole("navigation", { name: "Other" })).toBeNull();
+      expect(screen.queryByRole("navigation", { name: "Destinations" })).toBeNull();
+      expect(screen.queryByRole("navigation", { name: "My routes" })).toBeNull();
+      const back = screen.getByRole("link", { name: BACK });
+      expect(back).toHaveAttribute("href", "/agencies/1/pulse");
+      const search = screen.getByRole("button", { name: "Search routes, reports and screens" });
+      expect(follows(search, back)).toBe(true);
+      expect(follows(back, adminNav)).toBe(true);
+    });
+
+    it("marks Model evaluation current on its page", async () => {
+      asAdmin();
+      renderSidebar("/model");
+      const adminNav = await screen.findByRole("navigation", { name: ADMIN_NAV });
+      expect(within(adminNav).getByRole("link", { name: "Model evaluation" })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("sends Back to the agency picker when no agency has been opened yet", async () => {
+      asAdmin();
+      renderSidebar("/admin");
+      await screen.findByRole("navigation", { name: ADMIN_NAV });
+      expect(screen.getByRole("link", { name: BACK })).toHaveAttribute("href", "/");
+    });
+
+    it("keeps the reader's rail for a non-admin on an admin path, and never asks for the user list", async () => {
+      renderSidebar("/admin");
+      expect(screen.getByRole("navigation", { name: "Other" })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: BACK })).toBeNull();
+      await settleLazyAdminNav();
+      expect(screen.queryByRole("navigation", { name: ADMIN_NAV })).toBeNull();
+      expect(adminUsersCalls).not.toHaveBeenCalled();
+    });
+
+    it("keeps the reader's rail for an admin on a reader screen, and never asks for the user list", async () => {
+      asAdmin();
+      renderSidebar("/agencies/1/live");
+      expect(screen.getByRole("navigation", { name: "Other" })).toBeTruthy();
+      expect(screen.queryByRole("link", { name: BACK })).toBeNull();
+      await settleLazyAdminNav();
+      expect(screen.queryByRole("navigation", { name: ADMIN_NAV })).toBeNull();
+      expect(adminUsersCalls).not.toHaveBeenCalled();
+    });
+
+    it("names Back by its label alone in the collapsed rail", async () => {
+      localStorage.setItem("transit.sidebarCollapsed", "1");
+      asAdmin();
+      renderSidebar("/admin");
+      await screen.findByRole("navigation", { name: ADMIN_NAV });
+      const back = screen.getByRole("link", { name: BACK });
+      expect(back.textContent).toBe("");
+    });
+
+    describe("on a phone", () => {
+      beforeEach(() => {
+        mockMatchMedia(true);
+        vi.spyOn(hooks, "useAgencies").mockReturnValue({
+          data: [{ agency_id: 1, agency_name: "North Bus" }],
+          isLoading: false,
+          isPending: false,
+        } as never);
+      });
+
+      it("marks More current and fills its sheet with the account row, Back and the admin groups", async () => {
+        asAdmin();
+        writeLastAgency(1);
+        const user = userEvent.setup();
+        renderSidebar("/admin");
+        const more = screen.getByRole("button", { name: "More" });
+        expect(more).toHaveAttribute("aria-current", "true");
+        await user.click(more);
+        const dialog = screen.getByRole("dialog");
+        expect(await within(dialog).findByRole("button", { name: "Account menu" })).toBeTruthy();
+        expect(within(dialog).getByRole("link", { name: BACK })).toHaveAttribute("href", "/agencies/1/pulse");
+        expect(await within(dialog).findByRole("navigation", { name: ADMIN_NAV })).toBeTruthy();
+        expect(within(dialog).queryByText("North Bus")).toBeNull();
+        expect(within(dialog).queryByRole("navigation", { name: "Other" })).toBeNull();
+        expect(within(dialog).queryByRole("navigation", { name: "Destinations" })).toBeNull();
+      });
+
+      it("closes the sheet when an admin destination or Back is followed", async () => {
+        asAdmin();
+        writeLastAgency(1);
+        const user = userEvent.setup();
+        renderSidebar("/admin");
+        await user.click(screen.getByRole("button", { name: "More" }));
+        const adminNav = await within(screen.getByRole("dialog")).findByRole("navigation", { name: ADMIN_NAV });
+        await user.click(within(adminNav).getByRole("link", { name: "Audit log" }));
+        expect(screen.queryByRole("dialog")).toBeNull();
+
+        await user.click(screen.getByRole("button", { name: "More" }));
+        await user.click(within(screen.getByRole("dialog")).getByRole("link", { name: BACK }));
+        expect(screen.queryByRole("dialog")).toBeNull();
+      });
     });
   });
 

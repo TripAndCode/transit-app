@@ -32,7 +32,8 @@
     "places": "Places",
     "corridors": "Corridors",
     "experiments": "Pilot evaluations",
-    "search": "Search"
+    "search": "Search",
+    "back_to_analysis": "Back to analysis"
   },
   "compare": {
     "mode_periods": "Weekdays and weekends/holidays",

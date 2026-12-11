@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactNode } from "react";
+import { lazy, Suspense, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { PendingNavLink } from "./navPending";
 import { NavIndicator } from "./NavIndicator";
@@ -55,6 +55,14 @@ const MORE_SHEET_ITEMS = [
   { to: "bus-town", labelKey: "nav.bus-town", Icon: Bus },
 ] as const;
 const MORE_SHEET_PATH = new RegExp(`^/agencies/[^/]+/(${MORE_SHEET_ITEMS.map((item) => item.to).join("|")})(/|$)`);
+
+/** The admin screens, where an admin's rail carries the admin groups in place
+ *  of the reader's destinations. `/model` sits outside AdminLayout but is one
+ *  of its destinations. */
+const ADMIN_PATH = /^\/(admin|model)(\/|$)/;
+
+// Loaded on demand so the admin API client stays out of the entry chunk.
+const AdminRailNav = lazy(() => import("../pages/admin/AdminRailNav").then((m) => ({ default: m.AdminRailNav })));
 
 const COLLAPSED_PREF_KEY = "transit.sidebarCollapsed";
 
@@ -131,6 +139,7 @@ export function Sidebar() {
   const agencyId = useRailAgencyId();
   const { pathname } = useLocation();
   const isAdmin = useIsAdmin();
+  const adminMode = isAdmin && ADMIN_PATH.test(pathname);
   const feedbackUrl = useConfig().data?.feedback_url;
   // Each screen opens with its own last filters (see api/screenScope), so
   // nothing set on the screen being left follows the visitor elsewhere.
@@ -171,10 +180,32 @@ export function Sidebar() {
   // same links twice on screen at once.
   function renderNavAndFooter(collapsedFlag: boolean, onNavigate?: () => void, inSheet = false) {
     const otherNav = otherNavProps(collapsedFlag, inSheet);
-    // Not a NavLink, so there is no router callback to supply isActive: an
-    // external link is never the current route.
-    const feedbackStyle = typeof otherNav.style === "function" ? otherNav.style({ isActive: false }) : otherNav.style;
-    const middle = (
+    // For a plain link, which has no router callback to supply isActive:
+    // Feedback is external, and Back always leaves the screen it sits on.
+    const plainLinkStyle = typeof otherNav.style === "function" ? otherNav.style({ isActive: false }) : otherNav.style;
+    const backLabel = t("nav.back_to_analysis");
+    // The groups suspend on their own, so a cold load of the admin chunk
+    // leaves the routed pane and the way back on screen.
+    const adminMiddle = (
+      <>
+        <RailTooltip collapsed={collapsedFlag} label={backLabel}>
+          <Link
+            to={agencyId ? screenHref("pulse") : "/"}
+            aria-label={collapsedFlag ? backLabel : undefined}
+            onClick={() => onNavigate?.()}
+            className={otherNav.className}
+            style={{ ...plainLinkStyle, color: "var(--accent-strong)" }}
+          >
+            <ChevronLeft size={18} strokeWidth={1.5} aria-hidden="true" style={{ marginTop: collapsedFlag ? 0 : 2, flexShrink: 0 }} />
+            {!collapsedFlag && <span>{backLabel}</span>}
+          </Link>
+        </RailTooltip>
+        <Suspense fallback={null}>
+          <AdminRailNav collapsed={collapsedFlag} inSheet={inSheet} onNavigate={onNavigate} />
+        </Suspense>
+      </>
+    );
+    const middle = adminMode ? adminMiddle : (
       <>
         {agencyId && !inSheet && (
           <>
@@ -268,7 +299,7 @@ export function Sidebar() {
                 aria-label={collapsedFlag ? t("nav.feedback") : undefined}
                 onClick={() => onNavigate?.()}
                 className={otherNav.className}
-                style={feedbackStyle}
+                style={plainLinkStyle}
               >
                 <MessageSquare
                   size={18}
@@ -312,12 +343,12 @@ export function Sidebar() {
         {/* On the phone sheet the account row leads, so it shows on the
             sheet's first screen. */}
         {inSheet && <SidebarUserMenu />}
-        {inSheet ? (
+        {!inSheet && <RailSearch collapsed={collapsedFlag} />}
+        {/* Admin screens choose no agency, so the sheet leaves the picker out. */}
+        {inSheet && !adminMode && (
           <div style={{ padding: "0 22px 16px" }}>
             <AgencyPicker />
           </div>
-        ) : (
-          <RailSearch collapsed={collapsedFlag} />
         )}
         {/* The sheet already scrolls as a whole; only the rail pins its top
             and its account row around a scrolling middle. */}
@@ -402,8 +433,8 @@ export function Sidebar() {
     });
 
     // A screen reached through the sheet leaves every tab unlit, so the
-    // More tab carries the highlight.
-    const moreIsCurrent = MORE_SHEET_PATH.test(pathname);
+    // More tab carries the highlight. The admin groups live only in the sheet.
+    const moreIsCurrent = adminMode || MORE_SHEET_PATH.test(pathname);
 
     return (
       <>
