@@ -12,7 +12,7 @@ range of service dates, from the collector's archives alone.
 
 The collector archives GTFS-RT VehiclePositions for the feeds listed in
 `oracle_cloud/v3/etc/vehicle_positions.tsv`
-([MIGRATION.md §14](../../oracle_cloud/v3/MIGRATION.md#14-vehiclepositions-archive)),
+([VehiclePositions archive](../ops-monitoring-deploy.md#vehiclepositions-archive)),
 beside the TripUpdates under `rt/` and the timetables under `static/` in R2.
 The script reconstructs each trip's stop passages from its vehicle track and
 holds the kept reading of every stop event against the passage observed for
@@ -94,5 +94,5 @@ standards whatever the basis, since it orders no agencies.
 
 A value basis built from observed passages is not in that set, so the board
 ranks agencies on it as soon as the checks on their data pass. The
-VehiclePositions pollers keep running to feed such a basis; their stop
-steps in MIGRATION.md §14 apply only once it is abandoned.
+VehiclePositions pollers keep running to feed such a basis; their
+[stop steps](../ops-monitoring-deploy.md#stop) apply only once it is abandoned.

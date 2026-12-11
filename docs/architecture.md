@@ -1,5 +1,7 @@
 # Architecture
 
+English | [日本語](architecture.ja.md)
+
 How a realtime observation travels from an operator's feed to a figure on a screen,
 and which store holds it on the way. The [README](../README.md#at-a-glance) has the
 short version. The [methodology](methodology.en.md) defines every figure, and
@@ -136,7 +138,7 @@ its planned trips equal the day's saved count.
 
 ## Notebook and the LLM
 
-The notebook (the Ask tab) runs ready-made analyses from cards. A card names its
+The notebook runs ready-made analyses from cards. A card names its
 tool and arguments, so it goes straight to the deterministic SQL tools
 (`pipeline.query.tools.dispatch`) and no model is involved: a signed-in reader's
 card through `POST /api/{agency_id}/conversations/{cid}/messages`, which saves it

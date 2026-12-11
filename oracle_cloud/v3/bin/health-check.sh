@@ -175,8 +175,9 @@ while IFS= read -r row || [ -n "${row:-}" ]; do
     check_samples rt RT agencies.tsv TripUpdate "$RT_STALE_FACTOR" "$id" "$name" "$interval"
 
     # An empty static_url is a real configuration (agency 1's static GTFS is
-    # collected off-VM, see MIGRATION.md), not a missing one: checking it here
-    # would alert forever on something this VM is not supposed to be doing.
+    # collected off-VM, see docs/ops-monitoring-deploy.md, "Aomori static"),
+    # not a missing one: checking it here would alert forever on something
+    # this VM is not supposed to be doing.
     [ -n "${static:-}" ] || continue
 
     sdir="$BASE_DIR/data/$id/static"
