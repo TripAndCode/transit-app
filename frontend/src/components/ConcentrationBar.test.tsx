@@ -155,6 +155,21 @@ describe("ConcentrationBar", () => {
     expect(container.querySelector(".ov-conc-spotlight-spark")).toBeNull();
   });
 
+  it("states what the share leaves out in the enlarged view of a one-route spotlight too", () => {
+    mockRoutes();
+    const { container } = renderBar(
+      <ConcentrationBar
+        minSamples={100}
+        variant="modal"
+        concentration={{ top_routes: [{ route_code: "1471981638", route_short_name: "70-3", share_pct: 100 }], rest_share_pct: 0 }}
+      />,
+    );
+    expect(container.querySelector(".ov-conc-spotlight")).not.toBeNull();
+    expect(container.querySelector(".ov-modal-explainer")).toHaveTextContent(
+      "Route codes the current timetable no longer runs, and routes whose feed always reports zero delay, are not counted.",
+    );
+  });
+
   it("draws the spotlight sparkline without the glint sheen -- this card sits inside a RevealSection, which is its own entrance", () => {
     mockRoutes();
     const { container } = renderBar(

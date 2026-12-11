@@ -178,7 +178,6 @@ export function OverviewTab() {
               periodAvgMin={data.period_avg_min ?? null}
               headlineWindow={headlineWindow(data)}
               peakHour={data.peak_hour}
-              period={{ from: data.period_from, to: data.period_to }}
               daily={data.service_split_daily ?? []}
               trendHref={reportHref(agencyId, "trend", periodQuery)}
               onShowRoutes={showRoutes}
@@ -190,7 +189,7 @@ export function OverviewTab() {
                 />
               )}
               {data.concentration.top_routes.length > 0 && (
-                <RevealSection index={0}>
+                <RevealSection>
                   <ConcentrationBar
                     concentration={data.concentration}
                     minSamples={data.top_delayed.min_samples}

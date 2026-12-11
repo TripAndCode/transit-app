@@ -540,11 +540,13 @@
       "see_trend": "推移を「時間」で見る →",
       "avg_delay_label": "平均遅延",
       "trend_title": "日ごとの平均遅延",
-      "basis_days_one": "データのある{{count}}日・{{samples}}件の観測に基づきます。",
-      "basis_days_other": "データのある{{count}}日・{{samples}}件の観測に基づきます。",
-      "basis_days_range_one": "データのある{{count}}日（{{range}}）・{{samples}}件の観測に基づきます。",
-      "basis_days_range_other": "データのある{{count}}日（{{range}}）・{{samples}}件の観測に基づきます。",
-      "basis_samples": "{{samples}}件の観測に基づきます。"
+      "basis_days_one": "データのある{{count}}日・{{observations}}に基づきます。",
+      "basis_days_other": "データのある{{count}}日・{{observations}}に基づきます。",
+      "basis_days_range_one": "データのある{{count}}日（{{range}}）・{{observations}}に基づきます。",
+      "basis_days_range_other": "データのある{{count}}日（{{range}}）・{{observations}}に基づきます。",
+      "basis_samples": "{{observations}}に基づきます。",
+      "basis_observations_one": "{{count, number}}件の観測",
+      "basis_observations_other": "{{count, number}}件の観測"
     },
     "story": {
       "change_pct": "{{delta}}分（{{pct}}%）",
@@ -612,7 +614,7 @@
     "definition": {
       "more": "利用マニュアルで詳しく",
       "avg_delay": {
-        "body": "期間中のすべての出発の遅れ（各停留所を定刻より何分遅れて出発したか）を平均した値（分）です。早発はマイナスのまま平均に含めます。"
+        "body": "期間中のすべての出発の遅れを平均した値（分）です。出発ごとの遅れは、事業者のリアルタイム配信がその出発について最後に報告した時刻表との差で、実測ではなく配信の予測値です。早発はマイナスのまま平均に含めます。"
       },
       "peak_hour": {
         "title": "最も遅れた時間帯",

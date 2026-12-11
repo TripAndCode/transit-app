@@ -73,6 +73,12 @@ export function ConcentrationBar({
       }
     : {};
 
+  const explainer = variant === "modal" && (
+    <p className="ov-modal-explainer">
+      {t("overview.concentration_explainer")}
+    </p>
+  );
+
   // Case B — single-route spotlight
   if (concentration.top_routes.length === 1) {
     const only = concentration.top_routes[0];
@@ -96,6 +102,7 @@ export function ConcentrationBar({
             {t("overview.section_concentration")}
           </p>
         )}
+        {explainer}
         <p className="ov-conc-spotlight">
           {t("overview.concentration.single_route", { name: displayName })}
         </p>
@@ -123,11 +130,7 @@ export function ConcentrationBar({
           {t("overview.section_concentration")}
         </p>
       )}
-      {variant === "modal" && (
-        <p className="ov-modal-explainer">
-          {t("overview.concentration_explainer")}
-        </p>
-      )}
+      {explainer}
       <p className="ov-conc-headline">
         {t("overview.concentration_legend", {
           count: visibleRoutes.length,

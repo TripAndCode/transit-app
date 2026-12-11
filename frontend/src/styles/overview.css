@@ -342,8 +342,8 @@
 
 /* ---------- Story hero ----------
    A one-line verdict above three tiers of cards: the figure beside its
-   trend, the findings beside the day-type split, then the routes to check
-   beside the concentration. Each tier is a wrapping row, so a narrow column
+   trend; the findings beside the day-type split and the concentration; then
+   the routes to check. Each tier is a wrapping row, so a narrow column
    stacks its cards in reading order without a breakpoint of its own. */
 .ov-hero-verdict {
   display: flex;
@@ -596,9 +596,9 @@
   flex: 1 1 260px;
   min-width: 0;
 }
-/* The late-routes row's jump target, short of the viewport's top edge. */
+/* The late-routes card's jump target, short of the viewport's top edge. */
 .ov-routes-anchor {
-  flex: 7 1 520px;
+  flex: 1 1 100%;
   min-width: 0;
   padding: 24px;
   scroll-margin-top: 16px;

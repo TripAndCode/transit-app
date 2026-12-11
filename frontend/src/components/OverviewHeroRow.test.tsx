@@ -43,6 +43,7 @@ function headline(partial: Partial<OverviewHeadline> = {}): OverviewHeadline {
 }
 
 const peakHour: OverviewPeakHour = { by_hour: [], peak_hour: 17, peak_avg_min: 4.8 };
+const day = (date: string): OverviewServiceSplitDay => ({ date, day_type: "weekday", avg_min: 3, samples: 100 });
 const TREND_HREF = "/agencies/1/time?from=2026-05-11&to=2026-06-09&report=trend";
 
 function renderHero(overrides: {
@@ -54,7 +55,6 @@ function renderHero(overrides: {
   routeCount?: number;
   daily?: OverviewServiceSplitDay[];
   headlineWindow?: string | null;
-  period?: { from: string; to: string };
   onShowRoutes?: () => void;
   children?: ReactNode;
   search?: string;
@@ -73,7 +73,6 @@ function renderHero(overrides: {
       headlineWindow={overrides.headlineWindow === undefined ? null : overrides.headlineWindow}
       peakHour={overrides.peakHour === undefined ? peakHour : overrides.peakHour}
       daily={overrides.daily ?? []}
-      period={overrides.period ?? { from: "2026-06-03", to: "2026-06-09" }}
       trendHref={TREND_HREF}
       onShowRoutes={overrides.onShowRoutes ?? (() => {})}
     >
@@ -172,12 +171,10 @@ describe("OverviewHeroRow", () => {
     expect(document.querySelector(".ov-hero-label")).toHaveTextContent(/^Average delay/);
     expect(document.querySelector(".ov-hero-label")?.textContent).not.toMatch(/\d+\/\d+|days/);
     expect(document.querySelector(".ov-kpi-value")).toHaveTextContent(/^3\.3/);
-    expect(document.querySelector(".ov-hero-window")).toBeNull();
   });
 
-  it("names the headline's window only where it is not the period", () => {
+  it("names the headline's window on the late card only where it is not the period", () => {
     renderHero({ headlineWindow: "May 11 – Jun 7" });
-    expect(document.querySelector(".ov-hero-window")).toBeNull();
     expect(screen.getByRole("button", { name: /Averaging 5 min or more late/ })).toHaveTextContent(
       "Observed 100+ times · May 11 – Jun 7, through the latest day with data",
     );
@@ -399,41 +396,45 @@ describe("OverviewHeroRow", () => {
     expect(within(figure.querySelector<HTMLElement>(".ov-hero-label")!).queryByRole("button", { name: "Hint" })).toBeNull();
     const basis = figure.querySelector<HTMLElement>(".ov-hero-basis")!;
     expect(basis).toHaveTextContent("Early departures stay in the mean as negative delays.");
+    expect(basis).toHaveTextContent("the feed's prediction, not a measured departure");
     expect(within(basis).getByRole("link", { name: "More in the user manual" })).toHaveAttribute(
       "href",
       "/help#13-2-delay-figures",
     );
   });
 
-  it("states the days with data and the observations the figure rests on", () => {
-    const day = (date: string): OverviewServiceSplitDay => ({ date, day_type: "weekday", avg_min: 3, samples: 100 });
+  it("states the observations and the days the figure rests on", () => {
     renderHero({ daily: [day("2026-06-03"), day("2026-06-05"), day("2026-06-09")] });
-    expect(document.querySelector(".ov-hero-basis")).toHaveTextContent("Based on 3 days with data and 500 observations.");
+    expect(document.querySelector(".ov-hero-basis")).toHaveTextContent("Based on 500 observations on 3 days.");
   });
 
-  it("names the observed days' range only where it is not the period", () => {
-    const day = (date: string): OverviewServiceSplitDay => ({ date, day_type: "weekday", avg_min: 3, samples: 100 });
-    renderHero({ daily: [day("2026-06-07"), day("2026-06-04")] });
-    const range = formatDateRange("2026-06-04", "2026-06-07", { year: false });
+  it("names the headline's window beside the days where it is not the period", () => {
+    renderHero({ headlineWindow: "May 11 – Jun 7", daily: [day("2026-06-07"), day("2026-06-04")] });
     expect(document.querySelector(".ov-hero-basis")).toHaveTextContent(
-      `Based on 2 days with data (${range}) and 500 observations.`,
+      "Based on 500 observations on 2 days (May 11 – Jun 7).",
     );
   });
 
-  it("counts a single day with data in the singular, and groups a large observation count", () => {
-    renderHero({
-      headline: headline({ samples: 84210 }),
-      daily: [{ date: "2026-06-03", day_type: "weekday", avg_min: 3, samples: 84210 }],
-      period: { from: "2026-06-03", to: "2026-06-03" },
-    });
-    expect(document.querySelector(".ov-hero-basis")).toHaveTextContent("Based on 1 day with data and 84,210 observations.");
+  it("names no range for days a scope filter thins inside the period", () => {
+    renderHero({ headlineWindow: null, daily: [day("2026-06-04"), day("2026-06-05")] });
+    const basis = document.querySelector(".ov-hero-basis");
+    expect(basis).toHaveTextContent("Based on 500 observations on 2 days.");
+    expect(basis?.textContent).not.toContain("(");
+  });
+
+  it("counts a single day and a single observation in the singular, and groups a large count", () => {
+    const { unmount } = renderHero({ headline: headline({ samples: 84210 }), daily: [day("2026-06-03")] });
+    expect(document.querySelector(".ov-hero-basis")).toHaveTextContent("Based on 84,210 observations on 1 day.");
+    unmount();
+    renderHero({ headline: headline({ samples: 1 }), daily: [day("2026-06-03")] });
+    expect(document.querySelector(".ov-hero-basis")).toHaveTextContent("Based on 1 observation on 1 day.");
   });
 
   it("names only the observations when no day has data on its own", () => {
     renderHero({ daily: [] });
     const basis = document.querySelector(".ov-hero-basis");
     expect(basis).toHaveTextContent("Based on 500 observations.");
-    expect(basis?.textContent).not.toMatch(/days? with data/);
+    expect(basis?.textContent).not.toMatch(/on \d+ days?/);
   });
 
   it("keeps the definition but claims no basis when the window has no observations", () => {
@@ -493,9 +494,15 @@ describe("OverviewHeroRow", () => {
     expect(screen.queryByText(/Reporting live|No reports|Last report/)).toBeNull();
   });
 
-  it("renders no sparkline when there are fewer than 2 points", () => {
-    renderHero({ sparklinePoints: [3.3] });
-    expect(screen.queryByRole("img", { hidden: true })).not.toBeInTheDocument();
+  it("draws no trend card under two points, keeping the way to Time's trend in the figure card", () => {
+    for (const sparklinePoints of [[], [3.3]]) {
+      const { container, unmount } = renderHero({ sparklinePoints });
+      expect(container.querySelector(".ov-hero-trend")).toBeNull();
+      expect(screen.queryByRole("img", { hidden: true })).not.toBeInTheDocument();
+      const figure = container.querySelector<HTMLElement>(".ov-hero-figure")!;
+      expect(within(figure).getByRole("link", { name: "See the trend on Time →" })).toHaveAttribute("href", TREND_HREF);
+      unmount();
+    }
   });
 
   it("prints the hero figure in the text colour, whatever its size", () => {

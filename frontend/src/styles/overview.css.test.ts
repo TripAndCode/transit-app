@@ -90,7 +90,6 @@ describe("overview.css tiers", () => {
   it("stretches a revealed card to its row's height, as its neighbours are", () => {
     expect(decl(ownRule(".ov-tier > .reveal"), "display")).toBe("flex");
     expect(decl(ownRule(".ov-tier > .reveal > .ov-card"), "flex")).toBe("1");
-    expect(css).not.toMatch(/ov-tier--top/);
   });
 });
 

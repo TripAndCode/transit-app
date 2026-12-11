@@ -540,11 +540,13 @@
       "see_trend": "See the trend on Time →",
       "avg_delay_label": "Average delay",
       "trend_title": "Average delay by day",
-      "basis_days_one": "Based on {{count}} day with data and {{samples}} observations.",
-      "basis_days_other": "Based on {{count}} days with data and {{samples}} observations.",
-      "basis_days_range_one": "Based on {{count}} day with data ({{range}}) and {{samples}} observations.",
-      "basis_days_range_other": "Based on {{count}} days with data ({{range}}) and {{samples}} observations.",
-      "basis_samples": "Based on {{samples}} observations."
+      "basis_days_one": "Based on {{observations}} on {{count}} day.",
+      "basis_days_other": "Based on {{observations}} on {{count}} days.",
+      "basis_days_range_one": "Based on {{observations}} on {{count}} day ({{range}}).",
+      "basis_days_range_other": "Based on {{observations}} on {{count}} days ({{range}}).",
+      "basis_samples": "Based on {{observations}}.",
+      "basis_observations_one": "{{count, number}} observation",
+      "basis_observations_other": "{{count, number}} observations"
     },
     "story": {
       "change_pct": "{{delta}} min ({{pct}}%)",
@@ -612,7 +614,7 @@
     "definition": {
       "more": "More in the user manual",
       "avg_delay": {
-        "body": "The mean of every departure delay in the period, in minutes: how late each bus left each stop against its timetable. Early departures stay in the mean as negative delays."
+        "body": "The mean of every departure delay in the period, in minutes. A departure's delay is the last one the operator's real-time feed reported for it against the timetable: the feed's prediction, not a measured departure. Early departures stay in the mean as negative delays."
       },
       "peak_hour": {
         "title": "Heaviest hour",

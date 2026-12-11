@@ -10,16 +10,9 @@ import { latestDayStanding, storyVerdict } from "./overview/storySentence";
 import { explanationNames } from "./charts/chartAnnotations";
 import { HeadlineReference } from "./overview/HeadlineReference";
 import { MetricDefinition } from "./overview/MetricDefinition";
-import { observedSpan } from "./overview/observedSpan";
+import { manualHref } from "./overview/manualHref";
 import { reportHref } from "../routes/destinations";
-import {
-  FILTER_SEPARATOR,
-  fixedTenth,
-  formatDate,
-  formatDateRange,
-  formatHourRange,
-  formatNumber,
-} from "../utils/format";
+import { FILTER_SEPARATOR, fixedTenth, formatDate, formatHourRange } from "../utils/format";
 
 type Props = {
   headline: OverviewHeadline;
@@ -42,8 +35,6 @@ type Props = {
    *  screen names: it ends on the last day with data, which falls short of
    *  the period's last day while the feed lags. Null when the two agree. */
   headlineWindow: string | null;
-  /** The period the screen names, as ISO dates. */
-  period: { from: string; to: string };
   peakHour: OverviewPeakHour | null;
   /** The headline window's days with data, oldest first. */
   daily: OverviewServiceSplitDay[];
@@ -66,7 +57,6 @@ export function OverviewHeroRow({
   sparklinePoints,
   periodAvgMin,
   headlineWindow,
-  period,
   peakHour,
   daily,
   trendHref,
@@ -76,13 +66,14 @@ export function OverviewHeroRow({
   const { t } = useTranslation();
   const { search } = useLocation();
 
-  // InlineSparkline draws nothing under two points, so neither the title nor
-  // the reference line may caption it then.
+  // InlineSparkline draws nothing under two points, which would leave the
+  // trend card holding only its link; the link moves to the figure card then.
   const drawsTrend = sparklinePoints.length >= 2;
-  // The sparkline scales to its own min..max, so it is anchored on the period
-  // mean rather than 0: the absolute figure is already shown beside it, and a
-  // 0 axis would flatten the day-to-day variation the sparkline exists to show.
-  const sparklineMean = drawsTrend ? periodAvgMin : null;
+  const seeTrend = (
+    <Link className="ov-card-link ov-card-link--small" to={trendHref}>
+      {t("overview.hero_row.see_trend")}
+    </Link>
+  );
 
   // Called unconditionally (hooks can't branch on headline.avg_min's
   // nullability) -- the "—" fallback below still renders in place of it when
@@ -91,7 +82,7 @@ export function OverviewHeroRow({
   const severeCountDisplay = useCountUp(severeCount, { decimals: 0 });
 
   // A missing comparison is HeadlineReference's small note, not the headline:
-  // the line appears only when there is a direction to state.
+  // the line appears only when storyVerdict has a comparison to state.
   const story = storyVerdict(headline, t)?.sentence ?? null;
   const latestDay = latestDayStanding(daily, headline.window_to);
   // Pulse is the agency's, so only the agency's notes and the automatic kinds can explain its day.
@@ -107,7 +98,7 @@ export function OverviewHeroRow({
           t,
         )
       : null;
-  const basis = basisSentence(headline.samples, observedSpan(daily), period, t);
+  const basis = basisSentence(headline.samples, daily.length, headlineWindow, t);
 
   return (
     <>
@@ -142,32 +133,36 @@ export function OverviewHeroRow({
           <p className="ov-hero-basis">
             {t("overview.definition.avg_delay.body")}
             {basis && <> {basis}</>}{" "}
-            <Link to={`/help#${t("help.anchor.delay_figures")}`}>{t("overview.definition.more")}</Link>
+            <Link to={manualHref("delay_figures", t)}>{t("overview.definition.more")}</Link>
           </p>
+          {!drawsTrend && seeTrend}
         </div>
-        <div className="ov-hero-trend">
-          {drawsTrend && <p className="ov-card-eyebrow ov-hero-trend-title">{t("overview.hero_row.trend_title")}</p>}
-          <InlineSparkline
-            points={sparklinePoints}
-            width={800}
-            height={120}
-            preserveAspectRatio="none"
-            showEndDot={false}
-            baseline={sparklineMean ?? undefined}
-            glint
-            className="ov-hero-sparkline"
-          />
-          <div className="ov-hero-trend-meta">
-            {sparklineMean != null && (
-              <span className="ov-hero-baseline">
-                {t("overview.hero_row.sparkline_baseline", { value: fixedTenth(sparklineMean) })}
-              </span>
-            )}
-            <Link className="ov-card-link ov-card-link--small" to={trendHref}>
-              {t("overview.hero_row.see_trend")}
-            </Link>
+        {drawsTrend && (
+          <div className="ov-hero-trend">
+            <p className="ov-card-eyebrow ov-hero-trend-title">{t("overview.hero_row.trend_title")}</p>
+            {/* Anchored on the period mean rather than 0: the sparkline scales
+                to its own min..max, and a 0 axis would flatten the day-to-day
+                variation it exists to show. */}
+            <InlineSparkline
+              points={sparklinePoints}
+              width={800}
+              height={120}
+              preserveAspectRatio="none"
+              showEndDot={false}
+              baseline={periodAvgMin ?? undefined}
+              glint
+              className="ov-hero-sparkline"
+            />
+            <div className="ov-hero-trend-meta">
+              {periodAvgMin != null && (
+                <span className="ov-hero-baseline">
+                  {t("overview.hero_row.sparkline_baseline", { value: fixedTenth(periodAvgMin) })}
+                </span>
+              )}
+              {seeTrend}
+            </div>
           </div>
-        </div>
+        )}
       </div>
       <div className="ov-tier">
         <ul className="ov-hero-facts">
@@ -219,26 +214,16 @@ export function OverviewHeroRow({
   );
 }
 
-/** How much data the average rests on. The observed days' range is named
- *  only where it is not the period the screen already names, and nothing is
- *  claimed for a window without observations. */
-function basisSentence(
-  samples: number,
-  span: ReturnType<typeof observedSpan>,
-  period: { from: string; to: string },
-  t: TFunction,
-): string | null {
+/** How much data the average rests on, and over which days. A range is named
+ *  only where the headline's window is not the period the screen names; days
+ *  a scope filter leaves out inside that window are counted, not ranged.
+ *  Nothing is claimed for a window without observations. */
+function basisSentence(samples: number, days: number, headlineWindow: string | null, t: TFunction): string | null {
   if (samples <= 0) return null;
-  const count = formatNumber(samples);
-  if (!span) return t("overview.hero_row.basis_samples", { samples: count });
-  if (span.first === period.from && span.last === period.to) {
-    return t("overview.hero_row.basis_days", { count: span.count, samples: count });
-  }
-  return t("overview.hero_row.basis_days_range", {
-    count: span.count,
-    samples: count,
-    range: formatDateRange(span.first, span.last, { year: false }),
-  });
+  const observations = t("overview.hero_row.basis_observations", { count: samples });
+  if (days === 0) return t("overview.hero_row.basis_samples", { observations });
+  if (headlineWindow) return t("overview.hero_row.basis_days_range", { count: days, observations, range: headlineWindow });
+  return t("overview.hero_row.basis_days", { count: days, observations });
 }
 
 /** One fact. A `period` is stated only where the fact counts something other
