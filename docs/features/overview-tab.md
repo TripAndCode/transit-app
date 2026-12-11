@@ -1,5 +1,7 @@
 # Overview tab
 
+English | [日本語](overview-tab.ja.md)
+
 Magazine-style "how's the agency doing" landing page: one round-trip returns
 a headline delta, a concentration/movers module, the heaviest hour and a
 day-type comparison. Each of the questions another screen owns (which routes,
@@ -8,7 +10,7 @@ link to that screen with the scope pre-set.
 
 This is the period-summary view, not the realtime one: it is Pulse, the
 rail's first destination, while the rail's Live entry opens the realtime map
-(see `docs/features/map-tab.md`).
+(see `docs/features/map-tab.md`; `/map` redirects to `live`).
 
 ## How a user reaches it
 
@@ -23,7 +25,8 @@ rail's first destination, while the rail's Live entry opens the realtime map
   (`frontend/src/routes/legacyRedirects.tsx`).
 - Rail nav link: the Pulse entry, first in
   `frontend/src/components/sidebarNavItems.ts`'s `SIDEBAR_NAV_ITEMS`
-  (`nav.pulse` — "Pulse" / "概況"). On a phone, Pulse is the first bottom tab.
+  (`nav.pulse` — "Pulse" / "概況"). On a phone, Pulse is the first bottom tab,
+  followed by Routes, Time and Reports, then More.
 - Top-level component: `frontend/src/tabs/OverviewTab.tsx` — owns whether
   the concentration modal is open (`OpenCard` state); filtering comes from the
   shared `useScope`.
@@ -50,15 +53,24 @@ What the user sees/does:
   inside it) and the Routes to check heading: a one- or two-sentence
   definition consistent with the user manual, then a link to the manual
   section. Both links resolve through `overview/manualHref.ts`
-  (`help.anchor.*`, per locale; `manualAnchors.test.tsx` ties each to a
-  heading id).
+  (`help.anchor.*`, per locale; `frontend/src/i18n/manualAnchors.test.tsx`
+  ties each to a heading id).
 - **Empty state** — `frontend/src/components/EmptyState.tsx` when the agency
   has zero samples, zero concentration routes, and an empty service split for
   the current range (`hasAnyData` in `OverviewTab.tsx`; `movers` and
   `peak_hour` are left out of that check — see the inline comments in
-  `OverviewTab.tsx` for why).
+  `OverviewTab.tsx` for why). It has two variants: an agency that has never
+  collected data (no `latest_data_date`; `overview.never_collected`) is offered
+  another agency, and any other empty range gets the generic message
+  (`overview.empty`) with the reasons the filters leave nothing and a way to
+  recover each.
 - **Three full-width tiers** — `frontend/src/components/OverviewHeroRow.tsx`
   draws the first two, and each figure appears once:
+  - Above tier 1, a verdict block: the story sentence that judges the headline
+    against its trailing reference (`storyVerdict`), a note on the latest
+    day's standing (`latestDayStanding`, naming any annotations that cover that
+    day), and a pointer to the on-time rate that links to Routes sorted by
+    `on_time` (`data-tour="pulse-on-time"`).
   - Tier 1, the figure card and the trend card side by side. The figure card
     holds the headline avg-delay over the scope period (through its last day
     with data), its one comparison line (the trailing reference below), with
@@ -72,8 +84,9 @@ What the user sees/does:
     full. Under two days with data there is no line to draw: the trend card
     is left out and the link moves into the figure card.
   - Tier 2: two stacked fact cards, the heaviest hour (which links to Time
-    as well) and the late-route count, then the day-type split and the
-    concentration card.
+    as well) and the late-route count (a button that scrolls to and focuses
+    Routes to check below, not a link to Routes), then the day-type split and
+    the concentration card.
   - Tier 3, Routes to check (below).
 
   Every fact value, the delayed-route count included, prints in ink. The
@@ -135,11 +148,11 @@ What the user sees/does:
   `plateColumn` form, so the plate track is as wide as the list's widest
   plate and every name starts on one column whether or not its route has a
   plate. On a phone the rows put the name on its own line, the bar and share
-  beneath it. The build's default browser target predates subgrid in
-  Chromium, so an `@supports not (grid-template-columns: subgrid)` block
-  gives every row back its own columns there.
-- **One label rule for every route** — `routeDisplayName.ts`,
-  `useRouteNames.ts` and `RouteLabel` are the only parts that name a route.
+  beneath it. A browser without subgrid support falls back, through an
+  `@supports not (grid-template-columns: subgrid)` block in
+  `frontend/src/styles/overview.css`, to every row having its own columns.
+- **One label rule for every route** — `frontend/src/api/routeDisplayName.ts`,
+  `frontend/src/api/useRouteNames.ts` and `RouteLabel` are the only parts that name a route.
   A short public code of one to six characters with a digit, or one to
   three capital letters ("K"), is the plate. Routes whose labels nothing
   else separates (terminals, then a headsign) carry their route_code as
@@ -250,7 +263,8 @@ alone for single-origin):
 5. Follow "See all … routes", the heaviest-hour card, "See the trend
    on Time" and the day-type card's link — expect each destination to show
    the same period and filters, and the Routes table to open with the
-   preview's routes and figures at its top.
+   preview's routes and figures at its top. The late-routes card is the
+   exception: it scrolls to the Routes to check preview on the same screen.
 6. Change the scope bar's period / days / time / routes —
    expect every module to refetch via `useOverviewSummary`.
 
