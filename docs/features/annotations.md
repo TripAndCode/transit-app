@@ -1,5 +1,7 @@
 # Annotations
 
+English | [日本語](annotations.ja.md)
+
 Dated, scoped context on an agency's trend charts: what happened on a day, so a
 spike reads with its likely cause beside it instead of as a mystery. It serves the
 reader's question on Pulse and Time ("what changed, and why?"), and any
@@ -361,9 +363,7 @@ qualifies them (`ScopedAnnotations`).
   and its routes when it has any. A calm line names the missing kinds per
   operator.
 
-## Not in this slice
-
-These are deferred to a later slice:
+## Not built
 
 - notes scoped to a place or a corridor, and alerts naming stops;
 - importing public events (city events, home-game schedules).

@@ -1,5 +1,7 @@
 # Reports tab
 
+English | [日本語](reports-tab.ja.md)
+
 Printable period summary: a daily mean-delay trend chart with its spike
 explained, four headline figures, the ten slowest routes over the shared filter range, one Export
 menu (chart PNG, combined CSV, share link, browser print/PDF), and
@@ -14,13 +16,15 @@ combined CSV always carries it.
 
 - Route: Reports at `/agencies/:agencyId/reports`, rendered by
   `frontend/src/tabs/SavedExportTab.tsx` (`React.lazy`-loaded). The `doc`
-  search param picks one of three views, and the screen's strip links to
+  search param picks one of four views, and the screen's strip links to
   each:
   - no `doc` — the printable period summary (the default);
   - `doc=saved` — the saved analyses;
   - `doc=council` or `doc=certificate` — the export documents. A `report`
     param naming an export type (`council_summary`, `delay_certificate`)
-    also opens this view.
+    also opens this view;
+  - `doc=revisions` — the timetable revisions compared stop by stop
+    (`RevisionsView`), described in [annotations.md](annotations.md).
 
   A leftover `view` param on this URL is replaced by its `doc`.
   `/agencies/:agencyId/saved` redirects here the same way (`savedTarget` in
@@ -38,6 +42,9 @@ combined CSV always carries it.
   the export documents render `AnalysisTab` with the two export types,
   opening `delay_certificate` for `doc=certificate` and `council_summary`
   otherwise.
+- The strip's labels are 期間のまとめ / "Period summary", 保存した分析 /
+  "Saved analyses", 協議会向け報告・遅延の記録 / "Council report & delay record"
+  and 時刻表の改正 / "Timetable revisions" (`saved.view_*`).
 - Users see `delay_certificate` as 「遅延の記録（参考）」 / "Delay record (for
   reference)". It is the service's reference document built from the
   operator's real-time feed, not a certificate the operator issues, so its
@@ -432,7 +439,9 @@ than issuing their own requests.
 
 1. `make bootstrap && make serve` (+ `make frontend-dev`). Load and analyze
    data first: `make fetch-ingest` (or `make load_static` before `ingest_live`),
-   then `make analyze` for the agency.
+   then `make analyze` for the agency. These write; run them against a
+   database you own, not the shared dev database (see `AGENTS.md` ▸ Hard
+   rules).
 2. Click "Reports" in the rail → URL `/agencies/:agencyId/reports`;
    expect the trend chart and routes-to-check table to populate (or the
    empty state with no data).
