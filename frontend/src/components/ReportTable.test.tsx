@@ -120,7 +120,7 @@ describe("ReportTable route link travel", () => {
       vi.fn(),
       "delay_certificate",
     );
-    await userEvent.click(screen.getAllByRole("link", { name: /Unnamed route \(ID 3\)/ })[1]);
+    await userEvent.click(screen.getAllByRole("link", { name: /Unnamed route ID 3/ })[1]);
     expect(screen.getAllByTestId("route-title-transition")).toHaveLength(1);
     expect(screen.getAllByRole("row")[2]).toContainElement(screen.getByTestId("route-title-transition"));
   });

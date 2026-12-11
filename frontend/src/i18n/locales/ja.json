@@ -716,8 +716,10 @@
     "narrow_to_week": "期間の最後の7日間に絞る",
     "admin_login": "管理者ログイン",
     "route_unnamed": "名称未登録の系統（ID {{id}}）",
-    "route_code_suffix": "（系統 {{code}}）",
-    "account_summary": "{{language}}、{{theme}}"
+    "route_code_suffix": "（ID {{code}}）",
+    "account_summary": "{{language}}、{{theme}}",
+    "route_unnamed_name": "名称未登録の系統",
+    "route_id": "ID {{id}}"
   },
   "legal": {
     "privacy": "プライバシーポリシー",

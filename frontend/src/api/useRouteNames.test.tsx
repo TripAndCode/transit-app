@@ -76,8 +76,8 @@ describe("useRouteNames", () => {
       { route_id: "b", route_code: "18143", ...loop },
     ]);
     const { result } = setupHook();
-    expect(result.current.describe("18142")).toBe("横内環状線 · Loop from 青森駅 · (route 18142)");
-    expect(result.current.format("18143")).toContain("(route 18143)");
+    expect(result.current.describe("18142")).toBe("横内環状線 · Loop from 青森駅 · (ID 18142)");
+    expect(result.current.format("18143")).toContain("(ID 18143)");
   });
 
   it("tells variants of one line apart by their headsigns, and leaves a route that reads as its own alone", () => {

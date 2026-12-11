@@ -716,8 +716,10 @@
     "narrow_to_week": "Narrow to the last 7 days of the period",
     "admin_login": "Admin sign-in",
     "route_unnamed": "Unnamed route (ID {{id}})",
-    "route_code_suffix": "(route {{code}})",
-    "account_summary": "{{language}}, {{theme}}"
+    "route_code_suffix": "(ID {{code}})",
+    "account_summary": "{{language}}, {{theme}}",
+    "route_unnamed_name": "Unnamed route",
+    "route_id": "ID {{id}}"
   },
   "legal": {
     "privacy": "Privacy Policy",
