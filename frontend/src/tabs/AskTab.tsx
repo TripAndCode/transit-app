@@ -363,24 +363,21 @@ export function AskTab() {
           overflow: "hidden",
         }}
       >
-        {/* Filter bar */}
-        <div style={{ padding: "8px 16px 0", flexShrink: 0 }}>
-          {/* The thread's own conditions, not the URL's: a new thread starts
-              from the screen's scope, and each change saves to the thread. */}
-          <ScopeBar
-            source={{
-              scope: notebookScope(filterCtx, activeId ? null : rangeCtx, dataEnd),
-              update: (patch) => {
-                const { thread, url } = splitNotebookPatch(patch);
-                handleFilterChange(patchThreadFilter(filterCtx, thread, dataEnd));
-                if (!activeId && Object.keys(url).length > 0) updateUrlScope(url);
-              },
-            }}
-            applied={THREAD_SCOPE_APPLIED}
-            actions={false}
-            disabled={busy}
-          />
-        </div>
+        {/* The thread's own conditions, not the URL's: a new thread starts
+            from the screen's scope, and each change saves to the thread. */}
+        <ScopeBar
+          source={{
+            scope: notebookScope(filterCtx, activeId ? null : rangeCtx, dataEnd),
+            update: (patch) => {
+              const { thread, url } = splitNotebookPatch(patch);
+              handleFilterChange(patchThreadFilter(filterCtx, thread, dataEnd));
+              if (!activeId && Object.keys(url).length > 0) updateUrlScope(url);
+            },
+          }}
+          applied={THREAD_SCOPE_APPLIED}
+          actions={false}
+          disabled={busy}
+        />
 
         {dispatchFailure && (
           <div style={{ padding: "8px 16px 0", flexShrink: 0 }}>

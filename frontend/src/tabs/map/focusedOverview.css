@@ -1,8 +1,6 @@
 .focused-overview .ops-header { flex-wrap: wrap; }
 .focused-overview .ops-heading h1 { font: 650 28px/1.4 var(--font-body, sans-serif); }
 .focused-overview .ops-freshness { margin-left: auto; }
-/* The page's column gap already spaces the scope bar from the map. */
-.focused-overview > .scope { margin-bottom: 0; }
 /* The subtraction is the chrome above the workspace: the page header, the
    scope bar's row and the column gaps. This rule, not the base
    `.ops-workspace` one, is what sizes this screen -- it overrides height,
