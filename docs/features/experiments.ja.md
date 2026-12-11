@@ -35,7 +35,7 @@ hub_place_id, active, created_at, updated_at)`、`experiment_routes
 
 - `GET /api/experiments` は、有効な実験を、実証期間の新しい順に一覧します。
 - `GET /api/experiments/{id}?preset=&from_hour=&to_hour=` は、有効な実験1件の比較を読みます。`preset` は定時のプリセットの1つで、時間帯は空白時間のものです。
-- `format=xlsx`（と `lang=`、`layout=`）を付けると、キャッシュした比較をワークブックとして書き出します（`pipeline/reports/experiment_layout.py`）。系統と期間ごとに1行で、すべての数値、その区間、その理由を載せます。差は、非公開のものは空で理由を添えるので、事業者をまたぐフィード由来の数値は「描かない」と読め、数値にはなりません。結節点の空白時間は、不明な日を理由別に載せます。定義のシートは事業者ごとに1枚で、比較可能性の閾値と規則も付きます（[office-exports.md](office-exports.md)）。ページがこれにリンクします。
+- `format=xlsx`（と `lang=`、`layout=`）を付けると、キャッシュした比較をワークブックとして書き出します（`pipeline/reports/experiment_layout.py`）。系統と期間ごとに1行で、すべての数値、その区間、その理由を載せます。差は、非公開のものは空で理由を添えるので、事業者をまたぐフィード由来の数値は「描かない」と読め、数値にはなりません。結節点の空白時間は、不明な日を理由別に載せます。定義のシートは事業者ごとに1枚で、比較可能性の閾値と規則も付きます（[office-exports.md](office-exports.ja.md)）。ページがこれにリンクします。
 
 ## 画面
 

@@ -9,7 +9,7 @@
 | 画面 | エンドポイント | レイアウトモジュール |
 |---|---|---|
 | 協議会レポート | `GET /api/{agency_id}/reports/council_summary?format=xlsx\|pptx` | `council_layout.py` |
-| 系統の表 | `GET /api/{agency_id}/reports/route_table?format=xlsx` | `route_table_layout.py` |
+| 路線一覧 | `GET /api/{agency_id}/reports/route_table?format=xlsx` | `route_table_layout.py` |
 | 要モニタリング地点 | `GET /api/network/supply/monitoring?format=xlsx\|csv` | `monitoring_layout.py` |
 | 実証運行 | `GET /api/experiments/{id}?format=xlsx` | `experiment_layout.py` |
 | 減便トラッカー | `GET /api/{agency_id}/timetable-revisions/diff?format=xlsx` | `revision_layout.py` |
