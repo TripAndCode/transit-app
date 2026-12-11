@@ -6,7 +6,8 @@
 #
 # A manual fallback: the collector VM's oracle_cloud/v3/bin/sync-r2.sh runs
 # this same sync in cron on the VM itself, so this script is not needed for
-# R2 to stay current (see oracle_cloud/v3/MIGRATION.md's 9b).
+# R2 to stay current (see docs/ops-monitoring-deploy.md, "Daily R2 sync,
+# verify, cleanup and prune").
 #
 # Required env (see .env.example):
 #   OBJECT_STORE_ENDPOINT, OBJECT_STORE_BUCKET,
