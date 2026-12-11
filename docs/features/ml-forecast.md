@@ -1,5 +1,7 @@
 # ML workbench (VPS)
 
+English | [日本語](ml-forecast.ja.md)
+
 **Frozen.** Delay forecasting stays in the code, but nothing new is built for it; [Audience and job](audience.md#frozen-features) says why.
 
 The VPS runs a replica of production history and the delay-forecast work on it.
@@ -272,7 +274,8 @@ Locally, nothing runs that sweep. `make ingest-ml` pulls the latest published
 forecast, every evaluation summary, every live scorecard and every new or changed
 validator summary into the database
 `.env`'s `DATABASE_URL` names, reading `ML_STORE_*` from the same file (a read-only
-token is enough). Unlike the sweep it exits non-zero on a missing variable, an
+token is enough). It writes, so it is an operator step: an agent points it only
+at the throwaway Postgres (`:5544/transit_test`), never at the dev database. Unlike the sweep it exits non-zero on a missing variable, an
 unreadable publish or a failed upsert, and says "no forecast has been published
 yet" (and likewise "no evaluation summary has been published yet" and "no live
 scorecard has been published yet") rather than reporting zero rows; a summary or
@@ -308,5 +311,5 @@ beside that week's `summary.json`.
 
 `GET /api/ml/evaluations` (admin only) serves the newest ingested scorecard as `live` (null until one exists): its
 window, the published and counterfactual skills, the published slot interval's coverage, the published
-share and the skills by lead day. The model evaluation page, an admin page, shows them in a "Published forecasts" card. The gap
+share and the skills by lead day. The model evaluation page, an admin page, shows them in a "Published forecasts, last 4 weeks" card. The gap
 between the two skills is printed as what copying a recent day's trips costs.

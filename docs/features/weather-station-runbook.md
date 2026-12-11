@@ -1,5 +1,7 @@
 # Weather station registration runbook
 
+English | [日本語](weather-station-runbook.ja.md)
+
 Operator runbook for turning on the rain-vs-dry delay comparison
 (`/weather_delay`, see `pipeline/reports/weather.py`) for one agency. This is a
 manual, doc-only procedure: `agency_weather_stations` is deliberately
@@ -7,7 +9,9 @@ hand-populated by an operator, the same convention as `ridership_weights`
 (migration 0035) and `route_performance_standards` (migration 0041) — see the
 rationale in `db/migrations/0042_weather_observations.up.sql`. No agent or
 automated pipeline writes this table, and this document does not either; it
-only describes the SQL an operator runs by hand against the real database.
+only describes the SQL an operator runs by hand against the operator's own
+target database. An agent never writes to the dev databases; to rehearse the
+steps, point them at the throwaway Postgres (`:5544/transit_test`).
 
 ## Why this is a manual step
 
@@ -58,9 +62,10 @@ To find the right station:
 
 ## Step 2 — find the agency_id
 
-Run this read-only query yourself against the real Postgres (dev
-`localhost:5433/transit`, or the production database) — do not run it as an
-automated step, and never run a write query against either:
+Run this read-only query yourself against the real Postgres (the dev database
+`DATABASE_URL` names, or the production database) — do not run it as an
+automated step. It is a `SELECT` only; the writes in the next steps go to the
+operator's own target database, never to dev from an agent:
 
 ```sql
 SELECT agency_id, agency_name FROM agencies WHERE agency_name ILIKE '%<name>%';
@@ -131,9 +136,11 @@ in force. Once enabled:
   `CRON_INGEST_BUDGET_SEC`.
 - An operator can also backfill immediately with
   `make ingest-weather` (optionally `DAYS=<n>`, clamped to
-  `pipeline.weather.PUBLICATION_WINDOW_DAYS`, currently 5 days — JMA does not
-  publish observations older than that window, so a larger backfill request
-  is silently clamped rather than erroring).
+  `pipeline.weather.PUBLICATION_WINDOW_DAYS` — JMA does not publish
+  observations older than that window, so a larger backfill request is
+  silently clamped rather than erroring). It writes to the database
+  `DATABASE_URL` names, so it is an operator step; an agent runs it only
+  against the throwaway pair (`:5544/transit_test`).
 
 Turning the switch off again is a graceful no-op everywhere: both the cron
 path and `make ingest-weather` log and skip, and `/weather_delay` keeps

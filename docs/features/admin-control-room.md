@@ -1,10 +1,15 @@
 # Admin control room
 
+English | [日本語](admin-control-room.ja.md)
+
 The `/admin/*` React routes (`RequireAdmin`-gated) and their `/api/admin/*`
 backends. This file itself is served in-product by
 `GET /api/admin/architecture/docs/admin-control-room` and listed by
-`GET /api/admin/architecture/docs`, which glob `docs/features/*.md` at
-request time — no restart needed after this file changes.
+`GET /api/admin/architecture/docs`, which read `docs/features/*.md` at
+request time — no restart needed after this file changes. The listing holds the
+English docs only: a `*.ja.md` translation is never listed on its own, and a
+Japanese request for a doc is answered with its translation when one exists.
+The language-switch line under the title is stripped before serving.
 
 ## Board
 
