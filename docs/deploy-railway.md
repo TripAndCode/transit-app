@@ -183,14 +183,14 @@ deploys straight from the official image: no Dockerfile, no repo checkout.
      `PUBLIC_BASE_URL=https://<your-railway-domain>` (a *partial* set of the
      four client variables is rejected at startup). Add the
      `https://<domain>/api/auth/{google,github}/callback` redirect URIs at
-     the provider. See README ▸ Configuration.
+     the provider. See [Operations ▸ Configuration](operations.md#configuration).
    - `DEFAULT_ADMIN_USERNAME`/`DEFAULT_ADMIN_PASSWORD` are an optional
      break-glass local-admin login, independent of SSO but not of
-     `SESSION_SIGNING_KEY` — see README ▸
-     Configuration. Never set `DEFAULT_ADMIN_USERNAME` to a real SSO user's
+     `SESSION_SIGNING_KEY` — see
+     [Operations ▸ Configuration](operations.md#configuration). Never set `DEFAULT_ADMIN_USERNAME` to a real SSO user's
      email; rotate the password by editing the Railway variable and
      redeploying.
-   - `OPS_STATUS_REPO` (see README ▸ Configuration) is not needed here
+   - `OPS_STATUS_REPO` (see [Operations ▸ Configuration](operations.md#configuration)) is not needed here
      unless this service's own checkout path differs from the collectors'
      default — leaving it unset just means the admin board's `github`
      collector tile reads "unknown".

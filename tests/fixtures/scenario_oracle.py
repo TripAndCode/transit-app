@@ -195,7 +195,7 @@ The paths a poll reaches history (``updates``) by, per the data path
 ``docs/deploy-railway.md`` sets out ("Production data path — the live path,
 promoted daily" under "Load data", and the daily ingest job's "This job
 writes closed JST days only, and never a day the live path already
-promoted"), ``README.md``'s architecture notes and the methodology's "How
+promoted"), ``docs/architecture.md`` and the methodology's "How
 the data is collected" (``docs/methodology.en.md``):
 
 - The collector keeps every poll it captures in its archive and pushes the

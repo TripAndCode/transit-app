@@ -210,7 +210,7 @@ db-down:
 
 # ── GeoSQL / Dekart (optional, local-only) ──────────────────────────────────
 # Self-hosted map-rendering spatial-SQL tool. Never wired into check/test/serve.
-# See README "Optional: GeoSQL / Dekart" for the read-only usage rule.
+# See docs/operations.md "GeoSQL / Dekart" for the read-only usage rule.
 
 geosql-up:
 	docker compose -f tools/geosql/compose.yml up -d

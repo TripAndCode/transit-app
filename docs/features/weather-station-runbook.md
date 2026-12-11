@@ -103,7 +103,7 @@ Notes on the columns:
 
 ## Step 4 — enable the ingest kill switch
 
-`WEATHER_INGEST_ENABLED` (documented in `.env.example` and `README.md`) is a
+`WEATHER_INGEST_ENABLED` (documented in `.env.example` and `docs/operations.md`) is a
 single global boolean, default `false`, gating every outbound fetch in
 `pipeline/weather.py` — it is not per-agency. Scoping to specific agencies
 happens naturally because the ingest pass only pulls the distinct
@@ -197,4 +197,4 @@ All read-only:
 | `api/routers/reports.py` | `GET /weather_delay` endpoint, `WeatherStation`/`WeatherDelayResponse` models |
 | `api/routers/internal.py` | `_run_weather_ingest` — the cron path that calls `ingest_weather` |
 | `gtfs_pipeline.py` | `cmd_ingest_weather` — the `ingest_weather` CLI subcommand behind `make ingest-weather` |
-| `.env.example`, `README.md` | `WEATHER_INGEST_ENABLED` documentation |
+| `.env.example`, `docs/operations.md` | `WEATHER_INGEST_ENABLED` documentation |

@@ -29,7 +29,7 @@ days and the page polls every few seconds; Ops reads it live.
 The three ops collectors (`github`, `oracle_crawler`, `r2`, run
 via `scripts/ops_status_page.py`) run off the request path in a worker
 thread under a wall-clock budget; `github` reads a git
-checkout at the path `OPS_STATUS_REPO` names (see `README.md` and
+checkout at the path `OPS_STATUS_REPO` names (see `docs/operations.md` and
 `.env.example`), not the database.
 
 `POST /api/admin/runs` triggers a manual run and writes `pipeline_runs`
@@ -347,7 +347,7 @@ upserted on PATCH and deleted on clear — no history, only the latest
 reason/actor/timestamp per key). Every PATCH records an `admin_audit` entry
 (`flag.set`), and a clear that removed a row records `flag.cleared`. Both
 invalidate the flag cache immediately. See `pipeline/flags.py` for the
-registry, precedence, and cache TTL, and `README.md`'s kill-switch section
+registry, precedence, and cache TTL, and `docs/operations.md`'s kill-switch section
 for the full key list.
 
 No flag closes the reader pages: they work signed out. Each admin route

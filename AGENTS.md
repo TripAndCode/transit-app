@@ -2,7 +2,8 @@
 
 Operating rules for any coding agent in this repository: Claude Code, Codex, Cursor,
 Gemini CLI, Copilot or anything else. It holds only rules that are unsafe or expensive
-to rediscover. Architecture, setup and feature walkthroughs live in `README.md` and
+to rediscover. Setup lives in `README.md`, architecture in `docs/architecture.md`,
+operations and configuration in `docs/operations.md`, and feature walkthroughs in
 `docs/features/`; read them only when the task needs them.
 
 Every rule applies whether or not a tool enforces it for you. Claude Code loads this
