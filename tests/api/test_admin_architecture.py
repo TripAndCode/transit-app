@@ -8,10 +8,13 @@ fixture, same pattern as `tests/api/test_routers_admin.py`, even though the
 handlers themselves never touch `conn`.
 """
 
+from pathlib import Path
+
 import httpx
 import pytest
 from httpx import ASGITransport
 
+from api.routers import admin
 from tests.conftest import _test_pool
 from tests.fixtures.users import seed_session
 
@@ -94,3 +97,46 @@ async def test_doc_detail_rejects_path_traversal(arch_client, aconn):
     for slug in ("..", "CLAUDE", "etc-passwd"):
         r = await arch_client.get(f"/api/admin/architecture/docs/{slug}", cookies={"sid": sid})
         assert r.status_code == 404, slug
+
+
+@pytest.fixture
+def bilingual_docs(tmp_path, monkeypatch):
+    (tmp_path / "x.md").write_text("# Ex\n\nEnglish | [日本語](x.ja.md)\n\nEnglish body\n")
+    (tmp_path / "x.ja.md").write_text("# エックス\n\n[English](x.md) | 日本語\n\n日本語の本文\n")
+    monkeypatch.setattr(admin, "_FEATURE_DOCS_DIR", Path(tmp_path))
+    return tmp_path
+
+
+@pytest.mark.asyncio
+async def test_docs_list_has_one_entry_per_doc(arch_client, aconn, bilingual_docs):
+    sid = (await seed_session(aconn, role="admin")).sid
+    r = await arch_client.get("/api/admin/architecture/docs", cookies={"sid": sid}, headers={"Accept-Language": "ja"})
+    assert r.status_code == 200
+    assert r.json() == [{"slug": "x", "title": "エックス"}]
+
+
+@pytest.mark.asyncio
+async def test_doc_detail_follows_accept_language(arch_client, aconn, bilingual_docs):
+    sid = (await seed_session(aconn, role="admin")).sid
+    bodies = {}
+    for lang in ("ja", "en"):
+        r = await arch_client.get(
+            "/api/admin/architecture/docs/x", cookies={"sid": sid}, headers={"Accept-Language": lang}
+        )
+        assert r.status_code == 200, lang
+        bodies[lang] = r.json()
+    assert "日本語の本文" in bodies["ja"]["content"]
+    assert bodies["ja"]["title"] == "エックス"
+    assert "English body" in bodies["en"]["content"]
+    for body in bodies.values():
+        assert "| 日本語" not in body["content"]
+        assert "English |" not in body["content"]
+
+
+@pytest.mark.asyncio
+async def test_doc_detail_falls_back_to_english(arch_client, aconn, bilingual_docs):
+    (bilingual_docs / "y.md").write_text("# Why\n\nOnly English\n")
+    sid = (await seed_session(aconn, role="admin")).sid
+    r = await arch_client.get("/api/admin/architecture/docs/y", cookies={"sid": sid}, headers={"Accept-Language": "ja"})
+    assert r.status_code == 200
+    assert "Only English" in r.json()["content"]

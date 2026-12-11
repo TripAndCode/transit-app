@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPatch, apiPost, apiPostFile } from "./client";
+import { useLocalizedQuery } from "./hooks";
 
 /** What `admin_audit.before`/`after` can hold: one row's column map, or the
  *  rows of a policy table replaced wholesale. Both shapes are stored. */
@@ -261,7 +262,7 @@ type ArchitectureDoc = ArchitectureDocSummary & {
 /** The `/admin/architecture` page's sidebar index of `docs/features/*.md`.
  * Enumerated server-side (fresh glob per request), never hardcoded here. */
 export function useArchitectureDocs() {
-  return useQuery({
+  return useLocalizedQuery({
     queryKey: ["adminArchitectureDocs"],
     queryFn: ({ signal }) => apiGet<ArchitectureDocSummary[]>("/api/admin/architecture/docs", { signal }),
     staleTime: 30_000,
@@ -272,7 +273,7 @@ export function useArchitectureDocs() {
  * entry is selected. `slug === null` (nothing selected yet) disables the
  * query instead of firing a request for a not-yet-known doc. */
 export function useArchitectureDoc(slug: string | null) {
-  return useQuery({
+  return useLocalizedQuery({
     queryKey: ["adminArchitectureDoc", slug],
     queryFn: ({ signal }) =>
       apiGet<ArchitectureDoc>(`/api/admin/architecture/docs/${encodeURIComponent(slug ?? "")}`, { signal }),

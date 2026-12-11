@@ -1,6 +1,6 @@
 # フィードディレクトリ
 
-[English](README.en.md)
+[English](README.en.md) | 日本語
 
 `japan.csv` は GTFS-RT フィードと GTFS 静的 zip の一覧です。新しくデプロイする人が一覧から事業者を選べます（[デプロイ手順](../docs/deploy-standalone.md)）。これが元データで、`agencies.csv` は `agency_id` を持つ行の写しです。両者が食い違うと `tests/unit/test_feeds_catalogue.py` が失敗します。`scripts/bus_kyo_association_feeds.py` は協会の行をここから読みます。
 

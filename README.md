@@ -1,5 +1,7 @@
 # Transit Delay App
 
+English | [日本語](README.ja.md)
+
 Transit Delay App turns the GTFS and GTFS-Realtime feeds that Japanese operators
 publish into delay figures, maps, and a bilingual React dashboard.
 
