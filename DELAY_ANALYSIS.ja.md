@@ -102,7 +102,7 @@
 変われば新しい版です。`pipeline/agg_registry.py` の `METHOD_VERSIONS` が各版で何を決めたかを記録
 し、`tests/unit/method_versions.json` が公開した各版を固定し、`tests/unit/test_method_version.py`
 が、それらと登録表、この表、英語版の表を揃えます。作り直しが以前の出力に何をもたらすか、また管理
-画面の実行履歴に記録する見出しは、算出方法の[再集計の記録](docs/methodology.md#再集計の記録)に
+画面の実行タイムラインに記録する見出しは、算出方法の[再集計の記録](docs/methodology.md#再集計の記録)に
 あります。記録するのは `pipeline/rebuild_headline.py` です。
 
 刻印の時刻表ハッシュは、時刻表の保存庫が版の名前に対応づけた内容ハッシュ（`static_version_map`）
