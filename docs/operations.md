@@ -109,20 +109,6 @@ and follow it with `make analyze-all FULL=1 && make check-aggs`.
 `make fetch-ingest` replays the archives the Oracle collector still holds, the
 days it has not uploaded to R2 yet. It needs SSH access to the collector VM.
 
-## Frontend hot reload
-
-Run FastAPI and Vite in two terminals:
-
-```bash
-make serve          # FastAPI on :8000
-make frontend-dev   # Vite on :5173
-```
-
-The Vite server proxies API requests to FastAPI. OAuth callbacks still use
-`:8000`, as configured by `PUBLIC_BASE_URL`. To sign in through Vite, set
-`FRONTEND_BASE_URL=http://localhost:5173` in `.env` so the post-login redirect
-returns to `:5173` instead of `:8000`.
-
 ## Commands
 
 | Command | Purpose |
@@ -212,7 +198,8 @@ when neither an override nor the env var is set.
 | `scheduled_delivery_enabled` | `SCHEDULED_DELIVERY_ENABLED` | off |
 
 - `weather_ingest_enabled` gates the weather ingest and also the rain panel on
-  Why: with it off the panel is not mounted and `/weather_delay` is not requested.
+  the Why screen. With it off the panel is not mounted and `/weather_delay` is not
+  requested.
 - `openapi_docs_enabled` gates `/docs`, `/redoc`, and `/openapi.json`;
   `.env.example` turns it on for local dev.
 - `ml_forecast` lets `GET /api/{agency_id}/forecast/heatmap` and

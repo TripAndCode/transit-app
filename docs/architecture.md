@@ -126,7 +126,7 @@ loaded timetable covers that has no saved count yet, and `load_static` first sav
 the outgoing timetable's days before the incoming one starts, today and later days
 included. The day in progress follows the latest timetable loaded that day until
 it is over. The service-delivered rate reads a saved day before the loaded
-timetable, so a reload no longer drops past days from it. Nothing reconstructs the
+timetable, so reloading a timetable does not drop past days from it. Nothing reconstructs the
 days before the first save.
 
 A day saved before its stop events were saved beside its trips keeps them unknown
@@ -151,7 +151,8 @@ card's result alone and never runs a tool again. Both LLM steps run only when:
 
 - the kill switches allow it (`ask_llm_enabled`, and `ask_followup_enabled` for the
   follow-up);
-- a provider key is set, which `/api/config` reports as `llm_enabled`;
+- a provider key is set (`/api/config` reports a key and `ask_llm_enabled`
+  together as `llm_enabled`);
 - the caller is signed in to an account an admin approved for it.
 
 [The notebook guide](features/ask-tab.md) has the request paths and the file-level

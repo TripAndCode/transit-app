@@ -9,9 +9,9 @@ across feeds and regions, and to dig into where and when the delays happen. It
 works from public feeds alone, with no operator's systems or cooperation. It is a
 personal project and a portfolio piece, built to be genuinely usable.
 [Audience and job](docs/features/audience.md) says who it serves, what each screen
-answers and which features are frozen. The [methodology](docs/methodology.md)
-([English](docs/methodology.en.md)) says how every figure is computed, what is
-never computed, and how an error in a figure is reported and corrected.
+answers and which features are frozen. The [methodology](docs/methodology.en.md)
+([日本語](docs/methodology.md)) says how every figure is computed, what is never
+computed, and how an error in a figure is reported and corrected.
 
 ![Planned departures per hour at every stop in Hiroshima, from the operators' published timetables](docs/images/readme/supply.webp)
 
@@ -23,7 +23,7 @@ Screenshots use the Hiroshima GTFS and GTFS-Realtime feeds published by
 広島県バス協会 (CC0) and 地理院タイル (© 国土地理院). Operator and route
 names are blurred.
 
-## At a Glance
+## At a glance
 
 **What it answers.** How reliably do the buses run, feed by feed and region by
 region, and where and when are they late? Every figure carries its definition,
@@ -61,7 +61,7 @@ pilot evaluations, ridership import and delay forecasting are
 
 ```mermaid
 flowchart LR
-  feeds["GTFS / GTFS-RT feeds"] --> collector["Collector VM"]
+  feeds["GTFS / GTFS-RT feeds"] --> collector["Oracle collector"]
   collector -- "daily archives" --> r2[("Cloudflare R2")]
   collector -- "polls, via the API" --> live[("ClickHouse<br/>updates_live")]
   live -- "closed days" --> updates[("ClickHouse<br/>updates")]
@@ -73,6 +73,8 @@ flowchart LR
   api --> spa["React SPA<br/>(ja / en)"]
 ```
 
+- A small always-on collector, an Oracle Cloud VM, polls every feed, sends the
+  polls to the app and files each day's archive in Cloudflare R2.
 - Raw realtime observations, hundreds of millions of rows, live in
   ClickHouse. The daily `analyze` step turns them into per-day aggregates, so
   default reports read those rather than scanning the raw history.
@@ -115,22 +117,20 @@ Open <http://localhost:8000>. `make bootstrap` installs dependencies, starts
 the databases, applies migrations, seeds agencies, and bakes the frontend into
 `api/static/`. It is safe to run again.
 
-For frontend work with hot reload, see
-[Operations ▸ Frontend hot reload](docs/operations.md#frontend-hot-reload).
-
 ## Load data
 
-The bootstrap database is empty. History comes from the collector's daily
-archives in R2, live data from each agency's feed:
+The bootstrap database is empty. History comes from the collector's archives in
+R2 and needs that bucket's four `OBJECT_STORE_*` variables in `.env`. Live data
+comes straight from each agency's public feed:
 
 ```bash
-make catch-up-from-r2 SEED_DAYS=3 APPLY=1 ANALYZE=1   # history, for an empty database: its last 3 days
-make catch-up-from-r2 APPLY=1 ANALYZE=1               # history: closed days from the R2 archive
-poetry run python gtfs_pipeline.py ingest_live        # live: a sample of each agency's feed into updates_live
+make catch-up-from-r2 SEED_DAYS=3 APPLY=1 ANALYZE=1   # history: the archive's last 3 days
+poetry run python gtfs_pipeline.py refresh-static     # live: each agency's timetable first,
+poetry run python gtfs_pipeline.py ingest_live        # then a sample of its feed into updates_live
 ```
 
-[Operations ▸ Load data](docs/operations.md#load-data) covers what each command
-does and refuses, adding an agency, and repairing stored rows.
+[Operations ▸ Load data](docs/operations.md#load-data) covers later catch-ups,
+what each command does and refuses, adding an agency, and repairing stored rows.
 
 ## Deploy
 
@@ -154,22 +154,19 @@ is needed and no host is available.
 ## Develop
 
 ```bash
-make check                  # fmt-check, lint, typecheck, then test
+make check                  # fmt-check, lint, typecheck, then test on a throwaway database pair
 scripts/run_integration_tests.sh tests/query/test_tool_queries.py -v
 scripts/run_full_ci.sh      # CI's backend job, on its own Postgres/ClickHouse pair
 ```
 
-`make test` runs on the throwaway Postgres/ClickHouse pair on `:5544`/`:8124`
-via `scripts/run_integration_tests.sh`, never the real dev database, and exports
-`RUN_CH_INTEGRATION=1` so the ClickHouse-gated tests actually run. That pair is
-shared; a run that might overlap with another uses `scripts/run_full_ci.sh`.
+For frontend work with hot reload, run `make frontend-dev` (Vite on `:5173`,
+proxying API requests) beside `make serve`. To sign in through Vite, set
+`FRONTEND_BASE_URL=http://localhost:5173` in `.env`: OAuth callbacks still reach
+`:8000` (`PUBLIC_BASE_URL`), and the post-login redirect then returns to `:5173`.
 
-[`AGENTS.md`](AGENTS.md) lists every check to run before opening a PR, frontend
-included, and the rules every contributor and coding agent follows here. Three
-matter before the first commit: dev databases are read-only, so tests and other
-writes go to the throwaway pair; `main` changes only through reviewed,
-squash-merged PRs; and no commit carries `[skip ci]`, the squash-merge included,
-so every push to a PR runs CI for the merge gate and every merge runs CI on `main`.
+[`AGENTS.md`](AGENTS.md) holds the full check list, frontend included, and the
+rules every contributor and coding agent follows: which databases a test may
+touch, how a change reaches `main`, and what CI must pass before a merge.
 
 ## Documentation
 
@@ -183,7 +180,7 @@ so every push to a PR runs CI for the merge gate and every merge runs CI on `mai
 | Each feature in depth | [Feature guides](docs/features/) |
 | Which public feeds are known to work | [Feed catalogue](feeds/README.en.md) |
 
-## Repository Map
+## Repository map
 
 ```text
 api/                    FastAPI app, auth, routers, middleware
