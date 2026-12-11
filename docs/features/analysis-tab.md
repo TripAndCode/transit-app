@@ -1,8 +1,14 @@
 # Analysis tab
 
-Dense, desktop-oriented report browser: a list of live-queried report types
-(ranking, on-time rate, trend, dow comparisons, ...) plus a route-forecast
-section, each scoped to the shared date/dow/time-band/service/route filter.
+English | [日本語](analysis-tab.ja.md)
+
+Dense, desktop-oriented report screens: the live-queried report types
+(trend, weekday and weekend route lists, the weekday/weekend comparison, the
+dwell and running split, the council summary, the delay certificate) plus a
+route-forecast section. Each is scoped to the shared
+date/dow/time-band/service/route filter, except the forecast, which reads the
+route alone. The Routes table, the screen for ranking routes, shares the same
+scope and the same scope bar.
 
 ## How a user reaches it
 
@@ -15,7 +21,7 @@ section, each scoped to the shared date/dow/time-band/service/route filter.
   - Time (`/agencies/:agencyId/time`, `frontend/src/tabs/TimeTab.tsx`) —
     `trend`, `dow_weekday`, `dow_weekend`, `route_forecast`;
   - Why (`/agencies/:agencyId/why`, `frontend/src/tabs/WhyTab.tsx`) —
-    `dwell_run`, with the rain (`WeatherDelayPanel`) and long-gap
+    `dwell_run` for any `by` other than `segments`, with the rain (`WeatherDelayPanel`) and long-gap
     (`HeadwayQualityPanel`) panels beside it. `WhyAnalyses`
     (`frontend/src/components/analysis/WhyAnalyses.tsx`) draws the three:
     the ones with something to show first, in full, and each one that can't
@@ -24,8 +30,14 @@ section, each scoped to the shared date/dow/time-band/service/route filter.
     as an empty card;
   - Compare, labelled "Day types & agencies" (日種別・事業者の比較) in the
     rail (`/agencies/:agencyId/compare`, `frontend/src/tabs/CompareTab.tsx`)
-    for any `by` other than `agencies` (default `periods`) —
-    `compare_ranking`.
+    for any `by` other than `agencies`, `supply` and `transfers` (default
+    `periods`) — `compare_ranking`.
+
+  The other views of these screens (Why's slow segments with `by=segments`;
+  Compare's agencies board, planned-departures map and Transfers board;
+  the Routes screen's admin-only report cards) are not AnalysisTab screens.
+  The agencies board is `docs/features/network-tab.md`, the report cards
+  `docs/features/route-report-card.md`.
 
   Reports hosts it too, for the export-style types `council_summary` and
   `delay_certificate` (`/agencies/:agencyId/reports?doc=council` or
@@ -36,7 +48,7 @@ section, each scoped to the shared date/dow/time-band/service/route filter.
   figure the reader picks. See "The Routes table" below.
 - Redirects keep the query string: `/agencies/:agencyId/analysis/:reportType`
   and `/agencies/:agencyId/reports/:reportType` send a report-type segment to
-  the screen hosting it (with `report=<type>` on Time, plain Why, `by=periods` on Compare, the
+  the screen hosting it (with `report=<type>` on Time, `by=dwell_run` on Why, `by=periods` on Compare, the
   Routes table sorted as that list was ordered for `ranking`, `ranking_best`,
   `on_time` and `worst_5min`, and `doc=council` / `doc=certificate` on
   Reports). The named `analysis/`
@@ -75,7 +87,7 @@ What the user sees/does:
   icon (`frontend/src/components/InsightHint.tsx`) explains what each report
   type means. The rail lists screens only, so this row is the one place Time
   switches reports.
-- **Report body** (right column) — for most report types,
+- **Report body** (below the report row, full width) — for most report types,
   `frontend/src/components/ReportTable.tsx` renders the rows, and the report
   heading carries a CSV download link. An empty result shows `EmptyState`
   naming the active filters, with recovery actions from
@@ -169,10 +181,10 @@ What the user sees/does:
   fixed-order categorical pair kept apart from the delay ramp and the accent.
   The tab asks for the API's maximum length, so the whole compared list is
   ranked.
-- Below ~640px (`MOBILE_BREAKPOINT_PX`,
-  `frontend/src/hooks/useMediaQuery.ts`) the columns stack vertically
-  instead of side-by-side — this tab otherwise stays desktop-oriented by
-  design (see the comment in `frontend/src/tabs/analysisTab.css`).
+- At or below `MOBILE_BREAKPOINT_PX` (640 px,
+  `frontend/src/hooks/useMediaQuery.ts`) the report row folds into two
+  columns; the tab otherwise stays desktop-oriented by design. The report row
+  is left out of a print.
 
 ## One home per question
 
@@ -205,7 +217,7 @@ Kept on purpose, because each answers a different question:
   Link to the question's home). The per-day-type split of one route
   (`compare_segments` with `dimension=service_type`) has no home and no link.
 
-Given up with the second renderings, accepted as such:
+What the short forms deliberately leave out:
 
 - Each listed route's change from the window before, on Pulse's preview.
   The movers still show the routes that changed most.
@@ -464,8 +476,8 @@ response honoured that field.
   `from`/`to`. Under a narrower filter its headline, footnotes, CSV preamble
   and planned-trips tile label those figures as the whole agency's.
 - **Not yet honoured.** `hour`, `stop` and `dir` are accepted and validated,
-  but no endpoint honours them yet: `hour` waits on `agg_route_hour_daily`,
-  and none of today's aggregates carries `direction_id`.
+  but no endpoint honours them: no aggregate keeps a route's departures by
+  date and hour, and none carries `direction_id`.
 
 ### The scope bar
 
@@ -483,10 +495,12 @@ the same bar and controls:
 | A route's page | The URL's; the page's route is its routes baseline, never marked changed and never reset | What any of its sections used (`mergeScopeApplied` over the stop delays, the summary strip's on-time list and the performance standard) | No |
 | Live | The URL's; a routes change also drops the map selection | `LIVE_SCOPE_APPLIED` (`tabs/map/liveScope.ts`): routes and the on-time window | No |
 | Day types & agencies ▸ Agencies | The URL's | The endpoint's `scope_applied`, and `BOARD_SCOPE_APPLIED` (the period alone) until it answers | No |
+| Places, Corridors | The URL's, outside any agency | The period alone | No |
 | Notebook | The open thread's `filter_ctx` (`source`), seeded from the URL's for a new thread | `THREAD_SCOPE_APPLIED` (`tabs/ask/filterCtx.ts`): the period, days, time band, timetable and routes, the conditions a thread stores | No |
 
-The route forecast, the delay certificate and Day types & agencies ▸
-Transfers have no bar. The forecast's own route picker reads and sets the
+The route forecast, the delay certificate, Why ▸ slow segments, Day types &
+agencies ▸ the planned-departures map and Day types & agencies ▸ Transfers
+have no bar. The forecast's own route picker reads and sets the
 shared `routes` condition, and no other condition reaches it; the
 certificate picks its own route and departure; the Transfers board reads a
 defined pair (`pair`), one of its day types (`pair_day`) and the last 28
@@ -497,8 +511,9 @@ type above its figures.
 `actions={false}` leaves out the saved views and the pin, which hold and lay
 out the URL's scope. `figures={false}` keeps the controls from fetching the
 scope summary and the period's coverage: both are one agency's over the
-scope's period, which the board (every agency) and Live (no period) do not
-count by, so their controls show without them.
+scope's period, which the board (every agency), Places and Corridors (outside
+any agency) and Live (no period) do not count by, so their controls show
+without them.
 
 - **Words.** `scopeTokens` in `components/scope/scopePhrases.ts` turns a
   scope into one labelled token per condition and names the `scope_applied`
@@ -637,7 +652,8 @@ count by, so their controls show without them.
 
 | File | Role |
 |---|---|
-| `frontend/src/tabs/AnalysisTab.tsx` | Analysis tab shell: report-type selection, `TrendBlock`/`DwellRunBlock` composition |
+| `frontend/src/tabs/AnalysisTab.tsx` | Analysis tab shell: report-type selection, `TrendBlock` composition |
+| `frontend/src/components/analysis/WhyAnalyses.tsx` | Why's analyses: `DwellRunBlock`, the rain and long-gap panels, and the not-shown list |
 | `frontend/src/tabs/RouteTableScreen.tsx` | The Routes screen's one sortable table (`route_table`) |
 | `frontend/src/components/analysis/RouteReference.tsx`, `routeReferenceText.ts` | Each route's trailing reference: the table's legend and chips, and the route page's notes |
 | `frontend/src/components/ReportTable.tsx` | Generic report-row table renderer |
@@ -699,12 +715,12 @@ count by, so their controls show without them.
 **Manual click-through** (`make serve` + `make frontend-dev`):
 
 1. `make bootstrap && make serve` (+ `make frontend-dev`). Load data first:
-   `make fetch-ingest` (or `make load_static` before `ingest_live`), then
+   `make fetch-ingest` (or `make load_static` before `poetry run python gtfs_pipeline.py ingest_live`), then
    `make analyze` for the agency - otherwise every report shows the
    no-data empty state.
 2. Click "Time" in the rail -> URL `/agencies/:agencyId/time`; expect its
    first report (`trend`) to be selected.
-3. Click each report-type button in the left column on Time. Expect the
+3. Click each report-type button in the report row on Time. Expect the
    URL's `report` param to update and the body to show either a table (with a working CSV download
    link) or, for `trend`, the daily chart + hourly heatmap + day x hour surface.
    Open Why and "Day types & agencies" (by periods) - expect one full-width
