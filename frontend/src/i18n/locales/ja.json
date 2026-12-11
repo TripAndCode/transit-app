@@ -1839,7 +1839,8 @@
       "corridors": "路線軸",
       "experiments": "実証運行",
       "ridership": "乗降データ",
-      "model": "モデル評価"
+      "model": "モデル評価",
+      "users_awaiting": "{{label}}、承認待ち{{count}}件"
     },
     "ops": {
       "title": "運用状況",

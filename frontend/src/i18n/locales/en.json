@@ -1839,7 +1839,8 @@
       "corridors": "Corridors",
       "experiments": "Pilot evaluations",
       "ridership": "Ridership data",
-      "model": "Model evaluation"
+      "model": "Model evaluation",
+      "users_awaiting": "{{label}}, {{count}} awaiting approval"
     },
     "ops": {
       "title": "Ops",
