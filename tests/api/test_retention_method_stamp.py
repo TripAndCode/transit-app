@@ -151,7 +151,7 @@ async def test_the_board_names_each_listed_agencys_frozen_spans_and_no_deleted_a
     _drop(pg_conn, [other], date(2025, 2, 1), None)
     _drop(pg_conn, [agency_id, deleted], date(2025, 4, 1), "2026.11.15")
 
-    spans = await definition._read_pre_floor(aconn, None, date(2025, 1, 1), date(2025, 6, 30))
+    spans = await definition.read_pre_floor(aconn, None, date(2025, 1, 1), date(2025, 6, 30))
 
     assert spans == [
         PreFloorMethod(

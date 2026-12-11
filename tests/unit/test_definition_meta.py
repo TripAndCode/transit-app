@@ -1263,7 +1263,7 @@ class _BoardConn:
 
 @pytest.mark.asyncio
 async def test_the_board_reads_each_agencys_frozen_spans_apart():
-    spans = await definition._read_pre_floor(_BoardConn(), None, date(2025, 1, 1), date(2025, 6, 30))
+    spans = await definition.read_pre_floor(_BoardConn(), None, date(2025, 1, 1), date(2025, 6, 30))
     assert spans == [
         PreFloorMethod(agency_id=1, from_date=date(2025, 1, 1), to_date=date(2025, 1, 31), method_version=_OLD_METHOD),
         PreFloorMethod(agency_id=1, from_date=date(2025, 2, 1), to_date=date(2025, 3, 31), method_version="2026.11.15"),

@@ -1507,6 +1507,21 @@ export type NetworkSummary = {
   definition: DefinitionMeta;
 };
 
+/** One agency's whole history in the aggregates: first and last filed day
+ *  and its deduped observation count. */
+export type AgencyTotalsRow = {
+  agency_id: number;
+  data_from: string;
+  data_to: string;
+  samples: number;
+};
+
+/** GET /api/network/agency-totals. Only agencies with observations appear. */
+export type AgencyTotals = {
+  definition: DefinitionMeta;
+  agencies: AgencyTotalsRow[];
+};
+
 /** GET /:agency/scope/summary: the data the scope controls draw. `days`
  *  spans the last 90 days of data whatever the period; `weekdays` and
  *  `routes` cover the period but ignore their own filter. `day_types` are

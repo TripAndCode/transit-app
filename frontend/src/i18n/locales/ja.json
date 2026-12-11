@@ -80,7 +80,12 @@
     "group_count_one": "{{count}}事業者",
     "group_count_other": "{{count}}事業者",
     "other_prefecture": "その他",
-    "links": "案内"
+    "links": "案内",
+    "basis_since_one": "{{from}}から ・ 観測 {{n}} 件",
+    "basis_since_other": "{{from}}から ・ 観測 {{n}} 件",
+    "basis_range_one": "{{range}} ・ 観測 {{n}} 件",
+    "basis_range_other": "{{range}} ・ 観測 {{n}} 件",
+    "no_data_fold": "データ未収集（{{n}}）"
   },
   "prefectures": {
     "aomori": "青森県",

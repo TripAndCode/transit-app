@@ -13,6 +13,7 @@ import { PRESET_NAMES } from "../api/onTimeDefault";
 import { useCapabilityTierOf, type TierState } from "../api/useCapabilityTier";
 import { toJstISO } from "../api/scope";
 import { fixedTenth, formatDate, formatDateRange, formatDuration, formatNumber } from "../utils/format";
+import { dedupSentence, exclusionSentence } from "./definitionSentences";
 
 type Props = {
   definition: DefinitionMeta;
@@ -47,14 +48,11 @@ type BlockProps = Props & {
  *  sent it, so text and definition can never silently drift apart. */
 export function DefinitionMetaBlock({ definition, agencyNames, tiers, children }: BlockProps) {
   const { t } = useTranslation();
-  const exclusion = definition.exclusion_threshold_sec;
   const sentences = [
     t(`definitionMeta.valueBasis.${definition.value_basis}`, { defaultValue: definition.value_basis }),
     t(`definitionMeta.measurementPoint.${definition.measurement_point}`, { defaultValue: definition.measurement_point }),
-    t(`definitionMeta.dedupRule.${definition.dedup_rule}`, { defaultValue: definition.dedup_rule }),
-    exclusion % 3600 === 0
-      ? t("definitionMeta.exclusion_hours", { count: exclusion / 3600 })
-      : t("definitionMeta.exclusion_limit", { limit: formatDuration(exclusion) }),
+    dedupSentence(definition, t),
+    exclusionSentence(definition, t),
   ];
   const onTime = onTimeSentence(definition, t);
   if (onTime != null) sentences.push(onTime);
