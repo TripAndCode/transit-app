@@ -361,6 +361,9 @@ function AgencyCard({
       disabled={selectedId != null}
       style={{
         position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "flex-start",
         background: isSelected ? "var(--accent-soft)" : "var(--bg-surface)",
         border: `1px solid ${isSelected ? "var(--accent)" : "var(--border-subtle)"}`,
         borderRadius: "var(--radius)",
