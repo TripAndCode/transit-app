@@ -1,12 +1,14 @@
 # Route report card
 
+English | [日本語](route-report-card.ja.md)
+
 **Frozen.** The route report card stays in the code and keeps working, but nothing
 new is built for it; [Audience and job](audience.md#frozen-features) says why.
 
 One grade, A to F, per route per calendar month, from figures the app already
 computes, with the figures behind it, their intervals and what would raise it.
 The methodology states the rules for readers
-([en](../methodology.en.md#route-report-card), [ja](../methodology.md#系統の成績表));
+([methodology](../methodology.en.md#route-report-card));
 this page holds the thresholds, their sources and where each piece lives.
 
 The card, the list and every endpoint are for admins only (`require_admin`,
@@ -17,7 +19,7 @@ and `useIsAdmin` on screen), as the feed-quality grade is.
 ## Where it is
 
 - The card: the route's own page (`frontend/src/components/reportCard/RouteReportCard.tsx`,
-  rendered by `RouteAnalysisTab`). It picks a closed month (`card_month`, the
+  rendered by `RouteAnalysisTab`, admins only). It picks a closed month (`card_month`, the
   newest closed month when unset), shows the grade, every figure with its
   letter and its 95% interval (excess wait and bunching need at least five pooled days), the last three months, what would raise the grade and
   the definition stamp. "Print card" prints the card alone on one page.
@@ -25,7 +27,7 @@ and `useIsAdmin` on screen), as the feed-quality grade is.
   `frontend/src/tabs/reportCards/ReportCardsView.tsx`), one row per route with
   its grade or why it has none, and a CSV.
 - The council report's route grades: under the live council report's figures
-  on the Analysis tab, the lazy
+  (**Reports** → "Council report & delay record"), the lazy
   `frontend/src/components/reportCard/CouncilReportCardsTable.tsx` lists each
   route's grade, or why it has none, for one issued month (below).
 - The card and the list read their own month and none of the shared scope: the
@@ -105,7 +107,7 @@ therefore shows one issued month's grades and says which.
   A report narrowed to routes lists only those and says so.
 - It is screen-only. It is hidden in print (`print-hide`), and the council
   report's snapshots, Excel and PowerPoint files carry no route grades:
-  `CouncilSummaryBlock` renders it only when the live Analysis tab passes the
+  `CouncilSummaryBlock` renders it only when the live council screen (`AnalysisTab`) passes the
   resolved period (`routeGrades`), which `SnapshotPage` never does.
 - Admins only, like every grade: the endpoint takes `require_admin`, and
   `CouncilReportCards.tsx` renders nothing for anyone else, who never loads the
@@ -209,7 +211,7 @@ does the value-basis check (`predicted_basis`): it judges whether agencies may
 be ordered against one another, not whether a route meets the standards, so
 a route on the feed's predicted delays is still graded.
 
-## Not in this slice
+## Not built
 
 - Per-agency thresholds, by design. Every agency is graded on the defaults
   above, so a letter means the same thing in every agency's report. An

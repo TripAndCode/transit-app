@@ -1,5 +1,7 @@
 # Ridership data
 
+English | [日本語](ridership.ja.md)
+
 **Frozen.** Ridership import stays in the code and keeps working, but nothing new is
 built for it; [Audience and job](audience.md#frozen-features) says why.
 
