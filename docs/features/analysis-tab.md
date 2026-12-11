@@ -4,7 +4,7 @@ English | [日本語](analysis-tab.ja.md)
 
 Dense, desktop-oriented report screens: the live-queried report types
 (trend, weekday and weekend route lists, the weekday/weekend comparison, the
-dwell and running split, the council summary, the delay certificate) plus a
+dwell and running split, the council summary, the delay record) plus a
 route-forecast section. Each is scoped to the shared
 date/dow/time-band/service/route filter, except the forecast, which reads the
 route alone. The Routes table, the screen for ranking routes, shares the same
@@ -255,7 +255,7 @@ per route over the scope:
     snapshot page;
   - the period summary's counts and the snapshot page's table.
 
-  The route page's stop table, the agencies board's interval and samples, the
+  The route page's stop table, the agencies board's interval and observations, the
   notebook and the council report keep their counts: the board's are its
   fairness gate's evidence and the council report is the deliverable.
 
@@ -498,11 +498,11 @@ the same bar and controls:
 | Places, Corridors | The URL's, outside any agency | The period alone | No |
 | Notebook | The open thread's `filter_ctx` (`source`), seeded from the URL's for a new thread | `THREAD_SCOPE_APPLIED` (`tabs/ask/filterCtx.ts`): the period, days, time band, timetable and routes, the conditions a thread stores | No |
 
-The route forecast, the delay certificate, Why ▸ slow segments, Day types &
+The route forecast, the delay record, Why ▸ slow segments, Day types &
 agencies ▸ the planned-departures map and Day types & agencies ▸ Transfers
 have no bar. The forecast's own route picker reads and sets the
 shared `routes` condition, and no other condition reaches it; the
-certificate picks its own route and departure; the Transfers board reads a
+delay record picks its own route and departure; the Transfers board reads a
 defined pair (`pair`), one of its day types (`pair_day`) and the last 28
 closed days, none of them a shared condition, and states its period and day
 type above its figures.

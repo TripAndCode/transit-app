@@ -185,8 +185,8 @@ On a feed split 平日 / 土曜 / 日祝, a Saturday is compared with past Satur
 and a holiday the calendar runs on the Sunday timetable with past Sundays and
 holidays. On a feed split 平日 / 土日祝, a 土日祝 day is compared with past
 Saturdays, Sundays and holidays together. The baseline mean is
-summed delay over summed samples, p90 is interpolated from the merged delay
-histograms, and `late5_pct` is the share of the same samples more than five
+summed delay over summed observations, p90 is interpolated from the merged delay
+histograms, and `late5_pct` is the share of the same observations more than five
 minutes late; `baseline_samples` counts them. A route with fewer than
 `MIN_SAME_CLASS_BASELINE_DAYS` such days is compared with all of its days in
 the window instead. The response does not say which of the two was used.

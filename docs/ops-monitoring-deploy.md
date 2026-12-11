@@ -285,7 +285,7 @@ the [Stop](#stop) steps only once that basis is abandoned. Nothing in the app
 ingests these samples: `make fetch` copies only `rt/` and `static/`, and
 `ml/sync.py` and `scripts/catch_up_from_r2.py` list only those two prefixes.
 
-Where the samples land:
+Where each poll lands:
 
 - On the VM, `vp-poller.sh` (`vp-poller@<id>`) writes one raw FeedMessage per
   poll to `data/<id>/vp/<UTCDAY>/VehiclePosition_HHMMSS.pb`. It never pushes

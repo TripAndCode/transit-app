@@ -2,9 +2,9 @@
 
 [English](ridership.md) | 日本語
 
-**凍結中。** 乗降データの取り込みはコードに残り、動作し続けますが、新しい開発はしません。理由は[対象読者と役割](audience.md#frozen-features)（英語）にあります。
+**凍結中。** 乗降データの取り込みはコードに残り、動作し続けますが、新しい開発はしません。理由は[利用者と役割](audience.ja.md#凍結された機能)にあります。
 
-事業者や市のICカードの抽出、乗降調査、または推計から得た、停留所と時間帯ごとの乗車・降車の集計です。管理者が、管理画面の**乗降データ**のページ（`/admin/ridership`。エンドポイントは[admin-control-room.md](admin-control-room.md#ridership-data)（英語）にあります）に、CSVとしてアップロードします。パーサーは `pipeline/ridership_import.py`、系統ごとのカバー率は `pipeline/ridership_coverage.py` です。
+事業者や市のICカードの抽出、乗降調査、または推計から得た、停留所と時間帯ごとの乗車・降車の集計です。管理者が、管理画面の**乗降データ**のページ（`/admin/ridership`。エンドポイントは[admin-control-room.ja.md](admin-control-room.ja.md#乗降データ)にあります）に、CSVとしてアップロードします。パーサーは `pipeline/ridership_import.py`、系統ごとのカバー率は `pipeline/ridership_coverage.py` です。
 
 ## 保存するものとk規則
 

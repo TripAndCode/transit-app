@@ -47,8 +47,8 @@ combined CSV always carries it.
   and 時刻表の改正 / "Timetable revisions" (`saved.view_*`).
 - Users see `delay_certificate` as 「遅延の記録（参考）」 / "Delay record (for
   reference)". It is the service's reference document built from the
-  operator's real-time feed, not a certificate the operator issues, so its
-  copy, CSV file name and footnotes never call it a certificate, and the
+  operator's real-time feed, not a certificate issued by the operator, so its
+  copy, CSV file name and footnotes never use that word, and the
   printable card carries a disclaimer naming the operator. The type id, the
   `doc=certificate` param and the API keep the old name so links and saved
   views keep working. `tests/frontend/i18n_glossary.test.mjs` holds the copy

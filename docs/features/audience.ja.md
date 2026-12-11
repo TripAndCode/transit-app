@@ -43,12 +43,12 @@
 
 | 機能 | 場所 | ドキュメント |
 |---|---|---|
-| 系統の成績表：A〜F の評価と月次の発行 | **路線** → 成績表、および系統のページ | [route-report-card.md](route-report-card.md)（英語） |
-| 協議会レポートと、その印刷レイアウト | **レポート** → 協議会向け報告・遅延の記録 | [reports-tab.md](reports-tab.md)（英語） |
-| 協議会向けの Excel と PowerPoint のファイル、および様式プリセット | 各画面のエクスポートメニュー | [office-exports.md](office-exports.md)（英語） |
-| 実証運行の評価 | `/experiments`、管理者の**実証運行** | [experiments.md](experiments.md)（英語） |
-| 乗降データの取り込み（IC カードと乗降調査の件数） | 管理者の**乗降データ** | [ridership.md](ridership.md)（英語） |
-| 遅延予測 | 管理者の**モデル評価**、VPS のワークベンチ | [ml-forecast.md](ml-forecast.md)（英語） |
+| 系統の成績表：A〜F の評価と月次の発行 | **路線** → 成績表、および系統のページ | [route-report-card.ja.md](route-report-card.ja.md) |
+| 協議会レポートと、その印刷レイアウト | **レポート** → 協議会向け報告・遅延の記録 | [reports-tab.ja.md](reports-tab.ja.md) |
+| 協議会向けの Excel と PowerPoint のファイル、および様式プリセット | 各画面のエクスポートメニュー | [office-exports.ja.md](office-exports.ja.md) |
+| 実証運行の評価 | `/experiments`、管理者の**実証運行** | [experiments.ja.md](experiments.ja.md) |
+| 乗降データの取り込み（IC カードと乗降調査の件数） | 管理者の**乗降データ** | [ridership.ja.md](ridership.ja.md) |
+| 遅延予測 | 管理者の**モデル評価**、VPS のワークベンチ | [ml-forecast.ja.md](ml-forecast.ja.md) |
 
 ## プロダクトへの帰結
 

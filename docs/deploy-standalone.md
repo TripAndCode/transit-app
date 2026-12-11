@@ -21,10 +21,10 @@ cp .env.example .env
 
 | 変数 | いつ |
 | --- | --- |
-| `DEFAULT_ADMIN_USERNAME`、`DEFAULT_ADMIN_PASSWORD`、`SESSION_SIGNING_KEY` | 管理者としてサインインするとき（手順 4）。3 つとも設定します（管理者の 2 行はコメントを外します）。キーは `openssl rand -hex 32` で作ります。 |
-| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_EMAILS`、`SESSION_SIGNING_KEY` | ローカル管理者の代わりに Google と GitHub でサインインする場合。クライアント用の 4 変数とキーがすべて必要で、`ADMIN_EMAILS` に管理者のメールアドレスを列挙します。列挙しないと、OAuth のサインインはすべて拒否されます。説明は `.env.example` にあります。 |
+| `DEFAULT_ADMIN_USERNAME`、`DEFAULT_ADMIN_PASSWORD`、`SESSION_SIGNING_KEY` | 管理者としてログインするとき（手順 4）。3 つとも設定します（管理者の 2 行はコメントを外します）。キーは `openssl rand -hex 32` で作ります。 |
+| `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_EMAILS`、`SESSION_SIGNING_KEY` | ローカル管理者の代わりに Google と GitHub でログインする場合。クライアント用の 4 変数とキーがすべて必要で、`ADMIN_EMAILS` に管理者のメールアドレスを列挙します。列挙しないと、OAuth のログインはすべて拒否されます。説明は `.env.example` にあります。 |
 | `POLL_INTERVAL_SEC` | ポーリング間隔の秒数（既定 60）。 |
-| `STANDALONE_PORT`、`PUBLIC_BASE_URL` | 8000 以外のホスト側ポートを使うとき（`127.0.0.1` のみ）。両方を設定します: `STANDALONE_PORT=9000`、`PUBLIC_BASE_URL=http://localhost:9000`。サインインは `PUBLIC_BASE_URL` が示すオリジンからのリクエストだけを受け付けます。 |
+| `STANDALONE_PORT`、`PUBLIC_BASE_URL` | 8000 以外のホスト側ポートを使うとき（`127.0.0.1` のみ）。両方を設定します: `STANDALONE_PORT=9000`、`PUBLIC_BASE_URL=http://localhost:9000`。ログインは `PUBLIC_BASE_URL` が示すオリジンからのリクエストだけを受け付けます。 |
 | `FORWARDED_HOPS` | アプリの前にあるリバースプロキシの段数（既定 0）。「自動化されていないこと」を参照してください。 |
 | `POSTGRES_PASSWORD`、`CLICKHOUSE_PASSWORD` | Docker ネットワークに他者が届く場合は `transit` から変更します。データベースは作成時のパスワードを保持するため、初回起動の前に設定します。 |
 
@@ -70,9 +70,9 @@ docker compose --profile standalone exec app python gtfs_pipeline.py add_agency 
 
 列を自分で指定したい場合（別の戦略、`trip_id_pattern`、固定の `agency_id`）は、`agencies.csv` と同じ列の CSV を書き、`docker compose --profile standalone cp my_agency.csv app:/tmp/my_agency.csv` でコピーしてから、上の `add_agency` と同じ要領で `seed_agencies /tmp/my_agency.csv` と `refresh-static` を実行します。この方法ではプローブを行いません。
 
-## 4. 管理者としてサインインする
+## 4. 管理者としてログインする
 
-閲覧にサインインは要りません。管理者は `/login` から管理ページ（Agencies ページで戦略を編集できます）に入ります。ローカル管理者を使うには、`.env` に `DEFAULT_ADMIN_USERNAME`、`DEFAULT_ADMIN_PASSWORD` と本物の `SESSION_SIGNING_KEY` を設定し（3 つとも必要です。キーがないとアプリは起動を拒否し、理由は `docker compose --profile standalone logs app` に出ます）、`docker compose --profile standalone up -d app` を実行します。Google や GitHub を使う方法は `.env.example` に説明があります。
+閲覧にログインは要りません。管理者は `/login` から管理ページ（Agencies ページで戦略を編集できます）に入ります。ローカル管理者を使うには、`.env` に `DEFAULT_ADMIN_USERNAME`、`DEFAULT_ADMIN_PASSWORD` と本物の `SESSION_SIGNING_KEY` を設定し（3 つとも必要です。キーがないとアプリは起動を拒否し、理由は `docker compose --profile standalone logs app` に出ます）、`docker compose --profile standalone up -d app` を実行します。Google や GitHub を使う方法は `.env.example` に説明があります。
 
 ## 5. データはいつ出るか
 
@@ -223,7 +223,7 @@ docker compose --profile standalone logs migrate
 サイトは、設定した Slack チャンネルとメールアドレスに 2 つのものを自分で送れます。受け取る人にアカウントは要らず、読者が自分で購読することもできません。誰が何を受け取るかは、このデプロイの設定です。
 
 - **日次ダイジェスト**: 前日（日本時間）の事業者ごとの遅延、自身の過去より悪化した路線、各フィードの健全性を、Slack チャンネルの Incoming Webhook、メールの宛先、またはその両方に送ります。各数値には、その元になった停留所イベントの数を付けます。本文の最後には、対象日、遅延の定義、算出方法のバージョンを書きます。路線名や事業者名などフィードの文字列が、Slack のワークスペース全体に通知することはありません。
-- **月次の協議会向けレポート**: 前の暦月の各事業者の協議会向けサマリーを、レポートの書き出しメニューで作るのと同じ Excel ファイルで、メールの宛先に送ります。レポートは先にスナップショットとして固定するので（[snapshots.md](features/snapshots.md)）、メールにはスナップショット ID と算出方法のバージョンが書かれ、ファイルにも定義シートと一緒にその 2 つが入ります。後で再集計しても、数値はスナップショットのリンクと同じままです。スナップショットは管理画面のスナップショット一覧に、作成者なしの `月次配信 <YYYY-MM>`（英語では `Monthly delivery`）として表示されます。`PUBLIC_BASE_URL` が `https://` のアドレスのときは、メールにそのリンクが入ります。協議会向けレポートは凍結した機能で、動き続けますが、新しい機能は加えません（[audience.md](features/audience.md#frozen-features)）。
+- **月次の協議会向けレポート**: 前の暦月の各事業者の協議会向けサマリーを、レポートの書き出しメニューで作るのと同じ Excel ファイルで、メールの宛先に送ります。レポートは先にスナップショットとして固定するので（[snapshots.ja.md](features/snapshots.ja.md)）、メールにはスナップショット ID と算出方法のバージョンが書かれ、ファイルにも定義シートと一緒にその 2 つが入ります。後で再集計しても、数値はスナップショットのリンクと同じままです。スナップショットは管理画面のスナップショット一覧に、作成者なしの `月次配信 <YYYY-MM>`（英語では `Monthly delivery`）として表示されます。`PUBLIC_BASE_URL` が `https://` のアドレスのときは、メールにそのリンクが入ります。協議会向けレポートは凍結した機能で、動き続けますが、新しい機能は加えません（[audience.ja.md](features/audience.ja.md#凍結された機能)）。
 
 1. 使うチャンネルの設定を `.env` に、引用符なしで書きます:
 

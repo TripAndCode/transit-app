@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 // One word per thing: each entry is a variant the copy once used beside the
 // preferred word for the same thing, so a reader met two names for one
 // figure, document or button. Checked across the locale files, the design
-// strings, the user manuals and the legal pages, which all show the same names.
+// strings and every human Markdown doc in both languages, which all show the
+// same names.
 const JA_VARIANTS = [
   [/オンタイム率/, "定時率"],
   [/定時運行率/, "定時率"],
@@ -39,8 +41,9 @@ const JA_VARIANTS = [
   // phrase. 路線 names the screen and its pages, the corridor (路線軸), the
   // map (路線図) and administrative or quoted names. A placeholder becomes a
   // space before matching, so "{{count}}路線" is a space before 路線; a
-  // numbered heading ("5. 路線") is not.
-  [/(\d ?|上位|全|(?<![.#-]) )路線|路線(別|ごと|数|中)/, "系統"],
+  // numbered heading ("5. 路線") or a table cell that opens with a screen or
+  // export name ("| 路線一覧 |") is not.
+  [/(\d ?|上位|全|(?<![.#|-]) )路線|路線(別|ごと|数|中)/, "系統"],
 ];
 const EN_VARIANTS = [
   [/Print \/ Save PDF/, "Print / Save as PDF"],
@@ -56,23 +59,37 @@ const EN_VARIANTS = [
   [/\bmeasurements\b/i, "observations"],
 ];
 
-const JA_SOURCES = [
-  "frontend/src/i18n/locales/ja.json",
-  "frontend/src/i18n/design.ts",
-  "frontend/public/user-manual/ja.md",
-  "frontend/public/legal/terms.ja.md",
-  "frontend/public/legal/privacy.ja.md",
-];
-const EN_SOURCES = [
-  "frontend/src/i18n/locales/en.json",
-  "frontend/src/i18n/design.ts",
-  "frontend/public/user-manual/en.md",
-  "frontend/public/legal/terms.en.md",
-  "frontend/public/legal/privacy.en.md",
-];
+const PROCESS_DOCS = new Set(["AGENTS.md", "CLAUDE.md"]);
+const PROCESS_DIRS = [".claude/", ".agents/", ".codex/", ".github/", "docs/superpowers/"];
+
+/** Every tracked human Markdown doc of one language, by the rule of
+ *  `discover_pairs` in tests/unit/test_doc_translations.py: agent process docs
+ *  are left out, and a file names its language (`X.ja.md`, `ja.md`) or takes
+ *  the other one from its partner: `X.md` is English beside `X.ja.md` and
+ *  Japanese beside `X.en.md`. */
+function markdownDocs(lang) {
+  const other = lang === "ja" ? "en" : "ja";
+  const listed = execFileSync("git", ["ls-files", "-z", "*.md"], { encoding: "utf8" }).split("\0");
+  const tracked = new Set(
+    listed.filter((path) => !PROCESS_DOCS.has(path) && !PROCESS_DIRS.some((dir) => path.startsWith(dir))),
+  );
+  const marks = (path, l) => path === `${l}.md` || path.endsWith(`/${l}.md`) || path.endsWith(`.${l}.md`);
+  const docs = [];
+  for (const path of tracked) {
+    if (marks(path, lang)) docs.push(path);
+    else if (path.endsWith(`.${other}.md`) && tracked.has(path.replace(`.${other}.md`, ".md"))) {
+      docs.push(path.replace(`.${other}.md`, ".md"));
+    }
+  }
+  return docs.sort();
+}
+
+const JA_SOURCES = ["frontend/src/i18n/locales/ja.json", "frontend/src/i18n/design.ts", ...markdownDocs("ja")];
+const EN_SOURCES = ["frontend/src/i18n/locales/en.json", "frontend/src/i18n/design.ts", ...markdownDocs("en")];
 
 /** The words a reader sees in a file: a locale file's values, not its keys,
- *  and a Markdown page's prose, not its link and image targets. */
+ *  and a Markdown page's prose, not its link and image targets, code spans or
+ *  fenced blocks, which hold identifiers that keep their names. */
 function copyText(file, { skipAdmin = false } = {}) {
   const text = readFileSync(file, "utf8");
   if (file.endsWith(".json")) {
@@ -80,7 +97,12 @@ function copyText(file, { skipAdmin = false } = {}) {
     if (skipAdmin) delete locale.admin;
     return jsonValues(locale).join("\n");
   }
-  if (file.endsWith(".md")) return text.replace(/\]\([^)]*\)/g, "]");
+  if (file.endsWith(".md")) {
+    return text
+      .replace(/^[> ]*((`|~)\2{2,})[\s\S]*?^[> ]*\1\2* *$/gm, " ")
+      .replace(/`(?:[^`\n]|\n(?! *\n))*`/g, " ")
+      .replace(/\]\([^)]*\)/g, "]");
+  }
   return text;
 }
 
