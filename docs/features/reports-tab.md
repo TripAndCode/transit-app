@@ -439,9 +439,9 @@ than issuing their own requests.
 
 1. `make bootstrap && make serve` (+ `make frontend-dev`). Load and analyze
    data first: `make fetch-ingest` (or `make load_static` before `ingest_live`),
-   then `make analyze` for the agency. These write, so aim them at your own
-   database or the throwaway pair (Postgres `:5544/transit_test`, ClickHouse
-   `:8124`), never the dev databases.
+   then `make analyze` for the agency. These write; run them against a
+   database you own, not the shared dev database (see `AGENTS.md` ▸ Hard
+   rules).
 2. Click "Reports" in the rail → URL `/agencies/:agencyId/reports`;
    expect the trend chart and routes-to-check table to populate (or the
    empty state with no data).

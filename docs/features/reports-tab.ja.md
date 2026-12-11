@@ -8,7 +8,7 @@
 
 ## 利用者がここへ着くまで
 
-- ルート: レポートは `/agencies/:agencyId/reports` で、`frontend/src/tabs/SavedExportTab.tsx`（`React.lazy` で読み込み）が描画します。`doc` 検索パラメータが4つのビューのどれかを選び、画面上部のストリップがそれぞれへリンクします。
+- URL: レポートは `/agencies/:agencyId/reports` で、`frontend/src/tabs/SavedExportTab.tsx`（`React.lazy` で読み込み）が描画します。`doc` 検索パラメータが4つのビューのどれかを選び、画面上部のストリップがそれぞれへリンクします。
   - `doc` なし: 印刷できる期間のまとめ（既定）。
   - `doc=saved`: 保存した分析。
   - `doc=council` または `doc=certificate`: 書き出し文書。書き出しの種類（`council_summary`、`delay_certificate`）を指す `report` パラメータもこのビューを開きます。
@@ -137,7 +137,7 @@
 
 **手動の操作確認**（`make serve` + `make frontend-dev`）:
 
-1. `make bootstrap && make serve`（+ `make frontend-dev`）。先にデータを読み込んで分析します。`make fetch-ingest`（または `ingest_live` の前に `make load_static`）、そのあと事業者に対して `make analyze` です。これらは書き込むので、自分のデータベースか使い捨ての組（Postgres `:5544/transit_test`、ClickHouse `:8124`）に向け、開発用データベースには向けないでください。
+1. `make bootstrap && make serve`（+ `make frontend-dev`）。先にデータを読み込んで分析します。`make fetch-ingest`（または `ingest_live` の前に `make load_static`）、そのあと事業者に対して `make analyze` です。これらは書き込むので、共有の開発用データベースではなく、自分のデータベースに向けて実行してください（`AGENTS.md` の Hard rules を参照）。
 2. レールの「レポート」をクリックします。URLは `/agencies/:agencyId/reports` になり、推移グラフと確認する系統の表が表示されるはずです（データがなければ空の状態）。
 3. スコープバーの期間・曜日・時間・系統を変えます。2つのセクションが取得し直されるはずです。
 4. 確認する系統の表の系統をクリックします。同じフィルタを保ったまま、その系統の個別ページ `/agencies/:agencyId/routes/<route_code>` に移るはずです。
