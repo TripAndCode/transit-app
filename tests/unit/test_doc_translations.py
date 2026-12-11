@@ -453,3 +453,8 @@ def test_pair_is_in_step(pair):
 @pytest.mark.parametrize("path", tracked_docs())
 def test_doc_links_resolve(path: str):
     assert doc_problems(path, _read(path), ROOT) == []
+
+
+def test_every_doc_has_a_partner():
+    paired = {p for pair in discover_pairs(tracked_docs()) for p in (pair.first, pair.second)}
+    assert sorted(set(tracked_docs()) - paired) == []

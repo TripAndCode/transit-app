@@ -172,6 +172,10 @@ touch, how a change reaches `main`, and what CI must pass before a merge.
 
 ## Documentation
 
+Every doc below is written in both English and Japanese, and the line at the top of
+each page switches between the two. Agent instructions such as `AGENTS.md` are in
+English only.
+
 | To find out | Read |
 | --- | --- |
 | Who it is for, what each screen answers, which features are frozen | [Audience and job](docs/features/audience.md) |

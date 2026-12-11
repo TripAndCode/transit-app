@@ -56,7 +56,7 @@ What the user sees/does:
   (`help.anchor.*`, per locale; `frontend/src/i18n/manualAnchors.test.tsx`
   ties each to a heading id).
 - **Empty state** — `frontend/src/components/EmptyState.tsx` when the agency
-  has zero samples, zero concentration routes, and an empty service split for
+  has zero observations, zero concentration routes, and an empty service split for
   the current range (`hasAnyData` in `OverviewTab.tsx`; `movers` and
   `peak_hour` are left out of that check — see the inline comments in
   `OverviewTab.tsx` for why). It has two variants: an agency that has never
@@ -185,7 +185,7 @@ What the user sees/does:
     Sunday-or-public-holiday / weekday where the calendar is silent), never
     under the observation's own `service_type`. A feed with one Saturday+Sunday
     timetable is split 平日 / 土日祝, every other 平日 / 土曜 / 日祝; a day type
-    under 3 days or 1,000 samples is flagged `insufficient` and left out of the
+    under 3 days or 1,000 observations is flagged `insufficient` and left out of the
     comparison. The day types are resolved once per payload, over the range
     plus the days before it that the baseline (as wide as the range) and the
     movers' four-week sparkline read, and the service filter uses the same

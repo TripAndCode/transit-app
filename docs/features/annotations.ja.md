@@ -49,7 +49,7 @@
   - `failed_kinds` は、読み取りに失敗した種類を名指しします。種類ごとに専用のセーブポイントで読み、失敗した種類はログに記録して除き、残りは返します。1つの出どころが壊れても、ほかが巻き込まれません。
 - **言語：** 天気の出どころの表記が `Accept-Language` に従うので、レスポンスはローカライズされます。クライアントは `useLocalizedQuery` で取得します。
 
-管理者は `/api/admin/annotations` から注記を書きます（[admin-control-room.md](admin-control-room.md)（英語））。
+管理者は `/api/admin/annotations` から注記を書きます（[admin-control-room.ja.md](admin-control-room.ja.md)）。
 
 ## 手入力の注記
 
@@ -61,7 +61,7 @@
 
 事業者の GTFS-RT サービスアラートのフィードは、あれば `service_alerts` に読み込み、`service_alert` の印として表示します。
 
-- **出どころ：** 事業者の `alerts_url`（マイグレーション 0120）で、管理者が事業者のページで設定します（[admin-control-room.md](admin-control-room.md)（英語））。管理者が設定しない限り空で、コードのどこにも事業者の URL は書かれていません。広島の事業者のアラートのフィードは、TripUpdates のフィードの隣にあり、同じホストの `…/realtime/<n>/alerts.bin` です。
+- **出どころ：** 事業者の `alerts_url`（マイグレーション 0120）で、管理者が事業者のページで設定します（[admin-control-room.ja.md](admin-control-room.ja.md)）。管理者が設定しない限り空で、コードのどこにも事業者の URL は書かれていません。広島の事業者のアラートのフィードは、TripUpdates のフィードの隣にあり、同じホストの `…/realtime/<n>/alerts.bin` です。
 - **取り込み：** `pipeline/service_alerts.py` です。
   - 単独のポーラーは、すべての事業者のフィードを `ALERTS_INTERVAL_SEC`（5分）ごとに、専用のスレッドと接続で読みます。そのため、失敗したり止まったりしたアラートの取得が、TripUpdates のポーリングを止めることはありません。
   - cron の呼び出しは、ロックを解放したあと、呼び出しごとに1度読みます。
