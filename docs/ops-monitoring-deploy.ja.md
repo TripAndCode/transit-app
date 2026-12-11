@@ -54,18 +54,24 @@ TripUpdates をポーリングし、静的 GTFS の zip を取得し、両方を
 チェック（周期 1 時間、猶予 30 分）を 1 つ作ります。
 
 ファイルはワークステーションのリポジトリのルートから写します。日次のジョブが `bin/` から動いて
-いない時間、つまり 09:00〜09:45 JST 以外に行います。更新のときは、ping の URL を上書きして
-しまう `agencies.tsv` の行を飛ばします：
+いない時間、つまり 09:00〜09:45 JST 以外に行います：
 
 ```bash
 KEY=~/.ssh/<key>; VM=opc@<oci-public-ip>
 ssh -i $KEY $VM 'mkdir -p /home/opc/collector/{etc,bin,data}'
 scp -i $KEY oracle_cloud/v3/bin/* $VM:/home/opc/collector/bin/
-scp -i $KEY oracle_cloud/v3/etc/agencies.tsv.example $VM:/home/opc/collector/etc/agencies.tsv
 scp -i $KEY oracle_cloud/v3/rt-poller@.service oracle_cloud/v3/logrotate-collector.conf oracle_cloud/v3/crontab.snippet $VM:/home/opc/
 ssh -i $KEY $VM 'chmod +x /home/opc/collector/bin/*.sh'
-# replace the FILL-ME ping URLs in etc/agencies.tsv, then check the TABs survived:
+```
+
+初めてのインストールのときだけ、事業者の一覧も写します。更新のときに写すと、動いている一覧と
+その ping の URL が例の内容で置き換わってしまいます：
+
+```bash
+scp -i $KEY oracle_cloud/v3/etc/agencies.tsv.example $VM:/home/opc/collector/etc/agencies.tsv
+# replace the FILL-ME ping URLs in etc/agencies.tsv, then expect no BAD ROW and a count of 0:
 ssh -i $KEY $VM "awk -F'\t' '!/^#/ && NF!=6 {print \"BAD ROW: \" \$0}' /home/opc/collector/etc/agencies.tsv"
+ssh -i $KEY $VM 'grep -c FILL-ME /home/opc/collector/etc/agencies.tsv'
 ```
 
 VM 上で、ユニットとログのローテーションをインストールします：
@@ -76,11 +82,15 @@ sudo cp /home/opc/logrotate-collector.conf /etc/logrotate.d/collector
 sudo systemctl daemon-reload
 ```
 
-設定は `/etc/environment` に書きます。ユニットと cron のジョブはここを読みます（cron は
-`~/.bashrc` を読み込みません）。`OBJECT_STORE_ENDPOINT`、`OBJECT_STORE_BUCKET`、
-`OBJECT_STORE_ACCESS_KEY_ID`、`OBJECT_STORE_SECRET_ACCESS_KEY`、`SPOOL_DISK_BUDGET_BYTES`、
-続いて `ALERT_PING_URL`、`ORACLE_STATUS_GH_TOKEN`、下で説明する 2 つの `COLLECTOR_INGEST_*`
-の値です。スニペットのジョブはインストールした時点ですべて動き出すので、インストールする前に
+設定は `/etc/environment` に書きます（cron は `~/.bashrc` を読み込みません）。
+`OBJECT_STORE_ENDPOINT`、`OBJECT_STORE_BUCKET`、`OBJECT_STORE_ACCESS_KEY_ID`、
+`OBJECT_STORE_SECRET_ACCESS_KEY`、`SPOOL_DISK_BUDGET_BYTES`、続いて `ALERT_PING_URL`
+（任意で `CRON_ALERT_PING_URL` も）、`ORACLE_STATUS_GH_TOKEN`、下で説明する 2 つの
+`COLLECTOR_INGEST_*` の値です。ユニットは `EnvironmentFile=` でこのファイルを読みます。
+R2 や GitHub に接続する crontab の行は自分でこのファイルを読み込み、`health-check.sh` を
+含むほかのジョブは cron の PAM セッション（`pam_env`）を通してだけ値を受け取ります。
+そのため、これらの値を使うジョブを crontab に足すときは、同じように読み込ませます。
+スニペットのジョブはインストールした時点ですべて動き出すので、インストールする前に
 これらを設定します。インストールは crontab 全体を置き換えます：
 
 ```bash
@@ -196,7 +206,9 @@ ALERT_PING_URL=https://hc-ping.com/<collector-health-uuid>
 ```
 
 `cron-wrap.sh` は、包んだジョブが失敗すると、ジョブの終了状態と出力の末尾を付けて
-`<url>/fail` に ping します。`health-check.sh` は包まれずに 30 分ごとに動き、すべてが新しければ
+`<url>/fail` に ping します。`CRON_ALERT_PING_URL` が設定されていれば、`cron-wrap.sh` は
+代わりにそちらへ報告するので、ジョブの失敗に専用のチェックを持たせられます。
+`health-check.sh` は包まれずに 30 分ごとに動き、すべてが新しければ
 URL そのものに、そうでなければ理由を付けて `<url>/fail` に ping します。`ALERT_PING_URL` が
 未設定なら、コレクターは記録するだけです。何も失敗せず、何も通知しません。
 
