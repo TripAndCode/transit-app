@@ -122,7 +122,7 @@ describe("RouteTableScreen", () => {
     expect(localStorage.getItem("transit.showStatistics")).toBe("0");
   });
 
-  it("opens on every route sorted by average delay, worst first, fifty at a time", () => {
+  it("opens on every route sorted by average delay, worst first, fetching the whole table at once", () => {
     const { useReport, options } = setup("/agencies/1/routes");
     expect(useReport.mock.calls.at(-1)?.[1]).toBe("route_table");
     expect(options()).toEqual({
@@ -131,7 +131,7 @@ describe("RouteTableScreen", () => {
       includeSparse: false,
       includeRetired: false,
       includeZeroDelay: false,
-      limit: 50,
+      limit: 500,
     });
     expect(pressed("Average delay")).toBe("true");
     expect(pressed("Worst first")).toBe("true");
@@ -222,12 +222,93 @@ describe("RouteTableScreen", () => {
     expect(options()).toMatchObject({ includeSparse: true });
   });
 
-  it("says how much of the table is shown, and shows the rest on request", async () => {
-    const { options } = setup("/agencies/1/routes");
-    expect(screen.getByText("Showing 2 of 174")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Show all" }));
-    expect(options()).toMatchObject({ limit: 500 });
-    expect(screen.queryByRole("button", { name: "Show all" })).not.toBeInTheDocument();
+  describe("twenty routes at a time", () => {
+    const manyRows = (n: number) => Array.from({ length: n }, (_, i) => [`R${i + 1}`, "5.00", "50.0", "10.0", 1000, 2000, "1.0", false, 0.5]);
+    const ranks = () => screen.getAllByRole("row").slice(1).map((row) => row.querySelector("td")?.textContent);
+    const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => String(from + i));
+
+    afterEach(() => {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+
+    function scrolledTo(top: number) {
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ top } as DOMRect);
+      return scrollIntoView;
+    }
+
+    it("lists the first twenty and turns to the next twenty", async () => {
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(47), rows_total: 47 }));
+      expect(ranks()).toEqual(range(1, 20));
+      const pager = screen.getByRole("navigation", { name: "Table pages" });
+      expect(within(pager).getByText("Ranks 1–20 of 47 routes")).toBeInTheDocument();
+      await userEvent.click(within(pager).getByRole("button", { name: "Next 20 routes" }));
+      expect(ranks()).toEqual(range(21, 40));
+      await userEvent.click(within(pager).getByRole("button", { name: "Next 7 routes" }));
+      expect(ranks()).toEqual(range(41, 47));
+    });
+
+    it("brings the table's top back into view when it has scrolled above the window", async () => {
+      const scrollIntoView = scrolledTo(-300);
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(47), rows_total: 47 }));
+      await userEvent.click(screen.getByRole("button", { name: "Next 20 routes" }));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    });
+
+    it("leaves the scroll alone when the table's top is already in view", async () => {
+      const scrollIntoView = scrolledTo(100);
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(47), rows_total: 47 }));
+      await userEvent.click(screen.getByRole("button", { name: "Next 20 routes" }));
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
+    it("returns to the first page when the sort changes", async () => {
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(47), rows_total: 47 }));
+      await userEvent.click(screen.getByRole("button", { name: "Next 20 routes" }));
+      expect(ranks()).toEqual(range(21, 40));
+      await userEvent.click(screen.getByRole("button", { name: "On-time rate" }));
+      expect(ranks()).toEqual(range(1, 20));
+    });
+
+    it("shows every route on request without fetching again, and back to twenty", async () => {
+      const { useReport, options } = setup("/agencies/1/routes", tableResponse({ rows: manyRows(47), rows_total: 47 }));
+      const before = options();
+      const calls = useReport.mock.calls.length;
+      await userEvent.click(screen.getByRole("button", { name: "Show all 47 routes" }));
+      expect(ranks()).toEqual(range(1, 47));
+      expect(screen.getByText("All 47 routes shown")).toBeInTheDocument();
+      expect(useReport.mock.calls.length).toBeGreaterThan(calls);
+      expect(options()).toEqual(before);
+      await userEvent.click(screen.getByRole("button", { name: "Show 20 at a time" }));
+      expect(ranks()).toEqual(range(1, 20));
+    });
+
+    it("keeps showing every route when the sort changes", async () => {
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(47), rows_total: 47 }));
+      await userEvent.click(screen.getByRole("button", { name: "Show all 47 routes" }));
+      await userEvent.click(screen.getByRole("button", { name: "On-time rate" }));
+      expect(ranks()).toEqual(range(1, 47));
+    });
+
+    it("says how many routes the fetch left out, with no way to fetch more", () => {
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(500), rows_total: 600 }));
+      expect(screen.getByText("Showing 500 of 600")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Show all" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Show all 500 routes" })).toBeInTheDocument();
+    });
+
+    it("has no pages for twenty routes or fewer", () => {
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(20), rows_total: 20 }));
+      expect(ranks()).toEqual(range(1, 20));
+      expect(screen.queryByRole("navigation", { name: "Table pages" })).not.toBeInTheDocument();
+    });
+
+    it("pages twenty-one routes into twenty and one", async () => {
+      setup("/agencies/1/routes", tableResponse({ rows: manyRows(21), rows_total: 21 }));
+      await userEvent.click(screen.getByRole("button", { name: "Next route" }));
+      expect(ranks()).toEqual(["21"]);
+    });
   });
 
   it("states what counts as on time and as over five minutes under the table", () => {

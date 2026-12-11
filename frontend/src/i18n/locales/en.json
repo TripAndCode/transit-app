@@ -1657,7 +1657,18 @@
     },
     "early_note": "Early = departures more than {{early}} early, as a share of the route's observations.",
     "late5_note": "Over 5 min = departures more than 5 minutes late: the share of the route's observations, and how many.",
-    "floor": "Routes observed fewer than {{floor}} times are not ranked."
+    "floor": "Routes observed fewer than {{floor}} times are not ranked.",
+    "pager": {
+      "label": "Table pages",
+      "range": "Ranks {{from}}–{{to}} of {{total}} routes",
+      "all": "All {{total}} routes shown",
+      "prev_one": "Previous route",
+      "prev_other": "Previous {{count}} routes",
+      "next_one": "Next route",
+      "next_other": "Next {{count}} routes",
+      "show_all": "Show all {{count}} routes",
+      "paged": "Show {{count}} at a time"
+    }
   },
   "routeReference": {
     "on_time": "Past {{days}} days ({{range}}): on time {{value}}%",

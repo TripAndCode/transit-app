@@ -1657,7 +1657,18 @@
     },
     "early_note": "早発 = 定刻より{{early}}を超えて早い出発。割合はその系統の観測に占める割合です。",
     "late5_note": "5分超 = 5分を超えて遅れた出発。割合はその系統の観測に占める割合、回数はその数です。",
-    "floor": "観測{{floor}}回未満の系統は順位づけしません。"
+    "floor": "観測{{floor}}回未満の系統は順位づけしません。",
+    "pager": {
+      "label": "表のページ",
+      "range": "{{from}}〜{{to}}位を表示（全{{total}}系統）",
+      "all": "全{{total}}系統を表示中",
+      "prev_one": "前の{{count}}系統",
+      "prev_other": "前の{{count}}系統",
+      "next_one": "次の{{count}}系統",
+      "next_other": "次の{{count}}系統",
+      "show_all": "{{count}}系統をすべて表示",
+      "paged": "{{count}}系統ずつ表示"
+    }
   },
   "routeReference": {
     "on_time": "過去{{days}}日（{{range}}）の定時率 {{value}}%",
