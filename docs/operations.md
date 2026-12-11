@@ -1,5 +1,7 @@
 # Operations
 
+English | [日本語](operations.ja.md)
+
 Loading data, the make targets, and configuring a deployment. The
 [README](../README.md#try-it-locally) gets a local copy running.
 [Architecture](architecture.md) says where each table sits in the data path, and the
@@ -114,7 +116,7 @@ days it has not uploaded to R2 yet. It needs SSH access to the collector VM.
 
 | Command | Purpose |
 | --- | --- |
-| `make db` | Start Postgres/PostGIS and ClickHouse |
+| `make db` | Build and start Postgres/PostGIS and ClickHouse, wait until both answer, then apply the Postgres migrations and the ClickHouse schema |
 | `make db-down` | Stop databases and keep their volumes |
 | `make migrate` | Apply pending Postgres migrations |
 | `make load_static STATIC_PATH=./raw_archives_static` | Load static GTFS |
@@ -175,7 +177,14 @@ Copy `.env.example` and set only what your environment needs. Important groups:
   when it differs from its built-in default path. Unset on a host where that path
   doesn't exist and the board's `github` tile reads `unknown` rather than a real
   status.
-- `OBJECT_STORE_*`, `AGENCY_IDS`: scheduled archive ingest.
+- `OBJECT_STORE_*`: the R2 bucket and its credentials, for every command that
+  reads or writes the archive, such as `make catch-up-from-r2` and
+  `make sync-r2`.
+- `COLLECTOR_DATA_DIR`, `AGENCY_IDS`: the collector's per-agency data directory
+  ([Install or update](ops-monitoring-deploy.md#install-or-update)), and the
+  agencies `make fetch` and `make fetch-ingest` loop over there, as space-separated
+  ids. With `AGENCY_IDS` unset they loop over every `agencies.csv` row with a feed
+  URL.
 
 ### Feature kill switches
 

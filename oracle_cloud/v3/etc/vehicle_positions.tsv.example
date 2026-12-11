@@ -5,7 +5,7 @@
 # The feeds' predicted delays (TripUpdates) are compared with where the buses
 # actually were (docs/features/prediction-validation.md). Nothing in the app
 # ingests these samples. To stop collecting, disable the units and delete the
-# rows (MIGRATION.md, "VehiclePositions archive").
+# rows (docs/ops-monitoring-deploy.md, "VehiclePositions archive").
 # 20s, not the 60s TripUpdate poll: a stop passage is reconstructed from
 # positions near the stop, so its time is only as fine as the poll interval,
 # and R2_VP_RETENTION_DAYS bounds the extra volume R2 keeps.

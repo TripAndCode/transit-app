@@ -420,8 +420,8 @@ DB stays private (step 1). Add a third service that runs once a day and exits:
 > **Continuous freshness (optional, replaces the daily batch's RT lag).**
 > Everything above lands RT data once a day. If the Oracle collector VM is
 > already running, its pollers can stream every successful protobuf poll
-> straight into `app`'s ClickHouse instead — see `oracle_cloud/v3/MIGRATION.md`
-> ▸ "9c. Continuous Oracle → application ingest" for the exact
+> straight into `app`'s ClickHouse instead — see `docs/ops-monitoring-deploy.md`
+> ▸ "Pushing to the app" for the exact
 > `COLLECTOR_INGEST_URL`/`COLLECTOR_INGEST_SECRET` wiring. Set
 > `COLLECTOR_INGEST_URL` to `app`'s public domain (step 2.5) plus
 > `/internal/collector`, generate a shared `COLLECTOR_INGEST_SECRET` on both

@@ -80,7 +80,7 @@ flowchart LR
 - Postgres には、集計、静的 GTFS（PostGIS）、アプリケーションのデータを置きます。
   FastAPI が、API とビルド済みの SPA を同じオリジンから配信します。
 
-[アーキテクチャ](docs/architecture.md)（英語）では、データの流れを詳しく追っています。
+[アーキテクチャ](docs/architecture.ja.md)では、データの流れを詳しく追っています。
 
 **技術スタック。** Python、FastAPI、asyncpg、ClickHouse、PostGIS と pgvector を
 入れた Postgres、Cloudflare R2 · React 19（React Compiler 使用）、TanStack Query、
@@ -125,7 +125,7 @@ poetry run python gtfs_pipeline.py refresh-static     # live: each agency's time
 poetry run python gtfs_pipeline.py ingest_live        # then a sample of its feed into updates_live
 ```
 
-[運用 ▸ データの読み込み](docs/operations.md#load-data)（英語）では、その後の追いつき処理、
+[運用 ▸ データの読み込み](docs/operations.ja.md#データの読み込み)では、その後の追いつき処理、
 各コマンドが行うことと拒否すること、事業者の追加、保存済みの行の修復を説明しています。
 
 ## デプロイ
@@ -173,8 +173,8 @@ Vite 経由でログインするには、`.env` に `FRONTEND_BASE_URL=http://lo
 | --- | --- |
 | 誰のためのアプリか、各画面が何に答えるか、どの機能を凍結しているか | [対象と役割](docs/features/audience.md)（英語） |
 | 各数値をどう算出するか、何を算出しないか | [算出方法と訂正方針](docs/methodology.md)（[English](docs/methodology.en.md)） |
-| データの流れ、時刻表の照合、調査ノートと API の仕組み | [アーキテクチャ](docs/architecture.md)（英語） |
-| データの読み込み、make ターゲット、設定とキルスイッチ | [運用](docs/operations.md)（英語） |
+| データの流れ、時刻表の照合、調査ノートと API の仕組み | [アーキテクチャ](docs/architecture.ja.md) |
+| データの読み込み、make ターゲット、設定とキルスイッチ | [運用](docs/operations.ja.md) |
 | 自分のホストで動かす | [自治体・研究室向けデプロイ手順](docs/deploy-standalone.md)（[English](docs/deploy-standalone.en.md)） |
 | 各機能の詳細 | [機能ガイド](docs/features/)（英語） |
 | 動作が確認されている公開フィード | [フィードディレクトリ](feeds/README.md) |
