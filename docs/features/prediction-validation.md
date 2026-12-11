@@ -1,18 +1,23 @@
 # Prediction validation
 
+English | [日本語](prediction-validation.ja.md)
+
 Every delay figure the app reports is a feed's prediction: the latest timely
 TripUpdates reading for each stop event (`pipeline.db.build_dedup_ch_sql`),
 stamped on every report as the value basis `feed_prediction`
 (`pipeline/reports/definition.py: VALUE_BASIS`). A vendor's predictor can sit
 early or late of what its buses did, and by a different amount for each feed.
 `scripts/validate_vp_predictions.py` measures that gap for one agency over a
-range of service dates, from the collector's archives alone.
+range of service dates, from the collector's archives alone. It is for an
+operator who needs to know how far a feed's predictions sit from what its
+vehicles did.
 
 ## What it compares
 
 The collector archives GTFS-RT VehiclePositions for the feeds listed in
-`oracle_cloud/v3/etc/vehicle_positions.tsv`
-([VehiclePositions archive](../ops-monitoring-deploy.md#vehiclepositions-archive)),
+`etc/vehicle_positions.tsv` on the collector (template:
+`oracle_cloud/v3/etc/vehicle_positions.tsv.example`;
+[VehiclePositions archive](../ops-monitoring-deploy.md#vehiclepositions-archive)),
 beside the TripUpdates under `rt/` and the timetables under `static/` in R2.
 The script reconstructs each trip's stop passages from its vehicle track and
 holds the kept reading of every stop event against the passage observed for
@@ -45,7 +50,7 @@ table beside it. R2 keeps `vp/` for `R2_VP_RETENTION_DAYS`
 (`oracle_cloud/v3/bin/prune-r2.sh`), so only that far back can be validated.
 
 The measured offsets are a dated finding, not a constant: they are recorded
-with their dates (below), never written into the code or this guide. Rerun
+with their dates in `prediction_validations` (below), never written into the code or this guide. Rerun
 the validation when a feed changes vendor or predictor, or when another feed
 starts archiving VehiclePositions.
 

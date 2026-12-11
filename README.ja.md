@@ -145,7 +145,7 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build 
 クローンと `.env`、`add_agency` による事業者の追加とその判定の読み方、管理者としての
 ログイン、バックアップ、アップグレードとその頻度、R2 アーカイブからの開始、自動化
 されていない作業です。[`feeds/`](feeds/README.md) は、既知のフィードの一覧です。
-[Railway](docs/deploy-railway.md)（英語）は、公開 URL が必要でホストを用意できない
+[Railway](docs/deploy-railway.ja.md) は、公開 URL が必要でホストを用意できない
 ときの代替手段です。
 
 ## 開発する

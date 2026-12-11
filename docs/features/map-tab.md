@@ -1,6 +1,8 @@
-# Operations map
+# Live map
 
-The Operations map is a current-service triage workspace for analysts and
+English | [日本語](map-tab.ja.md)
+
+The Live map is a current-service triage workspace for analysts and
 transportation operators. It answers four questions on one screen:
 
 1. Which direction is the selected trip running?
@@ -12,7 +14,7 @@ A day-playback mode (below) replays how delay moved across the whole service
 day on this same map, so a look back at "how did today unfold" never needs a
 second map screen. Deeper historical analysis — trend lines, route
 comparisons, forecasts — stays on the Time, Routes and Day types & agencies screens; a
-delayed trip's row in the attention panel links straight to that route's
+delayed trip's row in the "Trips to check" panel links straight to that route's
 dossier.
 
 ## Location semantics
@@ -44,7 +46,7 @@ but are not plotted.
 - The rail's Live entry (`SIDEBAR_NAV_ITEMS` in
   `frontend/src/components/sidebarNavItems.ts`, labeled from the `nav.live`
   i18n key — "Live" / "ライブ") opens `/agencies/:agencyId/live`, the single
-  mount point for this tab. On a phone, Live is one of the bottom tabs.
+  mount point for this tab. On a phone, Live is under the bottom bar's More sheet.
 - `/agencies/:agencyId/operations`, `/agencies/:agencyId/overview` and
   `/agencies/:agencyId/map` all redirect here, preserving the agency and
   query string. They render a redirect only — this component is mounted once,
@@ -110,10 +112,17 @@ but are not plotted.
   - When the timetable runs no trip that day, does not cover it, or the
     hours cannot be read, the fixed overnight break (00:00–05:00 JST) stands
     in for them.
-  - The "Observed" and "5+ min late" tiles show only while at least one trip
-    is reporting. With none, the tiles are hidden and the empty map's message
-    is the one statement, so neither a dash nor a zero stands for it.
-- A delayed trip's row in the attention panel links to
+  - The "Observed", "More than N late" and "On-time rate" tiles show only
+    while at least one trip is reporting. With none, the tiles are hidden and
+    the empty map's message is the one statement, so neither a dash nor a zero
+    stands for it.
+- The tiles count each reporting trip's latest report against the scope's
+  on-time window, so "late" follows the `late` condition rather than a fixed
+  five minutes; a trip more than the window's early edge early counts as
+  neither late nor on time, and a note says how many. Beside them the panel
+  offers a CSV download of exactly the trips the tiles count. When the
+  endpoint truncates the trips, a note says the counts cover only those shown.
+- A delayed trip's row in the "Trips to check" panel links to
   `/agencies/:agencyId/routes/<route_code>`, that route's dossier
   (built by `routeHref` in `frontend/src/routes/destinations.ts`), the one
   deep link from this tab into a historical view.
@@ -130,8 +139,8 @@ observations to a replay of one whole service day, one hour at a time
   frame the clock says it is instead of drifting behind.
 - With no `date` given, the endpoint resolves to the agency's latest observed
   service day. Frames cover the 05:00–24:00 service window in 60-minute buckets
-  (the endpoint also accepts a 15-minute step; the UI does not yet expose
-  choosing it); each bucket needs at least 3 observations at a stop before
+  (the endpoint also accepts a 15-minute step; the UI always asks for the
+  60-minute one); each bucket needs at least 3 observations at a stop before
   that stop is drawn, and a frame is capped at 400 points.
 - `useTimelineLayers` hides the live trip layers for as long as playback is on
   and instead draws the current frame's stops plus its two preceding frames as
@@ -159,8 +168,8 @@ observations to a replay of one whole service day, one hour at a time
 `/delays/live` deduplicates the newest five-minute feed window relative to the
 agency's latest stored observation to one row per trip and returns at most 500
 rows. This remains useful for replayed or delayed feeds, so the UI always shows
-the observation age and calls the count "trips in latest observation" rather
-than claiming stale rows are physically operating now.
+the observation age and labels the count "Observed" rather than claiming
+stale rows are physically operating now.
 
 `/today/route-summary` pools each route's observations into one row, whatever
 service ids they matched; many match none and carry an empty one. Today is
@@ -230,10 +239,11 @@ whole day, so endpoints that can be asked about either today or a past day
 | `api/routers/static.py` | Static routes and stops, and the stop extent the map opens on (`/stops/bounds`) |
 | `pipeline/reports/timeline.py` | `compute_delay_timeline()` — per-bucket positioned stop delays for one service day |
 
-MapLibre remains lazy-loaded through `MapTab` so it does not enter the main
-application chunk. Basemap switching uses `MapStyleControl`; overlay hooks must
-continue using `whenStyleReady()` so sources and layers are restored after a
-style change.
+MapLibre is lazy-loaded through `MapTab` so it does not enter the main
+application chunk. Basemap switching uses `MapStyleControl`
+(`frontend/src/tabs/map/MapStyleControl.tsx`); overlay hooks must use
+`whenStyleReady()` from `frontend/src/tabs/map/styleReady.ts` so sources and
+layers are restored after a style change (see the `maplibre-map` skill).
 
 ## Verification
 
