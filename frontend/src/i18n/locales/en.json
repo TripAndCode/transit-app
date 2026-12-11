@@ -629,8 +629,7 @@
       }
     },
     "window_note": "{{range}}, through the latest day with data",
-    "period_line_one": "{{range}} ({{count}} day)",
-    "period_line_other": "{{range}} ({{count}} days)"
+    "subtitle_question": "How did service run this period, and what changed?"
   },
   "markdownMermaid": {
     "diagram_fallback_label": "Diagram"

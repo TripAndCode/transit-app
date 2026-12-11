@@ -204,12 +204,14 @@ export function ScopeBar({
   actions: showActions = true,
   figures = true,
   disabled = false,
+  tourAnchor,
 }: {
   applied?: ScopeApplied;
   source?: { scope: Scope; update: (patch: ScopePatch) => void };
   actions?: boolean;
   figures?: boolean;
   disabled?: boolean;
+  tourAnchor?: string;
 }) {
   const { t } = useTranslation();
   const [heldApplied, setHeldApplied] = useState<ScopeApplied>(undefined);
@@ -352,7 +354,7 @@ export function ScopeBar({
   );
 
   const section = (
-    <section ref={sectionRef} tabIndex={-1} aria-label={t("scope.label")} className="scope">
+    <section ref={sectionRef} tabIndex={-1} aria-label={t("scope.label")} className="scope" data-tour={tourAnchor}>
       {phone ? (
         <>
           <button

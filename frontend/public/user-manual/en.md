@@ -129,7 +129,7 @@ Live, a route’s page, the agency comparison and the notebook use the same bar 
 
 ## 4. Pulse — the period at a glance
 
-Pulse is the screen an agency opens on. It sums up the period in the scope bar.
+Pulse is the screen an agency opens on. It sums up the period in the scope bar. Under its heading, the screen's question reads “How did service run this period, and what changed?”
 
 ![Pulse](./02-pulse.en.png)
 

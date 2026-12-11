@@ -1,5 +1,4 @@
 import { useRef, useState } from "react";
-import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -24,7 +23,6 @@ import { ServiceSplit } from "../components/ServiceSplit";
 import { SkeletonKpiRow, SkeletonTable } from "../components/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
 import { ScopeBar } from "../components/scope/ScopeBar";
-import { periodDays } from "../components/scope/scopePhrases";
 import { reportHref } from "../routes/destinations";
 import { formatDateRange } from "../utils/format";
 import { prefersReducedMotion } from "../utils/motion";
@@ -40,14 +38,6 @@ type OpenCard = "concentration" | null;
 function headlineWindow(summary: OverviewSummary): string | null {
   const { window_from: from, window_to: to } = summary.headline;
   return from === summary.period_from && to === summary.period_to ? null : formatDateRange(from, to, { year: false });
-}
-
-/** The period the screen names, as its heading line: its range and length. */
-function periodLine(t: TFunction, summary: OverviewSummary): string {
-  return t("overview.period_line", {
-    range: formatDateRange(summary.period_from, summary.period_to, { year: false }),
-    count: periodDays({ from: summary.period_from, to: summary.period_to }),
-  });
 }
 
 /** The scope a figure was counted over: the screen's filters on the days the
@@ -131,12 +121,10 @@ export function OverviewTab() {
 
   return (
     <>
-      {/* The heading and the scope bar share the page's column, so they line
-          up with each other and with the cards below. */}
-      <div className="ov-page-head" data-tour="pulse-scope">
-        <PageHeader title={t("nav.pulse")} subtitle={data ? periodLine(t, data) : undefined} />
-        <ScopeBar applied={query.data?.scope_applied} />
+      <div className="ov-page-head">
+        <PageHeader title={t("nav.pulse")} subtitle={t("overview.subtitle_question")} />
       </div>
+      <ScopeBar applied={query.data?.scope_applied} tourAnchor="pulse-scope" />
       <div className="ov-page">
         <AsyncSection
           loading={isPending}

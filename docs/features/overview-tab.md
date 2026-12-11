@@ -79,8 +79,9 @@ What the user sees/does:
   Every fact value, the delayed-route count included, prints in ink. The
   hero shows no feed status: the shell strip's `DataFreshness` is the one place
   the app states how fresh the data is.
-- **The period is stated once.** The scope bar and the heading line
-  ("10/16〜11/14（30日）") name the period; no card repeats it. A card names a
+- **The period is stated once.** The scope bar names the period; the line
+  under the title asks the screen's question instead, and no card repeats the
+  period. A card names a
   window only where it differs: when the headline's last day with data falls
   short of the period's end, the basis sentence, the late-routes fact and the
   Routes to check title say which window they cover. Days a scope filter
@@ -239,7 +240,7 @@ alone for single-origin):
    elsewhere, click "Pulse" in the rail.
 3. Expect three tiers once data exists: the figure card (the figure, one
    comparison line and the sentence giving its definition and basis, the
-   period named only in the scope bar and the heading line) beside the
+   period named only in the scope bar) beside the
    "Average delay by day" card; then the fact card, the day-type bars and the
    concentration bar, already visible; then the "Routes to check" preview.
    With no data yet, expect the empty state instead.

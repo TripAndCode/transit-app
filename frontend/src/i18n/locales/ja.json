@@ -629,8 +629,7 @@
       }
     },
     "window_note": "{{range}}（データのある最新日まで）",
-    "period_line_one": "{{range}}（{{count}}日）",
-    "period_line_other": "{{range}}（{{count}}日）"
+    "subtitle_question": "この期間の運行はどうだったか。何が変わったか。"
   },
   "markdownMermaid": {
     "diagram_fallback_label": "図"
