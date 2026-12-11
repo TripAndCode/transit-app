@@ -735,7 +735,7 @@ On Railway instead, promote that commit to `production`, check that the
 deployed ingest job runs no `ALTER TABLE updates DELETE` (a delete sets no
 floor, so the next analyze purges the aggregates of the rows it removed), and
 add `python gtfs_pipeline.py prune-updates` after `analyze_all` in that job
-(`docs/deploy-railway.md`, step 5); the dry run, switch and check are the same.
+(`docs/deploy-railway.md`, step 4); the dry run, switch and check are the same.
 
 A dropped month's rows come back only by a replay from R2. Its aggregates need
 none.

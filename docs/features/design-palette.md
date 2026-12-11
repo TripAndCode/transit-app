@@ -1,5 +1,7 @@
 # Design palette
 
+English | [日本語](design-palette.ja.md)
+
 `frontend/src/styles/global.css` is the canonical source for every token
 below — read it directly for exact values and the invariants
 `frontend/src/styles/tokens.test.ts` enforces; this page is an index, not a
@@ -39,7 +41,8 @@ from teal toward rust, and every step existing in both themes. The calm end
 still clears 2:1 against its theme's surface, because most marks on a map
 sit in `--d0` and a paler step would vanish into the basemap; adjacent steps
 stay apart under protan and deutan simulation. Check a changed step with the
-dataviz skill's `validate_palette.js --ordinal` and its categorical CVD row.
+dataviz agent skill's `validate_palette.js --ordinal` and its categorical CVD
+row; that skill lives outside this repository.
 
 `DELAY_RAMP_STEPS` in `tokens.ts` is the product's one list of delay cuts.
 `delayRampVar()` maps a delay onto it for the DOM; `delayRampResolved()` and
@@ -51,7 +54,7 @@ colour it explains. `tokens.test.ts` fails if `tokens.ts` exports any other
 list of numbers or if another source module declares a cut-list literal.
 
 Every chart, table, map layer and canvas that colours delay reads this ramp:
-the Time page's grids, the forecast, Compare, Pulse, the Map tab's vehicles,
+the Time page's grids, the forecast, Day types & agencies, Pulse, Live's vehicles,
 trip stops, route line, playback and relief, the route analysis map and stop
 chart, the trip diagrams, Bus Town, and the Why tab's slow-zone map, which
 puts a segment's excess over the timetable on the same steps under its own
@@ -61,7 +64,7 @@ two heaviest steps.
 
 A cell with no observations is never a sixth flat colour: it takes one 45°
 hatch, thin `--border-subtle` lines on the surface colour, defined once in
-`charts/NoDataHatch.tsx` as a CSS gradient for HTML cells and an SVG pattern
+`frontend/src/components/charts/NoDataHatch.tsx` as a CSS gradient for HTML cells and an SVG pattern
 for SVG cells, and shown as the legend's no-data swatch.
 
 The welcome page's on-time-rate and freshness tiers sort a rate, not
