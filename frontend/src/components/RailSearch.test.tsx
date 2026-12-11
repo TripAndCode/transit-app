@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, screen } from "@testing-library/react";
+import i18n from "../i18n";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { COMMAND_PALETTE_OPEN_EVENT } from "./commandPaletteEvents";
 import { RailSearch } from "./RailSearch";
@@ -19,6 +20,11 @@ describe("RailSearch", () => {
     fireEvent.click(pill);
     window.removeEventListener(COMMAND_PALETTE_OPEN_EVENT, opened);
     expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["en", "ja"])("keeps the pill's short label inside its accessible name in %s", (lng) => {
+    const t = i18n.getFixedT(lng);
+    expect(t("topbar.ask_placeholder")).toContain(t("nav.search"));
   });
 
   it("shows the shortcut as its own key group", () => {

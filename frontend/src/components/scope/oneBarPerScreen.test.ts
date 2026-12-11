@@ -4,13 +4,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-// Every bar portals into the shell's one strip, where a second bar would
-// stack under the first. Rendering every routed screen in jsdom would need
-// each one's data mocked, so this reads the source instead: a screen draws at
-// most one bar, and a screen that draws its own never also renders a screen
-// that draws one. A host that draws no bar of its own passes whether it
-// switches between two bar screens or renders both at once; this check does
-// not tell those apart.
+// On agency screens every bar portals into the shell's one strip; this reads
+// the source because rendering every screen would need each one's data mocked.
 
 const BAR = /<ScopeBar[\s/>]/g;
 const COMMENT = /\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm;
@@ -87,6 +82,16 @@ describe("barViolations", () => {
       barViolations({
         "child.tsx": "export function Child() {\n  // <ScopeBar /> sits here\n  return <ScopeBar />;\n}",
         "host.tsx": "export function Host() { return <ChildFrame><Child /></ChildFrame>; }",
+      }),
+    ).toEqual([]);
+  });
+
+  it("passes a host without a bar that renders two bar screens at once (known gap)", () => {
+    expect(
+      barViolations({
+        "a.tsx": "export function A() { return <ScopeBar />; }",
+        "b.tsx": "export function B() { return <ScopeBar />; }",
+        "host.tsx": "export function Host() { return <><A /><B /></>; }",
       }),
     ).toEqual([]);
   });

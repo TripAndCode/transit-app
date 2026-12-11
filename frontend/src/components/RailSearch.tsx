@@ -8,7 +8,7 @@ import "./railSearch.css";
 
 /** The rail's way into the command palette. The pill shows a short label
  *  because the full placeholder does not fit beside the shortcut at rail
- *  width; the accessible name stays the full placeholder, which contains it. */
+ *  width. */
 export function RailSearch({ collapsed }: { collapsed: boolean }) {
   const { t } = useTranslation();
   const coarse = useMediaQuery(COARSE_POINTER_QUERY);

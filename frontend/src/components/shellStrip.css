@@ -66,10 +66,6 @@
   margin-bottom: 0;
 }
 
-.shell-strip .data-freshness {
-  margin-left: auto;
-}
-
 .shell-strip__search {
   display: inline-flex;
   align-items: center;

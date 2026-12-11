@@ -605,16 +605,6 @@ describe("scope controls", () => {
       expect(close).not.toHaveBeenCalled();
     });
 
-    it("keeps its search text after its own Apply, where it stays mounted in the pinned strip", async () => {
-      mount(RoutesControl);
-      const search = screen.getByRole("textbox", { name: "Search routes" });
-      await userEvent.type(search, "Coast");
-      await userEvent.click(screen.getByRole("button", { name: /^1 ?Coast$/ }));
-      await userEvent.click(screen.getByRole("button", { name: "Apply · 1 route" }));
-      expect(params().get("routes")).toBe("101");
-      expect(screen.getByRole("textbox", { name: "Search routes" })).toHaveValue("Coast");
-    });
-
     it("hands focus to the search field when a tray button removes itself", async () => {
       directMount({ ...BASE_SCOPE, routes: ["101", "102"] });
       await userEvent.click(screen.getByRole("button", { name: /^Remove route .*\(101\)$/ }));

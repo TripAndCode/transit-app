@@ -40,7 +40,7 @@ Click a card to open that agency’s **Pulse** screen (section 4). The app remem
 
 ### Switching agencies
 
-Open the agency menu at the left end of the strip above each screen (the agency’s name with ▾), type part of a name to narrow the list, and pick another agency. You stay on the same screen, now for the new agency. From a route’s page you land on the **Routes** list instead, because routes belong to one agency. On a phone, the agency menu is under **More**.
+Open the agency menu at the left end of the strip above each agency screen (the agency’s name with ▾), type part of a name to narrow the list, and pick another agency. You stay on the same screen, now for the new agency. From a route’s page you land on the **Routes** list instead, because routes belong to one agency. On a phone, the agency menu is under **More**.
 
 You can also type an agency’s name into **Search** at the top of the sidebar (section 2).
 
