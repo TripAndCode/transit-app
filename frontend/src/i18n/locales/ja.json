@@ -716,8 +716,10 @@
     "narrow_to_week": "期間の最後の7日間に絞る",
     "admin_login": "管理者ログイン",
     "route_unnamed": "名称未登録の系統（ID {{id}}）",
-    "route_code_suffix": "（系統 {{code}}）",
-    "account_summary": "{{language}}、{{theme}}"
+    "route_code_suffix": "（ID {{code}}）",
+    "account_summary": "{{language}}、{{theme}}",
+    "route_unnamed_name": "名称未登録の系統",
+    "route_id": "ID {{id}}"
   },
   "legal": {
     "privacy": "プライバシーポリシー",
@@ -1523,8 +1525,7 @@
       "include_zero_delay_one": "遅れが常に0と報告される系統{{count}}件も含める",
       "include_zero_delay_other": "遅れが常に0と報告される系統{{count}}件も含める",
       "left_out_lead": "既定で除いている系統：",
-      "rows_shown": "{{total}}件中{{shown}}件を表示",
-      "show_all": "すべて表示"
+      "rows_shown": "{{total}}件中{{shown}}件を表示"
     },
     "download_csv": "CSVダウンロード",
     "council": {
@@ -1655,7 +1656,20 @@
     },
     "early_note": "早発 = 定刻より{{early}}を超えて早い出発。割合はその系統の観測に占める割合です。",
     "late5_note": "5分超 = 5分を超えて遅れた出発。割合はその系統の観測に占める割合、回数はその数です。",
-    "floor": "観測{{floor}}回未満の系統は順位づけしません。"
+    "floor": "観測{{floor}}回未満の系統は順位づけしません。",
+    "pager": {
+      "label": "表のページ",
+      "range": "{{from}}〜{{to}}位を表示（全{{total}}系統）",
+      "all": "全{{total}}系統を表示中",
+      "prev_one": "前の{{count}}系統",
+      "prev_other": "前の{{count}}系統",
+      "next_one": "次の{{count}}系統",
+      "next_other": "次の{{count}}系統",
+      "show_all": "{{count}}系統をすべて表示",
+      "paged": "{{count}}系統ずつ表示",
+      "show_top": "上位{{count}}系統を表示",
+      "top": "上位{{count}}系統を表示中"
+    }
   },
   "routeReference": {
     "on_time": "過去{{days}}日（{{range}}）の定時率 {{value}}%",

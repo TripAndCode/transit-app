@@ -156,9 +156,10 @@ What the user sees/does:
   A short public code of one to six characters with a digit, or one to
   three capital letters ("K"), is the plate. Routes whose labels nothing
   else separates (terminals, then a headsign) carry their route_code as
-  「（系統 {{code}}）」. A route the static routes lack reads
-  「名称未登録の系統（ID {{id}}）」, and a list that sorts by name puts such
-  routes after the named ones.
+  「（ID {{code}}）」 beside where the route runs. A route the static
+  routes lack reads 「名称未登録の系統」 over 「ID {{id}}」 on a full
+  label and 「名称未登録の系統（ID {{id}}）」 on a compact or one-line one, and
+  a list that sorts by name puts such routes after the named ones.
 - **Tier-2 modules** — two modules beside the fact cards, each always
   visible when it has data:
   - `frontend/src/components/ConcentrationBar.tsx` — Pareto-style "which
