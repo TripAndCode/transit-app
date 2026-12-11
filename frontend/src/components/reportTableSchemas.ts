@@ -27,11 +27,10 @@ export type Schema = {
   /** The cell holds a service (an agency's calendar name), shown in the
    *  UI's language where it has copy. */
   service?: true;
-  /** The cell holds a route_code, shown as the route's label: `compact` on
-   *  one line with the plate and line name, where it runs in the tooltip. */
-  route?: "full" | "compact";
-  /** The row's caveat on this cell's figure, shown as a muted badge after it,
-   *  with what it measures when the badge is hovered or focused. */
+  /** The cell holds a route_code, shown as the route's label. */
+  route?: true;
+  /** The row's caveat on this cell's figure, shown as a muted badge beside
+   *  it, with what it measures when the badge is hovered or focused. */
   caveat?: (row: unknown[], t: TFunction) => { mark: string; tip?: string } | undefined;
   /** The cell is the row's observation count. Its value under the report's
    *  floor decides the few-data badge, which this cell carries while it is
@@ -48,7 +47,7 @@ export type Schema = {
 
 // The route column of every per-route report. Kept in view while a wide table
 // scrolls sideways, which only works for a first column.
-const ROUTE_COL: Schema = { index: 0, labelKey: "common.route", align: "left", route: "full" };
+const ROUTE_COL: Schema = { index: 0, labelKey: "common.route", align: "left", route: true };
 
 // The day-type reports leave out row index 1, their service slot: a row is
 // one route over all its observations, and the slot only repeats the active
@@ -70,7 +69,7 @@ export const SCHEMAS: Record<string, Schema[]> = {
   // early_pct, low_confidence, margin_pp): every figure of a route, sorted by
   // one of them.
   route_table: [
-    { ...ROUTE_COL, route: "compact" },
+    ROUTE_COL,
     { index: 1, labelKey: "reports.col.avg", align: "right", bar: "delay", unit: "min", format: fmtMinutes, sort: "avg" },
     {
       index: 2,
@@ -117,7 +116,7 @@ export const SCHEMAS: Record<string, Schema[]> = {
   // as the trip's start only where the timetable starts the trip there.
   delay_certificate: [
     { index: 0, labelKey: "reports.col.agency_name", align: "left" },
-    { index: 1, labelKey: "common.route", align: "left", route: "full" },
+    { index: 1, labelKey: "common.route", align: "left", route: true },
     { index: 2, labelKey: "reports.col.service", align: "left", service: true },
     { index: 3, labelKey: "reports.col.date", align: "left" },
     { index: 4, labelKey: "reports.col.scheduled_time", align: "left" },

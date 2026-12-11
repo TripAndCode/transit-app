@@ -197,7 +197,7 @@ describe("WhyAnalyses", () => {
     show(DWELL, NO_STATION, { rows: [], ctx: CTX, unavailable_reason: "no_high_frequency_routes", last_checked: null });
 
     const list = screen.getByRole("list", { name: "Dwell and running time as 100% bars, largest dwell share first" });
-    expect(within(list).getByText("Unnamed route (ID 7)")).toBeInTheDocument();
+    expect(within(list).getByText("ID 7")).toBeInTheDocument();
     expect(list.compareDocumentPosition(notShown()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(notShown()).queryByRole("listitem", { name: "Dwell/running time" })).not.toBeInTheDocument();
     expect(within(row("Rain vs. dry average delay")).getByText("Not set up")).toBeInTheDocument();

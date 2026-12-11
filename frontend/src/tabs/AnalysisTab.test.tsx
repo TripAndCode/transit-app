@@ -688,7 +688,7 @@ describe("Why screen route cap", () => {
         </Routes>
       </MemoryRouter>
     );
-    const routeCells = () => screen.getAllByText(/^Unnamed route \(ID R\d+\)$/);
+    const routeCells = () => screen.getAllByText(/^ID R\d+$/);
 
     const { rerender } = renderWithProviders(ui());
     expect(routeCells()).toHaveLength(200);
