@@ -1,4 +1,4 @@
-import type { Agency } from "../api/types";
+import type { Agency, AgencyTotalsRow } from "../api/types";
 import { dataSourceOf, type DataSource } from "./dataSources";
 
 /** Days an agency's data may trail the newest agency's before the picker
@@ -38,6 +38,21 @@ function dayNumber(iso: string): number {
 export function hasStopped(latest: string | null, newest: string | null): boolean {
   if (!latest || !newest) return false;
   return dayNumber(newest) - dayNumber(latest) >= STOPPED_AFTER_DAYS;
+}
+
+/** The listing, not the totals, decides whether an agency has data, so a card
+ *  never waits for or shifts with the totals request. */
+export function hasData(agency: Agency): boolean {
+  return agency.latest_data_date != null;
+}
+
+/** "since" when the count ends on a day the card already shows (its stopped
+ *  date, or else the page's newest day), so the end need not be repeated;
+ *  "range" otherwise. The count reads other aggregate rows than the listing's
+ *  date, so the two can differ for the same agency. */
+export function basisForm(totals: AgencyTotalsRow, latest: string | null, newest: string | null): "since" | "range" {
+  const shownEnd = hasStopped(latest, newest) ? latest : newest;
+  return totals.data_to === shownEnd ? "since" : "range";
 }
 
 /** 0 for current data, 1 for data that stopped, 2 for none: an agency a

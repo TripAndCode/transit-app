@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Agency } from "../api/types";
-import { groupAgencies, hasStopped, newestDataDate, prefectureOf } from "./agencyDirectory";
+import type { Agency, AgencyTotalsRow } from "../api/types";
+import { basisForm, groupAgencies, hasData, hasStopped, newestDataDate, prefectureOf } from "./agencyDirectory";
 
 const HIROSHIMA_FEED = "https://ajt-mobusta-gtfs.mcapps.jp/realtime/9/trip_updates.bin";
 const AOMORI_FEED = "https://aomoricitybus.com/TripUpdate.pb";
@@ -102,5 +102,43 @@ describe("groupAgencies", () => {
       "2026-10-23",
     );
     expect(names(groups[0].agencies)).toEqual(["Bravo", "Charlie", "Delta", "Alpha", "Echo"]);
+  });
+});
+
+describe("hasData", () => {
+  it("is true once the listing has a day of data for the agency", () => {
+    expect(hasData(agency(1, "A", { latest_data_date: "2026-10-23" }))).toBe(true);
+  });
+
+  it("is false while the listing has none", () => {
+    expect(hasData(agency(1, "A"))).toBe(false);
+  });
+});
+
+describe("basisForm", () => {
+  const totals = (data_to: string): AgencyTotalsRow => ({ agency_id: 1, data_from: "2026-04-01", data_to, samples: 1200 });
+
+  it("leaves the end implicit when the count ends on the newest day, which the page already names", () => {
+    expect(basisForm(totals("2026-10-23"), "2026-10-23", "2026-10-23")).toBe("since");
+  });
+
+  it("names the end when the count stops a day short of the newest day", () => {
+    expect(basisForm(totals("2026-10-22"), "2026-10-22", "2026-10-23")).toBe("range");
+  });
+
+  it("names the end when the count's rows stop before the listing's day for the same agency", () => {
+    expect(basisForm(totals("2026-10-22"), "2026-10-23", "2026-10-23")).toBe("range");
+  });
+
+  it("leaves the end implicit when a stopped agency's count ends on the day its stopped note names", () => {
+    expect(basisForm(totals("2026-10-14"), "2026-10-14", "2026-10-23")).toBe("since");
+  });
+
+  it("names the end of a stopped agency whose count ends before its stopped day", () => {
+    expect(basisForm(totals("2026-10-13"), "2026-10-14", "2026-10-23")).toBe("range");
+  });
+
+  it("names the end when the page shows no day at all", () => {
+    expect(basisForm(totals("2026-10-23"), null, null)).toBe("range");
   });
 });

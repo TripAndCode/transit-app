@@ -18,6 +18,7 @@ import { scopeSummaryQuery } from "./scopeSummaryQuery";
 import type { RouteTableSort } from "../routes/destinations";
 import type {
   Agency,
+  AgencyTotals,
   MlEvaluations,
   ScopeCoverage,
   ScopeSummary,
@@ -279,6 +280,14 @@ export function useAgencies(): UseQueryResult<Agency[]> {
   return useQuery({
     queryKey: ["agencies"],
     queryFn: ({ signal }) => apiGet<Agency[]>("/api/agencies", { signal }),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useAgencyTotals(): UseQueryResult<AgencyTotals> {
+  return useQuery({
+    queryKey: ["agencyTotals"],
+    queryFn: ({ signal }) => apiGet<AgencyTotals>("/api/network/agency-totals", { signal }),
     staleTime: 5 * 60 * 1000,
   });
 }
