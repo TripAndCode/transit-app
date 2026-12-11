@@ -423,14 +423,15 @@ railway run --service app python gtfs_pipeline.py load_static <zip-or-dir> --age
 git fetch origin --tags
 git diff "$(git describe --tags --match 'deploy-*' --abbrev=0 origin/main)"..origin/main
 
-# 2. If it looks good, tag it (the durable "reviewed up to here" marker)
-#    and promote — this push is what actually triggers the Railway deploy.
-TAG="deploy-$(date -u +%Y-%m-%dT%H%M%SZ)"
-git tag "$TAG" origin/main
-git push origin "$TAG"
+# 2. If it looks good, promote — this push is what actually triggers the
+#    Railway deploy. Tag only once it succeeds: the tag is the durable
+#    "reviewed up to here" marker step 1 diffs from.
 PROMOTION=$(git commit-tree 'origin/main^{tree}' -p origin/production -p origin/main \
   -m "Promote main to production")
 git push origin "$PROMOTION:production"
+TAG="deploy-$(date -u +%Y-%m-%dT%H%M%SZ)"
+git tag "$TAG" origin/main
+git push origin "$TAG"
 ```
 
 昇格は、それ自体が 1 つのコミットで、`main` のツリーと、`production` と `main` の 2 つの親を
@@ -440,7 +441,7 @@ git push origin "$PROMOTION:production"
 `production` の親が古い `main` のコミット 1 つだけになり、次の昇格で、どちらの側も変えていない
 ファイルの競合が報告されます。
 
-（最初の昇格：以前の `deploy-*` タグがまだないので、`git diff` の手順は飛ばし、タグを付ける前に
+（最初の昇格：以前の `deploy-*` タグがまだないので、`git diff` の手順は飛ばし、昇格する前に
 `git log` で `main` の履歴を確認します。`production` ブランチがまだなければ、
 `git push origin origin/main:production` で作られます。）
 
@@ -475,6 +476,7 @@ railway run --service db pg_dump -U transit transit | gzip > transit-$(date +%F)
 `BACKUP_STORE_*` の変数を与えます：
 
 ```bash
+set -o pipefail  # a failed pg_dump must fail the job, not upload an empty dump
 export AWS_ACCESS_KEY_ID="$BACKUP_STORE_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$BACKUP_STORE_SECRET_ACCESS_KEY"
 pg_dump "$DATABASE_URL" | gzip | \
   aws s3 cp - "s3://$BACKUP_STORE_BUCKET/backups/transit-$(date -u +%F).sql.gz" \

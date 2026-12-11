@@ -455,14 +455,15 @@ when you deliberately promote a reviewed `main` commit:
 git fetch origin --tags
 git diff "$(git describe --tags --match 'deploy-*' --abbrev=0 origin/main)"..origin/main
 
-# 2. If it looks good, tag it (the durable "reviewed up to here" marker)
-#    and promote — this push is what actually triggers the Railway deploy.
-TAG="deploy-$(date -u +%Y-%m-%dT%H%M%SZ)"
-git tag "$TAG" origin/main
-git push origin "$TAG"
+# 2. If it looks good, promote — this push is what actually triggers the
+#    Railway deploy. Tag only once it succeeds: the tag is the durable
+#    "reviewed up to here" marker step 1 diffs from.
 PROMOTION=$(git commit-tree 'origin/main^{tree}' -p origin/production -p origin/main \
   -m "Promote main to production")
 git push origin "$PROMOTION:production"
+TAG="deploy-$(date -u +%Y-%m-%dT%H%M%SZ)"
+git tag "$TAG" origin/main
+git push origin "$TAG"
 ```
 
 The promotion is a commit of its own, with `main`'s tree and two parents,
@@ -474,7 +475,7 @@ commit promoted last. Never squash a promotion: a squash leaves
 promotion then reports conflicts on files neither side changed.
 
 (First-ever promotion: there's no prior `deploy-*` tag yet, so skip the
-`git diff` step and review `main`'s history with `git log` before tagging.
+`git diff` step and review `main`'s history with `git log` before promoting.
 With no `production` branch yet, `git push origin origin/main:production`
 creates it.)
 
@@ -512,6 +513,7 @@ bucket has none (step 4). Give the service the `BACKUP_STORE_*` variables
 `.env.example` names:
 
 ```bash
+set -o pipefail  # a failed pg_dump must fail the job, not upload an empty dump
 export AWS_ACCESS_KEY_ID="$BACKUP_STORE_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$BACKUP_STORE_SECRET_ACCESS_KEY"
 pg_dump "$DATABASE_URL" | gzip | \
   aws s3 cp - "s3://$BACKUP_STORE_BUCKET/backups/transit-$(date -u +%F).sql.gz" \
