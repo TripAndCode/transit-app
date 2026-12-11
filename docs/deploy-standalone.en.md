@@ -1,6 +1,6 @@
 # Deploy for your city: run it on one machine
 
-[日本語](deploy-standalone.md)
+English | [日本語](deploy-standalone.md)
 
 One machine with Docker runs the whole app for the bus feeds you choose. It needs no cloud account, no object storage and no LLM key. Readers need no account either.
 

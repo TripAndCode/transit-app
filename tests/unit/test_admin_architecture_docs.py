@@ -21,7 +21,9 @@ from api.routers.admin import (
     _feature_doc_title,
     _has_real_content,
     _list_feature_docs,
+    _read_feature_doc,
     _resolve_feature_doc_path,
+    _strip_language_switch,
 )
 
 
@@ -133,3 +135,60 @@ def test_resolve_feature_doc_path_returns_path_even_when_file_missing(tmp_path, 
     resolved = _resolve_feature_doc_path("no-such-doc")
     assert resolved == (tmp_path / "no-such-doc.md").resolve()
     assert not resolved.is_file()
+
+
+def test_listing_skips_language_variants(tmp_path, monkeypatch):
+    (tmp_path / "a.md").write_text("# A\n\nEnglish\n")
+    (tmp_path / "a.ja.md").write_text("# エー\n\n日本語\n")
+    monkeypatch.setattr(admin, "_FEATURE_DOCS_DIR", Path(tmp_path))
+    assert [p.name for p in _list_feature_docs()] == ["a.md"]
+
+
+def test_read_feature_doc_serves_japanese_when_present(tmp_path, monkeypatch):
+    (tmp_path / "a.md").write_text("# A\n\nEnglish\n")
+    (tmp_path / "a.ja.md").write_text("# エー\n\n日本語\n")
+    monkeypatch.setattr(admin, "_FEATURE_DOCS_DIR", Path(tmp_path))
+    assert "日本語" in (_read_feature_doc("a", "ja") or "")
+    assert "English" in (_read_feature_doc("a", "en") or "")
+
+
+def test_read_feature_doc_falls_back_to_english(tmp_path, monkeypatch):
+    (tmp_path / "a.md").write_text("# A\n\nEnglish\n")
+    monkeypatch.setattr(admin, "_FEATURE_DOCS_DIR", Path(tmp_path))
+    assert "English" in (_read_feature_doc("a", "ja") or "")
+
+
+def test_read_feature_doc_falls_back_when_japanese_is_placeholder(tmp_path, monkeypatch):
+    (tmp_path / "a.md").write_text("# A\n\nEnglish\n")
+    (tmp_path / "a.ja.md").write_text("<!-- todo -->\n")
+    monkeypatch.setattr(admin, "_FEATURE_DOCS_DIR", Path(tmp_path))
+    assert "English" in (_read_feature_doc("a", "ja") or "")
+
+
+def test_read_feature_doc_rejects_japanese_variant_outside_dir(tmp_path, monkeypatch):
+    docs = tmp_path / "features"
+    docs.mkdir()
+    (docs / "a.md").write_text("# A\n\nEnglish\n")
+    (tmp_path / "secret.md").write_text("# Secret\n\nsecret text\n")
+    (docs / "a.ja.md").symlink_to(tmp_path / "secret.md")
+    monkeypatch.setattr(admin, "_FEATURE_DOCS_DIR", docs)
+    served = _read_feature_doc("a", "ja") or ""
+    assert "English" in served
+    assert "secret text" not in served
+
+
+def test_read_feature_doc_is_none_for_missing_or_placeholder_base(tmp_path, monkeypatch):
+    (tmp_path / "b.md").write_text("<!-- todo -->\n")
+    (tmp_path / "b.ja.md").write_text("# ビー\n\n日本語\n")
+    monkeypatch.setattr(admin, "_FEATURE_DOCS_DIR", Path(tmp_path))
+    assert _read_feature_doc("missing", "ja") is None
+    assert _read_feature_doc("b", "en") is None
+    assert _read_feature_doc("b", "ja") is None
+    assert _read_feature_doc("../secret", "ja") is None
+
+
+def test_strip_language_switch():
+    assert _strip_language_switch("# A\n\nEnglish | [日本語](a.ja.md)\n\nBody\n") == "# A\n\nBody\n"
+    assert _strip_language_switch("# エー\n\n[English](a.md) | 日本語\n\n本文\n") == "# エー\n\n本文\n"
+    prose = "# A\n\nWe ship 日本語 | English labels.\n"
+    assert _strip_language_switch(prose) == prose

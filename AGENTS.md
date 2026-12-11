@@ -318,3 +318,9 @@ tier routing, the high-risk overlay and the fix cap.
 - Do not commit a markdown file that is a log of a past dev/refactor session (dated
   entries, "found X, fixed Y", slice-by-slice narrative) as permanent repo content.
   That belongs in the PR body or commit message, not a tracked file.
+- Human docs come in Japanese/English pairs. A change to one side changes the other
+  in the same PR. When the two disagree, the canonical side wins: Japanese for
+  `docs/methodology.md`, `docs/deploy-standalone.md`, `feeds/README.md` and
+  `frontend/public/**`, English everywhere else. `tests/unit/test_doc_translations.py`
+  defines which files count and keeps each pair's outline, code, links and images in
+  step.
