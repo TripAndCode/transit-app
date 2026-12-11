@@ -28,9 +28,21 @@
   font-weight: 700;
   text-align: left;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+/* The name is its own flex item: text directly inside a flex container
+   becomes an anonymous item that can neither shrink below its text nor show
+   an ellipsis, and it pushes the caret out of the box. */
+.shell-strip__agency .agency-picker__name {
+  min-width: 0;
   overflow: clip;
   text-overflow: ellipsis;
-  cursor: pointer;
+  white-space: nowrap;
+}
+
+.shell-strip__agency .agency-picker__caret {
+  flex-shrink: 0;
 }
 
 .shell-strip__agency > button:hover {

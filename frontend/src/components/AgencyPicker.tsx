@@ -90,8 +90,10 @@ export function AgencyPicker({ className, menuClassName }: { className?: string;
         onClick={() => setOpen((v) => !v)}
         style={className ? undefined : FIELD_TRIGGER_STYLE}
       >
-        {current?.agency_name ?? t("header.agency_picker_placeholder")}
-        <span style={{ float: "right", color: "var(--text-tertiary)" }}>▾</span>
+        <span className="agency-picker__name">{current?.agency_name ?? t("header.agency_picker_placeholder")}</span>
+        <span className="agency-picker__caret" style={{ float: "right", color: "var(--text-tertiary)" }}>
+          ▾
+        </span>
       </button>
       {open && (
         <div

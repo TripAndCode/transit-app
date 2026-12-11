@@ -23,6 +23,15 @@ describe("shellStrip.css", () => {
     expect(css).not.toMatch(/overflow(-[xy])?:\s*hidden/);
   });
 
+  it("cuts a long agency name short with an ellipsis and keeps the caret in view", () => {
+    const name = ruleBody(css, ".shell-strip__agency .agency-picker__name {");
+    expect(decl(name, "overflow")).toBe("clip");
+    expect(decl(name, "text-overflow")).toBe("ellipsis");
+    expect(decl(name, "white-space")).toBe("nowrap");
+    expect(decl(name, "min-width")).toBe("0");
+    expect(decl(ruleBody(css, ".shell-strip__agency .agency-picker__caret {"), "flex-shrink")).toBe("0");
+  });
+
   it("opens the agency menu at least as wide as an agency's name needs", () => {
     expect(decl(ruleBody(css, ".shell-strip__agency-menu {"), "min-width")).toMatch(/^\d+px$/);
   });
