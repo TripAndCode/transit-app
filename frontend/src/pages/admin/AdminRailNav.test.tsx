@@ -198,6 +198,33 @@ describe("AdminRailNav", () => {
     }
   });
 
+  it("marks the current page in the sheet with the shared highlight, not colour alone", () => {
+    const rect = (top: number, height: number) =>
+      ({ top, height, left: 0, width: 240, bottom: top + height, right: 240, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+    const spy = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      if (this.tagName === "NAV") return rect(100, 600);
+      if (this.getAttribute("href") === "/admin/users") return rect(300, 40);
+      return rect(0, 0);
+    });
+    try {
+      wrap("/admin/users", { inSheet: true });
+      const indicator = adminNav().querySelector<HTMLElement>(".nav-indicator");
+      expect(indicator).not.toBeNull();
+      expect([indicator!.style.transform, indicator!.style.height, indicator!.style.opacity]).toEqual([
+        "translateY(200px)",
+        "40px",
+        "1",
+      ]);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("leaves the desktop rail's current page to its own pill", () => {
+    wrap("/admin/users");
+    expect(adminNav().querySelector(".nav-indicator")).toBeNull();
+  });
+
   it("tells its host when a link is followed", async () => {
     const onNavigate = vi.fn();
     const user = userEvent.setup();

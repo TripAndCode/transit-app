@@ -1,5 +1,5 @@
-/* The desktop rail's Other group links:
-   the same soft accent pill the destinations above give their current entry,
+/* The desktop rail's secondary links (the Other group, the admin groups, Back):
+   the same soft accent pill the reader destinations give their current entry,
    so the active state isn't a colour change alone. Scoped to the desktop
    rail -- the phone "more" sheet keeps `railLinkStyle` for these links
    instead. */

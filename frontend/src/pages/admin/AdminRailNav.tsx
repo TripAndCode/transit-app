@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 import {
   Building2,
   Users,
@@ -16,6 +17,7 @@ import {
   Gauge,
   type LucideIcon,
 } from "lucide-react";
+import { NavIndicator } from "../../components/NavIndicator";
 import { PendingNavLink } from "../../components/navPending";
 import { RailTooltip } from "../../components/RailTooltip";
 import { otherNavProps } from "../../components/railLinkStyles";
@@ -74,6 +76,7 @@ export function AdminRailNav({
   onNavigate?: () => void;
 }) {
   const { t } = useTranslation();
+  const { pathname } = useLocation();
   // Users who can sign in but cannot use the AI features yet -- the one
   // admin queue that builds up silently, so it gets a badge rather than
   // waiting to be discovered on the users page.
@@ -81,7 +84,11 @@ export function AdminRailNav({
   const linkProps = otherNavProps(collapsed, inSheet);
 
   return (
-    <nav aria-label={t("admin.nav.label")} style={{ display: "flex", flexDirection: "column", marginTop: 16 }}>
+    <nav
+      aria-label={t("admin.nav.label")}
+      style={{ position: inSheet ? "relative" : undefined, display: "flex", flexDirection: "column", marginTop: 16 }}
+    >
+      {inSheet && <NavIndicator axis="y" watch={pathname} />}
       {NAV_GROUPS.filter((group) => group.items.length > 0).map(({ groupKey, items }, groupIndex) => (
         <div
           key={groupKey}

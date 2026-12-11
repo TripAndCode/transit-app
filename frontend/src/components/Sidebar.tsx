@@ -57,8 +57,8 @@ const MORE_SHEET_ITEMS = [
 const MORE_SHEET_PATH = new RegExp(`^/agencies/[^/]+/(${MORE_SHEET_ITEMS.map((item) => item.to).join("|")})(/|$)`);
 
 /** The admin screens, where an admin's rail carries the admin groups in place
- *  of the reader's destinations. `/model` sits outside AdminLayout but is one
- *  of its destinations. */
+ *  of the reader's destinations and Other group. `/model` is routed outside
+ *  `/admin` but is one of the admin destinations. */
 const ADMIN_PATH = /^\/(admin|model)(\/|$)/;
 
 // Loaded on demand so the admin API client stays out of the entry chunk.

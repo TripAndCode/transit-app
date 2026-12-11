@@ -18,8 +18,9 @@ export function railLinkStyle(collapsedFlag: boolean) {
   });
 }
 
-/** Layout only, for the desktop rail's Other group links -- their own
- *  soft accent pill and hover come from sidebarOtherNav.css's `.other-nav-link`,
+/** Layout only, for a secondary link on the desktop rail (the Other group,
+ *  the admin groups, Back) -- its soft accent pill and hover come from
+ *  sidebarOtherNav.css's `.other-nav-link`,
  *  since what can't go inline is the `:hover` rule and the `.active` class
  *  NavLink merges in automatically. */
 function otherLinkStyle(collapsedFlag: boolean): CSSProperties {
@@ -34,9 +35,9 @@ function otherLinkStyle(collapsedFlag: boolean): CSSProperties {
   };
 }
 
-/** `className`/`style` for one of the Other group links, shared by the
- *  desktop rail's `.other-nav-link` pill and the phone sheet's plain
- *  `railLinkStyle` row. In the sheet, `style` is `railLinkStyle`'s function,
+/** `className`/`style` for a secondary rail link (the Other group, the admin
+ *  groups, Back): the desktop rail's `.other-nav-link` pill, or the phone
+ *  sheet's plain `railLinkStyle` row. In the sheet, `style` is `railLinkStyle`'s function,
  *  for a `NavLink`/`PendingNavLink` to call with its own `isActive`. */
 export function otherNavProps(collapsedFlag: boolean, inSheet: boolean): { className?: string; style: CSSProperties | ReturnType<typeof railLinkStyle> } {
   return {
