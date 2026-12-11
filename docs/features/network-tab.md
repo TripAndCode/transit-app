@@ -1,11 +1,13 @@
 # Network tab
 
+English | [日本語](network-tab.ja.md)
+
 Cross-agency health board over a date range: the agencies whose data
 supports a comparison ranked by average delay, and every other agency listed
 after them by name with the reason it is not ranked. A ranking is a claim
 about every agency it orders, so the board ranks only what the data can
-defend; see [Comparability gate](#comparability-gate). Every figure is
-today the feeds' predicted delays, which the board never ranks, so it lists
+defend; see [Comparability gate](#comparability-gate). Every figure it holds
+is the feeds' predicted delays. The board never ranks those, so it lists
 every agency unranked until a basis built from observed passages exists.
 
 ## How a user reaches it
@@ -314,7 +316,8 @@ default order is still by delay among the comparable agencies.
 7. Visit the bare `/network` URL directly — expect an immediate redirect to
    `/agencies/{lastKnownAgencyId}/compare?by=agencies`.
 8. With no rows in `ridership_weights` for any agency, expect no
-   "Weight by ridership" checkbox at all. Insert a row (e.g.
+   "Weight by ridership" checkbox at all. In a throwaway database (never the
+   dev one), insert a row (e.g.
    `INSERT INTO ridership_weights (agency_id, route_code, weight) VALUES
    (1, NULL, 5)`) for one agency, reload, and expect the checkbox to appear;
    checking it should swap that agency's on-time % for its ridership-weighted
