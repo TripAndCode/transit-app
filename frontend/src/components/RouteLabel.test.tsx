@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { render } from "@testing-library/react";
 import i18n from "../i18n";
-import { buildRouteNames } from "../api/useRouteNames";
+import { buildRouteNames, routeWhereText } from "../api/useRouteNames";
 import type { Route } from "../api/types";
 import { RouteLabel, RoutePartsLabel } from "./RouteLabel";
 
@@ -142,6 +142,23 @@ describe("RouteLabel", () => {
     const parts = names.parts.get("10012")!;
     const { container } = render(<RoutePartsLabel parts={parts} compact nameOnly />);
     expect(container).toHaveTextContent(/^A1 国道・古川線$/);
+  });
+
+  it("names the code on the second line of two routes nothing else tells apart", () => {
+    const loop = { route_short_name: "横内環状線", route_long_name: null, origin_name: "青森駅", is_loop: true };
+    const pair = buildRouteNames([route("18142", loop), route("18143", loop)], i18n.t);
+    const first = render(<RouteLabel code="18142" names={pair} />).container;
+    const second = render(<RouteLabel code="18143" names={pair} />).container;
+    expect(first.querySelector(".route-label__ends")).toHaveTextContent(routeWhereText(pair.parts.get("18142")!, i18n.t)!);
+    expect(first.querySelector(".route-label__ends")).toHaveTextContent("(ID 18142)");
+    expect(first.textContent).not.toBe(second.textContent);
+  });
+
+  it("names the code on the second line when it is all that tells two routes apart", () => {
+    const twin = { route_short_name: "99", route_long_name: "同名線" };
+    const pair = buildRouteNames([route("501", twin), route("502", twin)], i18n.t);
+    const { container } = render(<RouteLabel code="501" names={pair} />);
+    expect(container.querySelector(".route-label__ends")).toHaveTextContent(/^\(ID 501\)$/);
   });
 
   it("uses the caller's name until the static routes know the code", () => {

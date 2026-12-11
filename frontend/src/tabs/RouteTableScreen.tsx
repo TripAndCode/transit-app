@@ -65,8 +65,8 @@ export function RouteTableScreen() {
   const view = routeTableView(searchParams);
   const includeSparse = searchParams.get("sparse") === "1";
   const kept = { retired: searchParams.get("retired") === "1", zero_delay: searchParams.get("zero_delay") === "1" };
-  // Showing every route outlasts a new sort, filter or window; only another
-  // agency resets it, since the screen remounts per agency.
+  // Showing every route outlasts a new sort, filter or window, for as long as
+  // the screen stays mounted.
   const [showAll, setShowAll] = useState(false);
   const options: ReportOptions = {
     sort: view.sort,
@@ -237,7 +237,7 @@ export function RouteTableScreen() {
                   }}
                 />
               )}
-              {data.rows_total != null && data.rows_total > data.rows.length && (
+              {(showAll || data.rows.length <= PAGE_ROWS) && data.rows_total != null && data.rows_total > data.rows.length && (
                 <RowsShown shown={data.rows.length} total={data.rows_total} />
               )}
               <div className="route-table__notes">

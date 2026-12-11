@@ -15,7 +15,8 @@ import "./RouteLabel.css";
  *  `fallbackName` is a name the caller's own payload carries, read like a
  *  short name until the static routes load or when they lack the code; with
  *  neither, the label says it is an unnamed route over its ID, on one line
- *  where the label is compact or one line.
+ *  where the label is compact or one line. A row that carries no route at all
+ *  reads as a dash.
  *
  *  `oneLine` keeps the label to a single line, cut short with an ellipsis, with
  *  the whole name in the tooltip; it implies `compact`.
@@ -118,6 +119,7 @@ export function RoutePartsLabel({
         {routeQualifierText(qualifier, t)}
       </span>
     ),
+    parts.disambiguator && <span key="code">{t("common.route_code_suffix", { code: parts.disambiguator })}</span>,
   ].filter(Boolean);
   return (
     <span className={className} title={title}>

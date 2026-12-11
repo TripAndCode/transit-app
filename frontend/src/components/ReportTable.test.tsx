@@ -190,6 +190,17 @@ describe("ReportTable route column", () => {
     expect(screen.getByText("ID 53011")).toHaveClass("route-label__ends");
   });
 
+  it("tells apart two Routes table rows that only their codes separate", () => {
+    const loop = { route_short_name: "横内環状線", route_long_name: null, origin_name: "青森駅", is_loop: true, trip_headsigns: [] };
+    mockRoutes([
+      { route_id: "a", route_code: "18142", ...loop },
+      { route_id: "b", route_code: "18143", ...loop },
+    ]);
+    renderTable([tableRow("18142", 5.2), tableRow("18143", 4.1)]);
+    const ends = [...document.querySelectorAll(".route-label__ends")].map((el) => el.textContent);
+    expect(ends).toEqual(["Loop from 青森駅 · (ID 18142)", "Loop from 青森駅 · (ID 18143)"]);
+  });
+
   // The Routes table is where a reader finds a route, so a row names it the
   // way its own page does: plate and line, then where it runs.
   it("names a Routes table row by its plate and line, with where it runs beneath", () => {

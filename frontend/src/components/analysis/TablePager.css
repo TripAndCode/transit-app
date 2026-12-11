@@ -14,6 +14,11 @@
 
 /* Paper keeps which ranks it holds; turning pages is the screen's. */
 @media print {
+  /* The global print sheet hides every nav; this one carries the range line. */
+  .table-pager {
+    display: flex !important;
+  }
+
   .table-pager button {
     display: none;
   }
