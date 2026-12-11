@@ -10,8 +10,8 @@ hand-populated by an operator, the same convention as `ridership_weights`
 rationale in `db/migrations/0042_weather_observations.up.sql`. No agent or
 automated pipeline writes this table, and this document does not either; it
 only describes the SQL an operator runs by hand against the operator's own
-target database. An agent never writes to the dev databases; to rehearse the
-steps, point them at the throwaway Postgres (`:5544/transit_test`).
+target database. The dev databases are read-only for agents (see `AGENTS.md`
+▸ Hard rules).
 
 ## Why this is a manual step
 
@@ -64,8 +64,7 @@ To find the right station:
 
 Run this read-only query yourself against the real Postgres (the dev database
 `DATABASE_URL` names, or the production database) — do not run it as an
-automated step. It is a `SELECT` only; the writes in the next steps go to the
-operator's own target database, never to dev from an agent:
+automated step. It is a `SELECT` only:
 
 ```sql
 SELECT agency_id, agency_name FROM agencies WHERE agency_name ILIKE '%<name>%';
@@ -139,8 +138,7 @@ in force. Once enabled:
   `pipeline.weather.PUBLICATION_WINDOW_DAYS` — JMA does not publish
   observations older than that window, so a larger backfill request is
   silently clamped rather than erroring). It writes to the database
-  `DATABASE_URL` names, so it is an operator step; an agent runs it only
-  against the throwaway pair (`:5544/transit_test`).
+  `DATABASE_URL` names, so it is an operator step.
 
 Turning the switch off again is a graceful no-op everywhere: both the cron
 path and `make ingest-weather` log and skip, and `/weather_delay` keeps

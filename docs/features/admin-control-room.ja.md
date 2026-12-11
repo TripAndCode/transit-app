@@ -27,6 +27,7 @@
 エンドポイント:
 - `GET /api/admin/agencies` — 論理削除済みも含め、すべての事業者を返します（一覧用）。
 - `POST /api/agencies` と `PATCH /api/agencies/{agency_id}` — 追加と編集のフォームです（管理者のみ、CSRF 検査あり、`agency.created` と `agency.updated` として監査）。`alerts_url` は、事業者の任意の GTFS-RT サービスアラートのフィードで、サーバーが取得するため、`feed_url` と同じ SSRF のガード（`pipeline.url_guard.validate_feed_url`）を通ります。通らないリクエストは 422 です。空にすると消えます。これを持つのはこの管理者向けの形だけで、公開の事業者一覧には含まれません。そこから何を読むかは [annotations.md](annotations.md#service-alerts)（英語）にあります。
+- `DELETE /api/agencies/{agency_id}` と `POST /api/agencies/{agency_id}/restore` — 無効化と復元です（管理者のみ、CSRF 検査あり、`agency.deleted` と `agency.restored` として監査）。無効化は `deleted_at` を設定する論理削除で、どちらも冪等です。
 - `GET /api/admin/agencies/health` — 全事業者の状態の列に加えて、各事業者の時刻表の読み込み日、実行中のジョブの有無、運用者の最新の実行をステップごとに示したもの（`latest_run`）を返します。ページは、運用者の実行が進行中の間は 3 秒ごと、別のジョブ（多くは cron の巡回）だけが事業者を占有している間は 30 秒ごとにポーリングし、それ以外ではまったくポーリングしません。
 - `GET /api/admin/agencies/{agency_id}/diagnostics` — ドロワーのすべての内容をまとめて返します。鮮度、RT フィールドのカバレッジ、月次フィード品質のスコアカード、静的データのバージョンのタイムライン、クランプの履歴、気象観測所、運用者が編集する 2 つの方針テーブルです。
 - `PATCH /api/admin/agencies/{agency_id}/standards` と `PATCH /api/admin/agencies/{agency_id}/weights` — 方針テーブルを編集します。基準の指標は `ewt_sec`、`vehicle_km_delivered_pct`、`on_time_pct`、`service_delivered_pct` のいずれかで、後ろの 2 つは 0〜100 のパーセンテージを取ります。

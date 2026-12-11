@@ -78,6 +78,10 @@ Endpoints:
   a blank one clears it. Only this admin shape carries it; the public agency
   list does not. What is read from it is in
   [annotations.md](annotations.md#service-alerts).
+- `DELETE /api/agencies/{agency_id}` and `POST /api/agencies/{agency_id}/restore`
+  — disable and restore (admin-only, CSRF-checked, audited as `agency.deleted`
+  and `agency.restored`). Disabling is a soft delete that sets `deleted_at`;
+  both are idempotent.
 - `GET /api/admin/agencies/health` — fleet-wide health columns, plus each
   agency's timetable load day, whether a job is in flight for it, and its
   latest operator run step by step (`latest_run`). The page polls it every

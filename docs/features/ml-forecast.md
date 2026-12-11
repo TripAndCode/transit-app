@@ -274,8 +274,8 @@ Locally, nothing runs that sweep. `make ingest-ml` pulls the latest published
 forecast, every evaluation summary, every live scorecard and every new or changed
 validator summary into the database
 `.env`'s `DATABASE_URL` names, reading `ML_STORE_*` from the same file (a read-only
-token is enough). It writes, so it is an operator step: an agent points it only
-at the throwaway Postgres (`:5544/transit_test`), never at the dev database. Unlike the sweep it exits non-zero on a missing variable, an
+token is enough). It writes, so it is an operator step (agents follow the
+dev-database rule in `AGENTS.md` ▸ Hard rules). Unlike the sweep it exits non-zero on a missing variable, an
 unreadable publish or a failed upsert, and says "no forecast has been published
 yet" (and likewise "no evaluation summary has been published yet" and "no live
 scorecard has been published yet") rather than reporting zero rows; a summary or

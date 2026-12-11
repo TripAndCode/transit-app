@@ -2,7 +2,7 @@
 
 [English](weather-station-runbook.md) | 日本語
 
-1 つの事業者について、雨天と晴天の遅延比較（`/weather_delay`、`pipeline/reports/weather.py` を参照）を有効にするための運用者向け手順書です。これは手作業の、ドキュメントのみの手順です。`agency_weather_stations` は意図的に運用者が手で登録します。`ridership_weights`（マイグレーション 0035）や `route_performance_standards`（マイグレーション 0041）と同じ方針で、理由は `db/migrations/0042_weather_observations.up.sql` に書かれています。エージェントや自動化されたパイプラインがこのテーブルへ書き込むことはなく、この文書も書き込みません。ここでは、運用者が自分の対象データベースに対して手で実行する SQL だけを説明します。エージェントが開発用データベースへ書き込むことはありません。手順を試すときは、使い捨ての Postgres（`:5544/transit_test`）に向けてください。
+1 つの事業者について、雨天と晴天の遅延比較（`/weather_delay`、`pipeline/reports/weather.py` を参照）を有効にするための運用者向け手順書です。これは手作業の、ドキュメントのみの手順です。`agency_weather_stations` は意図的に運用者が手で登録します。`ridership_weights`（マイグレーション 0035）や `route_performance_standards`（マイグレーション 0041）と同じ方針で、理由は `db/migrations/0042_weather_observations.up.sql` に書かれています。エージェントや自動化されたパイプラインがこのテーブルへ書き込むことはなく、この文書も書き込みません。ここでは、運用者が自分の対象データベースに対して手で実行する SQL だけを説明します。開発用データベースは、エージェントにとっては参照専用です（`AGENTS.md` の Hard rules を参照）。
 
 ## なぜ手作業なのか
 
@@ -34,7 +34,7 @@
 
 ## 手順 2 — agency_id を調べる
 
-次の参照専用のクエリを、実際の Postgres（`DATABASE_URL` が指す開発用データベース、または本番データベース）に対して自分で実行してください。自動化した手順としては実行しません。これは `SELECT` だけです。次の手順の書き込みは運用者自身の対象データベースに対して行い、エージェントが開発用データベースへ書き込むことはありません。
+次の参照専用のクエリを、実際の Postgres（`DATABASE_URL` が指す開発用データベース、または本番データベース）に対して自分で実行してください。自動化した手順としては実行しません。これは `SELECT` だけです。
 
 ```sql
 SELECT agency_id, agency_name FROM agencies WHERE agency_name ILIKE '%<name>%';
@@ -76,7 +76,7 @@ WEATHER_INGEST_ENABLED=true
 新しい値を読み込むには、アプリのプロセスの再起動（または再デプロイ）が必要です。このスイッチは登録済みの機能フラグ（`weather_ingest_enabled`）でもあるため、管理者がフラグのページ（`/admin/flags`）から、再起動なしで有効にすることもできます。そこで設定した上書きは環境変数より優先されます。すでに上書きが無効になっている場合は、環境変数を設定して再起動しても、上書きを変更または解除するまで何も変わりません。フラグのページの「ソース」の列で、どちらが効いているかを確認できます。有効にすると、次のようになります。
 
 - cron の経路（`api/routers/internal.py` の `_run_weather_ingest`）が、通常のスケジュールで登録済みの全観測点を自動的に取り込みます。処理時間は `CRON_INGEST_BUDGET_SEC` で上限が決まります。
-- 運用者は `make ingest-weather`（任意で `DAYS=<n>`。`pipeline.weather.PUBLICATION_WINDOW_DAYS` が上限）で、すぐに過去分を取り込むこともできます。気象庁はその期間より古い観測値を公開しないため、それより大きい日数を指定してもエラーにならず、黙って上限に切り詰められます。`DATABASE_URL` が指すデータベースへ書き込むので、これは運用者の作業です。エージェントが実行するのは、使い捨ての組（`:5544/transit_test`）に対してだけです。
+- 運用者は `make ingest-weather`（任意で `DAYS=<n>`。`pipeline.weather.PUBLICATION_WINDOW_DAYS` が上限）で、すぐに過去分を取り込むこともできます。気象庁はその期間より古い観測値を公開しないため、それより大きい日数を指定してもエラーにならず、黙って上限に切り詰められます。`DATABASE_URL` が指すデータベースへ書き込むので、これは運用者の作業です。
 
 スイッチを再び無効にしても、どこでも問題なく何もしない動作になります。cron の経路も `make ingest-weather` もログを出して取り込みを飛ばし、`/weather_delay` は保存済みの行を読み続けます（履歴は削除されません）。
 
