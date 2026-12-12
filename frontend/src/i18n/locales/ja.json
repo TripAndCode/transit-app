@@ -23,7 +23,7 @@
     "pinned_routes": "マイ系統",
     "pinned_routes_empty": "系統のページでピン留めすると、ここからすぐ開けます。",
     "pinned_route_label": "{{route}}、今日の平均 {{delay}}",
-    "pin_route": "ピン留め",
+    "pin_route": "マイ系統にピン留め",
     "pin_route_full": "ピン留めは{{max}}系統まで",
     "station_figure_mean": "今日の平均 {{delay}}",
     "station_figure_unusual": "今日の要注意 {{n}}",

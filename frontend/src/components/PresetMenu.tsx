@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { usePlaceLabels } from "../api/usePlaceLabels";
 import { scopeAfterPreset, scopeToQueryString, type Scope } from "../api/scope";
 import { NAME_MAX, savedViews, useSavedViews, type SavedView } from "../api/savedViews";
+import { PinRouteButton } from "./PinRouteButton";
 import { ScopePopover } from "./scope/ScopePopover";
 import { scopeTitle, suggestedViewName, type PhraseCtx } from "./scope/scopePhrases";
 
@@ -17,6 +18,7 @@ export function PresetMenu({
   phrases,
   defaultPeriod,
   onSelect,
+  pinRoute = null,
 }: {
   agencyId: number;
   currentRangeCtx: Scope;
@@ -26,6 +28,8 @@ export function PresetMenu({
    *  conditions the suggested name mentions. */
   defaultPeriod: Pick<Scope, "from" | "to"> | null;
   onSelect: (rangeCtx: Record<string, unknown>) => void;
+  /** The route whose page hosts the menu; its pin to My routes sits here. */
+  pinRoute?: string | null;
 }) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -213,6 +217,11 @@ export function PresetMenu({
               <span aria-hidden="true">+ </span>
               {t("presets.save_current")}
             </button>
+          )}
+          {pinRoute != null && (
+            <div className="preset-pin">
+              <PinRouteButton agencyId={agencyId} code={pinRoute} />
+            </div>
           )}
         </ScopePopover>
       )}

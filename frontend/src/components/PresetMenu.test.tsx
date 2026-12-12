@@ -14,7 +14,7 @@ const SAVED: Scope = { ...SCOPE, dow: "weekday" };
 const DEFAULT_PERIOD = { from: "2026-01-01", to: "2026-01-30" };
 const PHRASES = { t: i18n.getFixedT("en"), agencyName: "Aomori", routeLabel: (c: string) => `R${c}` };
 
-function renderMenu(current: Scope = SCOPE) {
+function renderMenu(current: Scope = SCOPE, pinRoute: string | null = null) {
   const onSelect = vi.fn();
   renderWithProviders(
     <>
@@ -24,6 +24,7 @@ function renderMenu(current: Scope = SCOPE) {
         phrases={PHRASES}
         defaultPeriod={DEFAULT_PERIOD}
         onSelect={onSelect}
+        pinRoute={pinRoute}
       />
       <button type="button">next control</button>
     </>,
@@ -278,6 +279,22 @@ describe("PresetMenu", () => {
     });
     expect(await within(menu()).findByRole("button", { name: "Shared view" })).toBeInTheDocument();
     expect(within(menu()).getByText("1 view")).toBeInTheDocument();
+  });
+
+  it("offers to pin the page's route to My routes, and stays open after pinning", async () => {
+    renderMenu(SCOPE, "21-1");
+    await open();
+    const pin = within(menu()).getByRole("button", { name: "Pin to My routes" });
+    expect(pin).toHaveAttribute("aria-pressed", "false");
+    await userEvent.click(pin);
+    expect(within(menu()).getByRole("button", { name: "Pin to My routes" })).toHaveAttribute("aria-pressed", "true");
+    expect(JSON.parse(localStorage.getItem("transit.pinnedRoutes") ?? "{}")).toEqual({ "1": ["21-1"] });
+  });
+
+  it("offers no pin away from a route's page", async () => {
+    renderMenu();
+    await open();
+    expect(within(menu()).queryByRole("button", { name: /Pin/ })).toBeNull();
   });
 });
 
