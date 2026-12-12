@@ -19,7 +19,7 @@ scope and options, so a difference between the two is the aggregates' or the
 method's, never the query's.
 
 A route's page is not one report but the responses its panels read: the
-agency's route lists and overview its standing comes from, the route's
+agency's route lists its standing comes from, the route's
 performance targets and its delay by stop, each from its endpoint's own code.
 The Routes table's snapshot likewise stores the two panels the screen shows
 beside the table, headway quality and the agency's performance standards.
@@ -47,7 +47,6 @@ from api.middleware.ratelimit import DEFAULT_LIMIT, SNAPSHOT_TODAY_LIMIT, limite
 from api.office_files import OFFICE_MEDIA_TYPES, OfficeFormat, office_response
 from api.range import RangeCtx, clamp_range_ctx, ctx_payload, resolve_service_dates
 from api.routers.map import render_route_shape
-from api.routers.overview import render_overview_summary
 from api.routers.reports import (
     REPORT_ROWS_MAX,
     ReportResponse,
@@ -225,9 +224,8 @@ class SnapshotOut(BaseModel):
     panels the screen shows beside it; one taken before they were stored has
     neither. A route page
     holds, in place of ``report``, ``route_lists`` (the agency's ``ranking``,
-    ``on_time`` and ``worst_5min`` lists, without their prose) and
-    ``concentration`` (the agency overview's), each written in no language
-    and so stored once, and ``route_page`` (per locale, the route's
+    ``on_time`` and ``worst_5min`` lists, without their prose), written in
+    no language and so stored once, and ``route_page`` (per locale, the route's
     ``standards`` and its delay by stop, ``shape``)."""
 
     snapshot_id: str
@@ -402,9 +400,7 @@ async def store_snapshot(
 
     screen_payloads: dict[str, Any]
     if body.screen == "route_page":
-        screen_payloads = await _route_page_payloads(
-            q, agency_id=body.agency_id, scope=scope, ctx=ctx, conn=conn, ch=ch
-        )
+        screen_payloads = await _route_page_payloads(q, agency_id=body.agency_id, ctx=ctx, conn=conn, ch=ch)
         method_version = screen_payloads["route_lists"]["on_time"]["definition"]["method_version"]
         # The variant the page showed, named even when the server picked it,
         # as the dates are named even when the request left them to default.
@@ -497,7 +493,6 @@ async def _route_page_payloads(
     q: SnapshotQuery,
     *,
     agency_id: int,
-    scope: RangeCtx,
     ctx: RangeCtx,
     conn: asyncpg.Connection,
     ch: AsyncClient,
@@ -505,11 +500,9 @@ async def _route_page_payloads(
     """What one route's page reads for ``ctx``, each response computed by its
     endpoint's own code and asked what the page asks it:
 
-    - the agency's route lists and overview over the scope without its route
+    - the agency's route lists over the scope without its route
       (``RouteSummaryStrip``). Their figures are the same in every language,
-      so each is computed once: the lists are kept without their prose, the
-      overview for its lateness concentration alone, asked the unresolved
-      ``scope`` as its endpoint is;
+      so they are computed once and kept without their prose;
     - per language, the route's performance targets
       (``PerformanceStandardPanel``) and its delay by stop on its variant
       (``RouteAnalysisTab``), without the variant's line, which only the map
@@ -534,7 +527,6 @@ async def _route_page_payloads(
         )
         assert isinstance(rendered, ReportResponse)  # no format=csv, so never the CSV stream
         lists[report_type] = rendered.model_dump(mode="json", by_alias=True, exclude={"text"})
-    overview = await render_overview_summary(agency_id, replace(scope, routes=()), conn=conn, ch=ch)
     pages: dict[str, dict[str, Any]] = {}
     for locale in SUPPORTED_LOCALES:
         standards = await render_performance_standards(
@@ -549,7 +541,6 @@ async def _route_page_payloads(
         raise HTTPException(status_code=409, detail=_LOCALES_DISAGREE)
     return {
         "route_lists": lists,
-        "concentration": overview.model_dump(mode="json", by_alias=True)["concentration"],
         "route_page": pages,
     }
 

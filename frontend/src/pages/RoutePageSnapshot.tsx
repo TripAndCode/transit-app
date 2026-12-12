@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { OverviewConcentration } from "../api/types";
 import type { RouteListsPayload, RoutePagePayload } from "../api/snapshots";
 import type { TierState } from "../api/useCapabilityTier";
 import type { RouteNames } from "../api/useRouteNames";
@@ -24,7 +23,7 @@ const NO_STOPS: never[] = [];
 export function RoutePageSnapshot({
   page,
   lists,
-  concentration,
+  agencyName,
   route,
   from,
   to,
@@ -35,7 +34,7 @@ export function RoutePageSnapshot({
 }: {
   page: RoutePagePayload;
   lists: RouteListsPayload;
-  concentration: OverviewConcentration | undefined;
+  agencyName: string;
   route: string;
   from: string;
   to: string;
@@ -57,7 +56,10 @@ export function RoutePageSnapshot({
       <RouteSummaryFigures
         route={route}
         timeBand={timeBand}
-        sources={{ ranking: lists.ranking, onTime: lists.on_time, worst: lists.worst_5min, concentration }}
+        from={from}
+        to={to}
+        agencyName={agencyName}
+        sources={{ ranking: lists.ranking, onTime: lists.on_time, worst: lists.worst_5min }}
       />
       <PerformanceStandardView data={page.standards} routeNames={names} tier={tier} />
       <section className="snapshot-route__stops" aria-labelledby="snapshot-stop-delay">

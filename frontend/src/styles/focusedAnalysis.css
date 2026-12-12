@@ -86,14 +86,15 @@
 .focus-breadcrumb a { color: var(--text-secondary); }
 .focus-subtitle { margin: 4px 0 0; }
 .focus-route-id { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-/* The route's standing within its agency: four figures in one row that
-   wraps to two on a phone, then the links to the route's other pages. */
-.route-summary { display: flex; flex-direction: column; gap: 8px; }
-.route-summary__figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
-.route-summary__figure { padding: 12px 14px; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--bg-surface); }
+/* The route's standing within its agency, as one card: the figures in
+   words, then the figures themselves in as many columns as fit (two on a
+   narrow screen, where five would otherwise stack), then the links to the
+   route's other pages. */
+.route-summary { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--bg-surface); }
+.route-summary__sentence { margin: 0; color: var(--text-primary); line-height: 1.6; }
+.route-summary__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; margin: 0; }
 .route-summary__figure dt { font-size: var(--text-sm); color: var(--text-secondary); }
 .route-summary__figure dd { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; }
-.route-summary__unlisted { font-size: var(--text-sm); }
 .route-summary__figure strong { font-size: var(--text-lg); color: var(--text-primary); }
 .route-summary .on-time-definition { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
 .route-summary__links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; font-size: var(--text-sm); }
