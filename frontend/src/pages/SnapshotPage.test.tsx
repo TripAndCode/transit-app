@@ -627,7 +627,6 @@ function routePageSnapshot(overrides: Partial<Snapshot> = {}): Snapshot {
     payloads: {
       route_page: { ja: routePage("ja"), en: routePage("en") },
       route_lists: ROUTE_LISTS,
-      concentration: { top_routes: [{ route_code: "42", route_short_name: "42", share_pct: 5 }], rest_share_pct: 95 },
       routes: ROUTES,
       credit: { ja: "出典：テスト", en: "Source: test" }, // i18n-ignore: fixture prose
     } as Snapshot["payloads"],
@@ -648,9 +647,14 @@ describe("SnapshotPage, a route's page", () => {
     expect(await screen.findByRole("heading", { level: 1, name: /Hillside line/ })).toBeInTheDocument();
     const strip = screen.getByRole("region", { name: "This route at a glance" });
     expect(strip).toHaveTextContent("Mean delay3.1 minNo. 2 of 174 routes, most delayed first");
-    expect(strip).toHaveTextContent("On time49%");
-    expect(strip).toHaveTextContent("Over 5 min late18%");
-    expect(strip).toHaveTextContent("Share of all lateness5.0%No. 1 in the agency");
+    expect(strip).toHaveTextContent("On time49.0%");
+    expect(strip).toHaveTextContent("Over 5 min late18.3%26,192 departures");
+    expect(within(strip).getByText(
+      "Over the period this route ran 3.1 min late on average, No. 2 of Hill Transit's 174 routes, most delayed first. "
+      + "Its on-time rate is 49.0%. 18.3% of departures ran more than 5 minutes late.",
+    )).toBeInTheDocument();
+    expect(strip).toHaveTextContent("Observations143,516Oct 1 – Oct 31");
+    expect(strip).not.toHaveTextContent("Share of all lateness");
     expect(screen.getByText("Minimum performance standard")).toBeInTheDocument();
     expect(screen.getByText("A simulation, as stored")).toBeInTheDocument();
     expect(screen.getByText("Below standard")).toBeInTheDocument();
@@ -696,7 +700,7 @@ describe("SnapshotPage, a route's page", () => {
     ];
     const withVariants = { ...page, shape: { ...page.shape, variants } };
     stubFetch(200, routePageSnapshot({
-      payloads: { route_page: { en: withVariants, ja: withVariants }, route_lists: ROUTE_LISTS, concentration: { top_routes: [], rest_share_pct: 0 }, routes: ROUTES, credit: {} } as Snapshot["payloads"],
+      payloads: { route_page: { en: withVariants, ja: withVariants }, route_lists: ROUTE_LISTS, routes: ROUTES, credit: {} } as Snapshot["payloads"],
     }));
     renderPage();
     const picker = await screen.findByRole("combobox", { name: /Path/ });
