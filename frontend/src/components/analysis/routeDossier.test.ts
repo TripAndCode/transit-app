@@ -120,15 +120,21 @@ describe("routeStanding", () => {
       p50Min: 2,
       p90Min: 8,
       samples: 143516,
-      listed: true,
+      unlisted: false,
     });
   });
 
   it("reads a route no list names as having no figures", () => {
     expect(routeStanding("Z", { ranking, onTime, worst })).toEqual({
       avgMin: null, rank: null, ranked: null, rankingComplete: true, onTimePct: null, onTimeRank: null,
-      late5Pct: null, late5Count: null, p50Min: null, p90Min: null, samples: null, listed: false,
+      late5Pct: null, late5Count: null, p50Min: null, p90Min: null, samples: null, unlisted: true,
     });
+  });
+
+  it("calls a route unlisted only when every list was read whole", () => {
+    const cut = envelope("ranking", [["A", null, "5.10", "4", "9", 500]], 600);
+    expect(routeStanding("Z", { ranking: cut, onTime, worst }).unlisted).toBe(false);
+    expect(routeStanding("Z", { ranking, onTime }).unlisted).toBe(false);
   });
 
   it("ranks by competition: one plus the routes strictly more delayed", () => {
@@ -194,7 +200,7 @@ describe("routeStanding", () => {
 
   it("takes the average and count from the late list for a route only it names", () => {
     const standing = routeStanding("S", { ranking, onTime, worst: envelope("worst_5min", [["S", null, 4, "-0.30", 15]]) });
-    expect(standing).toMatchObject({ avgMin: -0.3, late5Count: 4, samples: 15, rank: null, listed: true });
+    expect(standing).toMatchObject({ avgMin: -0.3, late5Count: 4, samples: 15, rank: null, unlisted: false });
   });
 });
 

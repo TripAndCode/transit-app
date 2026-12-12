@@ -22,12 +22,13 @@ const DEFINITION = {
  *  total for its type. */
 function reports(
   byType: Record<string, unknown[]>,
-  { pending = [], reference = null, rowsTotal = {} }: {
-    pending?: string[]; reference?: RouteReferences | null; rowsTotal?: Record<string, number | null>;
+  { pending = [], failed = [], reference = null, rowsTotal = {} }: {
+    pending?: string[]; failed?: string[]; reference?: RouteReferences | null; rowsTotal?: Record<string, number | null>;
   } = {},
 ) {
   return vi.spyOn(hooks, "useReport").mockImplementation((_id, type) => {
     if (pending.includes(type ?? "")) return { data: undefined, isPending: true } as never;
+    if (failed.includes(type ?? "")) return { data: undefined, isPending: false, isError: true } as never;
     const rows = byType[type ?? ""] ?? [];
     return {
       data: {
@@ -113,7 +114,7 @@ describe("RouteSummaryStrip", () => {
     reports(TOP);
     const strip = render();
     expect(sentence(strip)).toHaveTextContent(
-      "Over the period this route ran 6.8 min late on average, the most delayed of Aomori City Bus's 3 routes. " +
+      "Over the period this route's mean delay was 6.8 min, the most delayed of Aomori City Bus's 3 routes. " +
         "Its on-time rate, 41.7%, is the lowest of the 3 routes. 58.3% of departures ran more than 5 minutes late.",
     );
     expect(within(strip).getAllByRole("definition")[1]).toHaveTextContent("41.7%Lowest of 3 routes");
@@ -123,7 +124,7 @@ describe("RouteSummaryStrip", () => {
     reports({ ...FIGURES, on_time: [["A", null, "40.0", "5.1", 500, false, 0.3], ...FIGURES.on_time] });
     const strip = render();
     expect(sentence(strip)).toHaveTextContent(
-      "Over the period this route ran 3.1 min late on average, No. 2 of Aomori City Bus's 2 routes, most delayed first. " +
+      "Over the period this route's mean delay was 3.1 min, No. 2 of Aomori City Bus's 2 routes, most delayed first. " +
         "Its on-time rate is 49.0%, No. 2 of 2, lowest first. 18.3% of departures ran more than 5 minutes late.",
     );
     expect(within(strip).getAllByRole("definition")[1]).toHaveTextContent("49.0%No. 2 of 2 routes, lowest first");
@@ -140,7 +141,7 @@ describe("RouteSummaryStrip", () => {
     reports(UNRANKED);
     const strip = render();
     expect(sentence(strip)).toHaveTextContent(
-      "Over the period this route ran 0.5 min late on average. It is not ranked: too few observations. " +
+      "Over the period this route's mean delay was 0.5 min. It is not ranked: too few observations. " +
         "Its on-time rate is 80.0%. 0.0% of departures ran more than 5 minutes late.",
     );
     expect(strip).toHaveTextContent("Mean delay0.5 minNot ranked: too few observations");
@@ -151,7 +152,7 @@ describe("RouteSummaryStrip", () => {
   it("says nothing of a rank when the ranking is cut before it could name the route", () => {
     reports({ ...UNRANKED, ranking: [["A", null, "5.1", "4", "9", 500]] }, { rowsTotal: { ranking: 174 } });
     const strip = render();
-    expect(sentence(strip)!.textContent).toMatch(/^Over the period this route ran 0\.5 min late on average\. Its on-time rate is 80\.0%\./);
+    expect(sentence(strip)!.textContent).toMatch(/^Over the period this route's mean delay was 0\.5 min\. Its on-time rate is 80\.0%\./);
     expect(strip).not.toHaveTextContent("Not ranked");
   });
 
@@ -174,7 +175,7 @@ describe("RouteSummaryStrip", () => {
     reports({ ranking: [["R", null, "3.06", "2", "8", 143516]], on_time: FIGURES.on_time, worst_5min: FIGURES.worst_5min });
     const strip = render();
     expect(sentence(strip)).toHaveTextContent(
-      "Over the period this route ran 3.1 min late on average; it is Aomori City Bus's only ranked route. " +
+      "Over the period this route's mean delay was 3.1 min; it is Aomori City Bus's only ranked route. " +
         "Its on-time rate is 49.0%.",
     );
     expect(strip).toHaveTextContent("Mean delay3.1 minThe only ranked route");
@@ -213,6 +214,20 @@ describe("RouteSummaryStrip", () => {
     expect(sentence(strip)).toBeNull();
   });
 
+  it("does not call a route unlisted when a list it is missing from is cut", () => {
+    reports({ ranking: [["A", null, "5.1", "4", "9", 500]] }, { rowsTotal: { ranking: 600 } });
+    const strip = render();
+    expect(strip).toHaveTextContent("Mean delay—");
+    expect(strip).not.toHaveTextContent("Not in the route lists");
+  });
+
+  it("does not call a route unlisted when a list could not be read", () => {
+    reports({}, { failed: ["worst_5min"] });
+    const strip = render();
+    expect(strip).toHaveTextContent("Mean delay—");
+    expect(strip).not.toHaveTextContent("Not in the route lists");
+  });
+
   it("waits for the over-5-minute list before saying a route only it names is in no list", () => {
     reports(WORST_ONLY, { pending: ["worst_5min"] });
     const strip = render();
@@ -224,7 +239,7 @@ describe("RouteSummaryStrip", () => {
     reports(WORST_ONLY);
     const strip = render();
     expect(sentence(strip)!.textContent).toMatch(
-      /^Over the period this route ran -0\.3 min late on average\. It is not ranked: too few observations\./,
+      /^Over the period this route's mean delay was -0\.3 min\. It is not ranked: too few observations\./,
     );
     expect(strip).toHaveTextContent("Mean delay-0.3 minNot ranked: too few observations");
   });

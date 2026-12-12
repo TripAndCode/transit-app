@@ -94,10 +94,12 @@ export type RouteStanding = {
   p50Min: number | null;
   p90Min: number | null;
   samples: number | null;
-  listed: boolean;
+  /** No list names the route and every list was read whole, so none could
+   *  name it further down. */
+  unlisted: boolean;
 };
 
-type StandingSources = {
+export type StandingSources = {
   ranking?: ReportFigures;
   onTime?: ReportFigures;
   worst?: ReportFigures;
@@ -123,7 +125,9 @@ function numberOr(value: unknown): number | null {
 }
 
 /** One route's figures as the agency's own route lists state them, so the
- *  route's page and the Routes lists cannot disagree. A list leaves out a
+ *  route's page and the Routes lists state the same figures. Its places are
+ *  competition ranks among the ranked routes, so they can differ from a
+ *  list's row number where routes tie or fall below the floor. A list leaves out a
  *  route it does not rank (too few observations, a retired code, a feed that
  *  never reports delay), and the route then has no figure from it.
  *
@@ -164,6 +168,10 @@ export function routeStanding(route: string, sources: StandingSources): RouteSta
     p50Min: numberOr(rankingRow?.[3]),
     p90Min: numberOr(rankingRow?.[4]),
     samples: numberOr(onTimeRow?.[4] ?? rankingRow?.[5] ?? worstRow?.[4]),
-    listed: Boolean(rankingRow || onTimeRow || worstRow),
+    unlisted:
+      !(rankingRow || onTimeRow || worstRow) &&
+      isComplete(sources.ranking) &&
+      isComplete(sources.onTime) &&
+      isComplete(sources.worst),
   };
 }

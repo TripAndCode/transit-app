@@ -650,7 +650,7 @@ describe("SnapshotPage, a route's page", () => {
     expect(strip).toHaveTextContent("On time49.0%");
     expect(strip).toHaveTextContent("Over 5 min late18.3%26,192 departures");
     expect(within(strip).getByText(
-      "Over the period this route ran 3.1 min late on average, No. 2 of Hill Transit's 174 routes, most delayed first. "
+      "Over the period this route's mean delay was 3.1 min, No. 2 of Hill Transit's 174 routes, most delayed first. "
       + "Its on-time rate is 49.0%. 18.3% of departures ran more than 5 minutes late.",
     )).toBeInTheDocument();
     expect(strip).toHaveTextContent("Observations143,516Oct 1 – Oct 31");
@@ -663,6 +663,20 @@ describe("SnapshotPage, a route's page", () => {
     expect(within(byStop).getByText("2.5")).toBeInTheDocument();
     expect(screen.getByText(/Delay grows most from Stop #2 to Summit/)).toBeInTheDocument();
     expect(screen.getByText("Source: test")).toBeInTheDocument();
+  });
+
+  it("draws a snapshot stored with lateness concentration as the same summary card", async () => {
+    const stored = routePageSnapshot();
+    const payloads = {
+      ...stored.payloads,
+      concentration: { top_routes: [{ route_code: "42", route_short_name: "42", share_pct: 5 }], rest_share_pct: 95 },
+    } as unknown as Snapshot["payloads"];
+    stubFetch(200, { ...stored, payloads });
+    renderPage();
+    const strip = await screen.findByRole("region", { name: "This route at a glance" });
+    expect(strip).toHaveTextContent("Mean delay3.1 minNo. 2 of 174 routes, most delayed first");
+    expect(strip).toHaveTextContent("Over 5 min late18.3%26,192 departures");
+    expect(strip).not.toHaveTextContent("5.0%");
   });
 
   it("reads only the snapshot itself, and links to nothing live", async () => {

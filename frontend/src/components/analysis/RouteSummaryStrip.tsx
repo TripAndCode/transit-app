@@ -5,11 +5,10 @@ import type { TFunction } from "i18next";
 import { useAgencies, useReport } from "../../api/hooks";
 import { useAgencyOnTime, WHOLE_LIST } from "./agencyOnTime";
 import { scopeToQueryString, type Scope } from "../../api/scope";
-import type { ReportFigures } from "../../api/types";
 import { reportHref } from "../../routes/destinations";
 import { OnTimeDefinition } from "../DefinitionMetaBlock";
 import { EM_DASH, fixedTenth, formatDateRange, formatMinutes, formatNumber } from "../../utils/format";
-import { routeStanding, type RouteStanding } from "./routeDossier";
+import { routeStanding, type RouteStanding, type StandingSources } from "./routeDossier";
 import { RouteReferenceNote } from "./RouteReference";
 import "../../styles/focusedAnalysis.css";
 
@@ -40,19 +39,15 @@ function Figure({
   );
 }
 
-export type RouteSummarySources = {
-  ranking?: ReportFigures;
-  onTime?: ReportFigures;
-  worst?: ReportFigures;
-};
-
 /** Which of the sources are still on their way; a frozen page has none. */
 type RouteSummaryPending = { ranking: boolean; onTime: boolean; worst: boolean };
 
 const NONE_PENDING: RouteSummaryPending = { ranking: false, onTime: false, worst: false };
 
-/** The figures in words: one clause per figure the route has, each saying
- *  where the route stands only when the whole list it is placed in was read. */
+/** The figures in words: one clause per figure the route has. The mean delay
+ *  names its place whenever the ranking names the route, since that list runs
+ *  most delayed first; the on-time rate names its place only when both lists
+ *  were read whole. */
 function summarySentence(t: TFunction<"design">, s: RouteStanding, agency: string): string | null {
   const clauses: string[] = [];
   const ranked = s.ranked ?? 0;
@@ -78,7 +73,7 @@ function avgNote(t: TFunction<"design">, s: RouteStanding): string | null {
   if (s.rank != null) {
     return ranked === 1 ? t("summaryRankOnly") : t("summaryRank", { rank: formatNumber(s.rank), ranked: formatNumber(ranked) });
   }
-  if (!s.listed) return t("summaryNotListed");
+  if (s.unlisted) return t("summaryNotListed");
   return s.rankingComplete ? t("summaryUnranked") : null;
 }
 
@@ -142,7 +137,7 @@ export function RouteSummaryFigures({
   from: string;
   to: string;
   agencyName: string | null;
-  sources: RouteSummarySources;
+  sources: StandingSources;
   pending?: RouteSummaryPending;
   links?: ReactNode;
 }) {
