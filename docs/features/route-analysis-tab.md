@@ -75,8 +75,10 @@ What the user sees/does:
   departure in ten reaches, and observations with the period's dates. All
   are read from the agency-wide `ranking`, `on_time` and `worst_5min`
   reports (whole lists, so the left-out rule and the ranking floor are the
-  Routes lists' own), and a place is stated only when the whole list it
-  counts in was read. Links open the route on the Time (`trend`) and Why
+  Routes lists' own). The mean delay's place is stated whenever the ranking
+  names the route, since that list runs most delayed first and so holds
+  every route above it; the on-time place only when the ranking and the
+  on-time list were both read whole. Links open the route on the Time (`trend`) and Why
   (`dwell_run`) pages.
   - Under the mean delay, the on-time rate and the over-5-minutes share, the
     route's own trailing 90 days from the `on_time` report's `reference`
