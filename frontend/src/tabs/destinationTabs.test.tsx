@@ -40,7 +40,7 @@ function open(path: string, route: string, element: React.ReactNode) {
 describe("destination screens", () => {
   it("hosts the time report types on Time", async () => {
     open("/agencies/9/time", "agencies/:agencyId/time", <TimeTab />);
-    expect(await screen.findByText("analysis-tab:trend,dow_weekday,dow_weekend,route_forecast")).toBeInTheDocument();
+    expect(await screen.findByText("analysis-tab:trend,route_delay,route_forecast")).toBeInTheDocument();
   });
 
   it("hosts dwell vs run on Why", async () => {

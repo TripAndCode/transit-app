@@ -170,7 +170,7 @@ describe("ReportTable route column", () => {
         destination_name: "あさひが丘下",
       },
     ]);
-    renderTable([["1471981638", null, "平日", 5.2, 120]], "dow_weekday");
+    renderTable([["1471981638", null, 5.2, 4.8, 9.1, 120]], "route_delay");
     expect(screen.getByText("70-3")).toHaveClass("route-label__plate");
     expect(screen.getByText("あさひが丘線")).toHaveClass("route-label__line");
     expect(screen.getByText("広島バスセンター → あさひが丘下")).toBeInTheDocument();
@@ -478,8 +478,7 @@ describe("ReportTable service column", () => {
   // the active filter, the same on every row, which the scope already names.
   it.each([
     ["route_table", tableRow("39061", 5.2)],
-    ["dow_weekday", ["39061", null, "平日", 3.4, 120]],
-    ["dow_weekend", ["39061", null, "土日祝", 3.4, 120]],
+    ["route_delay", ["39061", "平日", 3.4, 3.0, 6.1, 120]],
   ])("gives the per-route %s report no service column or note", (reportType, row) => {
     mockRoutes([]);
     renderTable([row], reportType);
@@ -605,10 +604,10 @@ describe("ReportTable delay figures", () => {
     mockRoutes([]);
     renderTable(
       [
-        ["33101", null, "平日", 6.0, 436],
-        ["33102", null, "平日", 3.2, 512],
+        ["33101", null, 6.0, 5.1, 9.4, 436],
+        ["33102", null, 3.2, 2.8, 5.5, 512],
       ],
-      "dow_weekday",
+      "route_delay",
     );
     const severe = screen.getByText("6.0");
     expect(severe.style.color).toBe("");
@@ -619,18 +618,25 @@ describe("ReportTable delay figures", () => {
   });
 });
 
-describe("ReportTable day-group reports", () => {
+describe("ReportTable route delay list", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("leaves out the day column the report's own title already states", () => {
+  it("puts each route's median and 90th percentile beside its average while statistics are asked for", () => {
     mockRoutes([]);
-    renderTable([["33101", "平日", "平日", 3.4, 120]], "dow_weekday");
-    expect(screen.queryByRole("columnheader", { name: "Day" })).toBeNull();
+    renderTable([["33101", null, 3.4, 2.9, 7.6, 120]], "route_delay", { showStatistics: true });
+    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent ?? "");
+    expect(headers.some((h) => h.startsWith("Median"))).toBe(true);
+    expect(headers.some((h) => h.startsWith("90th percentile"))).toBe(true);
+    expect(screen.getByText("2.9")).toBeInTheDocument();
+    expect(screen.getByText("7.6")).toBeInTheDocument();
+    cleanup();
+    renderTable([["33101", null, 3.4, 2.9, 7.6, 120]], "route_delay", { showStatistics: false });
     expect(screen.getByText("3.4")).toBeInTheDocument();
+    expect(screen.queryByText("2.9")).toBeNull();
+    expect(screen.queryByText("7.6")).toBeNull();
   });
-
 });
 
 describe("ReportTable thinly observed rows", () => {
@@ -692,7 +698,7 @@ describe("ReportTable statistics columns", () => {
 
   it.each([
     ["route_table", tableRow("A", 6.0, { samples: 150 })],
-    ["dow_weekend", ["A", null, "土日祝", 4.2, 150]], // i18n-ignore: query contract
+    ["route_delay", ["A", "土日祝", 4.2, 3.9, 7.1, 150]], // i18n-ignore: query contract
   ])("leaves the %s observation count out unless statistics are asked for", (reportType, row) => {
     renderTable([row], reportType, { showStatistics: false });
     expect(headers()).not.toContain("Observations");
@@ -702,13 +708,13 @@ describe("ReportTable statistics columns", () => {
     expect(headers()).toContain("Observations");
   });
 
-  it("moves a thin day-type row's few-data badge onto its average while the count is hidden", () => {
+  it("moves a thin route-delay row's few-data badge onto its average while the count is hidden", () => {
     renderTable(
       [
-        ["THIN", null, "土日祝", 4.2, 40], // i18n-ignore: query contract
-        ["SOLID", null, "土日祝", 3.1, 150], // i18n-ignore: query contract
+        ["THIN", null, 4.2, 4.0, 6.9, 40],
+        ["SOLID", null, 3.1, 2.7, 5.8, 150],
       ],
-      "dow_weekend",
+      "route_delay",
       { showStatistics: false, minSamples: 100 },
     );
     const [thin, solid] = screen.getAllByRole("row").slice(1);

@@ -119,7 +119,7 @@ describe("the view a screen opens", () => {
   });
 
   it("falls back to a hosted default, else to the first report", () => {
-    expect(pickReport(null, TIME_REPORT_TYPES, "dow_weekend")).toBe("dow_weekend");
+    expect(pickReport(null, TIME_REPORT_TYPES, "route_delay")).toBe("route_delay");
     expect(pickReport(null, TIME_REPORT_TYPES, "ranking")).toBe("trend");
     expect(pickReport(null, [])).toBeNull();
   });

@@ -1900,8 +1900,8 @@ async def render_report(
         rows = listed(compared)
         intent = {"query_type": "compare_ranking"}
     elif report_type == "route_delay":
-        # Every route with a stable mean, not only the ranking's top: the
-        # service filter's 平日/土日祝 days are the list's day-type split.
+        # A day-type split thins every route's sample, so this list floors at
+        # the group minimum rather than the ranking's league-table minimum.
         listed_routes = await compute_ranking(
             agency_id, ctx, conn, ch=ch, sort_order="desc", limit=None, min_samples=MIN_GROUP_SAMPLES
         )

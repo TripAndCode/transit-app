@@ -55,7 +55,7 @@ import type { SnapshotSpec } from "../api/snapshots";
 // The route lists these screens host, which leave retired route codes and
 // zero-delay routes out unless asked (api/routers/reports.py's
 // _ROUTE_LIST_TYPES). The Routes screen's own table is RouteTableScreen.
-const ROUTE_LIST_TYPES = new Set(["compare_ranking", "dow_weekday", "dow_weekend"]);
+const ROUTE_LIST_TYPES = new Set(["compare_ranking", "route_delay"]);
 
 /** Whether a report has rows to export: the trend is a chart, and a dwell
  *  and running-time split this feed or filter can't make has none. */
@@ -141,7 +141,7 @@ export function AnalysisTab({
                   <br /><br />
                   <strong>{t("reports.hint.heatmap_strong")}</strong>{t("reports.hint.heatmap_body")}
                   <br /><br />
-                  <strong>{t("reports.hint.dow_strong")}</strong>{t("reports.hint.dow_body")}
+                  <strong>{t("reports.hint.route_delay_strong")}</strong>{t("reports.hint.route_delay_body")}
                   <br /><br />
                   {t("reports.hint.csv")}
                 </>
