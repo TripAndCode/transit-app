@@ -21,7 +21,7 @@
     "destinations_label": "画面",
     "other": "その他",
     "pinned_routes": "マイ系統",
-    "pinned_routes_empty": "系統のページの「保存したビュー ▾」でピン留めすると、ここからすぐ開けます。",
+    "pinned_routes_empty": "系統のページの「保存したビュー\u00a0▾」でピン留めすると、ここからすぐ開けます。",
     "pinned_route_label": "{{route}}、今日の平均 {{delay}}",
     "pin_route": "マイ系統にピン留め",
     "pin_route_full": "ピン留めは{{max}}系統まで",

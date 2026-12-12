@@ -546,7 +546,8 @@ describe("Sidebar", () => {
     it("invites a pin from the saved-views menu while the list is empty", () => {
       renderSidebar("/agencies/8/live");
       const mine = screen.getByRole("navigation", { name: "My routes" });
-      expect(within(mine).getByText("Pin a route from “Saved views ▾” on its page to open it from here.")).toBeTruthy();
+      const invite = within(mine).getByText("Pin a route from “Saved views ▾” on its page to open it from here.");
+      expect(invite.textContent).toContain("Saved views\u00a0▾");
     });
 
     it("opens a pinned route's page with the Routes screen's filters, beside today's mean", () => {

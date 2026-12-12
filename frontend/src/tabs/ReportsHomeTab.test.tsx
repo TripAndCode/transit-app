@@ -239,12 +239,11 @@ describe("ReportsHomeTab", () => {
   it("tells saved analyses apart from saved views, both browser-local", () => {
     mockReports(trendResponse(), rankingResponse());
     renderTab("/agencies/1/reports?doc=saved");
-    expect(
-      screen.getByText(
-        "These are analyses saved earlier in this browser. New ones are no longer added here: to keep filters, " +
-          "use “Saved views ▾” at the top of a screen, which saves them in this browser too.",
-      ),
-    ).toBeInTheDocument();
+    const note = screen.getByText(
+      "These are analyses saved earlier in this browser. New ones are no longer added here: to keep filters, " +
+        "use “Saved views ▾” at the top of a screen, which saves them in this browser too.",
+    );
+    expect(note.textContent).toContain("Saved views\u00a0▾");
   });
 
   it("asks for the API's longest ranking list, not its default first page", () => {
