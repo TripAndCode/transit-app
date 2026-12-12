@@ -37,7 +37,7 @@ PostGIS が絞り込むのは組み合わせだけです。`_CANDIDATES_SQL` は
 
 - `GET /api/places?q=` は、名前、またはいずれかの停留所の名前にそのテキストを含む場所を最大 20 件挙げます。より多くの事業者が停まる場所が先です。
 - `GET /api/places/of-stop?agency_id=&stop_id=` は、ある事業者の停留所の場所を返し、場所がなければ 404 です。運行本数の地図で開いた停留所と、系統ページで選んだ停留所は、これを通してリンクします。
-- `GET /api/places/{place_id}/annotations?from=&to=` は、その場所の事業者についての、期間内の注記を挙げます（[annotations.md](annotations.md)（英語））。
+- `GET /api/places/{place_id}/annotations?from=&to=` は、その場所の事業者についての、期間内の注記を挙げます（[annotations.ja.md](annotations.ja.md)）。
 - `GET /api/places/{place_id}?date=&day_type=&from=&to=` は、一つの場所を読みます（`pipeline.reports.places.read_place`）。
   - `operators`（名前ごと）：各事業者について、`date` に有効なバージョンから、`day_type` の典型的な日の時間帯ごとの計画上の出発本数（`agg_stop_supply_hourly`。運行本数の地図と同じ読み方）と、`from`–`to` の観測値（`agg_stop_hour_daily`）を、事業者ごとにゲートをかけ、スタンプを付けて返します。
   - `combined`：読み取れる事業者の計画上の出発本数を時間帯ごとに足したもので、平均間隔、その時間の出発の間の最長の待ち（`longest_gap_min`。全事業者の時刻表の時刻を併合して取る。出発が一本なら null）、除外した事業者を含みます。出発時刻を読み取れない事業者は理由とともに `gaps_unread` に挙がり、その場合はすべての時間帯の `longest_gap_min` が null になります。
@@ -50,7 +50,7 @@ PostGIS が絞り込むのは組み合わせだけです。`_CANDIDATES_SQL` は
 
 ## 画面
 
-`/places`（検索）と `/places/:placeId` は、事業者のルートの外にある遅延読み込みのページで、サイドバーの「停留所（全事業者）」リンクから開きます。場所の地図は専用のチャンクです（`frontend/src/pages/places/PlaceMap.tsx`）。スコープバーは期間だけを使い、既定と異なるほかの条件は灰色で表示されます。停留所の一覧は、同じ事業者の見た目が似た停留所を一行にまとめ、それぞれに乗り場コードがあれば乗り場コードで名付け、なければ件数で示します。場所の画面は、そこに点を持つ路線軸（[corridors.md](corridors.md)（英語））へリンクします。路線軸は、この画面と同じく `pipeline.reports.places.observed_at` を通して、場所での各事業者の数値を読みます。
+`/places`（検索）と `/places/:placeId` は、事業者のルートの外にある遅延読み込みのページで、サイドバーの「停留所（全事業者）」リンクから開きます。場所の地図は専用のチャンクです（`frontend/src/pages/places/PlaceMap.tsx`）。スコープバーは期間だけを使い、既定と異なるほかの条件は灰色で表示されます。停留所の一覧は、同じ事業者の見た目が似た停留所を一行にまとめ、それぞれに乗り場コードがあれば乗り場コードで名付け、なければ件数で示します。場所の画面は、そこに点を持つ路線軸（[corridors.ja.md](corridors.ja.md)）へリンクします。路線軸は、この画面と同じく `pipeline.reports.places.observed_at` を通して、場所での各事業者の数値を読みます。
 
 ## 要モニタリング地点
 
@@ -61,4 +61,4 @@ PostGIS が絞り込むのは組み合わせだけです。`_CANDIDATES_SQL` は
 - **合算した間隔。** `fold` が停留所の時間帯ごとのセルを併合し、`band_of` がそこから時間帯を読みます。時間帯の端と、時間帯の間の間隔は正確です。複数の停留所が二本より多く出発する時間帯の内側では、一時間未満の上限しか分かりません。そのため `max_gap_min` は `MIN_GAP_THRESHOLD_MIN`（60）以上で、セルから確定できない間隔は `null` です。
 - **除外される事業者。** その日付に `ok` でない事業者（`AgencyStatus`）は、場所の `excluded` と、ブックの時刻表シートに名前が挙がります。読み取れる事業者だけなら一覧に載る場所は `unknown` になります。除外された事業者の出発が基準を満たす可能性があるからです。一方、基準を満たす場所は満たしたままです。すべての事業者が除外された場所は、そのシートに任せます。
 - **範囲。** `max_gap_min` は 60 から時間帯の長さ未満まで。`min_departures` は 0（無効）から 12 まで、既定は 2 です。
-- **レイアウト。** `pipeline/reports/monitoring_layout.py` が、項目のレジストリ、既定の列、ラベルを持ちます。国はこの一覧の列の様式を公表していないので、アプリ独自のものです。`layout=kotsu_kuhaku_monitoring` など、モニタリングのプリセットを指定すると、一覧はそのプリセットの列に並びます（[office-exports.md](office-exports.md)（英語））。ブックと CSV は `api.office_files`（数式の無害化、数値は数値、不明は空）を通り、読み取ったすべての事業者のデータのクレジットが付きます。市区町村の列はありません。アプリは行政界を持たないからです。
+- **レイアウト。** `pipeline/reports/monitoring_layout.py` が、項目のレジストリ、既定の列、ラベルを持ちます。国はこの一覧の列の様式を公表していないので、アプリ独自のものです。`layout=kotsu_kuhaku_monitoring` など、モニタリングのプリセットを指定すると、一覧はそのプリセットの列に並びます（[office-exports.ja.md](office-exports.ja.md)）。ブックと CSV は `api.office_files`（数式の無害化、数値は数値、不明は空）を通り、読み取ったすべての事業者のデータのクレジットが付きます。市区町村の列はありません。アプリは行政界を持たないからです。

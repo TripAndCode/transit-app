@@ -198,10 +198,10 @@ export function dirLabel(dir: 0 | 1, ctx: PlaceCtx): string {
   return joined(dirParts(dir, ctx));
 }
 
-/** The scope as words, one token per condition, in the order a saved
- *  analysis's title, a saved view's name and a snapshot's statement read
- *  them. Each token names the `scope_applied` field that says whether a
- *  screen used it. */
+/** The scope as words, one token per condition, in the order the scope
+ *  bar, a saved view's name and a snapshot's statement read them. Each
+ *  token names the `scope_applied` field that says whether a screen used
+ *  it. */
 export function scopeTokens(scope: Scope, ctx: PhraseCtx): ScopeToken[] {
   const { t, agencyName } = ctx;
   const tr = (key: string, opts?: Record<string, unknown>) => translationT(t, key, opts);
@@ -337,7 +337,7 @@ export function suggestedViewName(scope: Scope, ctx: PhraseCtx, defaultPeriod: P
   return picked.map((tok) => tok.label).join(translationT(ctx.t, "common.list_separator"));
 }
 
-/** The scope's conditions as one line, for saved-analysis titles. */
+/** The scope's conditions as one line, for a saved view's row and the print header. */
 export function scopeTitle(scope: Scope, ctx: PhraseCtx): string {
   return scopeTokens(scope, ctx)
     .filter((tok) => tok.key !== "agency")

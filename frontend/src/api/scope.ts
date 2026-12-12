@@ -275,6 +275,12 @@ export function jstYearMonth(d: Date): { year: number; month: number } {
  *  route filter the rest of the app would then carry. */
 export const ScopeRouteContext = createContext<string | null>(null);
 
+/** A scope as it reads on the page of `pageRoute` (null away from a route's
+ *  page): naming no route there means that route. */
+export function scopeOnPage(scope: Scope, pageRoute: string | null): Scope {
+  return pageRoute != null && scope.routes.length === 0 ? { ...scope, routes: [pageRoute] } : scope;
+}
+
 /** The current agency's latest data day, which the default period stops at.
  *  The app shell provides it (AgencyDataEndProvider); outside the shell, as
  *  on the landing page's demo charts, it is null and the default period ends
@@ -284,8 +290,7 @@ export const DataEndContext = createContext<string | null>(null);
 export function useScope(): [Scope, (patch: ScopePatch) => void] {
   const [params, setParams] = useSearchParams();
   const pageRoute = useContext(ScopeRouteContext);
-  const parsed = parseScope(params, defaultPeriod(useContext(DataEndContext)));
-  const scope = pageRoute != null && parsed.routes.length === 0 ? { ...parsed, routes: [pageRoute] } : parsed;
+  const scope = scopeOnPage(parseScope(params, defaultPeriod(useContext(DataEndContext))), pageRoute);
   function update(patch: ScopePatch) {
     setParams((prev) => applyScopePatch(prev, patch), { replace: true });
   }

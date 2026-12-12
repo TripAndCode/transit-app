@@ -51,7 +51,7 @@ FastAPI + React SPA  <-------------------------------------------------+
 - 事業者の GTFS-RT 運行情報（Service Alerts、任意の `alerts_url`）は Postgres の
   `service_alerts` に入ります。スタンドアロンのポーラーからは 5 分ごと、cron ポークでは
   1 回ごと、手作業では `gtfs_pipeline.py ingest_alerts` で取り込みます。詳しくは
-  [annotations.md](features/annotations.md#service-alerts)（英語）にあります。
+  [annotations.ja.md](features/annotations.ja.md#サービスアラート)にあります。
 
 各テーブルをどのコマンドが埋めるか、まだライブの写しのままの日をどうするかは、
 [運用 ▸ データの読み込み](operations.ja.md#データの読み込み)にあります。
@@ -145,7 +145,7 @@ SQL ツール（`pipeline.query.tools.dispatch`）へそのまま進み、モデ
   `llm_enabled` としてまとめて報告します）。
 - 呼び出し元が、管理者が承認したアカウントでログインしている。
 
-リクエストの経路とファイル単位の詳細は、[調査ノートの手引き](features/ask-tab.md)（英語）に
+リクエストの経路とファイル単位の詳細は、[調査ノートの手引き](features/ask-tab.ja.md)に
 あります。
 
 ## API
@@ -158,7 +158,7 @@ SQL ツール（`pipeline.query.tools.dispatch`）へそのまま進み、モデ
 | `GET /health/ready` | 準備の確認：両方のデータベースが応答すれば 200、そうでなければ応答しない方を示して 503 |
 | `GET /api/agencies` | 事業者の一覧 |
 | `GET /api/{agency_id}/delays/live` | 最新のリアルタイムの遅延 |
-| `GET /api/{agency_id}/reports/{type}` | レポートのデータまたは CSV。協議会レポートは `format=xlsx` か `pptx` でも、系統の表は `format=xlsx` でも出せます（凍結した機能）。[手引き](features/office-exports.md)（英語） |
+| `GET /api/{agency_id}/reports/{type}` | レポートのデータまたは CSV。協議会レポートは `format=xlsx` か `pptx` でも、系統の表は `format=xlsx` でも出せます（凍結した機能）。[手引き](features/office-exports.ja.md) |
 | `GET /api/{agency_id}/delays/heatmap` | 遅延ヒートマップのデータ（API だけ。SPA は呼び出しません） |
 | `POST /api/{agency_id}/conversations/{cid}/messages` | ログインした読者の調査ノートのカード。調査に保存します。決定的なツール |
 | `POST /api/{agency_id}/ask/card` | ログインしていない読者の調査ノートのカード。何も保存しません |
@@ -170,12 +170,12 @@ SQL ツール（`pipeline.query.tools.dispatch`）へそのまま進み、モデ
 | `/api/admin/audit` | 管理操作とログインを合わせた監査ログ |
 | `/api/admin/ops` | 読み取り専用の運用状態のスナップショット（マイグレーション、集計の鮮度） |
 | `/api/admin/flags` | 機能フラグの登録簿：解決済みの値と DB の上書き |
-| `/api/admin/snapshots*`, `GET /api/snapshots/{id}`, `GET /api/snapshots/{id}/today`, `GET /api/snapshots/{id}/export` | 固定したスナップショット：管理者が作成、一覧、削除します。リンクを知っていれば誰でも、1 件のスナップショット、その問い合わせの今日の数値、協議会レポートの Excel と PowerPoint のファイル（凍結した機能）を読めます。[手引き](features/snapshots.md)（英語） |
-| `GET /api/places`, `GET /api/places/of-stop`, `GET /api/places/{place_id}` | 画面「停留所（全事業者）」：1 つの停留所を、そこを通るすべての事業者にわたって読みます。名前から、または事業者の停留所から引けます。[手引き](features/places.md)（英語） |
-| `GET /api/corridors`, `GET /api/corridors/{id}`, `/api/admin/corridors*` | 画面「路線軸（全事業者）」：管理者が定めた停留所の連なりを、それに沿って走るすべての事業者にわたって読みます。[手引き](features/corridors.md)（英語） |
-| `GET /api/experiments`, `GET /api/experiments/{id}`, `/api/admin/experiments*` | 画面「実証運行の評価」：管理者が定めた実証運行の対象系統と対照系統を、その前、最中、後で読みます（凍結した機能）。[手引き](features/experiments.md)（英語） |
-| `/api/admin/ridership*` | 乗降データ：管理者がアップロードした、停留所と時間帯ごとの乗車人数の集計と、各系統のカバー率。10 未満の人数は保存しません（凍結した機能）。[手引き](features/ridership.md)（英語） |
-| `GET /api/{agency_id}/annotations`, `/api/admin/annotations*` | 推移グラフの注記：祝日、時刻表のバージョン、大雨、フィードの欠け、ライブの観測だけの日を各情報源から読み、管理者のメモを加えます。[手引き](features/annotations.md)（英語） |
+| `/api/admin/snapshots*`, `GET /api/snapshots/{id}`, `GET /api/snapshots/{id}/today`, `GET /api/snapshots/{id}/export` | 固定したスナップショット：管理者が作成、一覧、削除します。リンクを知っていれば誰でも、1 件のスナップショット、その問い合わせの今日の数値、協議会レポートの Excel と PowerPoint のファイル（凍結した機能）を読めます。[手引き](features/snapshots.ja.md) |
+| `GET /api/places`, `GET /api/places/of-stop`, `GET /api/places/{place_id}` | 画面「停留所（全事業者）」：1 つの停留所を、そこを通るすべての事業者にわたって読みます。名前から、または事業者の停留所から引けます。[手引き](features/places.ja.md) |
+| `GET /api/corridors`, `GET /api/corridors/{id}`, `/api/admin/corridors*` | 画面「路線軸（全事業者）」：管理者が定めた停留所の連なりを、それに沿って走るすべての事業者にわたって読みます。[手引き](features/corridors.ja.md) |
+| `GET /api/experiments`, `GET /api/experiments/{id}`, `/api/admin/experiments*` | 画面「実証運行の評価」：管理者が定めた実証運行の対象系統と対照系統を、その前、最中、後で読みます（凍結した機能）。[手引き](features/experiments.ja.md) |
+| `/api/admin/ridership*` | 乗降データ：管理者がアップロードした、停留所と時間帯ごとの乗車人数の集計と、各系統のカバー率。10 未満の人数は保存しません（凍結した機能）。[手引き](features/ridership.ja.md) |
+| `GET /api/{agency_id}/annotations`, `/api/admin/annotations*` | 推移グラフの注記：祝日、時刻表のバージョン、大雨、フィードの欠け、ライブの観測だけの日を各情報源から読み、管理者のメモを加えます。[手引き](features/annotations.ja.md) |
 | `/api/admin/ask/*` | Ask の問い合わせログとファネル |
 | `/api/admin/architecture/*` | 製品内のアーキテクチャのページに `docs/features/*.md` を配信 |
 

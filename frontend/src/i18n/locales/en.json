@@ -21,9 +21,9 @@
     "destinations_label": "Destinations",
     "other": "Other",
     "pinned_routes": "My routes",
-    "pinned_routes_empty": "Pin a route on its page to open it from here.",
+    "pinned_routes_empty": "Pin a route from “Saved views\u00a0▾” on its page to open it from here.",
     "pinned_route_label": "{{route}}, today's mean {{delay}}",
-    "pin_route": "Pin",
+    "pin_route": "Pin to My routes",
     "pin_route_full": "Up to {{max}} pinned routes",
     "station_figure_mean": "Today's mean {{delay}}",
     "station_figure_unusual": "{{n}} unusually late today",
@@ -1052,7 +1052,7 @@
       "open_home": "Open on {{screen}} →",
       "open_daily_trend": "See the daily trend on Time →",
       "open_route_page": "Open this route's page →",
-      "open_route_stops": "See it on this route's Stop table →"
+      "open_route_stops": "See it stop by stop on this route's page →"
     },
     "workspace": {
       "investigations": "Your investigations",

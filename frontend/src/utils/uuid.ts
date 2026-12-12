@@ -1,4 +1,4 @@
-/** Client-generated id for a locally-created record (a saved analysis, an
+/** Client-generated id for a locally-created record (a saved view, an
  *  anonymous conversation) that has no server-assigned id yet.
  *  `crypto.randomUUID` requires a secure context; the fallback covers a
  *  plain-HTTP dev server or an older browser. */

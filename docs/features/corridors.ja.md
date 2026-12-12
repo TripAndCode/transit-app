@@ -2,14 +2,14 @@
 
 [English](corridors.md) | 日本語
 
-路線軸は、管理者が定める、順に並ぶ場所（画面では「停留所（全事業者）」、[places.md](places.md)（英語））の連なりです（例：広島駅 → 紙屋町）。そこを走るすべての事業者で読みます。路線軸の画面は、どの事業者の範囲にも属さずに読みます。方法論の[路線軸](../methodology.md#路線軸)の節が読者に見える定義で、このページは、その保存と提供のしくみを扱います。
+路線軸は、管理者が定める、順に並ぶ場所（画面では「停留所（全事業者）」、[places.ja.md](places.ja.md)）の連なりです（例：広島駅 → 紙屋町）。そこを走るすべての事業者で読みます。路線軸の画面は、どの事業者の範囲にも属さずに読みます。方法論の[路線軸](../methodology.md#路線軸)の節が読者に見える定義で、このページは、その保存と提供のしくみを扱います。
 
 ## テーブル
 
 `corridors (id, name, place_ids, active, created_at, updated_at)` と
 `corridor_points (corridor_id, position, agency_id, stop_id)` で、マイグレーションは0118です。
 
-- **管理者のデータ。** 管理者が `api/routers/admin_corridors.py` から書き込みます（[admin-control-room.md](admin-control-room.md#corridors)（英語））。作り直す処理はないので、down マイグレーションはデータを失います。
+- **管理者のデータ。** 管理者が `api/routers/admin_corridors.py` から書き込みます（[admin-control-room.ja.md](admin-control-room.ja.md#路線軸)）。作り直す処理はないので、down マイグレーションはデータを失います。
 - **地点は場所の ID より長く残ります。** 場所の ID は最も小さい構成停留所のハッシュなので、場所を作り直すと、それより小さい停留所が加わったとき、または最も小さい停留所が抜けたときに ID が動きます。`place_ids` は管理者が最後に書いた一覧で、読む側はここから場所を取りません。`corridor_points` は、地点ごとに、路線軸を書いたときにその場所が持っていた停留所をすべて残し、読むときは、各地点の場所を、いまそれらの停留所を最も多く含む場所とします（`pipeline.reports.corridors.RESOLVED_SQL`、同数なら ID が最も小さいもの）。停留所のどれもがどの場所にもない地点は `unresolved`、直前の隣の地点がいま同じ場所を持つ地点は `merged` で、その隣と同じものとして扱い、隣ではない先の地点がすでに持つ場所を持つ地点は `repeated` と読みます。`unresolved` または `repeated` の地点で、路線軸はそこで途切れます。
 - **一つの文で書きます。** 書き込みは `place_ids` を、`stop_place_members` からの一つの `INSERT … SELECT` で地点に変えるので、書き込みの最中に場所の作り直しがコミットされても、確かめた場所と残す停留所が同じ場所のものになります。停留所を一つも持たない場所は、その場所を示して 422 で拒否します。
 
@@ -66,7 +66,7 @@
 
 - `GET /api/corridors?place_id=` は、有効な路線軸を名前順に、いま読む地点とともに一覧にします。`place_id` を付けると、その場所に地点がある路線軸だけです。場所の画面は、これで路線軸へのリンクを作ります。
 - `GET /api/corridors/{id}?date=&day_type=&from=&to=` は、有効な路線軸を一つ読みます（`read_corridor`）。地点、各事業者の路線軸を走る便の時ごとの数と系統、読めるすべての事業者の便の合計、隣り合う場所の各組の各向きの発車を一つの時刻の並びにまとめたもの（平均の間隔、その時の最も長い待ち、時刻表上の所要時間の中央値）、各事業者の場所ごとの実績の値、その場所の路線軸を走る系統だけの値、定義の刻印を返します。協議会向け報告が読むのは場所自身の値だけです。
-- `GET /api/corridors/{id}/annotations?from=&to=` は、その場所にある事業者の、期間の注記を一覧にします（[annotations.md](annotations.md)（英語））。
+- `GET /api/corridors/{id}/annotations?from=&to=` は、その場所にある事業者の、期間の注記を一覧にします（[annotations.ja.md](annotations.ja.md)）。
 - `GET /api/corridors/{id}/trips?from=&to=` は、有効な路線軸の事業者ごとの便ごとの値を読みます（`read_corridor_trips`）。観測したのべ便数のある事業者ごとに、定義の刻印を添えます。
 - `GET /api/corridors/{id}/slow-segments?time_band=&day_type=` は、有効な路線軸の場所の間の走行時間を、遅い区間の条件とともに読みます（`read_corridor_segments`）。`day_type` は `weekday` または `weekend_holiday` です。
 
@@ -76,7 +76,7 @@
 
 ## 協議会向け報告
 
-協議会向け報告（`council_summary`、[reports-tab.md](reports-tab.md)（英語））は、`pipeline.reports.corridors.council_corridors` が画面と同じ読み取り（`_resolved`、`_read_plans`、`_observed`）から作る `corridors` の節を持ちます。JSON、報告の唯一の空行のあとのテキスト、報告の行のあとの CSV、報告の画面と印刷（`CouncilCorridors.tsx`）にあります。
+協議会向け報告（`council_summary`、[reports-tab.ja.md](reports-tab.ja.md)）は、`pipeline.reports.corridors.council_corridors` が画面と同じ読み取り（`_resolved`、`_read_plans`、`_observed`）から作る `corridors` の節を持ちます。JSON、報告の唯一の空行のあとのテキスト、報告の行のあとの CSV、報告の画面と印刷（`CouncilCorridors.tsx`）にあります。
 
 - **どの路線軸か。** 有効なものを、値ではなく名前順に並べます。報告の事業者が、いま隣り合う地点の組の両端に停留所を持ち、いずれかの曜日区分でその便が路線軸を走るか、時刻表を読めず走るかどうかがわからない路線軸です。読んだ曜日区分のどれにもその事業者の便がない路線軸は除きます。途切れた路線軸（`broken`）も、定めたときにその事業者が続く二つの地点に停留所を持ち、その一方がいま途切れていて、隣り合う組が残っていない場合に、その場所の一つにまだ停留所を持つ限り一覧に載せます。どれも持たないときは、路線軸のうちその事業者が示すものはありません。その事業者自身の場所から離れて途切れた路線軸は、ほかと同じく判定します。
 - **計画の便数。** 各事業者の、期間の最後の日に有効な版を、平日・土曜・日祝の代表日で読みます。画面の数え方を三回行います。期間の日にわたる合計には、すべての事業者のすべての路線軸について、期間にわたる各版の代表日と暦が必要になるので、代表日をそのまま示します。`own_share_pct` は、その事業者の計画、または隣り合う二つの場所に停留所を持つ事業者の計画を読めない間は示さず（null）、合計にその便が入らないためです。その日に路線軸を走る便を持つ事業者がないときも同じです。読めない事業者は曜日区分ごとに名前を示します（`not_read`）。

@@ -13,7 +13,7 @@ import * as adminHook from "../api/useIsAdmin";
 import * as timetableFitApi from "../components/analysis/timetableFitApi";
 import { ScopeRouteContext } from "../api/scope";
 import { RouteAnalysisTab } from "./RouteAnalysisTab";
-import { readAnalyses } from "../components/analysis/savedAnalyses";
+import { savedViews } from "../api/savedViews";
 import type { RouteShapeResponse } from "../api/types";
 
 const mapProps = vi.hoisted(() => ({ last: null as null | { positions?: Array<{ key: string; lon: number; lat: number; delaySec: number }> } }));
@@ -269,33 +269,21 @@ describe("RouteAnalysisTab", () => {
     expect(periods).not.toHaveTextContent("2026-08-12");
   });
 
-  it("keys the stop chart's no-observation mark as the tick the chart draws, not a circle", () => {
+  it("says under the heading how few observations each stop rests on, whichever sub-tab is open", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useRouteShape").mockReturnValue({
-      data: shape([{ stop_sequence: 1, stop_name: "Stop A", lon: 140.7, lat: 40.8, avg_min: 2.4, samples: 10 }]),
+      data: shape([
+        { stop_sequence: 1, stop_name: "Stop A", lon: 140.7, lat: 40.8, avg_min: 2.4, samples: 8 },
+        { stop_sequence: 2, stop_name: "Stop B", lon: 140.8, lat: 40.8, avg_min: 11.9, samples: 14 },
+      ]),
       isPending: false,
       error: null,
       refetch: vi.fn(),
     } as never);
-    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-08-12&to=2026-09-10");
-    const key = screen.getByText("No observation");
-    expect(key.querySelector(".route-missing__swatch")).toHaveAttribute("aria-hidden", "true");
-    expect(key).not.toHaveTextContent("○");
+    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-08-12&to=2026-09-10&sub_tab=map");
+    expect(screen.getByText(/Each stop rests on 8–14 observations, too few to read one stop alone/)).toBeInTheDocument();
   });
 
-  it("titles a saved analysis with its scope in words", () => {
-    localStorage.clear();
-    mockSupportHooks();
-    vi.spyOn(hooks, "useRouteShape").mockReturnValue({
-      data: shape([{ stop_sequence: 1, stop_name: "Stop A", lon: 140.7, lat: 40.8, avg_min: 2.4, samples: 10 }]),
-      isPending: false,
-      error: null,
-      refetch: vi.fn(),
-    } as never);
-    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-09-01&to=2026-09-28");
-    fireEvent.click(screen.getByRole("button", { name: "Save analysis" }));
-    expect(readAnalyses()[0].title).toBe("R1, 9/1 – 9/28, every day, all hours, within 5 min");
-  });
 });
 
 function renderRecoveryTab(
@@ -365,16 +353,15 @@ describe("RouteAnalysisTab sub-tab state", () => {
       refetch: vi.fn(),
     } as never);
     renderTab("/agencies/1/route-analysis?routes=R1");
-    fireEvent.click(tab("Stop table"));
     const table = screen.getByRole("table");
     expect(within(table).getByText("2.0")).toBeInTheDocument();
   });
 
-  it("falls back to the trend sub-tab when the URL names one that does not exist", () => {
-    renderWithSubTab("&sub_tab=garbage");
-    expect(tab("Along the route")).toHaveAttribute("aria-selected", "true");
+  it.each(["garbage", "trend", "byStop"])("falls back to the by-stop sub-tab when the URL names %s, which is not one", (subTab) => {
+    renderWithSubTab(`&sub_tab=${subTab}`);
+    expect(tab("By stop")).toHaveAttribute("aria-selected", "true");
     expect(tab("Map")).toHaveAttribute("aria-selected", "false");
-    expect(screen.getByText(/The line is each stop's mean/)).toBeInTheDocument();
+    expect(screen.getByText(/Each bar is a stop's mean/)).toBeInTheDocument();
   });
 
   it("restores the map sub-tab from the URL without a click", async () => {
@@ -385,29 +372,29 @@ describe("RouteAnalysisTab sub-tab state", () => {
 
   it("names each panel from the tab that controls it", () => {
     renderWithSubTab("");
-    const trendTab = tab("Along the route");
+    const stopsTab = tab("By stop");
     const panel = screen.getByRole("tabpanel");
-    expect(trendTab).toHaveAttribute("aria-controls", panel.id);
-    expect(panel).toHaveAttribute("aria-labelledby", trendTab.id);
+    expect(stopsTab).toHaveAttribute("aria-controls", panel.id);
+    expect(panel).toHaveAttribute("aria-labelledby", stopsTab.id);
   });
 
   it("moves selection and focus along the tablist with the arrow keys", () => {
     renderWithSubTab("");
-    const trendTab = tab("Along the route");
-    trendTab.focus();
-    expect(trendTab).toHaveAttribute("tabindex", "0");
+    const stopsTab = tab("By stop");
+    stopsTab.focus();
+    expect(stopsTab).toHaveAttribute("tabindex", "0");
     expect(tab("Trips over time")).toHaveAttribute("tabindex", "-1");
 
-    fireEvent.keyDown(trendTab, { key: "ArrowRight" });
+    fireEvent.keyDown(stopsTab, { key: "ArrowRight" });
     expect(tab("Trips over time")).toHaveAttribute("aria-selected", "true");
     expect(tab("Trips over time")).toHaveFocus();
 
     fireEvent.keyDown(tab("Trips over time"), { key: "ArrowLeft" });
-    expect(tab("Along the route")).toHaveAttribute("aria-selected", "true");
-    expect(tab("Along the route")).toHaveFocus();
+    expect(tab("By stop")).toHaveAttribute("aria-selected", "true");
+    expect(tab("By stop")).toHaveFocus();
 
     // Wraps rather than dead-ending at the edge, per the tabs pattern.
-    fireEvent.keyDown(tab("Along the route"), { key: "ArrowLeft" });
+    fireEvent.keyDown(tab("By stop"), { key: "ArrowLeft" });
     expect(tab("Timetable fit")).toHaveFocus();
   });
 
@@ -420,8 +407,8 @@ describe("RouteAnalysisTab sub-tab state", () => {
     renderWithSubTab("&sub_tab=timetableFit");
     expect(tab("Timetable fit")).toHaveAttribute("aria-selected", "true");
     expect(fit).toHaveBeenCalledWith(1, expect.objectContaining({ routes: ["R1"] }), "R1");
-    // The delay line's caveat stays with the delay line.
-    expect(screen.queryByText(/The line is each stop's mean/)).not.toBeInTheDocument();
+    // The stop means' caveat stays with the stop bars.
+    expect(screen.queryByText(/Each bar is a stop's mean/)).not.toBeInTheDocument();
   });
 });
 
@@ -608,11 +595,10 @@ describe("RouteAnalysisTab where delay grows", () => {
     return useRouteShape;
   }
 
-  it("says where delay grows most and marks it on the chart", () => {
+  it("says where delay grows most, and where next", () => {
     renderDossier();
     expect(screen.getByText("Delay grows most from 大手町四丁目 to 加古町 (+1.2 min)")).toBeInTheDocument();
     expect(screen.getByText("Next largest: 加古町 to 観音本町 (+0.5 min).")).toBeInTheDocument();
-    expect(screen.getByTestId("stop-chart-highlight")).toBeInTheDocument();
   });
 
   it("opens on the stop with the largest delay, not the first stop at 0", () => {
@@ -622,7 +608,6 @@ describe("RouteAnalysisTab where delay grows", () => {
 
   it("calls the last stop the last stop, not unobserved, since nothing departs it", () => {
     renderDossier();
-    fireEvent.click(tab("Stop table"));
     const table = screen.getByRole("table");
     expect(within(table).getByText("Last stop (no departures)")).toBeInTheDocument();
     expect(within(table).queryByText("No observation")).toBeNull();
@@ -776,6 +761,28 @@ describe("RouteAnalysisTab where delay grows", () => {
     }
 
     const region = () => screen.getByRole("region", { name: "What you're viewing" });
+
+    it("keeps only Export in the route's header; saving and pinning live in the scope bar", () => {
+      renderRoutePage("?from=2026-09-24&to=2026-10-23");
+      const header = document.querySelector("header .focus-actions");
+      expect(header).not.toBeNull();
+      expect(within(header as HTMLElement).getAllByRole("button").map((b) => b.textContent)).toEqual(["Export"]);
+      expect(screen.queryByRole("button", { name: "Save analysis" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Pin to My routes" })).toBeNull();
+      fireEvent.click(within(region()).getByRole("button", { name: /^Saved views/ }));
+      expect(screen.getByRole("button", { name: "Pin to My routes" })).toBeInTheDocument();
+    });
+
+    it("saves a view from the route's page with that route in it", () => {
+      localStorage.clear();
+      renderRoutePage("?from=2026-09-24&to=2026-10-23&time_band=morning");
+      fireEvent.click(within(region()).getByRole("button", { name: /^Saved views/ }));
+      fireEvent.change(screen.getByRole("textbox", { name: "View name" }), { target: { value: "R1 mornings" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      const [view] = savedViews.list(1);
+      expect(view.name).toBe("R1 mornings");
+      expect(view.range_ctx).toMatchObject({ routes: ["R1"], time_band: "morning", from: "2026-09-24", to: "2026-10-23" });
+    });
 
     it("opens an old link's conditions in the scope bar, its own route not marked as a change", () => {
       renderRoutePage("?from=2026-09-24&to=2026-10-23&dow=weekday&time_band=morning");

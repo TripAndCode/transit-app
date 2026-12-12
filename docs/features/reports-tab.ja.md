@@ -12,7 +12,7 @@
   - `doc` なし: 印刷できる期間のまとめ（既定）。
   - `doc=saved`: 保存した分析。
   - `doc=council` または `doc=certificate`: 書き出し文書。書き出しの種類（`council_summary`、`delay_certificate`）を指す `report` パラメータもこのビューを開きます。
-  - `doc=revisions`: 時刻表の改正を停留所ごとに比べるビュー（`RevisionsView`）。[annotations.md（英語）](annotations.md)で説明しています。
+  - `doc=revisions`: 時刻表の改正を停留所ごとに比べるビュー（`RevisionsView`）。[annotations.ja.md](annotations.ja.md)で説明しています。
 
   このURLに残った `view` パラメータは、対応する `doc` に置き換えられます。`/agencies/:agencyId/saved` も同じようにここへリダイレクトされます（`frontend/src/routes/destinations.ts` の `savedTarget`）。`view=saved` は `doc=saved` に、`view=reports` は `doc=council` に、`report=<書き出しの種類>` はその種類の `doc` になります。`/agencies/:agencyId/reports/:reportType` は、その種類を載せる画面（`docs/features/analysis-tab.md` を参照）へ移ります。2つの書き出しの種類だけは、`doc=council` / `doc=certificate` を付けてここへ移ります。
 - レールのナビリンク: 「レポート」の項目で、`frontend/src/components/sidebarNavItems.ts` の `SIDEBAR_NAV_ITEMS` の最後にあります（`nav.reports`: "Reports" / 「レポート」）。スマートフォンでは「その他」シートに入ります。
@@ -29,7 +29,7 @@
 - 職員は、検索の下の 「遅れた便の一覧（各便の最初に記録された停留所での遅れ）」 を開けます。検索が示す日の全系統の遅れた発車（レポートの既定のしきい値）を、その日のCSVとともに、開いたときにだけ取得して並べます。これは `delay_certificate` で、便ごとに最も早く記録された停留所の1行を保ち（`argMin(…, stop_sequence)`）、一覧の見出しと注記がそれを述べます。フィードは便の最初の停留所について何も送らないことが多いので、各行は、読み込んだ時刻表がその停留所を便の始発とするかも示します（`compute_delay_certificate` の `stop_name`/`stop_is_first`。上と同じく、読み込んだ時刻表がその日にその便を走らせるときだけ名前が付きます）。CSVは両方の列を残します。記録の日と系統が範囲のすべてなので、この文書にスコープバーはありません。
 - 協議会文書の計画便数・実行便数・運行率が数えるのは、時刻表が計画する日だけです。時刻表を読み込んでいた間に `planned_trips_daily` に保存されたその日の件数か、なければ読み込み済みの時刻表のその日の計画を使います（`pipeline/planned_trips.py`）。そうした日が期間に満たないとき、計画便数のタイルはレスポンスの `covered_days`/`window_days` から 「※時刻表に計画がある16/30日分」 と述べます。事業者の一覧と同じ表現で、脚注も繰り返します。最初の保存より前の日は数えません。その時刻表を置き換えた再読み込みで、計画がすでに消えているためです。
 - 協議会文書のタイルは 定時率、早発率（数え始めるしきい値、つまり定義の `early_departure_sec` を示します）、平均遅延、観測数（停留所単位）（便ごと停留所ごとに1観測なので、計画便数よりずっと大きくなります）、計画便数、運行率、他事業者との比較 です（`frontend/src/components/analysis/CouncilSummaryBlock.tsx`）。運行率が測れないときは 「—」 を表示し、レスポンスの `delivered_missing` の理由を、事業者一覧と同じ言葉（`network.delivered_missing.*`）で示します。サーバーの脚注（`format_council_summary_footnotes`）も同じ理由を述べます。期間とその終わりまでの90日に運休を伝えなかったフィードは、何も測っていない100%ではなく 「運行率：—（この配信は運休を伝えていません）」 と読みます。定時の定義の脚注は許容幅を言葉で述べ、プリセットは識別子ではなく読み手向けの名前で示します。既定では 「定時の定義（業界標準）：定刻から5分以内の遅れと、1分以内の早発」、`legacy_60s` では 「定時の定義（従来の基準）：定刻から1分以内の遅れ（早発も定時として数えます）」 です。CSVの前書きは、書き出しを比べられるよう識別子を残し、横に同じ名前を添えます（`プリセット=standard_m1_p5（業界標準）`）。期間はリクエストの書き方にかかわらずプリセット名で呼ばれるので、スコープの `early=any&late=60` は `legacy_60s` と読みます。次の脚注は早発率を定義します（「早発率：定刻より1分を超えて早く発車した割合」）。CSVは 運行実績率(%) の後ろに 早発率(%) を置き、前書きがしきい値を述べます（早発率=60秒を超える早発の割合）。各数字は1行に収め（`white-space: nowrap`）、スマートフォンで数字が途中で折れないようにしています。
-- 協議会文書は、その事業者の数字が事業者一覧の比較可能性の条件を満たすかを述べます。条件の定義は [network-tab.md（英語）の比較可能性の条件](network-tab.md#comparability-gate)にあります。
+- 協議会文書は、その事業者の数字が事業者一覧の比較可能性の条件を満たすかを述べます。条件の定義は [network-tab.ja.md の比較可能性の判定](network-tab.ja.md#比較可能性の判定)にあります。
   - `compute_council_summary` は、事業者の行を、同じ日付に対する一覧自身のキャッシュされた `compute_network_summary` から取ります。そのため協議会レポートと一覧は1つの結果を読み、analyze実行の直後で一覧のキャッシュが切れる前でも食い違いません。したがってカバレッジは、この事業者自身の最終日ではなく一覧の `coverage_through`（network-tab.md を参照）で止まります。古さの注記とデータ品質の割合も同じ行から来るため、品質の注記と `clamp_high` の判定は同じ割合を表示します。
   - キャッシュされた一覧にまだその事業者がない間（事業者APIを通さずに追加され、そのAPIが一覧を無効化しなかった場合）、または一覧を作れない間（どれかの事業者の数字の読み取りに失敗した場合）、`comparability` は null です。タイル、脚注、CSVの列は推測せずに省くか空にし、レポートは古さと品質の割合を自分の事業者から読みます。
   - 判定は一覧の数字を読みます。事業者全体、期間のすべての日、一覧の定時の定義、つまり既定のプリセット（`standard_m1_p5`）です。系統・日・サービス・時間帯のフィルタや別の許容幅は定時の数字を変えますが、判定は変えません。事業者全体の脚注は比較を事業者全体の数字に並べ、別の許容幅のもとでは、比較がすべての事業者に共通の定義を保つと脚注が述べます。
@@ -37,10 +37,10 @@
   - タイル 他事業者との比較 / "Comparison with other operators" は 比較できます / "Comparable" か 比較できません / "Not comparable" と読みます。「比較できません」のときは、一覧の言葉で理由を示します（`frontend/src/components/comparabilityReason.ts` の `unrankedReason`、一覧と共通です）。
   - サーバーの脚注が同じ判定を述べます（`format_council_summary_footnotes`）。「※他事業者との比較: 比較の条件を満たします（観測カバー率 90.0%、定時率の95%信頼区間 87.8–91.8%）」。事業者がどれかの確認に失敗するときは 「…条件を満たしません。観測カバー率 41.0%（70%未満）。この事業者の数字を他事業者と順位付けて比べないでください。」 と読みます。理由は一覧の言葉と、一覧が表示する丸めを使います。数字がすべてフィードの予測遅延である間は、すべての確認を通る事業者でも 「…条件を満たしません。値はフィードの予測遅延（観測した通過時刻とのずれが事業者ごとに異なる）。…」 と読みます（`predicted_basis`）。
   - CSVは、定時率から運行実績率までの6つの定時・運行の列の後ろに、他事業者と比較できる（はい/いいえ）、比較できない理由（理由コード）、観測カバー率(%)、区間の下限/上限を追加します。日本語の脚注行は理由を言葉で書きます。
-- 協議会文書は数字と文章の後に、その事業者が走る路線軸を名前で並べ、各事業者の計画便数、その事業者のシェア、各場所でのその事業者自身の数字を示します（[corridors.md（英語）](corridors.md#council-report)）。
-- ライブ画面では、管理者に、期間が届く最新の発行済みの月について各系統の評価も見えます（[route-report-card.md（英語）](route-report-card.md#the-council-reports-route-grades)）。管理者だけのもので、印刷、スナップショット、ExcelとPowerPointのファイルには入りません。
+- 協議会文書は数字と文章の後に、その事業者が走る路線軸を名前で並べ、各事業者の計画便数、その事業者のシェア、各場所でのその事業者自身の数字を示します（[corridors.ja.md](corridors.ja.md#協議会向け報告)）。
+- ライブ画面では、管理者に、期間が届く最新の発行済みの月について各系統の評価も見えます（[route-report-card.ja.md](route-report-card.ja.md#協議会レポートの系統ごとの評価)）。管理者だけのもので、印刷、スナップショット、ExcelとPowerPointのファイルには入りません。
 - この文書は、名前が出るすべての場所（タブ、サブタイトル、レポートの行、印刷ヘッダー）で 協議会向け報告 / "Council report" と呼ばれます。
-- 管理者が協議会レポートを印刷すると、その固定スナップショットを取り、スナップショットのリンクをフッターに印刷します（[snapshots.md（英語）](snapshots.md#on-paper)）。
+- 管理者が協議会レポートを印刷すると、その固定スナップショットを取り、スナップショットのリンクをフッターに印刷します（[snapshots.ja.md](snapshots.ja.md#紙に印刷する)）。
 - 協議会レポートの書き出しメニューは、どの読者に対しても、Excelブックと3枚のPowerPointスライドとしてもダウンロードできます（[ExcelとPowerPoint](#excelとpowerpoint)）。
 - 事業者ページの印刷物は、すべて背後のオープンデータのクレジットで終わります。期間のまとめ、協議会レポート、遅延の記録、ブラウザの印刷に送られるほかの画面すべてが対象です。クレジットは `PrintCredit`（`frontend/src/components/PrintFrame.tsx`）で、`App.tsx` の `<main>` の末尾に置かれ、印刷ヘッダーと同じく画面では非表示です。
   - 事業者の `feed_url` が公開されている出典のクレジットだけを載せます（`dataSourceOf`）。青森市営バスの場合は改変の注記付きのCC BYのクレジット、広島県バス協会の場合はCC0の謝意のクレジットです。
@@ -61,13 +61,13 @@
   - リンクとスイッチは印刷されません。印刷スタイルシート（`global.css` の `@media print`）は、統計のスイッチ、`.print-hide` のリンク、系統セルのシェブロンを隠し、リンクの色と下線を外してテキストは残します。グラフと一覧は印刷できる期間の文書の一部で、それぞれが自分の置き場を指します。
   - 書き出しメニューがページ唯一の書き出しです。そのCSVは、APIが返したすべての順位付き系統を含みます。
   - `DefinitionMetaBlock` は、ページで唯一の折りたたみの説明で（定時/遅れの許容幅、測定点、重複排除のルール、除外のしきい値）、推移レポートの `definition` フィールドから作ります。期間と系統は印刷ヘッダーとスコープバーにあります。
-- **保存ビュー**（`?doc=saved`）: このブラウザに保存した、現在の事業者の分析を並べます（`frontend/src/components/analysis/savedAnalyses.ts`）。それぞれが保存したフィルタのクエリ付きで `routesHref` を通して開きます。保存した系統が1つならその系統の個別ページ、それ以外の選択なら路線の一覧です。この事業者の分析がないときは `EmptyState`（「路線のページで保存した条件がここに表示されます」）が出ます。ローカル限りという注記の下の注記が、これら 「保存した分析」 を、スコープバーの 「保存したビュー ▾」 にある、ブラウザ内の別のビューである 「保存したビュー」 と区別します。このタブは後者を並べません。名前はプライバシーポリシーのものです。ブックマークはブラウザ内のフィルタのスナップショットで、不変の過去の結果ではありません。開くと、そのフィルタのもとで今日のデータでAPIに問い合わせ直します。
+- **保存ビュー**（`?doc=saved`）: このブラウザに保存した、現在の事業者の分析を並べます（`frontend/src/components/analysis/savedAnalyses.ts`）。それぞれが保存したフィルタのクエリ付きで `routesHref` を通して開きます。保存した系統が1つならその系統の個別ページ、それ以外の選択なら路線の一覧です。この一覧は読み取りと削除だけで、新しく加わることはもうありません。この事業者の分析がないときは `EmptyState`（「このブラウザに保存した分析はありません」）が出ます。ローカル限りという注記の下の注記が、これら 「保存した分析」 を、スコープバーの 「保存したビュー ▾」 にある、ブラウザ内のビューである 「保存したビュー」 と区別し、これから条件を残すにはそちらを使うよう案内します。このタブは後者を並べません。名前はプライバシーポリシーのものです。ブックマークはブラウザ内のフィルタのスナップショットで、不変の過去の結果ではありません。開くと、そのフィルタのもとで今日のデータでAPIに問い合わせ直します。
 
 ## ExcelとPowerPoint
 
-**凍結中です。** 書き出しの元になる協議会レポートとともに、どちらもコードに残って動き続けますが、新しいものは作りません。理由は[対象と目的（英語）](audience.md#frozen-features)にあります。
+**凍結中です。** 書き出しの元になる協議会レポートとともに、どちらもコードに残って動き続けますが、新しいものは作りません。理由は[利用者と役割](audience.ja.md#凍結された機能)にあります。
 
-サーバーは、協議会レポート自身のJSONレスポンス（スナップショットが固定する形）から両方のファイルを書くので、ライブのファイルとスナップショットのファイルは1つのコードパスから出ます。`GET /api/{agency_id}/reports/council_summary?format=xlsx` または `format=pptx` が、レポートの通常のクエリを受け取ります。ファイル全体は、`lang=en` で英語を求めない限り日本語で、メニューはUIの言語を渡します。路線の表も `format=xlsx` に答え、様式プリセットを `layout=` で受け取ります（[office-exports.md（英語）](office-exports.md)）。ほかのレポートはどちらの形式にも400を返します。協議会スナップショットのファイルは `GET /api/snapshots/{id}/export?format=xlsx|pptx&lang=` から出ます（[snapshots.md（英語）](snapshots.md#office-files)）。どちらのルートも、イベントループの外でファイルを作ります。
+サーバーは、協議会レポート自身のJSONレスポンス（スナップショットが固定する形）から両方のファイルを書くので、ライブのファイルとスナップショットのファイルは1つのコードパスから出ます。`GET /api/{agency_id}/reports/council_summary?format=xlsx` または `format=pptx` が、レポートの通常のクエリを受け取ります。ファイル全体は、`lang=en` で英語を求めない限り日本語で、メニューはUIの言語を渡します。路線の表も `format=xlsx` に答え、様式プリセットを `layout=` で受け取ります（[office-exports.ja.md](office-exports.ja.md)）。ほかのレポートはどちらの形式にも400を返します。協議会スナップショットのファイルは `GET /api/snapshots/{id}/export?format=xlsx|pptx&lang=` から出ます（[snapshots.ja.md](snapshots.ja.md#officeファイル)）。どちらのルートも、イベントループの外でファイルを作ります。
 
 `pipeline/reports/council_layout.py` が、レポートをセルとスライドに割り付ける唯一の場所で、見出しはすべて日本語と英語があります。協議会独自の様式は、ここで変えます。
 
@@ -81,7 +81,7 @@
 - **数値。** 数字は数値のセルです。不明、または伏せる数字（読み取れなかった計画、フィードが測れない率、条件が伏せる路線軸の数字）は、0ではなく空のセルで、シートがそれを述べます。
 - **事業者全体。** 定時の数字は絞るが計画と運行の数字は絞らないフィルタ（画面の `plannedIsWider`）のもとでは、それらの数字と判定に、画面と同じく 事業者全体 / "whole agency" のラベルが付きます。
 - **理由。** 判定や路線軸の場所の理由は、レスポンスが運ぶしきい値を引用するので、スナップショットのファイルは判定に使ったしきい値を述べます。
-- **スライド**（python-pptx、追跡されるテンプレート `pipeline/reports/templates/council.pptx` の上、ニュートラルなグレーの16:9、[office-exports.md（英語）](office-exports.md#slide-template)）:
+- **スライド**（python-pptx、追跡されるテンプレート `pipeline/reports/templates/council.pptx` の上、ニュートラルなグレーの16:9、[office-exports.ja.md](office-exports.ja.md#スライドのテンプレート)）:
   - 見出し、その数字のタイル、タイルとしての比較の判定。
   - 各路線軸の場所でのその事業者の数字（先頭の10件、ラベル付き）と、その下にセクションの注記、またはセクション自身の言葉（先頭の14行、その後に `corridors` シートへの案内）。
   - 定義と注意点。比較の判定を先頭に置くので、上限で落ちません（先頭の14件の注記、その後に `summary` シートへの案内）。
@@ -97,7 +97,7 @@
 | `useReport(agencyId, "ranking", ctx)` | `GET /api/{agency_id}/reports/ranking`（`api/routers/reports.py: get_report`） | `pipeline/reports/rankings.py: compute_ranking()`。`trend` と同じ、`agg_*` の高速経路とライブへの切り替えの仕組みです。エンドポイントの既定の観測数の下限（レスポンスの `reliable_min_samples`）を使い、セクションが表の下でそれを述べます。観測が少ない系統を含められるのは路線画面の順位です。 |
 | `useAgencies()`（セクション見出しの現在の事業者の表示名にだけ使用） | `GET /api/agencies`（`api/routers/agencies.py`、`/api/{agency_id}` の配下ではありません） | Postgresの静的な事業者メタデータ。 |
 
-保存した分析の読み書きと、CSV/PNG/共有リンク/印刷の操作は、完全にクライアント側です。自分でリクエストを出さず、すでにメモリにある `trend`/`ranking` のデータを読みます。
+保存した分析の読み取りと削除と、CSV/PNG/共有リンク/印刷の操作は、完全にクライアント側です。自分でリクエストを出さず、すでにメモリにある `trend`/`ranking` のデータを読みます。
 
 ## 主なファイル
 
@@ -107,12 +107,12 @@
 |---|---|
 | `frontend/src/tabs/SavedExportTab.tsx` | レポートのシェル。`doc` のストリップ、`view` から `doc` への置き換え、各文書がどの画面を描画するか |
 | `frontend/src/tabs/ReportsHomeTab.tsx` | 期間のまとめと保存ビュー。代表的な数字、スパイク付きの推移、最も遅い10系統、保存した分析の一覧 |
-| `frontend/src/components/ExportMenu.tsx` | ヘッダーの書き出しメニュー。グラフのPNG、まとめたCSV、画面がエンドポイントを指定するときのサーバーのExcelとPowerPointのファイル、共有リンク、印刷、画面が提供するときの管理者の固定スナップショット（[snapshots.md（英語）](snapshots.md)） |
-| `frontend/src/components/PrintFrame.tsx` | 印刷物が足すもの。`PrintFrame` のヘッダー（事業者とスコープ）とフッター（印刷時刻と、画面独自の行の枠。管理者の協議会レポートの印刷はここにスナップショットのリンクを置きます、[snapshots.md（英語）](snapshots.md#on-paper)）、末尾の `PrintCredit` のデータ出典のクレジット |
+| `frontend/src/components/ExportMenu.tsx` | ヘッダーの書き出しメニュー。グラフのPNG、まとめたCSV、画面がエンドポイントを指定するときのサーバーのExcelとPowerPointのファイル、共有リンク、印刷、画面が提供するときの管理者の固定スナップショット（[snapshots.ja.md](snapshots.ja.md)） |
+| `frontend/src/components/PrintFrame.tsx` | 印刷物が足すもの。`PrintFrame` のヘッダー（事業者とスコープ）とフッター（印刷時刻と、画面独自の行の枠。管理者の協議会レポートの印刷はここにスナップショットのリンクを置きます、[snapshots.ja.md](snapshots.ja.md#紙に印刷する)）、末尾の `PrintCredit` のデータ出典のクレジット |
 | `frontend/src/components/dataSources.ts`、`dataSources.json` | オープンデータの出典リスト、`dataSourceOf`（フィードURLから出典へ）、`creditText`（URL付きのプレーンテキストにしたクレジット） |
 | `frontend/src/routes/destinations.ts` | `savedTarget`（`view` から `doc` へ）と、この画面から出る `routeHref`/`routesHref`/`reportHref` のリンク |
 | `frontend/src/components/analysis/PeriodChart.tsx` | 日別の平均遅延の推移グラフ |
-| `frontend/src/components/analysis/savedAnalyses.ts` | ブラウザ内の保存した分析の読み書き削除 |
+| `frontend/src/components/analysis/savedAnalyses.ts` | ブラウザ内の保存した分析の読み取りと削除 |
 | `frontend/src/components/analysis/csv.ts` | `downloadCsv()`。この画面が路線の個別ページ、ライブ、質問と共有するブラウザ側のCSVダウンロード（`AnalysisTab` の画面はAPIの `?format=csv` へリンクします） |
 | `frontend/src/components/DefinitionMetaBlock.tsx` | 定時/遅れの定義メタデータのブロックを描画 |
 | `frontend/src/components/scope/ScopeBar.tsx` | スコープバーとそのポップオーバー |
@@ -145,7 +145,7 @@
 6. セクションに独自のダウンロードボタンがないことを確かめます。ヘッダーの「書き出し」メニューを開き、「ダウンロード」の下で「CSV（.csv）」を選ぶと、順位付きの全系統を含む1つのファイルが、「PNG画像」を選ぶと推移グラフの画像が得られるはずです。
 7. 「書き出し」メニューで「共有リンクを作成」を選びます。クリップボードへのコピーの確認が出るはずです。URLを新しいタブに貼り付け、同じフィルタが読み込まれることを確かめます。
 8. 「書き出し」メニューで「印刷 / PDFで保存」を選びます。ブラウザの印刷ダイアログが開くはずです。
-9. 「保存した分析」のビュー（URL `/agencies/:agencyId/reports?doc=saved`）に切り替えます。路線の個別ページからこの事業者用に保存したブックマークが表示され、それぞれが保存したフィルタ付きでその個別ページへリンクするはずです。1つ削除して、消えることを確かめます。
+9. 「保存した分析」のビュー（URL `/agencies/:agencyId/reports?doc=saved`）に切り替えます。このブラウザが以前この事業者用に保存したブックマークが表示され、それぞれが保存したフィルタ付きでその系統の個別ページへリンクし、注記が条件を残す場所として「保存したビュー ▾」を案内するはずです。1つ削除して、消えることを確かめます。
 
 ## i18n
 

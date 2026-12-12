@@ -86,8 +86,8 @@ function rankingHome(agencyId: number, metric: unknown, bestFirst: unknown, scop
 }
 
 /** A one-route card's route page over the card's scope. The per-stop cards
- *  open on its Stop table, the page's mean delay at each stop over that
- *  scope, one stop pattern at a time. */
+ *  open on its stop-by-stop bars, the page's mean delay at each stop over
+ *  that scope, one stop pattern at a time. */
 function routePageHome(
   agencyId: number,
   args: Record<string, unknown>,
@@ -97,7 +97,7 @@ function routePageHome(
   const code = text(args.route) ?? text(args.route_code);
   const scope = answeredScope(args, conditions);
   if (code == null || scope == null) return null;
-  if (screen === "route_stops") scope.set("sub_tab", "byStop");
+  if (screen === "route_stops") scope.set("sub_tab", "stops");
   return { screen, href: routeHref(agencyId, code, scope.toString()) };
 }
 

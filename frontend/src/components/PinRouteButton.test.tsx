@@ -12,7 +12,7 @@ describe("PinRouteButton", () => {
   it("pins the route and shows it pressed, then unpins it", async () => {
     const user = userEvent.setup();
     renderWithProviders(<PinRouteButton agencyId={9} code="21-1" />);
-    const button = screen.getByRole("button", { name: "Pin" });
+    const button = screen.getByRole("button", { name: "Pin to My routes" });
     expect(button).toHaveAttribute("aria-pressed", "false");
     await user.click(button);
     expect(button).toHaveAttribute("aria-pressed", "true");
@@ -29,6 +29,6 @@ describe("PinRouteButton", () => {
   it("still unpins a pinned route when the list is full", () => {
     for (let i = 0; i < MAX_PINNED_ROUTES; i++) togglePinnedRoute(9, `R${i}`);
     renderWithProviders(<PinRouteButton agencyId={9} code="R0" />);
-    expect(screen.getByRole("button", { name: "Pin" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Pin to My routes" })).toBeEnabled();
   });
 });

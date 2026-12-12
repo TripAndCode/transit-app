@@ -33,7 +33,7 @@ What the user sees/does:
 
 - **Eyebrow + title + help text**, and a collapsible "how to read this"
   `<details>` explaining each column (avg delay, on-time % and its interval,
-  observation coverage, the ranking rule with the gate's thresholds, samples,
+  observation coverage, the ranking rule with the gate's thresholds, observations,
   feed health, freshness, coverage).
 - **Scope bar** — the shared `ScopeBar` (`frontend/src/components/scope/ScopeBar.tsx`),
   read through the endpoint's `scope_applied`, and through
