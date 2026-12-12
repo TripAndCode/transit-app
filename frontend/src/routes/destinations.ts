@@ -6,7 +6,7 @@ import { REPORT_TYPE_IDS } from "../tabs/reportTypes";
 export const DESTINATIONS = ["pulse", "routes", "time", "why", "compare", "live", "reports", "bus-town"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
-type ReportTypeId = (typeof REPORT_TYPE_IDS)[number];
+export type ReportTypeId = (typeof REPORT_TYPE_IDS)[number];
 /** The route lists the Routes table stands in for: each opens it sorted the
  *  way that list was ordered. */
 export const ROUTES_REPORT_TYPES = ["ranking", "ranking_best", "on_time", "worst_5min"] as const satisfies readonly ReportTypeId[];

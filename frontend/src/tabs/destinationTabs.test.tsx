@@ -43,6 +43,18 @@ describe("destination screens", () => {
     expect(await screen.findByText("analysis-tab:trend,route_delay,route_forecast")).toBeInTheDocument();
   });
 
+  it("opens a retired day-type list's link as the route delay list on its timetable", async () => {
+    const router = open("/agencies/9/time?report=dow_weekend&dow=weekday&routes=5", "agencies/:agencyId/time", <TimeTab />);
+    expect(await screen.findByText("analysis-tab:trend,route_delay,route_forecast")).toBeInTheDocument();
+    expect(router.state.historyAction).toBe("REPLACE");
+    expect(router.state.location.pathname).toBe("/agencies/9/time");
+    const params = new URLSearchParams(router.state.location.search);
+    expect(params.get("report")).toBe("route_delay");
+    expect(params.get("service")).toBe("土日祝");
+    expect(params.has("dow")).toBe(false);
+    expect(params.get("routes")).toBe("5");
+  });
+
   it("hosts dwell vs run on Why", async () => {
     open("/agencies/9/why", "agencies/:agencyId/why", <WhyTab />);
     expect(await screen.findByText("single-report:dwell_run")).toBeInTheDocument();
