@@ -296,12 +296,14 @@ What the user sees/does:
 - **Saved view** (`?doc=saved`) — lists this browser's saved analyses for
   the current agency (`frontend/src/components/analysis/savedAnalyses.ts`),
   each opening with its saved filter query through `routesHref`: one saved
-  route opens that route's dossier, any other selection the Routes list. An
-  `EmptyState` ("Save filters on a route's page to see them here") shows
-  when none exist for this agency. A note under the local-only one tells
-  these 「保存した分析」 apart from 「保存したビュー」, the other browser-local
-  views kept under the scope bar's "Saved views ▾", which this tab does
-  not list; the names are the privacy policy's. Bookmarks are
+  route opens that route's dossier, any other selection the Routes list.
+  The list only reads and deletes: nothing adds to it any more. An
+  `EmptyState` ("No saved analyses in this browser") shows when none exist
+  for this agency. A note under the local-only one tells these
+  「保存した分析」 apart from 「保存したビュー」, the browser-local views kept
+  under the scope bar's "Saved views ▾", which this tab does not list, and
+  points there for keeping filters from now on; the names are the privacy
+  policy's. Bookmarks are
   browser-local filter snapshots, not immutable historical results —
   opening one re-queries the API with today's data under that filter.
 
@@ -387,7 +389,7 @@ own layout (様式) changes there.
 | `useReport(agencyId, "ranking", ctx)` | `GET /api/{agency_id}/reports/ranking` (`api/routers/reports.py: get_report`) | `pipeline/reports/rankings.py: compute_ranking()` — same `agg_*`-fast-path-with-live-fallback pattern as `trend`. Takes the endpoint's default observation floor (`reliable_min_samples` in the response), which the section states under its table; the Routes screen's ranking is where thinly observed routes can be included. |
 | `useAgencies()` (only used for the current agency's display name in the section heading) | `GET /api/agencies` (`api/routers/agencies.py`, not scoped under `/api/{agency_id}`) | Static agency metadata from Postgres. |
 
-Saved-analysis reads/writes and the CSV/PNG/share-link/print actions are
+Saved-analysis reads/deletes and the CSV/PNG/share-link/print actions are
 entirely client-side — they read `trend`/`ranking` data already in memory rather
 than issuing their own requests.
 
@@ -404,7 +406,7 @@ than issuing their own requests.
 | `frontend/src/components/dataSources.ts`, `dataSources.json` | The open-data source list, `dataSourceOf` (feed URL → source) and `creditText` (a credit as plain text with its URLs) |
 | `frontend/src/routes/destinations.ts` | `savedTarget` (`view` → `doc`), and the `routeHref`/`routesHref`/`reportHref` links out of this screen |
 | `frontend/src/components/analysis/PeriodChart.tsx` | Daily mean-delay trend chart |
-| `frontend/src/components/analysis/savedAnalyses.ts` | Browser-local saved-analysis read/write/delete |
+| `frontend/src/components/analysis/savedAnalyses.ts` | Browser-local saved-analysis read/delete |
 | `frontend/src/components/analysis/csv.ts` | `downloadCsv()`, the browser-side CSV download this screen shares with the route dossier, Live and Ask (the `AnalysisTab` screens link to the API's `?format=csv` instead) |
 | `frontend/src/components/DefinitionMetaBlock.tsx` | Renders the on-time/late definition metadata block |
 | `frontend/src/components/scope/ScopeBar.tsx` | The scope bar and its popovers |
@@ -465,9 +467,11 @@ than issuing their own requests.
 8. In the "Export" menu, choose "Print / Save as PDF" — expect the browser
    print dialog.
 9. Switch to the "Saved analyses" view → URL
-   `/agencies/:agencyId/reports?doc=saved`; expect any bookmarks saved from
-   a route's dossier for this agency to appear, each linking back to that
-   dossier with its saved filter; delete one and confirm it disappears.
+   `/agencies/:agencyId/reports?doc=saved`; expect any bookmarks this
+   browser saved earlier for this agency to appear, each linking back to
+   its route's dossier with its saved filter, and the note to point at
+   "Saved views ▾" for keeping filters; delete one and confirm it
+   disappears.
 
 ## i18n
 

@@ -4,8 +4,8 @@ English | [日本語](route-analysis-tab.ja.md)
 
 A route's own page, the single-route segment workspace: a stop-by-stop
 mean-delay chart, a small map, an optional previous-period comparison, the
-route's timetable fit, filtered CSV export, and browser-local saved-analysis
-bookmarks, scoped to exactly one selected route. Its reader is someone who has
+route's timetable fit and filtered CSV export, scoped to exactly one
+selected route. Its reader is someone who has
 picked a route from a list and asks where along it delay builds up.
 
 ## How a user reaches it
@@ -45,8 +45,10 @@ picked a route from a list and asks where along it delay builds up.
 What the user sees/does:
 
 - **Scope bar** — the shared `ScopeBar` (`frontend/src/components/scope/ScopeBar.tsx`;
-  see `analysis-tab.md`'s "The scope bar" section), without the saved
-  views (`actions={false}`), since the page has its own browser-local save.
+  see `analysis-tab.md`'s "The scope bar" section), with its saved views:
+  "Saved views ▾" saves the page's conditions, the route among them, and its
+  popover ends with "Pin to My routes" (`PinRouteButton` in `PresetMenu`'s
+  `pinRoute` section), which pins the page's route to the rail's "My routes".
   Its routes token names the page's route and is never marked as a change or
   cleared by its Reset; picking one route there moves the page to it, and
   picking several hands them to the Routes list (`RouteDossier`).
@@ -103,13 +105,11 @@ What the user sees/does:
   Hidden for a route with one variant.
 - **Where delay grows** — the two largest `segments` increases in a
   sentence above the chart; the largest is marked on the chart.
-- **Header actions** — the Pin button (`PinRouteButton`, the rail's "My
-  routes"), the Export menu, whose "CSV (.csv)" item is greyed out
-  (`aria-disabled`) while loading, on error, or while a requested comparison
-  is still fetching or has failed (one refused for starting before the
-  retention floor does not block it), and a "Save analysis" button that
-  writes a browser-local bookmark
-  (`frontend/src/components/analysis/savedAnalyses.ts`). The menu has no
+- **Header action** — the Export menu alone, whose "CSV (.csv)" item is
+  greyed out (`aria-disabled`) while loading, on error, or while a requested
+  comparison is still fetching or has failed (one refused for starting before
+  the retention floor does not block it). Saving and pinning live in the
+  scope bar's "Saved views ▾", not here. The menu has no
   print item (`showPrint={false}`); an admin also gets "Create snapshot"
   there, which freezes the route page's figures (`screen: "route_page"`).
   Above the header a breadcrumb links back to the Routes list, and a line
@@ -191,7 +191,7 @@ What the user sees/does:
 | `frontend/src/styles/scrubber.css` | Slider chrome shared by the Marey scrubber and Live's day-playback rail |
 | `frontend/src/components/analysis/AnalysisMap.tsx` | Small map view of the selected route's stops, and the scrubbed trips' positions |
 | `frontend/src/components/analysis/stopSeries.ts` | `orderedStops()` / `matchedPrevious()` — stop ordering and matching against the previous window |
-| `frontend/src/components/analysis/savedAnalyses.ts` | Browser-local saved-analysis read/write/delete |
+| `frontend/src/components/PresetMenu.tsx` | The scope bar's "Saved views ▾"; on this page it ends with the pin to "My routes" |
 | `frontend/src/components/analysis/csv.ts` | `downloadCsv()` shared by every analysis/report screen |
 | `frontend/src/api/hooks.ts` | `useRouteShape`, `useRouteTrips` |
 | `frontend/src/routes/destinations.ts` | `routeHref` / `routesHref`, the links into this page and its list |
@@ -246,9 +246,10 @@ What the user sees/does:
    the previous window has none.
 5. Click a stop in the chart or the aside's dropdown — expect the selection
    to sync across the chart and the aside's delay/sample readout.
-6. Click "Save analysis" — expect a saved-confirmation notice; open
-   Reports' "Saved analyses" view (`/agencies/:agencyId/reports?doc=saved`)
-   to find the bookmark listed.
+6. Open the scope bar's "Saved views ▾" — expect "Pin to My routes" at its
+   foot; press it and expect the route in the rail's "My routes". Save a
+   view with a name — expect it listed in the menu, and opening it to come
+   back to this route with the same conditions.
 7. Open "Export" and, under "Download", choose "CSV (.csv)" — expect a file
    with per-stop rows plus a comparison-window footer when compare is on.
 
