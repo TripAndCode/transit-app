@@ -630,8 +630,9 @@ without them.
   `docs/features/snapshots.md`).
 - **Presets and reset.** Any visitor saves and loads named views, kept in
   this browser, at the end of the bar's row (`PresetMenu`). On a route's
-  page the menu ends with "Pin to My routes" (`pinRoute`), which pins that
-  route to the rail's "My routes". 「リセット」 (named
+  page (`pageRoute`) a view naming no route reads as that route, and the
+  menu ends with "Pin to My routes", which pins that route to the rail's
+  "My routes". 「リセット」 (named
   「条件をリセット」) appears once a condition the bar shows, the period
   and a greyed condition included, differs from what a reset gives back,
   and resets every condition the bar shows, greyed ones included. A

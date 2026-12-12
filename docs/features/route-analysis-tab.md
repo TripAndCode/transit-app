@@ -46,9 +46,10 @@ What the user sees/does:
 
 - **Scope bar** — the shared `ScopeBar` (`frontend/src/components/scope/ScopeBar.tsx`;
   see `analysis-tab.md`'s "The scope bar" section), with its saved views:
-  "Saved views ▾" saves the page's conditions, the route among them, and its
-  popover ends with "Pin to My routes" (`PinRouteButton` in `PresetMenu`'s
-  `pinRoute` section), which pins the page's route to the rail's "My routes".
+  "Saved views ▾" saves the page's conditions, the route among them. Its
+  popover reads a saved view naming no route as the page's route, and ends
+  with "Pin to My routes" (`PinRouteButton`, shown when `PresetMenu` gets a
+  `pageRoute`), which pins the page's route to the rail's "My routes".
   Its routes token names the page's route and is never marked as a change or
   cleared by its Reset; picking one route there moves the page to it, and
   picking several hands them to the Routes list (`RouteDossier`).

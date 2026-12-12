@@ -14,7 +14,7 @@ const SAVED: Scope = { ...SCOPE, dow: "weekday" };
 const DEFAULT_PERIOD = { from: "2026-01-01", to: "2026-01-30" };
 const PHRASES = { t: i18n.getFixedT("en"), agencyName: "Aomori", routeLabel: (c: string) => `R${c}` };
 
-function renderMenu(current: Scope = SCOPE, pinRoute: string | null = null) {
+function renderMenu(current: Scope = SCOPE, pageRoute: string | null = null) {
   const onSelect = vi.fn();
   renderWithProviders(
     <>
@@ -24,7 +24,7 @@ function renderMenu(current: Scope = SCOPE, pinRoute: string | null = null) {
         phrases={PHRASES}
         defaultPeriod={DEFAULT_PERIOD}
         onSelect={onSelect}
-        pinRoute={pinRoute}
+        pageRoute={pageRoute}
       />
       <button type="button">next control</button>
     </>,
@@ -289,6 +289,17 @@ describe("PresetMenu", () => {
     await userEvent.click(pin);
     expect(within(menu()).getByRole("button", { name: "Pin to My routes" })).toHaveAttribute("aria-pressed", "true");
     expect(JSON.parse(localStorage.getItem("transit.pinnedRoutes") ?? "{}")).toEqual({ "1": ["21-1"] });
+  });
+
+  it("on a route's page, reads a view naming no route as that route and marks it when it is on screen", async () => {
+    seed(SCOPE, "Everything");
+    const onSelect = renderMenu({ ...SCOPE, routes: ["21-1"] }, "21-1");
+    await open();
+    const everything = await screen.findByRole("button", { name: "Everything" });
+    expect(everything).toHaveAttribute("aria-current", "true");
+    expect(everything).toHaveAccessibleDescription("R21-1, 1/1 – 1/30, every day, all hours, within 5 min");
+    await userEvent.click(everything);
+    expect(onSelect).toHaveBeenCalledWith(SCOPE);
   });
 
   it("offers no pin away from a route's page", async () => {

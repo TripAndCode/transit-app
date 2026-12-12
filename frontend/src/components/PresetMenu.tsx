@@ -2,7 +2,7 @@ import { useId, useRef, useState, type FocusEvent } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { usePlaceLabels } from "../api/usePlaceLabels";
-import { scopeAfterPreset, scopeToQueryString, type Scope } from "../api/scope";
+import { scopeAfterPreset, scopeOnPage, scopeToQueryString, type Scope } from "../api/scope";
 import { NAME_MAX, savedViews, useSavedViews, type SavedView } from "../api/savedViews";
 import { PinRouteButton } from "./PinRouteButton";
 import { ScopePopover } from "./scope/ScopePopover";
@@ -18,7 +18,7 @@ export function PresetMenu({
   phrases,
   defaultPeriod,
   onSelect,
-  pinRoute = null,
+  pageRoute = null,
 }: {
   agencyId: number;
   currentRangeCtx: Scope;
@@ -28,8 +28,9 @@ export function PresetMenu({
    *  conditions the suggested name mentions. */
   defaultPeriod: Pick<Scope, "from" | "to"> | null;
   onSelect: (rangeCtx: Record<string, unknown>) => void;
-  /** The route whose page hosts the menu; its pin to My routes sits here. */
-  pinRoute?: string | null;
+  /** The route whose page hosts the menu: a view naming no route reads as
+   *  this route here, and its pin to My routes sits here. */
+  pageRoute?: string | null;
 }) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -129,7 +130,7 @@ export function PresetMenu({
           {presets.length > 0 ? (
             <ul className="preset-list">
               {presets.map((p) => {
-                const view = scopeAfterPreset(currentRangeCtx, p.range_ctx);
+                const view = scopeOnPage(scopeAfterPreset(currentRangeCtx, p.range_ctx), pageRoute);
                 const active = scopeToQueryString(view) === currentQuery;
                 return (
                   <li key={p.id} className={active ? "preset-row preset-row--active" : "preset-row"}>
@@ -218,9 +219,9 @@ export function PresetMenu({
               {t("presets.save_current")}
             </button>
           )}
-          {pinRoute != null && (
+          {pageRoute != null && (
             <div className="preset-pin">
-              <PinRouteButton agencyId={agencyId} code={pinRoute} />
+              <PinRouteButton agencyId={agencyId} code={pageRoute} />
             </div>
           )}
         </ScopePopover>
