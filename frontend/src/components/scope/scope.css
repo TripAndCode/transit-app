@@ -606,12 +606,21 @@
   background: none;
   border: 0;
   border-top: 1px solid var(--border-soft);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   cursor: pointer;
+}
+
+.preset-foot:last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
 
 .preset-foot:hover {
   background: var(--bg-soft);
+}
+
+/* On a route's page: pin that route to My routes on the rail. */
+.preset-pin {
+  padding: 10px var(--space-4);
+  border-top: 1px solid var(--border-soft);
 }
 
 /* On a phone the bar is one line that opens the controls below it. */

@@ -69,7 +69,7 @@ The account menu at the bottom of the sidebar (your name, or **Guest**) holds th
 
 ### My routes
 
-A route you check often can go into **My routes** in the sidebar: press **Pin**, to the right of the heading on the route’s page (5-6). Each pinned route shows today’s mean delay; click it to open the route’s page. You can pin up to 5 routes per agency, and pressing **Pin** again unpins a route. Pins are kept in this browser only, so they work without signing in but do not appear in another browser or on another device. My routes is not shown on a phone-sized screen.
+A route you check often can go into **My routes** in the sidebar: on the route’s page (5-6), open **Saved views ▾** at the right end of the scope bar and press “Pin to My routes” at its foot. Each pinned route shows today’s mean delay; click it to open the route’s page. You can pin up to 5 routes per agency, and pressing “Pin to My routes” again unpins a route. Pins are kept in this browser only, so they work without signing in but do not appear in another browser or on another device. My routes is not shown on a phone-sized screen.
 
 ### Searching and jumping
 
@@ -123,7 +123,7 @@ A condition the screen does not use is not applied. While it is at its default i
 
 Each screen keeps its own conditions while this browser tab stays open, so changing the period on **Routes** does not change it on **Time**. The conditions are also part of the page address, so a copied link opens the same view.
 
-Live, a route’s page, the agency comparison and the notebook use the same bar and the same controls, each greying a condition it does not use once it differs from its default; their sections describe them. None of the four has **Saved views**.
+Live, a route’s page, the agency comparison and the notebook use the same bar and the same controls, each greying a condition it does not use once it differs from its default; their sections describe them. Of the four, only a route’s page has **Saved views** (5-6).
 
 ---
 
@@ -238,16 +238,16 @@ Sorted by **On-time rate**, the table is followed by “Headway quality”, whic
 
 Clicking a route’s name — in a report, in **Routes to check** on Pulse, or in the Live trip list — opens that route’s page.
 
-- At the top, “Routes / (route name)” leads back to the list, and the page states its question: “Where does delay build up?”. **Pin**, to the right of the heading, adds the route to **My routes** in the sidebar (chapter 2).
+- At the top, “Routes / (route name)” leads back to the list, and the page states its question: “Where does delay build up?”.
 - Below it, “This route at a glance” opens with a sentence saying where the route stands in its agency: its mean delay over the period and its place, its on-time rate and its place counted from the lowest, and its share of departures over 5 minutes late. Five figures follow: “Mean delay” (its place among the agency’s routes, most delayed first), “On time” (its place, lowest first), “Over 5 min late” (with how many departures that is), “Median delay” (with the delay one departure in ten reaches) and “Observations” (with the period’s dates). They are the same figures as the **Routes** lists. The mean delay’s place is shown whenever the most-delayed-first list names the route; the on-time place only when the mean-delay and on-time lists were both read whole. “This route by time of day” and “Why this route runs late” open **Time** and **Why** for this route.
 - Under the mean delay, the on-time rate and the share over 5 minutes late are the route’s own past 90 days and a tag saying “Better than the past 90 days”, “About the same as the past 90 days” or “Worse than the past 90 days”. They are worked out as on the **Routes** table (5-3). “About the same” is judged for the on-time rate and the share over 5 minutes late as on that table (a difference under 1 point), and for the mean delay as on **Pulse** (chapter 4: a difference under 0.1 min, or under 5% of the past 90 days’ average). A shorter mean delay, a lower share over 5 minutes late and a higher on-time rate are better. When the past 90 days cannot be compared, the line under the on-time rate says why.
 - When the route has targets, “Minimum performance standard” follows, with this route’s targets alone (5-4).
-- The scope bar under it (chapter 3) sets the page’s conditions. Its **Routes** condition names this route; pick another route there and press **Apply** to move to that route’s page, or pick several to open them in the **Routes** table. A condition that nothing on the page uses, such as a stop chosen on another screen, is not applied, and shows greyed in the bar.
+- The scope bar under it (chapter 3) sets the page’s conditions. Its **Routes** condition names this route; pick another route there and press **Apply** to move to that route’s page, or pick several to open them in the **Routes** table. A condition that nothing on the page uses, such as a stop chosen on another screen, is not applied, and shows greyed in the bar. **Saved views ▾** at the bar’s right end saves the current conditions, this route among them, and “Pin to My routes” at its foot adds the route to **My routes** in the sidebar (chapter 2).
 - **Delay by stop** shows the mean departure delay at each stop. When the route runs more than one path, pick one under “Path”; “Other direction” switches to the path running the other way. The page says what share of the route’s observations the path holds.
 - A sentence names the segment where delay grows most, and the next largest, and the chart marks the largest. A segment’s increase is the mean change for the same trips observed at both of its stops. The segment from the first stop is left out, since most feeds report a first departure as on time.
 - Tick “Compare with the previous period” to add the same number of days just before the selected ones (for Sep 24 – Oct 23, Aug 25 – Sep 23).
 - Four tabs: “Along the route” (the delay stop by stop), “Trips over time” (each trip on the most recent day the route ran), “Map” and “Stop table”. Pick a stop under “Selected stop” to see its figures.
-- “CSV (.csv)”, under **Download** in the **Export** menu at the top right, downloads the stop figures. **Save analysis** keeps these conditions in this browser, to reopen from **Reports → Saved analyses** (section 10-2).
+- “CSV (.csv)”, under **Download** in the **Export** menu at the top right, downloads the stop figures.
 
 The figures are means along the chosen path. They show where delay builds up; they do not by themselves establish its cause.
 
@@ -437,7 +437,7 @@ Missing observations are not counted as on time; only the periods with observati
 
 ### 10-2. Saved analyses
 
-The analyses you saved with **Save analysis** on a route’s page. Click one to reopen it with the latest data; **Delete** removes it. They are kept in this browser only, so another browser or device will not show them.
+The analyses saved earlier on a route’s page. Nothing new is added here: to keep conditions, use “Saved views ▾” at the top of a screen (chapter 3). Click one to reopen it with the latest data; **Delete** removes it. They are kept in this browser only, so another browser or device will not show them.
 
 **Saved views** (chapter 3) are a different thing: conditions saved under “Saved views ▾” at the top of a screen are kept in this browser too, in their own list. They do not appear on this tab.
 

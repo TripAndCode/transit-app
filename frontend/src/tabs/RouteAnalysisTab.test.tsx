@@ -13,7 +13,7 @@ import * as adminHook from "../api/useIsAdmin";
 import * as timetableFitApi from "../components/analysis/timetableFitApi";
 import { ScopeRouteContext } from "../api/scope";
 import { RouteAnalysisTab } from "./RouteAnalysisTab";
-import { readAnalyses } from "../components/analysis/savedAnalyses";
+import { savedViews } from "../api/savedViews";
 import type { RouteShapeResponse } from "../api/types";
 
 const mapProps = vi.hoisted(() => ({ last: null as null | { positions?: Array<{ key: string; lon: number; lat: number; delaySec: number }> } }));
@@ -283,19 +283,6 @@ describe("RouteAnalysisTab", () => {
     expect(key).not.toHaveTextContent("○");
   });
 
-  it("titles a saved analysis with its scope in words", () => {
-    localStorage.clear();
-    mockSupportHooks();
-    vi.spyOn(hooks, "useRouteShape").mockReturnValue({
-      data: shape([{ stop_sequence: 1, stop_name: "Stop A", lon: 140.7, lat: 40.8, avg_min: 2.4, samples: 10 }]),
-      isPending: false,
-      error: null,
-      refetch: vi.fn(),
-    } as never);
-    renderTab("/agencies/1/route-analysis?routes=R1&from=2026-09-01&to=2026-09-28");
-    fireEvent.click(screen.getByRole("button", { name: "Save analysis" }));
-    expect(readAnalyses()[0].title).toBe("R1, 9/1 – 9/28, every day, all hours, within 5 min");
-  });
 });
 
 function renderRecoveryTab(
@@ -776,6 +763,28 @@ describe("RouteAnalysisTab where delay grows", () => {
     }
 
     const region = () => screen.getByRole("region", { name: "What you're viewing" });
+
+    it("keeps only Export in the route's header; saving and pinning live in the scope bar", () => {
+      renderRoutePage("?from=2026-09-24&to=2026-10-23");
+      const header = document.querySelector("header .focus-actions");
+      expect(header).not.toBeNull();
+      expect(within(header as HTMLElement).getAllByRole("button").map((b) => b.textContent)).toEqual(["Export"]);
+      expect(screen.queryByRole("button", { name: "Save analysis" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Pin to My routes" })).toBeNull();
+      fireEvent.click(within(region()).getByRole("button", { name: /^Saved views/ }));
+      expect(screen.getByRole("button", { name: "Pin to My routes" })).toBeInTheDocument();
+    });
+
+    it("saves a view from the route's page with that route in it", () => {
+      localStorage.clear();
+      renderRoutePage("?from=2026-09-24&to=2026-10-23&time_band=morning");
+      fireEvent.click(within(region()).getByRole("button", { name: /^Saved views/ }));
+      fireEvent.change(screen.getByRole("textbox", { name: "View name" }), { target: { value: "R1 mornings" } });
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      const [view] = savedViews.list(1);
+      expect(view.name).toBe("R1 mornings");
+      expect(view.range_ctx).toMatchObject({ routes: ["R1"], time_band: "morning", from: "2026-09-24", to: "2026-10-23" });
+    });
 
     it("opens an old link's conditions in the scope bar, its own route not marked as a change", () => {
       renderRoutePage("?from=2026-09-24&to=2026-10-23&dow=weekday&time_band=morning");

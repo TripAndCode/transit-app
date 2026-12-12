@@ -7,7 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReportsHomeTab } from "../../tabs/ReportsHomeTab";
 import { RouteAnalysisTab } from "../../tabs/RouteAnalysisTab";
-import { readAnalyses, saveAnalysis } from "./savedAnalyses";
+import { readAnalyses } from "./savedAnalyses";
 import { downloadCsv } from "./csv";
 import { useReport, useRouteShape } from "../../api/hooks";
 
@@ -87,7 +87,7 @@ function show(tab: "routes/101" | "reports", search = "") {
   );
 }
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
-it("keeps pattern and period in exported observations and saved analysis", async () => {
+it("keeps pattern and period in exported observations", async () => {
   show("routes/101");
   const user = setupUser();
   await user.click(screen.getByRole("button", { name: "Export" }));
@@ -103,9 +103,6 @@ it("keeps pattern and period in exported observations and saved analysis", async
   expect(queryRow?.[1]).toContain("to=2026-09-12");
   expect(queryRow?.[1]).toContain("dow=weekday");
   expect(queryRow?.[1]).toContain("time_band=morning");
-  await user.click(screen.getByRole("button", { name: "Save analysis" }));
-  expect(readAnalyses()[0].query).toContain("routes=101");
-  expect(readAnalyses()[0].query).toContain("time_band=morning");
 });
 it("changing keito scopes both report queries and CSV to the selected code", async () => {
   // Driven through the scope bar: the routes condition opens the route
@@ -135,8 +132,11 @@ it("changing keito scopes both report queries and CSV to the selected code", asy
   expect(cells.some((cell) => typeof cell === "string" && cell.includes("999"))).toBe(true);
 });
 it("saved analyses stay agency-scoped and open with their original filters", async () => {
-  saveAnalysis(1, "Coast mornings", ctx, true);
-  saveAnalysis(8, "Other agency", ctx, false);
+  const query = `routes=101&from=${ctx.from}&to=${ctx.to}&dow=weekday&time_band=morning`;
+  localStorage.setItem("transit.savedAnalyses.v1", JSON.stringify([
+    { id: "a", agencyId: 1, title: "Coast mornings", query: `${query}&compare=1`, savedAt: "2026-09-12T00:00:00Z" },
+    { id: "b", agencyId: 8, title: "Other agency", query, savedAt: "2026-09-12T00:00:00Z" },
+  ]));
   show("reports", "&doc=saved");
   expect(screen.queryByText("Other agency")).toBeNull();
   const href = screen.getByRole("link", { name: "Coast mornings" }).getAttribute("href")!;
