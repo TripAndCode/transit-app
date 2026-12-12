@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { reportHref, routesHref } from "../routes/destinations";
 import { useTranslation } from "react-i18next";
 import { REPORT_ROWS_MAX, useAgencies, useOverviewSummary, useReport } from "../api/hooks";
@@ -99,7 +99,6 @@ export function ReportsHomeTab() {
   const jumpToLatestData = useJumpToLatestDataRange(id);
   const [doc] = useUrlState<string>("doc", "");
   const savedTab = doc === "saved";
-  const navigate = useNavigate();
   const trend = useReport(id, savedTab ? null : "trend", ctx);
   const ranking = useReport(id, savedTab ? null : "ranking", ctx, RANKING_OPTIONS);
   const routeTable = useReport(id, savedTab ? null : "route_table", ctx, ROUTE_TABLE_OPTIONS);
@@ -160,7 +159,7 @@ export function ReportsHomeTab() {
     {notice && <p role="status">{notice}</p>}
     {savedTab ? <section><p className="focus-muted">{t("localOnly")}</p><p className="focus-muted">{t("savedKinds")}</p>
       {!saved.some((s) => s.agencyId === id) && (
-        <EmptyState title={t("noSaved")} recoveries={[{ label: t("goToRoutes"), onClick: () => navigate(routesHref(String(id), `?${queryString}`)) }]} />
+        <EmptyState title={t("noSaved")} />
       )}
       <ul className="focus-saved">{saved.filter((s) => s.agencyId === id).map((s) => <li key={s.id}>
         <Link to={routesHref(String(id), `?${s.query}`)}>{s.title}</Link>

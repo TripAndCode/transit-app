@@ -1,60 +1,45 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
-import { readAnalyses, saveAnalysis, deleteAnalysis } from "./savedAnalyses";
-import type { Scope } from "../../api/scope";
-import { SCOPE_EXTRAS_NONE } from "../../api/scope";
+import { readAnalyses, deleteAnalysis } from "./savedAnalyses";
 import { blockStorage } from "../../test/blockStorage";
 
-const ctx: Scope = { ...SCOPE_EXTRAS_NONE, from: "2026-01-01", to: "2026-01-31", dow: "all", time_band: "all", service: "all", routes: [] };
+const STORAGE_ID = "transit.savedAnalyses.v1";
+const row = { id: "a1", agencyId: 1, title: "Coast mornings", query: "from=2026-01-01&to=2026-01-31&compare=1", savedAt: "2026-01-31T00:00:00.000Z" };
+const seed = (rows: unknown) => localStorage.setItem(STORAGE_ID, JSON.stringify(rows));
 
 describe("savedAnalyses (localStorage)", () => {
   beforeEach(() => localStorage.clear());
 
-  it("round-trips a saved analysis", () => {
-    expect(saveAnalysis(1, "Coast mornings", ctx, false)).toBe(true);
-    const rows = readAnalyses();
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ agencyId: 1, title: "Coast mornings" });
+  it("reads the analyses this browser already holds", () => {
+    seed([row]);
+    expect(readAnalyses()).toEqual([row]);
+  });
+
+  it("skips malformed rows and a non-array value", () => {
+    seed([row, { id: 2, agencyId: 1, title: "bad id", query: "", savedAt: "" }, { id: "b", agencyId: 1.5, title: "x", query: "", savedAt: "" }]);
+    expect(readAnalyses()).toEqual([row]);
+    seed({ not: "an array" });
+    expect(readAnalyses()).toEqual([]);
   });
 
   it("deletes a saved analysis", () => {
-    saveAnalysis(1, "Coast mornings", ctx, false);
-    const [row] = readAnalyses();
-    expect(deleteAnalysis(row.id)).toBe(true);
-    expect(readAnalyses()).toHaveLength(0);
-  });
-
-  it("returns false instead of throwing when localStorage.setItem fails on save", () => {
-    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-      throw new Error("localStorage unavailable");
-    });
-    expect(() => saveAnalysis(1, "Coast mornings", ctx, false)).not.toThrow();
-    expect(saveAnalysis(1, "Coast mornings", ctx, false)).toBe(false);
-    spy.mockRestore();
+    seed([row, { ...row, id: "a2", title: "Other" }]);
+    expect(deleteAnalysis("a1")).toBe(true);
+    expect(readAnalyses().map((r) => r.id)).toEqual(["a2"]);
   });
 
   it("returns false instead of throwing when localStorage.setItem fails on delete", () => {
-    saveAnalysis(1, "Coast mornings", ctx, false);
-    const [row] = readAnalyses();
+    seed([row]);
     const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new Error("localStorage unavailable");
     });
-    expect(() => deleteAnalysis(row.id)).not.toThrow();
-    expect(deleteAnalysis(row.id)).toBe(false);
+    expect(() => deleteAnalysis("a1")).not.toThrow();
+    expect(deleteAnalysis("a1")).toBe(false);
     spy.mockRestore();
   });
 
-  it("reads none and reports a refused save where site data is blocked", () => {
+  it("reads none and reports a refused delete where site data is blocked", () => {
     blockStorage("localStorage");
     expect(readAnalyses()).toEqual([]);
-    expect(saveAnalysis(1, "Coast mornings", ctx, false)).toBe(false);
-  });
-
-  it("falls back to a non-crypto id when crypto.randomUUID is unavailable", () => {
-    const original = crypto.randomUUID;
-    // @ts-expect-error -- simulating a context without the secure-context-only API
-    delete crypto.randomUUID;
-    expect(saveAnalysis(1, "Coast mornings", ctx, false)).toBe(true);
-    expect(readAnalyses()[0].id).toEqual(expect.any(String));
-    crypto.randomUUID = original;
+    expect(deleteAnalysis("a1")).toBe(false);
   });
 });

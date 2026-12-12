@@ -543,10 +543,10 @@ describe("Sidebar", () => {
       vi.restoreAllMocks();
     });
 
-    it("invites a pin while the list is empty", () => {
+    it("invites a pin from the saved-views menu while the list is empty", () => {
       renderSidebar("/agencies/8/live");
       const mine = screen.getByRole("navigation", { name: "My routes" });
-      expect(within(mine).getByText("Pin a route on its page to open it from here.")).toBeTruthy();
+      expect(within(mine).getByText("Pin a route from “Saved views ▾” on its page to open it from here.")).toBeTruthy();
     });
 
     it("opens a pinned route's page with the Routes screen's filters, beside today's mean", () => {

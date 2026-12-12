@@ -241,8 +241,8 @@ describe("ReportsHomeTab", () => {
     renderTab("/agencies/1/reports?doc=saved");
     expect(
       screen.getByText(
-        "These are saved analyses, kept in this browser by “Save analysis” on a route's page. Saved views are different: " +
-          "“Saved views ▾” at the top of a screen saves them in this browser too.",
+        "These are analyses saved earlier in this browser. New ones are no longer added here: to keep filters, " +
+          "use “Saved views ▾” at the top of a screen, which saves them in this browser too.",
       ),
     ).toBeInTheDocument();
   });
@@ -371,17 +371,11 @@ describe("ReportsHomeTab", () => {
     expect(detailed.searchParams.get("from")).toBe("2026-06-01");
   });
 
-  it("points an empty saved view at the route pages, where analyses are saved", () => {
+  it("says an empty saved list is empty without sending anyone to the route pages to save", () => {
     mockReports(trendResponse(), rankingResponse());
     renderTab("/agencies/1/reports?doc=saved");
-    expect(screen.getByText("Save filters on a route's page to see them here")).toBeInTheDocument();
-  });
-
-  it("takes an empty saved view straight to the route pages", async () => {
-    mockReports(trendResponse(), rankingResponse());
-    renderTab("/agencies/1/reports?doc=saved");
-    await userEvent.click(screen.getByRole("button", { name: "Go to Routes" }));
-    expect(screen.getByText("routes-page")).toBeInTheDocument();
+    expect(screen.getByText("No saved analyses in this browser")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Go to Routes" })).toBeNull();
   });
 
   it.each([
