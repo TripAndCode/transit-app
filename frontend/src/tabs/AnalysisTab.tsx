@@ -10,7 +10,7 @@ import {
 } from "../api/hooks";
 import { apiUrl } from "../api/client";
 import { useJumpToLatestDataRange } from "../api/latestDataWindow";
-import { DataEndContext, defaultPeriod, scopeToQueryString, useScope, type Scope } from "../api/scope";
+import { DataEndContext, defaultPeriod, scopeToQueryString, useScope, type Scope, type ServiceFilter } from "../api/scope";
 import type { ReportResponse, TrendPayload } from "../api/types";
 import { ScopeBar } from "../components/scope/ScopeBar";
 import { EmptyState } from "../components/EmptyState";
@@ -29,6 +29,7 @@ import { ReportTable } from "../components/ReportTable";
 import { hasStatisticsColumns } from "../components/reportTableSchemas";
 import { FEW_DATA_MIN_SAMPLES } from "../components/fewData";
 import { FILTER_SEPARATOR, formatDate, formatDateRange } from "../utils/format";
+import { serviceValueLabel } from "../utils/filterValueLabels";
 import { DefinitionMetaBlock } from "../components/DefinitionMetaBlock";
 import { RouteForecastSection } from "../components/RouteForecastSection";
 import { useRouteNames } from "../api/useRouteNames";
@@ -56,6 +57,29 @@ import type { SnapshotSpec } from "../api/snapshots";
 // zero-delay routes out unless asked (api/routers/reports.py's
 // _ROUTE_LIST_TYPES). The Routes screen's own table is RouteTableScreen.
 const ROUTE_LIST_TYPES = new Set(["compare_ranking", "route_delay"]);
+
+/** The timetables the route delay list switches between. The bar's
+ *  timetable select offers 土日祝 only to an agency whose calendar has that
+ *  bucket, so the list carries its own switch; 土曜 or 日祝 set on the bar
+ *  checks no chip. */ // i18n-ignore: query contract
+const ROUTE_DELAY_SERVICES = ["all", "平日", "土日祝"] as const satisfies readonly ServiceFilter[]; // i18n-ignore: query contract
+
+function TimetableChips({ service, onChange }: { service: ServiceFilter; onChange: (service: ServiceFilter) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div style={{ margin: "12px 0" }}>
+      <Segmented
+        aria-label={t("scope.control.service")}
+        options={ROUTE_DELAY_SERVICES.map((value) => ({
+          value,
+          label: value === "all" ? t("filters.service.all") : serviceValueLabel(value, t),
+        }))}
+        value={ROUTE_DELAY_SERVICES.find((value) => value === service) ?? null}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
 
 /** Whether a report has rows to export: the trend is a chart, and a dwell
  *  and running-time split this feed or filter can't make has none. */
@@ -284,6 +308,9 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
                 onChange={(on) => setFlag("zero_delay", on)}
               />
             )}
+            {detail.data.report_type === "route_delay" && (
+              <TimetableChips service={ctx.service} onChange={(service) => update({ service })} />
+            )}
             {detail.data.report_type === "trend" ? (
               <TrendBlock data={detail.data.rows} ctx={ctx} />
             ) : detail.data.report_type === "dwell_run" ? (
@@ -313,7 +340,7 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
             ) : detail.data.rows.length > 0 ? (
               <>
                 {hasStatisticsColumns(detail.data.report_type) && <StatisticsToggle />}
-                {/* The day-type reports name no floor of their own; the ranking
+                {/* The route delay list names no floor of its own; the ranking
                     floor marks a thin route's average while its count is hidden. */}
                 <ReportTable
                   reportType={detail.data.report_type}

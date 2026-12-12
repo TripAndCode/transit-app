@@ -805,9 +805,54 @@ describe("AnalysisTab route list coverage", () => {
     expect(screen.getByRole("link", { name: "Download CSV" })).toBeInTheDocument();
   });
 
+  it("switches the route delay list between all days, weekdays and weekends with one row of chips", async () => {
+    const { useReport, router } = setup("/agencies/1/analysis/when?report=route_delay", routeDelayResponse());
+    const chips = within(screen.getByRole("radiogroup", { name: "Timetable type" }));
+    expect(chips.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
+      "All services",
+      "Weekday",
+      "Weekend/Holiday",
+    ]);
+    expect(chips.getByRole("radio", { name: "All services" })).toBeChecked();
+    await userEvent.click(chips.getByRole("radio", { name: "Weekend/Holiday" }));
+    expect(new URLSearchParams(router.state.location.search).get("service")).toBe("土日祝");
+    expect(useReport.mock.calls.at(-1)?.[2]).toMatchObject({ service: "土日祝" });
+    await userEvent.click(chips.getByRole("radio", { name: "All services" }));
+    expect(new URLSearchParams(router.state.location.search).has("service")).toBe(false);
+  });
+
+  it("checks no timetable chip when the bar holds a timetable the chips do not offer", () => {
+    setup(`/agencies/1/analysis/when?report=route_delay&service=${encodeURIComponent("土曜")}`, routeDelayResponse());
+    const chips = within(screen.getByRole("radiogroup", { name: "Timetable type" }));
+    expect(chips.queryByRole("radio", { checked: true })).toBeNull();
+  });
+
+  it("keeps the timetable chips on an empty route delay list, so the reader can switch back", () => {
+    setup(
+      `/agencies/1/analysis/when?report=route_delay&service=${encodeURIComponent("土日祝")}`,
+      routeDelayResponse({ rows: [] }),
+    );
+    expect(screen.getByText("No matching data")).toBeInTheDocument();
+    const chips = within(screen.getByRole("radiogroup", { name: "Timetable type" }));
+    expect(chips.getByRole("radio", { name: "Weekend/Holiday" })).toBeChecked();
+  });
+
+  it("offers the timetable chips on the route delay list alone", () => {
+    const rows = [["3", 3.4, 2.7, 0.7, 0.7]];
+    setup(
+      "/agencies/1/analysis/rider?report=compare_ranking",
+      { ...reportResponse("compare_ranking"), rows } as ReportResponse,
+      ["compare_ranking"],
+    );
+    expect(screen.queryByRole("radiogroup", { name: "Timetable type" })).toBeNull();
+  });
+
   it("offers no sort, order or observation floor: those belong to the Routes table", () => {
     const { useReport } = setup("/agencies/1/analysis/when?report=route_delay&sparse=1&order=best", routeDelayResponse());
-    expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
+    expect(screen.getAllByRole("radiogroup").map((group) => group.getAttribute("aria-label"))).toEqual([
+      "Reports",
+      "Timetable type",
+    ]);
     expect(screen.queryByRole("checkbox", { name: /observed fewer than/ })).not.toBeInTheDocument();
     expect(useReport.mock.calls.at(-1)?.[3]).toEqual({ includeRetired: false, includeZeroDelay: false });
     expect(screen.getByRole("link", { name: /CSV/ }).getAttribute("href") ?? "").not.toMatch(/include_sparse|order=/);
