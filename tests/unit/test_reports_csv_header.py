@@ -7,7 +7,6 @@ def test_compare_ranking_weekend_header_names_the_weekend_and_holiday_day_type()
     assert _REPORT_CSV_COLUMNS["compare_ranking"][1:3] == ["平日(分)", "土日祝(分)"]
 
 
-def test_dow_reports_name_their_day_type_column():
-    """The dow reports' third column is the day type the row was counted over."""
-    for report in ("dow_weekday", "dow_weekend"):
-        assert _REPORT_CSV_COLUMNS[report][2] == "日種別"
+def test_the_route_list_exports_the_ranking_columns():
+    """Its second column names the service filter the rows were computed under."""
+    assert _REPORT_CSV_COLUMNS["route_delay"] == _REPORT_CSV_COLUMNS["ranking"]

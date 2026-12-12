@@ -104,7 +104,7 @@ def test_worst_5min_explicit_tolerance_resolves_to_custom():
 
 
 def test_report_types_without_a_tolerance_concept_have_no_preset():
-    for report_type in ("ranking", "ranking_best", "trend", "compare_ranking", "dow_weekend", "dow_weekday"):
+    for report_type in ("ranking", "ranking_best", "trend", "compare_ranking", "route_delay"):
         meta = resolve_definition_meta(report_type, None, None)
         assert meta.preset is None
         assert meta.early_tolerance_sec is None

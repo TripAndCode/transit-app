@@ -1,7 +1,7 @@
 """Tests for pipeline/query/formatter.py.
 
-Covers the 5 query_types api/routers/reports.py dispatches:
-ranking / on_time / worst_5min / compare_ranking / dow_ranking.
+Covers the query_types api/routers/reports.py dispatches:
+ranking / on_time / worst_5min / compare_ranking.
 
 Label-helper coverage (dow_label / time_label) lives in
 tests/unit/test_labels.py. format_trend_text's NULL-day handling is covered
@@ -58,14 +58,6 @@ def test_fmt_ranking_empty():
 def test_format_result_unknown_type():
     result = format_result("nonexistent_type", [("a",)], {})
     assert "データがありません" in result
-
-
-def test_fmt_dow_ranking_renders_int_dow_as_jp():
-    """ISODOW int from compute_dow_ranking renders as a Japanese day char."""
-    # Row shape: (route_code, service_type, dow, avg_min, samples)
-    rows = [("44372", None, 1, 3.5, 100)]  # 1 = Monday in ISODOW
-    result = format_result("dow_ranking", rows, {"dow_group": "weekday"})
-    assert "月" in result, f"expected '月' in {result!r}"
 
 
 def test_fmt_worst_5min_row_shape():
@@ -132,22 +124,6 @@ def test_fmt_on_time_ranking_shape():
     assert "205件" in result
 
 
-def test_fmt_dow_ranking_weekday_header():
-    rows = [("16101", "平日", "平日", 8.8, 114)]
-    result = format_result("dow_ranking", rows, {"dow_group": "weekday"})
-    assert "【平日遅延ランキング】" in result
-
-
-def test_fmt_dow_ranking_weekend_names_the_weekend_and_holiday_day_type():
-    """The weekend report counts the days the agency's calendar runs as 土日祝,
-    public holidays included, so neither language calls it the weekend alone."""
-    rows = [("16101", None, "土日祝", 8.8, 114)]
-    ja = format_result("dow_ranking", rows, {"dow_group": "weekend"})
-    en = format_result("dow_ranking", rows, {"dow_group": "weekend"}, locale="en")
-    assert ja == "【土日祝遅延ランキング】\n1位: 系統16101 土日祝：平均8.8分（114件）"
-    assert en == "[Weekend/holiday delay ranking]\n#1 route 16101 Weekend/Holiday: mean 8.8 min (114 observations)"
-
-
 def test_fmt_ranking_en_locale_uses_english_strings():
     """locale='en' switches every label/header/row template to English.
 
@@ -164,19 +140,6 @@ def test_fmt_ranking_en_locale_uses_english_strings():
     # Empty-rows path also translates.
     empty = format_result("ranking", [], {"limit": 100}, locale="en")
     assert "No data available" in empty
-
-
-def test_fmt_dow_ranking_en_translates_iso_dow_and_rollup():
-    """EN locale: ISODOW int → short EN name, rollup label → EN word."""
-    # ISODOW int path.
-    int_rows = [("44372", None, 1, 3.5, 100)]
-    result = format_result("dow_ranking", int_rows, {"dow_group": "weekday"}, locale="en")
-    assert "Mon" in result, f"expected 'Mon' in {result!r}"
-    # Rollup label path with weekday header.
-    rollup_rows = [("16101", "平日", "平日", 8.8, 114)]
-    result = format_result("dow_ranking", rollup_rows, {"dow_group": "weekday"}, locale="en")
-    assert "Weekday delay ranking" in result
-    assert "Weekday" in result  # the per-row label too
 
 
 _TWO_RANKED = [("16101", None, 7.9, 4.8, 22.8, 152), ("16102", None, 3.1, 2.0, 9.0, 98)]

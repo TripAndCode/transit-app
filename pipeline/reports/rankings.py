@@ -80,8 +80,7 @@ _BANDED_REPORTS = frozenset(
         "on_time",
         "worst_5min",
         "compare_ranking",
-        "dow_weekend",
-        "dow_weekday",
+        "route_delay",
         "council_summary",
     }
 )
@@ -717,60 +716,6 @@ async def _worst_5min_live(
     ]
 
 
-@perf.timed("reports.dow_ranking")
-@async_lru_cache(maxsize=64, ttl_seconds=300, agency_arg="agency_id")
-async def compute_dow_ranking(
-    agency_id: int,
-    ctx: RangeCtx,
-    conn,
-    dow_group: str,  # 'weekday' or 'weekend'
-    limit: int = 100,
-    ch=None,
-) -> list[tuple]:
-    """Worst-delay routes over the agency's 平日 or 土日祝 days.
-
-    ``dow_group`` ``'weekday'`` keeps the dates the agency's calendar runs as
-    平日, ``'weekend'`` every other date: a public holiday on a weekday, or a
-    weekday run on the holiday timetable, counts as 土日祝 (:func:`_day_type_ctx`).
-    That day type replaces the user's ``dow`` and ``service`` filters, which
-    could only narrow it to a different question, so each row's service slot
-    is None and its day-type slot names the side. ``routes`` and
-    ``time_band`` are kept.
-    """
-    if not aggregates_serve(ctx) and ch is None:
-        raise RuntimeError("compute_dow_ranking's time_band-filtered live fallback requires a ClickHouse client")
-    label = _DAY_TYPE_SIDES[dow_group]
-    overridden = await _day_type_ctx(agency_id, ctx, conn, label)
-    if not aggregates_serve(ctx):
-        return await _dow_ranking_live(agency_id, overridden, conn, ch, label, limit)
-
-    # agg_daily_trend filtered to the day type's dates, sample-weighted.
-    where, params, n = _agg_filter(overridden, next_param=2)
-    sql = (
-        f"SELECT route_code, '{label}' AS dow,\n"
-        # A count beside a sum_delay_sec-derived average counts that average's
-        # rows, so all three FILTER alike — matching _dow_ranking_live, whose
-        # count(*) covers exactly the rows its own average does.
-        # compute_on_time's on_time_count/samples stays unfiltered: that ratio
-        # does not condition on sum_delay_sec.
-        "       ROUND((SUM(sum_delay_sec) FILTER (WHERE sum_delay_sec IS NOT NULL)::numeric\n"
-        "           / NULLIF(SUM(samples) FILTER (WHERE sum_delay_sec IS NOT NULL), 0) / 60.0), 2) AS avg_min,\n"
-        "       COALESCE(SUM(samples) FILTER (WHERE sum_delay_sec IS NOT NULL), 0)::int AS samples\n"
-        "FROM agg_daily_trend\n"
-        f"WHERE agency_id = $1 AND {where}\n"
-        "GROUP BY route_code\n"
-        "HAVING SUM(samples) FILTER (WHERE sum_delay_sec IS NOT NULL) > 10\n"
-        "ORDER BY avg_min DESC NULLS LAST, route_code\n"
-        f"LIMIT ${n}"
-    )
-    rows = await conn.fetch(sql, agency_id, *params, limit)
-    return [(r["route_code"], None, r["dow"], r["avg_min"], r["samples"]) for r in rows]
-
-
-# The service filter value naming each side of the weekday/weekend split.
-_DAY_TYPE_SIDES: dict[str, ServiceType] = {"weekday": "平日", "weekend": "土日祝"}
-
-
 async def _day_type_ctx(agency_id: int, ctx: RangeCtx, conn, service: ServiceType) -> RangeCtx:
     """``ctx``'s window, routes and time band over the dates ``service`` selects.
 
@@ -791,27 +736,6 @@ async def _day_type_ctx(agency_id: int, ctx: RangeCtx, conn, service: ServiceTyp
     )
 
 
-async def _dow_ranking_live(agency_id: int, overridden: RangeCtx, conn, ch, label: str, limit: int) -> list[tuple]:
-    """Live raw-scan dow-ranking — fallback for time_band-filtered queries."""
-    cte_sql, ch_params = _dedup_cte_ch(overridden, await ctx_filing(conn, ch, agency_id, overridden))
-    result = await ch.query(
-        f"WITH {cte_sql}\n"
-        f"SELECT route_code, '{label}' AS dow,\n"
-        "       avg(dep_delay) / 60.0 AS avg_min,\n"
-        "       count(*) AS samples\n"
-        "FROM deduped\n"
-        "GROUP BY route_code\n"
-        "HAVING count(*) > 10\n"
-        "ORDER BY avg_min DESC, route_code\n"
-        "LIMIT {dr_limit:UInt32}",
-        parameters={"agency_id": agency_id, "dr_limit": limit, **ch_params},
-    )
-    # Round in Python (half-up) to match Postgres ROUND() — see _ranking_live.
-    return [
-        (route_code, None, dow, _round2(avg_min), samples) for route_code, dow, avg_min, samples in result.result_rows
-    ]
-
-
 @perf.timed("reports.compare_ranking")
 @async_lru_cache(maxsize=64, ttl_seconds=300, agency_arg="agency_id")
 async def compute_compare_ranking(
@@ -827,9 +751,10 @@ async def compute_compare_ranking(
     signed_delta, weekday_samples, weekend_samples)``: the counts are what each
     side's mean rests on. Consumers that name columns slice to the first five.
 
-    The two sides are :func:`compute_dow_ranking`'s two day types, which
-    replace the user's ``dow`` and ``service`` filters the same way, so each
-    side's mean is the one that report gives the route. ``routes`` is kept so
+    The two sides are the agency's 平日 and 土日祝 days (:func:`_day_type_ctx`),
+    which replace the user's ``dow`` and ``service`` filters, so each side's
+    mean is the one the route_delay report gives the route under
+    ``service=平日`` or ``service=土日祝``. ``routes`` is kept so
     route-restricted comparisons work. ``limit=None`` returns every compared
     route, for a caller that reports the total.
     """

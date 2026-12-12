@@ -22,7 +22,7 @@ def _assert_declares_scope(body: dict) -> None:
         "/api/{a}/reports/on_time",
         "/api/{a}/reports/trend",
         "/api/{a}/reports/compare_ranking",
-        "/api/{a}/reports/dow_weekday",
+        "/api/{a}/reports/route_delay",
         "/api/{a}/reports/dwell_run",
         "/api/{a}/overview/summary",
         "/api/{a}/headway_quality",

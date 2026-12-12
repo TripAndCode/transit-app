@@ -31,8 +31,7 @@ TARGETS = [
     ("report.worst_5min", "/api/{agency}/reports/worst_5min"),
     ("report.trend", "/api/{agency}/reports/trend"),
     ("report.compare_ranking", "/api/{agency}/reports/compare_ranking"),
-    ("report.dow_weekend", "/api/{agency}/reports/dow_weekend"),
-    ("report.dow_weekday", "/api/{agency}/reports/dow_weekday"),
+    ("report.route_delay", "/api/{agency}/reports/route_delay"),
 ]
 
 

@@ -105,7 +105,7 @@ async def reports_client(reports_app):
 
 @pytest.mark.asyncio
 async def test_reports_list_returns_static_metadata(reports_client):
-    """The list endpoint returns the canonical 12 report types regardless of data."""
+    """The list endpoint returns the canonical report types regardless of data."""
     client, agency_id, _ = reports_client
     resp = await client.get(f"/api/{agency_id}/reports")
     assert resp.status_code == 200
@@ -119,8 +119,7 @@ async def test_reports_list_returns_static_metadata(reports_client):
         "worst_5min",
         "trend",
         "compare_ranking",
-        "dow_weekend",
-        "dow_weekday",
+        "route_delay",
         "dwell_run",
         "council_summary",
         "delay_certificate",
@@ -133,6 +132,15 @@ async def test_reports_list_returns_static_metadata(reports_client):
 async def test_reports_get_unknown_type_returns_404(reports_client):
     client, agency_id, _ = reports_client
     resp = await client.get(f"/api/{agency_id}/reports/nonexistent_type")
+    assert resp.status_code == 404
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("retired", ["dow_weekday", "dow_weekend"])
+async def test_the_day_type_route_lists_are_one_report_under_the_service_filter(reports_client, retired):
+    """route_delay with service=平日 or 土日祝 is the old per-day-type lists."""
+    client, agency_id, _ = reports_client
+    resp = await client.get(f"/api/{agency_id}/reports/{retired}")
     assert resp.status_code == 404
 
 
@@ -1187,18 +1195,40 @@ async def test_reports_get_empty_aggregates_renders_no_data(reports_client):
 
 
 @pytest.mark.asyncio
-async def test_reports_dow_weekend_reads_agg(reports_client, ch_client):
-    """dow_weekend reads agg_daily_trend (weekend dates only). 2026-05-23 is a
-    Saturday; >10 samples to clear the HAVING."""
+async def test_route_delay_lists_routes_over_the_service_filters_days(reports_client, ch_client):
+    """2026-05-23 is a Saturday: the 土日祝 list carries the route and names
+    its filter, the 平日 list leaves it out, and with no filter it is listed
+    over all its days."""
     client, agency_id, pool = reports_client
-    await _seed_route(pool, agency_id, "R_WE", "土日祝", "2026-05-23", [300] * 15)
+    await _seed_route(pool, agency_id, "R_WE", "土日祝", "2026-05-23", [300] * 25)
+    await _seed_route(pool, agency_id, "R_WE", "平日", "2026-05-19", [60] * 25)
     _run_analyze(agency_id, ch_client)
-    resp = await client.get(f"/api/{agency_id}/reports/dow_weekend?from=2026-05-18&to=2026-05-24")
-    assert resp.status_code == 200
-    rows = resp.json()["rows"]
-    r = next(x for x in rows if x[0] == "R_WE")
-    assert r[2] == "土日祝"  # day-type label
-    assert float(r[3]) == 5.0  # 300s = 5.0 min
+    window = "from=2026-05-18&to=2026-05-24"
+
+    weekend = await client.get(f"/api/{agency_id}/reports/route_delay?{window}&service=土日祝")
+    weekday = await client.get(f"/api/{agency_id}/reports/route_delay?{window}&service=平日")
+    every_day = await client.get(f"/api/{agency_id}/reports/route_delay?{window}")
+
+    assert weekend.status_code == 200, weekend.text
+    assert _route_delay_row(weekend.json(), "R_WE") == [["土日祝", 5.0, 25]]
+    assert _route_delay_row(weekday.json(), "R_WE") == [["平日", 1.0, 25]]
+    assert _route_delay_row(every_day.json(), "R_WE") == [[None, 3.0, 50]]
+
+
+@pytest.mark.asyncio
+async def test_route_delay_honours_the_weekday_filter_inside_the_service_filter(reports_client, ch_client):
+    """The calendar weekday filter narrows the days further: Sunday leaves the
+    Saturday out of the 土日祝 list."""
+    client, agency_id, pool = reports_client
+    await _seed_route(pool, agency_id, "R_WE", "土日祝", "2026-05-23", [300] * 25)
+    await _seed_route(pool, agency_id, "R_WE", "土日祝", "2026-05-24", [120] * 25)
+    _run_analyze(agency_id, ch_client)
+
+    resp = await client.get(
+        f"/api/{agency_id}/reports/route_delay?from=2026-05-18&to=2026-05-24&service=土日祝&dow=sun"
+    )
+
+    assert _route_delay_row(resp.json(), "R_WE") == [["土日祝", 2.0, 25]]
 
 
 @pytest.mark.asyncio
@@ -1294,41 +1324,17 @@ async def test_worst_5min_ties_break_by_route_code(reports_client, ch_client):
 
 
 @pytest.mark.asyncio
-async def test_dow_ranking_ties_break_by_route_code(reports_client, ch_client):
-    """Two routes tied on avg_min (dow_weekend, agg fast path) must sort by
-    route_code, ascending, for a reproducible top-N cut."""
+async def test_route_delay_ties_break_by_route_code(reports_client, ch_client):
+    """Two routes tied on avg_min (agg fast path) must sort by route_code,
+    ascending, for a reproducible top-N cut."""
     client, agency_id, pool = reports_client
-    await _seed_route(pool, agency_id, "DTIE_B", "土日祝", "2026-05-23", [300] * 15)
-    await _seed_route(pool, agency_id, "DTIE_A", "土日祝", "2026-05-23", [300] * 15)
+    await _seed_route(pool, agency_id, "DTIE_B", "土日祝", "2026-05-23", [300] * 25)
+    await _seed_route(pool, agency_id, "DTIE_A", "土日祝", "2026-05-23", [300] * 25)
     _run_analyze(agency_id, ch_client)
-    resp = await client.get(f"/api/{agency_id}/reports/dow_weekend?from=2026-05-18&to=2026-05-24")
+    resp = await client.get(f"/api/{agency_id}/reports/route_delay?from=2026-05-18&to=2026-05-24&service=土日祝")
     rows = resp.json()["rows"]
     codes = [r[0] for r in rows if r[0] in ("DTIE_A", "DTIE_B")]
     assert codes == ["DTIE_A", "DTIE_B"]
-
-
-@pytest.mark.asyncio
-async def test_dow_ranking_pools_exact_sum_not_rounded_avg_min(reports_client, ch_client):
-    """compute_dow_ranking's fast path must pool each day's EXACT sum_delay_sec
-    across agg_daily_trend rows, not re-weight each day's own already-rounded
-    avg_min.
-
-    Two weekdays (no public holiday) for the same route/service: day 1 (6 obs, raw-seconds sum
-    248 -> analyze() rounds that day's own avg_min to 0.69 min) and day 2 (14
-    obs, raw-seconds sum 1400 -> rounds to 1.67 min). Pooling the exact sums
-    gives (248+1400)/20/60 = 1.37333... -> rounds to 1.37; re-weighting the
-    rounded 0.69/1.67 instead gives
-    (0.69*6 + 1.67*14)/20 = 1.376 -> rounds to 1.38 -- a measurably different
-    (and wrong) answer that exists purely from the intermediate rounding.
-    """
-    client, agency_id, pool = reports_client
-    await _seed_route(pool, agency_id, "R_POOL", "平日", "2026-05-11", [41, 41, 41, 41, 42, 42])
-    await _seed_route(pool, agency_id, "R_POOL", "平日", "2026-05-12", [100] * 14)
-    _run_analyze(agency_id, ch_client)
-    resp = await client.get(f"/api/{agency_id}/reports/dow_weekday?from=2026-05-11&to=2026-05-15")
-    rows = resp.json()["rows"]
-    row = next(r for r in rows if r[0] == "R_POOL")
-    assert float(row[3]) == 1.37  # avg_min column -- NOT the buggy re-weighted 1.38
 
 
 @pytest.mark.asyncio
@@ -1454,70 +1460,70 @@ async def test_a_timetable_reload_surfaces_as_a_timetable_version_annotation(rep
 
 
 @pytest.mark.asyncio
-async def test_reports_dow_keeps_null_service_routes(reports_client, ch_client):
-    """NULL-service routes (広島's unmatched rows) must still appear in dow —
-    agg_daily_trend keeps them via the '' sentinel, mapped back to None. A
-    typed-dedup aggregate that drops whole routes fails here."""
+async def test_route_delay_keeps_routes_that_matched_no_service(reports_client, ch_client):
+    """Observations that matched no scheduled trip carry no raw service id;
+    the service filter selects dates, so their route stays in the day type's
+    list. A typed-dedup aggregate that drops whole routes fails here."""
     client, agency_id, pool = reports_client
-    await _seed_route(pool, agency_id, "R_NULL", None, "2026-05-23", [300] * 15)
+    await _seed_route(pool, agency_id, "R_NULL", None, "2026-05-23", [300] * 25)
     _run_analyze(agency_id, ch_client)
-    resp = await client.get(f"/api/{agency_id}/reports/dow_weekend?from=2026-05-18&to=2026-05-24")
+    resp = await client.get(f"/api/{agency_id}/reports/route_delay?from=2026-05-18&to=2026-05-24&service=土日祝")
     assert resp.status_code == 200
-    r = next((x for x in resp.json()["rows"] if x[0] == "R_NULL"), None)
-    assert r is not None, "NULL-service route dropped from dow report"
-    assert r[1] is None  # the report's own day type replaces the service filter
+    assert _route_delay_row(resp.json(), "R_NULL") == [["土日祝", 5.0, 25]]
 
 
-def _dow_row(body, route_code):
-    """``route_code``'s row in a dow report, without the route code."""
-    return [[r[1], r[2], float(r[3]), r[4]] for r in body["rows"] if r[0] == route_code]
+def _route_delay_row(body, route_code):
+    """``route_code``'s service slot, average and sample count in a route list."""
+    return [[r[1], float(r[2]), r[5]] for r in body["rows"] if r[0] == route_code]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path", ["agg", "live"])
-async def test_dow_reports_count_a_weekday_public_holiday_as_a_weekend_day(
+async def test_route_delay_counts_a_weekday_public_holiday_as_a_weekend_day(
     reports_client, ch_client, ch_async_client, path
 ):
     """2026-05-06 is a Wednesday and a public holiday (振替休日). With no
     calendar loaded the agency's day types fall back to the weekday rule, which
-    files it under 日祝: the 土日祝 report counts it, the 平日 report does not."""
+    files it under 日祝: the 土日祝 list counts it, the 平日 list does not."""
     client, agency_id, pool = reports_client
-    await _seed_route_at(pool, agency_id, "R_HOL", "平日", "2026-05-06", "08:00", [600] * 15)
-    await _seed_route_at(pool, agency_id, "R_HOL", "平日", "2026-05-07", "08:00", [120] * 15)
-    await _seed_route_at(pool, agency_id, "R_HOL", "土日祝", "2026-05-09", "08:00", [300] * 15)
+    await _seed_route_at(pool, agency_id, "R_HOL", "平日", "2026-05-06", "08:00", [600] * 25)
+    await _seed_route_at(pool, agency_id, "R_HOL", "平日", "2026-05-07", "08:00", [120] * 25)
+    await _seed_route_at(pool, agency_id, "R_HOL", "土日祝", "2026-05-09", "08:00", [300] * 25)
     band = await _load_for_path(path, agency_id, ch_client, ch_async_client)
     window = f"from=2026-05-04&to=2026-05-10{band}"
 
-    weekday = (await client.get(f"/api/{agency_id}/reports/dow_weekday?{window}")).json()
-    weekend = (await client.get(f"/api/{agency_id}/reports/dow_weekend?{window}")).json()
+    weekday = (await client.get(f"/api/{agency_id}/reports/route_delay?{window}&service=平日")).json()
+    weekend = (await client.get(f"/api/{agency_id}/reports/route_delay?{window}&service=土日祝")).json()
 
-    assert _dow_row(weekday, "R_HOL") == [[None, "平日", 2.0, 15]]
-    assert _dow_row(weekend, "R_HOL") == [[None, "土日祝", 7.5, 30]]
+    assert _route_delay_row(weekday, "R_HOL") == [["平日", 2.0, 25]]
+    assert _route_delay_row(weekend, "R_HOL") == [["土日祝", 7.5, 50]]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path", ["agg", "live"])
-async def test_compare_ranking_splits_days_as_the_dow_reports_do(reports_client, ch_client, ch_async_client, path):
-    """The compare ranking's two sides are the dow reports' two day types: the
-    weekday holiday 2026-05-06 sits on its 土日祝 side, and each side's mean is
-    the one the matching dow report gives."""
+async def test_compare_ranking_splits_days_as_the_route_delay_service_filter_does(
+    reports_client, ch_client, ch_async_client, path
+):
+    """The compare ranking's two sides are route_delay's 平日 and 土日祝 lists:
+    the weekday holiday 2026-05-06 sits on its 土日祝 side, and each side's
+    mean is the one the matching list gives."""
     client, agency_id, pool = reports_client
-    await _seed_route_at(pool, agency_id, "R_HOL", "平日", "2026-05-06", "08:00", [600] * 15)
-    await _seed_route_at(pool, agency_id, "R_HOL", "平日", "2026-05-07", "08:00", [120] * 15)
-    await _seed_route_at(pool, agency_id, "R_HOL", "土日祝", "2026-05-09", "08:00", [300] * 15)
+    await _seed_route_at(pool, agency_id, "R_HOL", "平日", "2026-05-06", "08:00", [600] * 25)
+    await _seed_route_at(pool, agency_id, "R_HOL", "平日", "2026-05-07", "08:00", [120] * 25)
+    await _seed_route_at(pool, agency_id, "R_HOL", "土日祝", "2026-05-09", "08:00", [300] * 25)
     band = await _load_for_path(path, agency_id, ch_client, ch_async_client)
     window = f"from=2026-05-04&to=2026-05-10{band}"
 
     compared = (await client.get(f"/api/{agency_id}/reports/compare_ranking?{window}")).json()
-    weekday = (await client.get(f"/api/{agency_id}/reports/dow_weekday?{window}")).json()
-    weekend = (await client.get(f"/api/{agency_id}/reports/dow_weekend?{window}")).json()
+    weekday = (await client.get(f"/api/{agency_id}/reports/route_delay?{window}&service=平日")).json()
+    weekend = (await client.get(f"/api/{agency_id}/reports/route_delay?{window}&service=土日祝")).json()
 
     row = next(r for r in compared["rows"] if r[0] == "R_HOL")
     assert [float(v) for v in row[1:5]] == [2.0, 7.5, 5.5, 5.5]
-    assert float(row[1]) == _dow_row(weekday, "R_HOL")[0][2]
-    assert float(row[2]) == _dow_row(weekend, "R_HOL")[0][2]
-    assert row[5] == _dow_row(weekday, "R_HOL")[0][3]
-    assert row[6] == _dow_row(weekend, "R_HOL")[0][3]
+    [[_, weekday_avg, weekday_samples]] = _route_delay_row(weekday, "R_HOL")
+    [[_, weekend_avg, weekend_samples]] = _route_delay_row(weekend, "R_HOL")
+    assert (float(row[1]), row[5]) == (weekday_avg, weekday_samples)
+    assert (float(row[2]), row[6]) == (weekend_avg, weekend_samples)
 
 
 @pytest.mark.asyncio
@@ -1538,7 +1544,7 @@ async def test_compare_ranking_over_a_window_with_no_weekday_compares_nothing(
 
 
 @pytest.mark.asyncio
-async def test_dow_reports_follow_the_calendar_on_a_weekday_run_on_the_weekend_timetable(reports_client, ch_client):
+async def test_route_delay_follows_the_calendar_on_a_weekday_run_on_the_weekend_timetable(reports_client, ch_client):
     """A weekday the agency's calendar runs on its weekend timetable, the way a
     feed runs Obon, is a 土日祝 day although it is no public holiday; a
     Saturday it runs on the weekday timetable is a 平日 day."""
@@ -1567,17 +1573,17 @@ async def test_dow_reports_follow_the_calendar_on_a_weekday_run_on_the_weekend_t
             day,
             exception_type,
         )
-    await _seed_route(pool, agency_id, "R_CAL", "平日", "2026-05-13", [120] * 15)
-    await _seed_route(pool, agency_id, "R_CAL", "平日", "2026-05-14", [600] * 15)
-    await _seed_route(pool, agency_id, "R_CAL", "土日祝", "2026-05-16", [300] * 15)
+    await _seed_route(pool, agency_id, "R_CAL", "平日", "2026-05-13", [120] * 25)
+    await _seed_route(pool, agency_id, "R_CAL", "平日", "2026-05-14", [600] * 25)
+    await _seed_route(pool, agency_id, "R_CAL", "土日祝", "2026-05-16", [300] * 25)
     _run_analyze(agency_id, ch_client)
     window = "from=2026-05-11&to=2026-05-17"
 
-    weekday = (await client.get(f"/api/{agency_id}/reports/dow_weekday?{window}")).json()
-    weekend = (await client.get(f"/api/{agency_id}/reports/dow_weekend?{window}")).json()
+    weekday = (await client.get(f"/api/{agency_id}/reports/route_delay?{window}&service=平日")).json()
+    weekend = (await client.get(f"/api/{agency_id}/reports/route_delay?{window}&service=土日祝")).json()
 
-    assert _dow_row(weekday, "R_CAL") == [[None, "平日", 3.5, 30]]
-    assert _dow_row(weekend, "R_CAL") == [[None, "土日祝", 10.0, 15]]
+    assert _route_delay_row(weekday, "R_CAL") == [["平日", 3.5, 50]]
+    assert _route_delay_row(weekend, "R_CAL") == [["土日祝", 10.0, 25]]
 
 
 async def _seed_route_at(pool, agency_id, route_code, service_type, day, sched, delays):
@@ -1765,12 +1771,12 @@ def _ranking_query(report, day, band, extra=""):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("path", ["agg", "live"])
-@pytest.mark.parametrize("report", ["ranking", "on_time", "worst_5min", "dow_weekday"])
+@pytest.mark.parametrize("report", ["ranking", "on_time", "worst_5min", "route_delay"])
 async def test_a_route_split_across_raw_service_ids_ranks_as_one_row(
     reports_client, ch_client, ch_async_client, report, path
 ):
     client, agency_id, pool = reports_client
-    day = "2026-05-14"  # a Thursday, so dow_weekday keeps it
+    day = "2026-05-14"
     await _seed_split_and_whole(pool, agency_id, day)
     band = await _load_for_path(path, agency_id, ch_client, ch_async_client)
 
@@ -1894,8 +1900,7 @@ async def test_ranking_csv_service_column_holds_the_active_filter(reports_client
         ("on_time", "ja", "【平日の定時率の低い順】"),
         ("on_time", "en", "[Weekday: On-time rate, lowest first]"),
         ("worst_5min", "ja", "【平日の5分超遅延ランキング】"),
-        # compute_dow_ranking replaces the service filter with its own day type, so its header names none.
-        ("dow_weekday", "ja", "【平日遅延ランキング】"),
+        ("route_delay", "ja", "【平日の遅延ランキング上位2系統】"),
     ],
 )
 async def test_ranking_text_header_names_the_service_filter_and_row_count(
@@ -2101,18 +2106,6 @@ async def test_compute_worst_5min_live_path_without_ch_raises(aconn, aagency_id)
     ctx = RangeCtx(from_date=date(2026, 5, 18), to_date=date(2026, 5, 24), time_band="morning")
     with pytest.raises(RuntimeError, match="ClickHouse client"):
         await compute_worst_5min(aagency_id, ctx, aconn, ch=None)
-
-
-@pytest.mark.asyncio
-async def test_compute_dow_ranking_live_path_without_ch_raises(aconn, aagency_id):
-    from datetime import date
-
-    from api.range import RangeCtx
-    from pipeline.reports.rankings import compute_dow_ranking
-
-    ctx = RangeCtx(from_date=date(2026, 5, 18), to_date=date(2026, 5, 24), time_band="morning")
-    with pytest.raises(RuntimeError, match="ClickHouse client"):
-        await compute_dow_ranking(aagency_id, ctx, aconn, "weekend", ch=None)
 
 
 @pytest.mark.asyncio
@@ -4262,7 +4255,7 @@ async def test_route_lists_leave_out_retired_codes_unless_asked(reports_client):
     await seed_observed_route(pool, agency_id, "OLD", "2026-09-24", "2026-09-30")
     window = "from=2026-09-24&to=2026-10-23"
 
-    for report in ("ranking", "ranking_best", "on_time", "worst_5min", "dow_weekday"):
+    for report in ("ranking", "ranking_best", "on_time", "worst_5min", "route_delay"):
         resp = await client.get(f"/api/{agency_id}/reports/{report}?{window}")
         assert resp.status_code == 200, (report, resp.text)
         body = resp.json()
@@ -4369,7 +4362,7 @@ async def test_route_lists_leave_out_zero_delay_routes_unless_asked(reports_clie
     await seed_observed_route(pool, agency_id, "ECHO", "2026-09-24", "2026-10-23", delay=0)
     window = "from=2026-09-24&to=2026-10-23"
 
-    for report in ("ranking", "ranking_best", "on_time", "dow_weekday"):
+    for report in ("ranking", "ranking_best", "on_time", "route_delay"):
         resp = await client.get(f"/api/{agency_id}/reports/{report}?{window}")
         assert resp.status_code == 200, (report, resp.text)
         body = resp.json()
