@@ -10,9 +10,7 @@ import { ScopeRouteContext, scopeToQueryString, useScope, isoDaysBefore } from "
 import { useIsAdmin } from "../api/useIsAdmin";
 import { useUrlPatch, useUrlState } from "../api/useUrlState";
 import { useRouteNames } from "../api/useRouteNames";
-import { usePlaceLabels } from "../api/usePlaceLabels";
 import { useAgencyId } from "../api/useAgencyId";
-import { PinRouteButton } from "../components/PinRouteButton";
 import { ExportMenu } from "../components/ExportMenu";
 import { useScreenQuery, withQuery } from "../api/screenScope";
 import type { RouteShapeStop } from "../api/types";
@@ -30,8 +28,7 @@ import { MareyDiagram } from "../components/charts/MareyDiagram";
 import { scrubMapPositions, type ScrubMapPosition } from "../components/charts/mareyScrub";
 import { timeWindowForBand } from "../components/charts/mareyLayout";
 import { SkeletonChart } from "../components/Skeleton";
-import { saveAnalysis } from "../components/analysis/savedAnalyses";
-import { mergeScopeApplied, scopeTitle, type ScopeApplied } from "../components/scope/scopePhrases";
+import { mergeScopeApplied, type ScopeApplied } from "../components/scope/scopePhrases";
 import type { CsvColumn } from "../components/analysis/csv";
 import { AsyncSection } from "../components/AsyncSection";
 import { EmptyState } from "../components/EmptyState";
@@ -96,7 +93,6 @@ export function RouteAnalysisTab() {
     section.error ? {} : section.data?.scope_applied;
   const scopeApplied = mergeScopeApplied(sectionApplied(query), sectionApplied(onTimeList), sectionApplied(standards));
   const names = useRouteNames(id);
-  const { stopName, settled: stopNamesSettled } = usePlaceLabels(id, ctx.stop != null);
   const isAdmin = useIsAdmin();
   // Two plain string keys rather than one JSON-shaped one, so a shared link
   // shows a human-readable stop selection. `stopRouteParam` guards against a
@@ -114,7 +110,6 @@ export function RouteAnalysisTab() {
   function pickVariant(shapeId: string) {
     patchUrl({ variant: shapeId, stop_route: null, stop_seq: null });
   }
-  const [notice, setNotice] = useState("");
   const [scrubSec, setScrubSec] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useUrlState<SubTab>("sub_tab", "trend", SUB_TABS);
   // Seeded from the URL so `?sub_tab=map` restores the map, and sticky
@@ -199,8 +194,6 @@ export function RouteAnalysisTab() {
       )}
       {route && <p className="focus-muted focus-subtitle">{t("investigate")}</p>}
     </div><div className="focus-actions">
-      {route && <PinRouteButton agencyId={id} code={route} />}
-      <button disabled={!query.data?.stops.length || !!query.error || !stopNamesSettled} onClick={() => setNotice(t(saveAnalysis(id, scopeTitle(ctx, { t, agencyName: "", routeLabel: names.format, stopName }), ctx, compare) ? "saved" : "saveFailed"))}>{t("save")}</button>
       {route && <ExportMenu
         csv={{
           filenameBase: `stops-${id}-${route}-${ctx.from}-${ctx.to}`,
@@ -214,8 +207,7 @@ export function RouteAnalysisTab() {
         snapshot={{ screen: "route_page", agencyId: id, query: snapshotQuery.toString() }}
       />}
     </div></header>
-    {notice && <span role="status">{notice}</span>}
-    <ScopeBar applied={scopeApplied} actions={false} />
+    <ScopeBar applied={scopeApplied} />
     {route && <RouteSummaryStrip agencyId={id} route={route} ctx={ctx} />}
     {/* A grade is shown to admins only (docs/methodology.en.md, "Route report card"). */}
     {route && isAdmin && <RouteReportCard agencyId={id} route={route} />}

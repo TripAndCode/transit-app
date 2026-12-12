@@ -87,7 +87,7 @@ function show(tab: "routes/101" | "reports", search = "") {
   );
 }
 beforeEach(() => { localStorage.clear(); vi.clearAllMocks(); });
-it("keeps pattern and period in exported observations and saved analysis", async () => {
+it("keeps pattern and period in exported observations", async () => {
   show("routes/101");
   const user = setupUser();
   await user.click(screen.getByRole("button", { name: "Export" }));
@@ -103,9 +103,6 @@ it("keeps pattern and period in exported observations and saved analysis", async
   expect(queryRow?.[1]).toContain("to=2026-09-12");
   expect(queryRow?.[1]).toContain("dow=weekday");
   expect(queryRow?.[1]).toContain("time_band=morning");
-  await user.click(screen.getByRole("button", { name: "Save analysis" }));
-  expect(readAnalyses()[0].query).toContain("routes=101");
-  expect(readAnalyses()[0].query).toContain("time_band=morning");
 });
 it("changing keito scopes both report queries and CSV to the selected code", async () => {
   // Driven through the scope bar: the routes condition opens the route
