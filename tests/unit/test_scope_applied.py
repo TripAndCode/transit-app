@@ -37,9 +37,14 @@ def test_tolerances_are_applied_only_where_the_report_has_them():
 def test_reports_that_override_a_field_say_so():
     assert not report_scope_applied("compare_ranking")["dow"]
     assert not report_scope_applied("compare_ranking")["service"]
-    assert not report_scope_applied("dow_weekday")["dow"]
     assert not report_scope_applied("dwell_run")["time_band"]
     assert report_scope_applied("ranking")["service"]
+
+
+def test_the_route_list_follows_the_weekday_and_service_filters():
+    assert report_scope_applied("route_delay")["dow"]
+    assert report_scope_applied("route_delay")["service"]
+    assert report_scope_applied("route_delay")["time_band"]
 
 
 def test_single_route_endpoints_agree_on_routes():

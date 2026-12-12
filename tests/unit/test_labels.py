@@ -31,8 +31,8 @@ def test_dow_label_unknown_int_falls_back_to_str():
     ],
 )
 def test_day_group_label_names_the_service_filter_values(value, en):
-    """One table names the service filter's values, which the dow reports label
-    their rows with too."""
+    """One table names the service filter's values, and dow_label passes the
+    day-type words through it."""
     assert day_group_label(value, lang="en") == en
     assert day_group_label(value, lang="ja") == value
     assert dow_label(value, lang="en") == en

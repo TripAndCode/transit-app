@@ -6,11 +6,11 @@ import { REPORT_TYPE_IDS } from "../tabs/reportTypes";
 export const DESTINATIONS = ["pulse", "routes", "time", "why", "compare", "live", "reports", "bus-town"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 
-type ReportTypeId = (typeof REPORT_TYPE_IDS)[number];
+export type ReportTypeId = (typeof REPORT_TYPE_IDS)[number];
 /** The route lists the Routes table stands in for: each opens it sorted the
  *  way that list was ordered. */
 export const ROUTES_REPORT_TYPES = ["ranking", "ranking_best", "on_time", "worst_5min"] as const satisfies readonly ReportTypeId[];
-export const TIME_REPORT_TYPES = ["trend", "dow_weekday", "dow_weekend", "route_forecast"] as const satisfies readonly ReportTypeId[];
+export const TIME_REPORT_TYPES = ["trend", "route_delay", "route_forecast"] as const satisfies readonly ReportTypeId[];
 /** The one report each single-report screen shows, in full, with no list. */
 export const WHY_REPORT = "dwell_run" satisfies ReportTypeId;
 export const COMPARE_REPORT = "compare_ranking" satisfies ReportTypeId;
@@ -164,8 +164,7 @@ const REPORT_HOME: Record<ReportTypeId, { dest: Destination; extra: Record<strin
   on_time: { dest: "routes", extra: { sort: "on_time" } },
   worst_5min: { dest: "routes", extra: { sort: "late5_count" } },
   trend: { dest: "time", extra: { report: "trend" } },
-  dow_weekday: { dest: "time", extra: { report: "dow_weekday" } },
-  dow_weekend: { dest: "time", extra: { report: "dow_weekend" } },
+  route_delay: { dest: "time", extra: { report: "route_delay" } },
   route_forecast: { dest: "time", extra: { report: "route_forecast" } },
   dwell_run: { dest: "why", extra: { by: "dwell_run" } },
   compare_ranking: { dest: "compare", extra: { by: "periods" } },

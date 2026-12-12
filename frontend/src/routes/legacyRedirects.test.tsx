@@ -12,6 +12,7 @@ import {
   RedirectTo,
   RedirectWhere,
 } from "./legacyRedirects";
+import { retiredReportSearch } from "./retiredReports";
 
 function Target({ label }: { label: string }) {
   return <div>{label}</div>;
@@ -232,6 +233,50 @@ describe("RedirectNetworkToAgencyNetwork", () => {
 });
 
 
+describe("retired day-type route lists", () => {
+  // A retired list read every day of its timetable whatever the day-of-week
+  // filter said, so the link's dow goes and its timetable becomes the filter.
+  it.each([
+    ["dow_weekday", "平日"],
+    ["dow_weekend", "土日祝"],
+  ])("opens %s's link as the route delay list on its timetable", (retired, service) => {
+    const params = new URLSearchParams(
+      retiredReportSearch(`?report=${retired}&dow=weekend&service=日祝&from=2026-09-01&routes=5`) ?? "",
+    );
+    expect(params.get("report")).toBe("route_delay");
+    expect(params.get("service")).toBe(service);
+    expect(params.has("dow")).toBe(false);
+    expect(params.get("from")).toBe("2026-09-01");
+    expect(params.get("routes")).toBe("5");
+  });
+
+  it.each(["?report=trend&dow=weekend", "", "?report=constructor"])("leaves %j alone", (search) => {
+    expect(retiredReportSearch(search)).toBeNull();
+  });
+
+  it("sends a retired list's report path to Time's route delay list", () => {
+    const loc = go(
+      "agencies/:agencyId/reports/:reportType",
+      <RedirectReportType />,
+      "/agencies/9/reports/dow_weekend?dow=weekday&from=2026-09-01",
+      "agencies/:agencyId/time",
+    );
+    expect(loc.pathname).toBe("/agencies/9/time");
+    expect(loc.params.get("report")).toBe("route_delay");
+    expect(loc.params.get("service")).toBe("土日祝");
+    expect(loc.params.has("dow")).toBe(false);
+    expect(loc.params.get("from")).toBe("2026-09-01");
+  });
+
+  it("sends a retired list's analysis lens to Time's route delay list", () => {
+    const loc = go(LENS, <RedirectAnalysisLens />, "/agencies/9/analysis/dow_weekday?routes=5", "agencies/:agencyId/time");
+    expect(loc.pathname).toBe("/agencies/9/time");
+    expect(loc.params.get("report")).toBe("route_delay");
+    expect(loc.params.get("service")).toBe("平日");
+    expect(loc.params.get("routes")).toBe("5");
+  });
+});
+
 describe("legacy redirect removal date", () => {
   it("is a real calendar date", () => {
     const d = LEGACY_REDIRECTS_REMOVE_AFTER;
@@ -248,7 +293,8 @@ describe("legacy redirect removal date", () => {
       expect(
         today <= LEGACY_REDIRECTS_REMOVE_AFTER,
         `The legacy redirects were due for removal after ${LEGACY_REDIRECTS_REMOVE_AFTER}. ` +
-          "Delete frontend/src/routes/legacyRedirects.tsx, this test and the routes that mount them in main.tsx.",
+          "Delete frontend/src/routes/legacyRedirects.tsx, retiredReports.ts, this test, the routes that mount " +
+          "them in main.tsx and the retired-report redirect in TimeTab.tsx.",
       ).toBe(true);
     },
   );

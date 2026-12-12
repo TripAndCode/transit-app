@@ -25,8 +25,7 @@ _TIME_BAND_LIVE = [
     "worst_5min",
     "trend",
     "compare_ranking",
-    "dow_weekend",
-    "dow_weekday",
+    "route_delay",
     "council_summary",
 ]
 

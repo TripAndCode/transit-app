@@ -1264,12 +1264,11 @@
       "worst_5min": "Delays over 5 min",
       "trend": "Trend",
       "compare_ranking": "Weekday and weekend/holiday gap",
-      "dow_weekday": "Weekday routes",
-      "dow_weekend": "Weekend & holiday routes",
       "dwell_run": "Dwell/running time",
       "route_forecast": "Route forecast",
       "council_summary": "Council report",
-      "delay_certificate": "Delay record (for reference)"
+      "delay_certificate": "Delay record (for reference)",
+      "route_delay": "Delay by route"
     },
     "col": {
       "service": "Service",
@@ -1288,7 +1287,9 @@
       "with_unit": "{{label}} ({{unit}})",
       "delay": "Delay",
       "recorded_stop": "Recorded stop",
-      "trip_start": "trip start"
+      "trip_start": "trip start",
+      "p50": "Median",
+      "p90": "90th percentile"
     },
     "confidence_low_mark": "few data",
     "wide_margin_mark": "wide margin",
@@ -1305,9 +1306,9 @@
       "trend_body": ": whether things are improving or worsening over time. A rising line means delays are growing.",
       "heatmap_strong": "Time-band heatmap",
       "heatmap_body": ": peak times during the day. Compare commuter peaks against midday.",
-      "dow_strong": "Routes on weekdays / on weekends and holidays",
-      "dow_body": ": each route's average delay, with days split by the timetable the agency ran that day; public holidays count as weekends/holidays. Compare the two to see which routes run later on weekends and holidays.",
-      "csv": "CSV export lets you hand data off to Excel or BI tools."
+      "csv": "CSV export lets you hand data off to Excel or BI tools.",
+      "route_delay_strong": "Delay by route",
+      "route_delay_body": ": each route's average delay. Switch the timetable between weekdays and weekends/holidays to see which routes run later on weekends and holidays; days are split by the timetable the agency ran that day, so public holidays count as weekends/holidays."
     },
     "empty": {
       "title": "No reports yet",
@@ -1504,12 +1505,11 @@
       "worst_5min": "Routes with the most departures more than five minutes late.",
       "trend": "How delay moved day by day, by hour and by weekday.",
       "compare_ranking": "Each route's weekday and weekend/holiday average delay as two marks joined by a line on one axis, largest gap first, with the gap and the later side at the end of the row. The table shows the same figures. Each day is a weekday or a weekend/holiday by the timetable the agency ran that day (public holidays count as weekend/holiday).",
-      "dow_weekday": "Each route's average delay on the days the agency ran its weekday timetable. A public holiday, or any other day it ran a weekend or holiday timetable, counts as a weekend/holiday.",
-      "dow_weekend": "Each route's average delay on the days the agency ran its weekend or holiday timetable: weekends, plus public holidays and any other weekday it ran that timetable.",
       "dwell_run": "Where time goes: dwell at stops against running between them.",
       "route_forecast": "When routes tend to run late, by day of week and time of day.",
       "council_summary": "The period's service, summarised for the council.",
-      "delay_certificate": "A reference record of how late a passenger's trip left the stop where they boarded."
+      "delay_certificate": "A reference record of how late a passenger's trip left the stop where they boarded.",
+      "route_delay": "Each route's average delay. The timetable switch narrows it to the days the agency ran its weekday timetable, or its weekend or holiday one; a public holiday, or any other weekday it ran the weekend or holiday timetable, counts as a weekend/holiday."
     },
     "card": {
       "value_with_unit": "{{value}} {{unit}}"

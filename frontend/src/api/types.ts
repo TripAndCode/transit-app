@@ -225,8 +225,7 @@ export type ReportType =
   | "worst_5min"
   | "trend"
   | "compare_ranking"
-  | "dow_weekend"
-  | "dow_weekday"
+  | "route_delay"
   | "dwell_run"
   | "council_summary"
   | "delay_certificate";
@@ -436,6 +435,7 @@ type DecimalCell = number | string;
 type RowService = string | null;
 
 /** `ranking` and `ranking_best` -- same columns, opposite sort order.
+ *  `route_delay` shares them, sorted like `ranking`.
  *  `p50_min`/`p90_min` are null when the merged histogram can't resolve a
  *  percentile; `avg_min` always resolves (the >20-sample gate). */
 export type RankingRow = [
@@ -498,18 +498,6 @@ type CompareRankingRow = [
   signed_delta_min: DecimalCell,
   weekday_samples: number,
   weekend_samples: number,
-];
-
-/** `dow_weekday` and `dow_weekend`. `dow_label` is the backend's own
- *  Japanese day-type label (平日 or 土日祝) for the days the rows were
- *  restricted to. That day type replaces the service filter, so `service` is
- *  always null. */ // i18n-ignore: JSDoc names the day types
-type DowRankingRow = [
-  route_code: string,
-  service: RowService,
-  dow_label: string,
-  avg_min: DecimalCell,
-  samples: number,
 ];
 
 /** `council_summary` -- exactly one row. `on_time_pct`/`avg_delay_min`/
@@ -662,10 +650,10 @@ type ReportEnvelope<T extends ReportType, Row> = {
   ctx?: ResponseCtx;
   definition: DefinitionMeta;
   /** How many groups (delay_certificate: trips) qualified before `limit` cut
-   *  the list (route_table, ranking, ranking_best, on_time, compare_ranking
-   *  and delay_certificate), and, for route_table, ranking and ranking_best
-   *  only, the observation count below which a group's figures are too thin
-   *  to trust. */
+   *  the list (route_table, ranking, ranking_best, on_time, compare_ranking,
+   *  route_delay and delay_certificate), and, for route_table, ranking and
+   *  ranking_best only, the observation count below which a group's figures
+   *  are too thin to trust. */
   rows_total?: number | null;
   reliable_min_samples?: number | null;
   /** delay_certificate: whether the scope holds any observed departure, so an
@@ -721,11 +709,10 @@ type WithoutProse<R> = R extends unknown ? Omit<R, "text"> : never;
 
 export type ReportResponse =
   | ReportEnvelope<"route_table", RouteTableRow>
-  | ReportEnvelope<"ranking" | "ranking_best", RankingRow>
+  | ReportEnvelope<"ranking" | "ranking_best" | "route_delay", RankingRow>
   | ReportEnvelope<"on_time", OnTimeRow>
   | ReportEnvelope<"worst_5min", Worst5MinRow>
   | ReportEnvelope<"compare_ranking", CompareRankingRow>
-  | ReportEnvelope<"dow_weekday" | "dow_weekend", DowRankingRow>
   | ReportEnvelope<"trend", TrendPayload>
   | ReportEnvelope<"dwell_run", DwellRunPayload>
   | ReportEnvelope<"council_summary", CouncilSummaryRow>

@@ -1,14 +1,16 @@
 import { Navigate, useLocation, useParams } from "react-router-dom";
 import { readLastAgency } from "../api/lastAgency";
 import { destHref, reportHref, routesHref, savedTarget, type Destination } from "./destinations";
+import { reportTarget } from "./retiredReports";
 
 /** The redirects from retired URLs, each replacing itself with the screen that
  *  serves it and carrying the query string so filters and deep links survive,
  *  until the removal date.
  *
- *  Date after which these redirects and the routes in `main.tsx` that mount
- *  them are deleted. The old paths are what go stale: a bookmark to one that
- *  nobody has opened since then no longer matters. `legacyRedirects.test.tsx`
+ *  Date after which these redirects, the routes in `main.tsx` that mount
+ *  them, `retiredReports.ts` and Time's use of it are deleted. The old paths
+ *  are what go stale: a bookmark to one that nobody has opened since then no
+ *  longer matters. `legacyRedirects.test.tsx`
  *  fails on a scheduled run once the date has passed. */
 export const LEGACY_REDIRECTS_REMOVE_AFTER = "2027-05-16";
 
@@ -36,9 +38,9 @@ function lensTarget(agencyId: string, lens: string, search: string): string {
     return destHref(agencyId, "compare", params.toString(), { by });
   }
   if (Object.hasOwn(LENS_DEST, lens)) return destHref(agencyId, LENS_DEST[lens], search);
-  // A report type in this segment opens the screen hosting it; reportHref
+  // A report type in this segment opens the screen hosting it; reportTarget
   // sends any other segment to Pulse.
-  return reportHref(agencyId, lens, search);
+  return reportTarget(agencyId, lens, search);
 }
 
 export function RedirectAnalysisLens() {
@@ -50,7 +52,7 @@ export function RedirectAnalysisLens() {
 export function RedirectReportType() {
   const { agencyId = "", reportType = "" } = useParams();
   const { search } = useLocation();
-  return <Navigate to={reportHref(agencyId, reportType, search)} replace />;
+  return <Navigate to={reportTarget(agencyId, reportType, search)} replace />;
 }
 
 export function RedirectSaved() {

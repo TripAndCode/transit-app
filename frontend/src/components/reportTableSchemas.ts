@@ -49,20 +49,6 @@ export type Schema = {
 // scrolls sideways, which only works for a first column.
 const ROUTE_COL: Schema = { index: 0, labelKey: "common.route", align: "left", route: true };
 
-// The day-type reports leave out row index 1, their service slot: a row is
-// one route over all its observations, and the slot only repeats the active
-// service filter, which the scope already names. The Routes table's rows
-// carry no such slot.
-
-// dow_weekend + dow_weekday share columns; the API splits the rows by the
-// agency's day type. The day type itself (row index 2) is the report's own
-// title, so it is not repeated as a column.
-const DOW_COLS: Schema[] = [
-  ROUTE_COL,
-  { index: 3, labelKey: "reports.col.avg", align: "right", bar: "delay", severeMarker: true, unit: "min", format: fmtMinutes },
-  { index: 4, labelKey: "reports.col.samples", align: "right", samples: true, stat: true, format: (v, t) => fmtNum(v, t) },
-];
-
 /** The columns of each report `ReportTable` draws, by report type. */
 export const SCHEMAS: Record<string, Schema[]> = {
   // (route_code, avg_min, on_time_pct, late5_pct, late5_count, samples,
@@ -107,8 +93,16 @@ export const SCHEMAS: Record<string, Schema[]> = {
       },
     },
   ],
-  dow_weekend: DOW_COLS,
-  dow_weekday: DOW_COLS,
+  // (route_code, service, avg_min, p50_min, p90_min, samples). Row index 1
+  // is left out: a row is one route over all its observations, and the slot
+  // only repeats the active service filter, which the scope already names.
+  route_delay: [
+    ROUTE_COL,
+    { index: 2, labelKey: "reports.col.avg", align: "right", bar: "delay", severeMarker: true, unit: "min", format: fmtMinutes },
+    { index: 3, labelKey: "reports.col.p50", align: "right", unit: "min", stat: true, format: fmtMinutes },
+    { index: 4, labelKey: "reports.col.p90", align: "right", unit: "min", stat: true, format: fmtMinutes },
+    { index: 5, labelKey: "reports.col.samples", align: "right", samples: true, stat: true, format: (v, t) => fmtNum(v, t) },
+  ],
   // (agency_name, route_code, service_type, date, scheduled_time,
   // actual_time, dep_delay_sec, stop_name, stop_is_first) -- one row per
   // over-threshold departure observation (see

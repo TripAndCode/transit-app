@@ -93,7 +93,7 @@ function renderSingleReport(initialPath: string, reportType: string) {
   return { router };
 }
 
-const WHEN_TYPES = ["trend", "dow_weekday", "dow_weekend", "route_forecast"] as const;
+const WHEN_TYPES = ["trend", "route_delay", "route_forecast"] as const;
 
 describe("AnalysisTab", () => {
   afterEach(() => {
@@ -131,16 +131,16 @@ describe("AnalysisTab", () => {
     expect(useReport.mock.calls.at(-1)?.[1]).toBe(opened);
   });
 
-  it("marks a thin route on a day-type report by the ranking floor, the report naming none", () => {
+  it("marks a thin route on the route delay list by the ranking floor, the report naming none", () => {
     mockSupportHooks();
-    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("dow_weekend")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("route_delay")], isLoading: false, error: null, refetch: vi.fn() } as never);
     vi.spyOn(hooks, "useReport").mockReturnValue({
-      data: { ...reportResponse("dow_weekend"), rows: [["R1", null, "土日祝", 4.2, 40]] }, // i18n-ignore: query contract
+      data: { ...reportResponse("route_delay"), rows: [["R1", null, 4.2, 4.0, 6.9, 40]] },
       isFetching: false,
       error: null,
       refetch: vi.fn(),
     } as never);
-    renderAnalysis("/agencies/1/analysis/when?report=dow_weekend", ["dow_weekend"]);
+    renderAnalysis("/agencies/1/analysis/when?report=route_delay", ["route_delay"]);
     expect(screen.getByRole("checkbox", { name: "Show statistics" })).not.toBeChecked();
     expect(screen.queryByRole("columnheader", { name: "Observations" })).toBeNull();
     expect(screen.getByText("few data")).toHaveClass("caveat-badge");
@@ -148,14 +148,14 @@ describe("AnalysisTab", () => {
 
   it("greys the scope conditions the open report did not use", () => {
     mockSupportHooks();
-    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("dow_weekday")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("compare_ranking")], isLoading: false, error: null, refetch: vi.fn() } as never);
     vi.spyOn(hooks, "useReport").mockReturnValue({
-      data: { ...reportResponse("dow_weekday"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
       isFetching: false,
       error: null,
       refetch: vi.fn(),
     } as never);
-    renderAnalysis("/agencies/1/analysis/when?report=dow_weekday&dow=weekday&routes=R1", ["dow_weekday"]);
+    renderAnalysis("/agencies/1/analysis/when?report=compare_ranking&dow=weekday&routes=R1", ["compare_ranking"]);
     const bar = within(screen.getByRole("region", { name: "What you're viewing" }));
     expect(bar.getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
     expect(bar.getByRole("button", { name: /^Routes/ })).toBeInTheDocument();
@@ -202,14 +202,14 @@ describe("AnalysisTab", () => {
 
   it("keeps the previous report's unused conditions while a new report's response is still on screen, then follows the new report once it answers", async () => {
     mockSupportHooks();
-    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("dow_weekday")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("compare_ranking")], isLoading: false, error: null, refetch: vi.fn() } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({
-      data: { ...reportResponse("dow_weekday"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
       isFetching: false,
       error: null,
       refetch: vi.fn(),
     } as never);
-    const { router } = renderAnalysis("/agencies/1/analysis/when?report=dow_weekday&dow=weekday", ["trend", "dow_weekday"]);
+    const { router } = renderAnalysis("/agencies/1/analysis/when?report=compare_ranking&dow=weekday", ["trend", "compare_ranking"]);
     const bar = () => within(screen.getByRole("region", { name: "What you're viewing" }));
     expect(bar().getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
 
@@ -219,7 +219,7 @@ describe("AnalysisTab", () => {
     // for this render. The bar is not told anything changed, so it keeps
     // showing what it last knew rather than flashing every condition back on.
     useReport.mockReturnValue({
-      data: { ...reportResponse("dow_weekday"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
       isFetching: true,
       error: null,
       refetch: vi.fn(),
@@ -240,14 +240,14 @@ describe("AnalysisTab", () => {
 
   it("shows every condition once a new report fails, instead of the previous report's", async () => {
     mockSupportHooks();
-    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("dow_weekday")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("compare_ranking")], isLoading: false, error: null, refetch: vi.fn() } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({
-      data: { ...reportResponse("dow_weekday"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
       isFetching: false,
       error: null,
       refetch: vi.fn(),
     } as never);
-    const { router } = renderAnalysis("/agencies/1/analysis/when?report=dow_weekday&dow=weekday", ["trend", "dow_weekday"]);
+    const { router } = renderAnalysis("/agencies/1/analysis/when?report=compare_ranking&dow=weekday", ["trend", "compare_ranking"]);
     const bar = () => within(screen.getByRole("region", { name: "What you're viewing" }));
     expect(bar().getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
 
@@ -259,7 +259,7 @@ describe("AnalysisTab", () => {
   it("lists only the report types it is given", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useReports").mockReturnValue({
-      data: [reportMeta("ranking"), reportMeta("trend"), reportMeta("dow_weekday"), reportMeta("dwell_run")],
+      data: [reportMeta("ranking"), reportMeta("trend"), reportMeta("route_delay"), reportMeta("dwell_run")],
       isLoading: false,
       error: null,
       refetch: vi.fn(),
@@ -268,7 +268,7 @@ describe("AnalysisTab", () => {
     renderAnalysis("/agencies/1/analysis/when", WHEN_TYPES);
     expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
       "Trend",
-      "Weekday routes",
+      "Delay by route",
       "Route forecast",
     ]);
   });
@@ -276,28 +276,27 @@ describe("AnalysisTab", () => {
   it("falls back to its first report when the report param belongs to another screen", () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useReports").mockReturnValue({
-      data: [reportMeta("dow_weekday"), reportMeta("dow_weekend")],
+      data: [reportMeta("route_delay"), reportMeta("compare_ranking")],
       isLoading: false,
       error: null,
       refetch: vi.fn(),
     } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
-    renderAnalysis("/agencies/1/analysis/when?report=dwell_run", ["dow_weekday", "dow_weekend"]);
-    expect(screen.getByRole("radio", { name: "Weekday routes" })).toBeChecked();
-    expect(useReport.mock.calls.at(-1)?.[1]).toBe("dow_weekday");
+    renderAnalysis("/agencies/1/analysis/when?report=dwell_run", ["route_delay", "compare_ranking"]);
+    expect(screen.getByRole("radio", { name: "Delay by route" })).toBeChecked();
+    expect(useReport.mock.calls.at(-1)?.[1]).toBe("route_delay");
   });
 
   it.each([
     ["trend", "Trend"],
-    ["dow_weekday", "Weekday routes"],
-    ["dow_weekend", "Weekend & holiday routes"],
+    ["route_delay", "Delay by route"],
     ["route_forecast", "Route forecast"],
   ])(
     "an existing ?report=%s link opens that report in the segmented row",
     (report, label) => {
       mockSupportHooks();
       vi.spyOn(hooks, "useReports").mockReturnValue({
-        data: [reportMeta("trend"), reportMeta("dow_weekday"), reportMeta("dow_weekend")],
+        data: [reportMeta("trend"), reportMeta("route_delay")],
         isLoading: false,
         error: null,
         refetch: vi.fn(),
@@ -313,16 +312,16 @@ describe("AnalysisTab", () => {
   it("selecting a report sets the report param, keeps the filters, and adds a history entry", async () => {
     mockSupportHooks();
     vi.spyOn(hooks, "useReports").mockReturnValue({
-      data: [reportMeta("trend"), reportMeta("dow_weekday"), reportMeta("dow_weekend")],
+      data: [reportMeta("trend"), reportMeta("route_delay")],
       isLoading: false,
       error: null,
       refetch: vi.fn(),
     } as never);
     vi.spyOn(hooks, "useReport").mockReturnValue({ data: undefined, isFetching: false, error: null, refetch: vi.fn() } as never);
     const { router } = renderAnalysis("/agencies/1/analysis/when?routes=50", WHEN_TYPES);
-    await userEvent.click(screen.getByRole("radio", { name: "Weekday routes" }));
+    await userEvent.click(screen.getByRole("radio", { name: "Delay by route" }));
     const params = new URLSearchParams(router.state.location.search);
-    expect(params.get("report")).toBe("dow_weekday");
+    expect(params.get("report")).toBe("route_delay");
     expect(params.get("routes")).toBe("50");
     expect(router.state.historyAction).toBe("PUSH");
   });
@@ -742,18 +741,18 @@ describe("AnalysisTab route list coverage", () => {
     vi.restoreAllMocks();
   });
 
-  function dowResponse(overrides: Record<string, unknown> = {}): ReportResponse {
+  function routeDelayResponse(overrides: Record<string, unknown> = {}): ReportResponse {
     return {
-      ...reportResponse("dow_weekday"),
+      ...reportResponse("route_delay"),
       rows: [
-        ["39061", null, "平日", 5.2, 120], // i18n-ignore: GTFS service name
-        ["39062", null, "平日", 4.0, 110], // i18n-ignore: GTFS service name
+        ["39061", null, 5.2, 4.8, 9.1, 120],
+        ["39062", null, 4.0, 3.6, 7.2, 110],
       ],
       ...overrides,
     } as ReportResponse;
   }
 
-  function setup(path: string, response: ReportResponse, reportTypes: readonly string[] = ["dow_weekday"]) {
+  function setup(path: string, response: ReportResponse, reportTypes: readonly string[] = ["route_delay"]) {
     mockSupportHooks();
     vi.spyOn(hooks, "useReports").mockReturnValue({
       data: reportTypes.map((type) => reportMeta(type as ReportType)),
@@ -769,7 +768,7 @@ describe("AnalysisTab route list coverage", () => {
   }
 
   it("says how many retired route codes a list left out, and keeps them on request", async () => {
-    const { useReport, router } = setup("/agencies/1/analysis/when?report=dow_weekday", dowResponse({ retired_rows: 2 }));
+    const { useReport, router } = setup("/agencies/1/analysis/when?report=route_delay", routeDelayResponse({ retired_rows: 2 }));
     const toggle = screen.getByRole("checkbox", { name: "Include 2 route codes the current timetable no longer runs" });
     expect(useReport.mock.calls.at(-1)?.[3]).toMatchObject({ includeRetired: false });
     await userEvent.click(toggle);
@@ -778,12 +777,12 @@ describe("AnalysisTab route list coverage", () => {
   });
 
   it("offers no retired-route toggle when a list left none out", () => {
-    setup("/agencies/1/analysis/when?report=dow_weekday", dowResponse({ retired_rows: 0 }));
+    setup("/agencies/1/analysis/when?report=route_delay", routeDelayResponse({ retired_rows: 0 }));
     expect(screen.queryByRole("checkbox", { name: /no longer runs/ })).not.toBeInTheDocument();
   });
 
   it("exports the retired route codes when the table shows them", () => {
-    setup("/agencies/1/analysis/when?report=dow_weekday&retired=1", dowResponse({ retired_rows: 1 }));
+    setup("/agencies/1/analysis/when?report=route_delay&retired=1", routeDelayResponse({ retired_rows: 1 }));
     // One code reads in the singular, and the count holds while they are kept.
     expect(screen.getByRole("checkbox", { name: "Include 1 route code the current timetable no longer runs" })).toBeChecked();
     expect(screen.getByRole("link", { name: /CSV/ }).getAttribute("href")).toMatch(/[?&]include_retired=1(&|$)/);
@@ -791,8 +790,8 @@ describe("AnalysisTab route list coverage", () => {
 
   it("says how many zero-delay routes a list left out, and keeps them on request", async () => {
     const { useReport, router } = setup(
-      "/agencies/1/analysis/when?report=dow_weekday",
-      dowResponse({ retired_rows: 0, zero_delay_rows: 2 }),
+      "/agencies/1/analysis/when?report=route_delay",
+      routeDelayResponse({ retired_rows: 0, zero_delay_rows: 2 }),
     );
     const toggle = screen.getByRole("checkbox", { name: "Include 2 routes whose feeds always report zero delay" });
     expect(useReport.mock.calls.at(-1)?.[3]).toMatchObject({ includeZeroDelay: false });
@@ -802,13 +801,58 @@ describe("AnalysisTab route list coverage", () => {
   });
 
   it("names its standalone CSV link Download CSV", () => {
-    setup("/agencies/1/analysis/when?report=dow_weekday", dowResponse());
+    setup("/agencies/1/analysis/when?report=route_delay", routeDelayResponse());
     expect(screen.getByRole("link", { name: "Download CSV" })).toBeInTheDocument();
   });
 
+  it("switches the route delay list between all days, weekdays and weekends with one row of chips", async () => {
+    const { useReport, router } = setup("/agencies/1/analysis/when?report=route_delay", routeDelayResponse());
+    const chips = within(screen.getByRole("radiogroup", { name: "Timetable type" }));
+    expect(chips.getAllByRole("radio").map((radio) => radio.textContent)).toEqual([
+      "All services",
+      "Weekday",
+      "Weekend/Holiday",
+    ]);
+    expect(chips.getByRole("radio", { name: "All services" })).toBeChecked();
+    await userEvent.click(chips.getByRole("radio", { name: "Weekend/Holiday" }));
+    expect(new URLSearchParams(router.state.location.search).get("service")).toBe("土日祝");
+    expect(useReport.mock.calls.at(-1)?.[2]).toMatchObject({ service: "土日祝" });
+    await userEvent.click(chips.getByRole("radio", { name: "All services" }));
+    expect(new URLSearchParams(router.state.location.search).has("service")).toBe(false);
+  });
+
+  it("checks no timetable chip when the bar holds a timetable the chips do not offer", () => {
+    setup(`/agencies/1/analysis/when?report=route_delay&service=${encodeURIComponent("土曜")}`, routeDelayResponse());
+    const chips = within(screen.getByRole("radiogroup", { name: "Timetable type" }));
+    expect(chips.queryByRole("radio", { checked: true })).toBeNull();
+  });
+
+  it("keeps the timetable chips on an empty route delay list, so the reader can switch back", () => {
+    setup(
+      `/agencies/1/analysis/when?report=route_delay&service=${encodeURIComponent("土日祝")}`,
+      routeDelayResponse({ rows: [] }),
+    );
+    expect(screen.getByText("No matching data")).toBeInTheDocument();
+    const chips = within(screen.getByRole("radiogroup", { name: "Timetable type" }));
+    expect(chips.getByRole("radio", { name: "Weekend/Holiday" })).toBeChecked();
+  });
+
+  it("offers the timetable chips on the route delay list alone", () => {
+    const rows = [["3", 3.4, 2.7, 0.7, 0.7]];
+    setup(
+      "/agencies/1/analysis/rider?report=compare_ranking",
+      { ...reportResponse("compare_ranking"), rows } as ReportResponse,
+      ["compare_ranking"],
+    );
+    expect(screen.queryByRole("radiogroup", { name: "Timetable type" })).toBeNull();
+  });
+
   it("offers no sort, order or observation floor: those belong to the Routes table", () => {
-    const { useReport } = setup("/agencies/1/analysis/when?report=dow_weekday&sparse=1&order=best", dowResponse());
-    expect(screen.getAllByRole("radiogroup")).toHaveLength(1);
+    const { useReport } = setup("/agencies/1/analysis/when?report=route_delay&sparse=1&order=best", routeDelayResponse());
+    expect(screen.getAllByRole("radiogroup").map((group) => group.getAttribute("aria-label"))).toEqual([
+      "Reports",
+      "Timetable type",
+    ]);
     expect(screen.queryByRole("checkbox", { name: /observed fewer than/ })).not.toBeInTheDocument();
     expect(useReport.mock.calls.at(-1)?.[3]).toEqual({ includeRetired: false, includeZeroDelay: false });
     expect(screen.getByRole("link", { name: /CSV/ }).getAttribute("href") ?? "").not.toMatch(/include_sparse|order=/);

@@ -119,7 +119,7 @@ Once a condition in the bar differs from its default, **Reset** appears at the e
 
 **Saved views ▾**, at the bar's right end, lists the views you have saved. Each shows its conditions under its name, and the one matching the current conditions has a ✓. Pick one to switch to it, or × to delete it. “Save current conditions” fills in a name suggested from the current conditions; keep it or change it, then press “Save”. Views are kept in this browser, so no account is needed to save one.
 
-A condition the screen does not use is not applied. While it is at its default it stays out of the bar; once it differs, the bar shows it greyed, marked “Not used on this screen”, and **Reset** returns it to its default. The weekday and weekend reports, for instance, choose their own days, so days of the week chosen on another screen show greyed in their bar. Where a screen uses the time of day but not an hour range, an hour range set on another screen or by a link shows beside the time of day, as in “7:00–9:59 is not used on this screen”, and **Reset** clears it.
+A condition the screen does not use is not applied. While it is at its default it stays out of the bar; once it differs, the bar shows it greyed, marked “Not used on this screen”, and **Reset** returns it to its default. The weekday and weekend/holiday gap (8-1), for instance, splits its own days, so days of the week chosen on another screen show greyed in its bar. Where a screen uses the time of day but not an hour range, an hour range set on another screen or by a link shows beside the time of day, as in “7:00–9:59 is not used on this screen”, and **Reset** clears it.
 
 Each screen keeps its own conditions while this browser tab stays open, so changing the period on **Routes** does not change it on **Time**. The conditions are also part of the page address, so a copied link opens the same view.
 
@@ -174,7 +174,7 @@ Click the small ⓘ at the right end of the report row. A popup, “How to read 
 - Rankings find the routes that are chronically late or consistently on time.
 - The trend shows whether things are improving or worsening; a rising line means delays are growing.
 - The time-band heatmap shows the peak times of the day, such as commuter peaks against midday.
-- Weekday routes and Weekend & holiday routes give each route’s average delay, with days split by the timetable the agency ran that day, so public holidays count as weekends and holidays; compare the two to see which routes run later on weekends and holidays.
+- Delay by route gives each route’s average delay. Switch the timetable between weekdays and weekends/holidays to see which routes run later on weekends and holidays. Days are split by the timetable the agency ran that day, so public holidays count as weekends and holidays.
 - CSV export hands the data to Excel or other tools.
 
 Click anywhere else, or press Escape, to close it.
@@ -192,7 +192,7 @@ The columns:
 - **On-time %**: the share of departures that left within the on-time tolerance in the scope bar. Closer to 100% is better. A “wide margin” mark means the rate’s 95% interval is wider than ±5 points, so the percentage is hard to trust. The interval depends on the rate as well as on the number of departures, and widens as the rate nears 50%. Point at or focus the mark to see that route’s margin in points.
 - **Early (> 1 min)**: the share of departures that left more than 1 minute early. When the scope sets an early tolerance, it is the share that left earlier than that, and the header names it.
 - **Share over 5 min** and **Over 5 min (count)**: the departures that left more than five minutes late, as a share and as a count.
-- **Observations**: the number of observations behind the row. Fewer observations mean less certainty. It is a statistic, so it shows only once **Show statistics** above the table is ticked. The choice is remembered in this browser and applies to the tables that hide statistics: this one, the day-type reports (6-2), **Why**’s tables (7), “Headway quality” (5-5), the period summary (10-1) and shared snapshots. The table’s CSV is unchanged: it always has every column. The “wide margin” and “few data” marks show either way; while the observation counts are hidden, “few data” sits on the figures they qualify.
+- **Observations**: the number of observations behind the row. Fewer observations mean less certainty. It is a statistic, so it shows only once **Show statistics** above the table is ticked. The choice is remembered in this browser and applies to the tables that hide statistics: this one, Delay by route (6-2), **Why**’s tables (7), “Headway quality” (5-5), the period summary (10-1) and shared snapshots. The table’s CSV is unchanged: it always has every column. The “wide margin” and “few data” marks show either way; while the observation counts are hidden, “few data” sits on the figures they qualify.
 
 “Better”, “About the same” and “Worse” beside an on-time rate compare it with the route’s own past 90 days: the 90 days up to the day before the period starts. The past 90 days’ rate keeps the scope bar’s days of the week, timetable and routes and its on-time definition, and is worked out the same way as the table’s. Point at or focus the mark to see that rate. When the feed missed some days, it says how many days had data. A difference under 1 point reads “about the same”. An on-time rate is already a share, so unlike **Pulse**’s average delay it is not judged by a percentage of the past 90 days’ figure. A route observed fewer than 100 times in those days has no mark. When the feed has data on fewer than four in five of the days the conditions select (an agency collected only recently, or a long outage), no route is marked and the line above the table says why. With a time of day chosen, or an on-time window that is not aggregated, the past 90 days are not compared either. The ⓘ icon beside the line above the table explains how it is worked out.
 
@@ -269,7 +269,7 @@ The thresholds and their sources are in the methodology. The figures are compute
 
 ## 6. Time — when delay happens
 
-Time holds **Trend**, **Weekday routes**, **Weekend & holiday routes** and **Route forecast**.
+Time holds **Trend**, **Delay by route** and **Route forecast**.
 
 ### 6-1. Trend
 
@@ -292,9 +292,9 @@ The shading has five steps, “under 1.5 min”, “1.5–2.5 min”, “2.5–3
 
 A trend needs more than one day. For a one-day period, only the heatmap is shown, with a suggestion to pick a longer period.
 
-### 6-2. Weekday routes, and weekend & holiday routes
+### 6-2. Delay by route
 
-Each route’s average delay (“Avg (min)”, and “Observations” with **Show statistics** ticked; a route observed fewer than 100 times carries “few data” either way) on the days the agency ran its weekday timetable, or its weekend or holiday timetable. Each day goes by the timetable the agency ran that day, so a public holiday on a weekday, or a weekday the timetable runs as a holiday (such as Obon), counts as a weekend or holiday. Compare the two to see which routes run later on weekends and holidays. These reports choose their own days, so they do not use the scope bar’s days or timetable condition, which shows greyed when it differs from its default.
+Each route’s average delay (“Avg (min)”, and “Median”, “90th percentile” and “Observations” with **Show statistics** ticked; a route observed fewer than 100 times carries “few data” either way). The “Timetable type” chips above the table (All services, Weekday, Weekend/Holiday) switch between every day, the days the agency ran its weekday timetable, and the days it ran its weekend or holiday timetable. The chips are the scope bar’s timetable condition, so changing one changes the other. While the bar holds Saturday or Sunday/Holiday, no chip is selected. Each day goes by the timetable the agency ran that day, so a public holiday on a weekday, or a weekday the timetable runs as a holiday (such as Obon), counts as a weekend or holiday. Switch between weekdays and weekends/holidays to see which routes run later on weekends and holidays. The bar’s other conditions, such as days of the week and time of day, apply to this list too.
 
 ### 6-3. Route forecast
 

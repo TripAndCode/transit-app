@@ -4,11 +4,6 @@ Consumed by api/routers/reports.py for the /api/{agency_id}/reports/{type}
 endpoint's text body. Each ``_fmt_*`` function matches one query_type from
 ``pipeline.reports.compute_*``; :data:`FORMATTERS` is the dispatch table.
 
-A DOW column renders via ``pipeline.query.labels.dow_label``, which honours
-the locale: an ISODOW int (1=Mon..7=Sun) becomes a day name, and the day-type
-label compute_dow_ranking puts on its rows ('平日', '土日祝') is translated
-for ``en`` callers.
-
 Strings live in :data:`_LOCALES` keyed on ``(template, locale)`` so a new
 language only needs to add a column rather than rewriting handler code.
 """
@@ -18,7 +13,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from pipeline.frontend_locales import locale_block
-from pipeline.query.labels import day_group_label, dow_label
+from pipeline.query.labels import day_group_label
 from pipeline.reports.annotation_text import annotation_line, kind_label, rule_text
 from pipeline.reports.annotations import KIND_ORDER, Annotation, AnnotationKind
 from pipeline.reports.comparability import (
@@ -87,12 +82,6 @@ _LOCALES: dict[tuple[str, str], str] = {
         "#{rank} route {route} mean {avg} min, on-time {pct}%, more than {early_sec} early {early}%, "
         "over 5 min {share}% ({count}), {samples} observations"
     ),
-    ("dow_header_weekend", "ja"): "【{label}土日祝遅延ランキング】",
-    ("dow_header_weekend", "en"): "[{label}Weekend/holiday delay ranking]",
-    ("dow_header_weekday", "ja"): "【{label}平日遅延ランキング】",
-    ("dow_header_weekday", "en"): "[{label}Weekday delay ranking]",
-    ("dow_row", "ja"): "{rank}位: 系統{route} {dow_label}：平均{avg}分（{samples}件）",
-    ("dow_row", "en"): "#{rank} route {route} {dow_label}: mean {avg} min ({samples} observations)",
     ("compare_header", "ja"): "【平日・土日祝 遅延差ランキング】",
     ("compare_header", "en"): "[Weekday vs weekend/holiday delay-delta ranking]",
     ("compare_row", "ja"): "{rank}位: 系統{route} 平日{weekday}分 / 土日祝{weekend}分（差：{delta}分、{direction}）",
@@ -583,32 +572,6 @@ def _fmt_route_table(rows: list, intent: dict, locale: str) -> str:
     return header + "\n" + "\n".join(lines)
 
 
-def _fmt_dow_ranking(rows: list, intent: dict, locale: str) -> str:
-    """Render a day-type delay ranking.
-
-    Each row is ``(route_code, service, dow, avg_min, samples)``. ``dow`` is
-    the row's day-type label (平日 / 土日祝) or an ISODOW int (1..7);
-    ``dow_label`` handles both shapes and honours the requested locale.
-    ``intent["dow_group"]`` is ``"weekday"`` or ``"weekend"``, the two groups
-    compute_dow_ranking takes.
-    """
-    header_key = "dow_header_weekend" if intent["dow_group"] == "weekend" else "dow_header_weekday"
-    label = _service_prefix(intent, locale)
-    lines = [
-        _t(
-            "dow_row",
-            locale,
-            rank=i,
-            route=r[0],
-            dow_label=dow_label(r[2], lang=locale),
-            avg=_r(r[3]),
-            samples=r[4],
-        )
-        for i, r in enumerate(rows, 1)
-    ]
-    return _t(header_key, locale, label=label) + "\n" + "\n".join(lines)
-
-
 def _fmt_compare_ranking(rows: list, intent: dict, locale: str) -> str:
     """Render the 平日-vs-土日祝 delta ranking."""
     del intent  # no intent-derived flags today
@@ -642,7 +605,6 @@ FORMATTERS = {
     "worst_5min": _fmt_worst_5min,
     "route_table": _fmt_route_table,
     "compare_ranking": _fmt_compare_ranking,
-    "dow_ranking": _fmt_dow_ranking,
 }
 
 

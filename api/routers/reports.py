@@ -62,7 +62,6 @@ from pipeline.reports import (
     compute_compare_ranking,
     compute_council_summary,
     compute_delay_certificate,
-    compute_dow_ranking,
     compute_dwell_run_decomposition,
     compute_headway_quality_report,
     compute_hourly_heatmap,
@@ -299,8 +298,7 @@ _REPORT_TYPES = (
     "worst_5min",
     "trend",
     "compare_ranking",
-    "dow_weekend",
-    "dow_weekday",
+    "route_delay",
     "dwell_run",
     "council_summary",
     "delay_certificate",
@@ -319,8 +317,7 @@ _ROUTE_LIST_TYPES = frozenset(
         "on_time",
         "worst_5min",
         "compare_ranking",
-        "dow_weekday",
-        "dow_weekend",
+        "route_delay",
     }
 )
 _ORDERED_TYPES = frozenset({"on_time", "route_table"})
@@ -331,8 +328,8 @@ _LATE_TOLERANCE_TYPES = frozenset({"on_time", "route_table", "worst_5min", "coun
 # scope never moves them.
 _SCOPE_LATE_TYPES = frozenset({"on_time", "route_table", "council_summary"})
 
-# What each report's rows actually filter on. compare_ranking and the dow_*
-# reports fix dow/service themselves; dwell_run cannot split by time band.
+# What each report's rows actually filter on. compare_ranking fixes
+# dow/service itself; dwell_run cannot split by time band.
 _REPORT_HONOURS: dict[str, tuple[str, ...]] = {
     "route_table": ALL_SIX,
     "ranking": ALL_SIX,
@@ -341,8 +338,7 @@ _REPORT_HONOURS: dict[str, tuple[str, ...]] = {
     "worst_5min": ALL_SIX,
     "trend": ALL_SIX,
     "compare_ranking": ("from", "to", "time_band", "routes"),
-    "dow_weekend": ("from", "to", "time_band", "routes"),
-    "dow_weekday": ("from", "to", "time_band", "routes"),
+    "route_delay": ALL_SIX,
     "dwell_run": ("from", "to", "dow", "service", "routes"),
     "council_summary": COUNCIL_ON_TIME_HONOURS,
     "delay_certificate": ALL_SIX,
@@ -534,10 +530,10 @@ class ReportResponse(BaseModel):
     # tolerance, and a snapshot taken before the section existed has none.
     corridors: CouncilCorridors | None = None
     # How many routes (delay_certificate: trips) qualified before `limit` cut
-    # the list (route_table, ranking, ranking_best, on_time, compare_ranking
-    # and delay_certificate; None elsewhere), and, for route_table, ranking and
-    # ranking_best only, the observation count below which a route's figures
-    # are too thin to trust.
+    # the list (route_table, ranking, ranking_best, on_time, compare_ranking,
+    # route_delay and delay_certificate; None elsewhere), and, for route_table,
+    # ranking and ranking_best only, the observation count below which a
+    # route's figures are too thin to trust.
     rows_total: int | None = None
     reliable_min_samples: int | None = None
     # delay_certificate only (None elsewhere): whether the scope holds any
@@ -1300,8 +1296,7 @@ _REPORT_CSV_COLUMNS: dict[str, list[str]] = {
     "on_time": ["系統コード", "種別", "定時率(%)", "平均遅延(分)", "観測数", "誤差大", "誤差(±ポイント)"],
     "worst_5min": ["系統コード", "種別", "5分超回数", "平均遅延(分)", "観測数"],
     "compare_ranking": ["系統コード", "平日(分)", "土日祝(分)", "差(絶対値)", "差(符号付き)"],
-    "dow_weekend": ["系統コード", "種別", "日種別", "平均遅延(分)", "観測数"],
-    "dow_weekday": ["系統コード", "種別", "日種別", "平均遅延(分)", "観測数"],
+    "route_delay": ["系統コード", "種別", "平均遅延(分)", "中央値(分)", "p90(分)", "観測数"],
     "trend": ["日付", "平均遅延(分)", "7日移動平均(分)", "観測数", "悪化系統トップ3"],
     "dwell_run": ["系統コード", "種別", "滞留観測数", "滞留平均(秒)", "走行観測数", "走行平均(秒)"],
     "council_summary": [
@@ -1904,12 +1899,15 @@ async def render_report(
         rows_total = listed_total(compared)
         rows = listed(compared)
         intent = {"query_type": "compare_ranking"}
-    elif report_type == "dow_weekend":
-        rows = listed(await compute_dow_ranking(agency_id, ctx, conn, dow_group="weekend", limit=n_fetch, ch=ch))
-        intent = {"query_type": "dow_ranking", "dow_group": "weekend"}
-    elif report_type == "dow_weekday":
-        rows = listed(await compute_dow_ranking(agency_id, ctx, conn, dow_group="weekday", limit=n_fetch, ch=ch))
-        intent = {"query_type": "dow_ranking", "dow_group": "weekday"}
+    elif report_type == "route_delay":
+        # Floors at the group minimum, not the ranking's league-table minimum,
+        # so the list keeps its routes when the scope narrows to one timetable.
+        listed_routes = await compute_ranking(
+            agency_id, ctx, conn, ch=ch, sort_order="desc", limit=None, min_samples=MIN_GROUP_SAMPLES
+        )
+        rows_total = listed_total(listed_routes)
+        rows = listed(listed_routes)
+        intent = {"query_type": "ranking", "sort_order": "desc", "service": _service_label(ctx)}
     elif report_type == "trend":
         # Daily series + hour-of-day heatmap for the granular Trend tab.
         series = await compute_trend_series(agency_id, ctx, conn, ch=ch)
