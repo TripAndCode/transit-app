@@ -52,7 +52,7 @@ What the user sees/does:
   picking several hands them to the Routes list (`RouteDossier`).
   Period, days and timetable, time band and the on-time tolerance apply as
   on every other screen. A condition goes unused only when none of
-  the stop delays (`route-shape`), the summary strip's on-time list
+  the stop delays (`route-shape`), the summary card's on-time list
   (`useAgencyOnTime` in `components/analysis/agencyOnTime.ts`) and the performance standard used it, so
   a stop or direction carried over from another screen is not applied, and
   shows greyed once it differs from its default; an hour gives way to the
@@ -65,14 +65,19 @@ What the user sees/does:
   filter. `RouteAnalysisTab` itself shows an
   `EmptyState` prompting the user to choose one route whenever
   `ctx.routes.length !== 1`, instead of rendering data.
-- **Summary strip** — `frontend/src/components/analysis/RouteSummaryStrip.tsx`:
-  the route's mean delay and its place among the agency's ranked routes,
-  on-time rate (with the on-time rule), share of departures over 5 minutes
-  late, and share of all lateness. Read from the agency-wide `ranking`,
-  `on_time` and `worst_5min` reports (whole lists, so the left-out rule and
-  the ranking floor are the Routes lists' own) and the overview's
-  `concentration`, which names only its top routes. Links open the route on
-  the Time (`trend`) and Why (`dwell_run`) pages.
+- **Summary card** — `frontend/src/components/analysis/RouteSummaryStrip.tsx`:
+  one card that opens with a sentence saying where the route stands in its
+  agency (named from `useAgencies`): its mean delay and place among the
+  ranked routes, its on-time rate and place counted from the lowest, and its
+  share of departures over 5 minutes late. Five figures follow: mean delay
+  with its rank, on-time rate (with the on-time rule), share over 5 minutes
+  late with how many departures that is, median delay with the delay one
+  departure in ten reaches, and observations with the period's dates. All
+  are read from the agency-wide `ranking`, `on_time` and `worst_5min`
+  reports (whole lists, so the left-out rule and the ranking floor are the
+  Routes lists' own), and a place is stated only when the whole list it
+  counts in was read. Links open the route on the Time (`trend`) and Why
+  (`dwell_run`) pages.
   - Under the mean delay, the on-time rate and the over-5-minutes share, the
     route's own trailing 90 days from the `on_time` report's `reference`
     (`RouteReferenceNote` in
@@ -162,7 +167,7 @@ What the user sees/does:
 | Frontend hook | Endpoint | Data source |
 |---|---|---|
 | `useRouteShape(agencyId, route, ctx, shape)` (current window; a second call for the previous window on the same `shape_id` fires only when the compare checkbox is on) | `GET /api/{agency_id}/route-shape?route=...&shape=...` (`api/routers/map.py: route_shape`) | `pipeline/reports/map.py: compute_route_shape()` — a cheap Postgres `agg_route_daily` existence precheck, then a live ClickHouse dedup scan of `updates` to vote the route's most-frequent `shape_id` (or pin the requested one when it is the route's) and compute per-stop mean departure delay, joined to Postgres `static_stops`/`static_shapes` for geometry and stop labels. It also returns `variants` (each observed shape's end stops and share) and `segments` (per consecutive stop pair, the mean increase over the trip-days seen at both, leaving out the segment from the first stop). No precomputed-aggregate fast path exists for this endpoint — every request scans ClickHouse live. |
-| `useReport(agencyId, "ranking" \| "on_time" \| "worst_5min", agencyCtx, WHOLE_LIST)`, `useOverviewSummary(agencyId, agencyCtx)` | `GET /api/{agency_id}/reports/{type}`, `GET /api/{agency_id}/overview/summary` | The summary strip's figures, with the scope's `routes` emptied so each list ranks every route. The `on_time` response's `reference` holds the route's trailing 90 days, so the references need no request of their own. |
+| `useReport(agencyId, "ranking" \| "on_time" \| "worst_5min", agencyCtx, WHOLE_LIST)`, `useAgencies()` | `GET /api/{agency_id}/reports/{type}`, `GET /api/agencies` | The summary card's figures and the agency's name in its sentence, with the scope's `routes` emptied so each list ranks every route. The `on_time` response's `reference` holds the route's trailing 90 days, so the references need no request of their own. |
 | `useRouteTrips(agencyId, route, { timeBand })` (current day; a second call for the same day one week earlier fires only when compare is on, once the current day's date is known) | `GET /api/{agency_id}/today/route/{route}/trips` (`api/routers/map.py: route_trips`) | Per-trip, per-stop delay for one route on one service day, feeding the Marey diagram's polylines. Read-only ClickHouse dedup query, capped at `MAX_ROUTE_TRIPS`; date defaults to the route's own latest observed day, independent of the shared filter's date range. |
 | `useTimetableFit(agencyId, ctx, route)` (`components/analysis/timetableFitApi.ts`) | `GET /api/{agency_id}/segments/timetable-fit?route=...` (`api/routers/segments.py`) | The Timetable fit tab's running time per timetable segment and time band, with the method's `definition`. |
 

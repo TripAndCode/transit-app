@@ -492,7 +492,7 @@ the same bar and controls:
 
 | Screen | Scope | Conditions used | Saved views / pin |
 |---|---|---|---|
-| A route's page | The URL's; the page's route is its routes baseline, never marked changed and never reset | What any of its sections used (`mergeScopeApplied` over the stop delays, the summary strip's on-time list and the performance standard) | No |
+| A route's page | The URL's; the page's route is its routes baseline, never marked changed and never reset | What any of its sections used (`mergeScopeApplied` over the stop delays, the summary card's on-time list and the performance standard) | No |
 | Live | The URL's; a routes change also drops the map selection | `LIVE_SCOPE_APPLIED` (`tabs/map/liveScope.ts`): routes and the on-time window | No |
 | Day types & agencies ▸ Agencies | The URL's | The endpoint's `scope_applied`, and `BOARD_SCOPE_APPLIED` (the period alone) until it answers | No |
 | Places, Corridors | The URL's, outside any agency | The period alone | No |

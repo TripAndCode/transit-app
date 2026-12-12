@@ -73,14 +73,10 @@ One `snapshots` row (`db/migrations/0092_snapshots.up.sql`):
     read, each asked what the live page asks:
     - `route_lists`: the agency's route lists over the scope without its
       route (`ranking`, `on_time`, `worst_5min`), at the length the live page
-      asks for (the client's `REPORT_ROWS_MAX`), which the summary strip
+      asks for (the client's `REPORT_ROWS_MAX`), which the summary card
       reads the route's rank and figures from. Their figures are the same in
       every language, so each is computed once and stored once, without its
       prose (`text`).
-    - `concentration`: the agency overview's lateness by route
-      (`GET /api/{agency_id}/overview/summary`'s `concentration`), which the
-      strip's share of all lateness reads. It is written in no language, so
-      it is stored once.
     - `route_page`: per language, the route's performance targets
       (`standards`, `GET /api/{agency_id}/performance_standards?route=`) and
       its delay by stop on its variant (`shape`,
@@ -95,8 +91,8 @@ One `snapshots` row (`db/migrations/0092_snapshots.up.sql`):
 The server computes every payload itself, through the same function the
 screen's endpoint runs (`api.routers.reports.render_report`, for a Routes table also
 `render_headway_quality` and `render_performance_standards`, and for a route's
-page also `render_performance_standards`, `api.routers.map.render_route_shape`
-and `api.routers.overview.render_overview_summary`); a create request names
+page also `render_performance_standards` and
+`api.routers.map.render_route_shape`); a create request names
 only the screen, the agency and the query, and any other field is refused. A
 route page's query names exactly one route and may name its variant (`shape`);
 the report screens' options (preset, sort, order, the sparse and left-out
@@ -134,22 +130,24 @@ panels, and stores none.
 `/s/{id}` draws a route's page with the live page's own parts, from the
 stored responses in the reader's language
 (`frontend/src/pages/RoutePageSnapshot.tsx`): the route's name as its title,
-the definition block, the summary strip (`RouteSummaryFigures`), the
+the definition block, the summary card (`RouteSummaryFigures`), the
 performance targets (`PerformanceStandardView`), and the delay by stop
 (`RiseHeadline`, `StopDelayTrend`, `StopDelayTable`, `SelectedStopAside`).
 The live page fetches through hooks and hands the same parts its responses.
 
-- **Frozen:** the strip's mean delay and rank, on-time rate, share over five
-  minutes late and share of all lateness, each with the route's 90-day
-  reference; the performance targets with their verdicts and disclaimer;
-  and the delay at each stop with the segment where it grows most. Both the
+- **Frozen:** the summary card, with its sentence on where the route stands
+  and its five figures (mean delay, on-time rate and share over five minutes
+  late, each with its place or count and the route's 90-day reference;
+  median delay with the delay one departure in ten reaches; observations
+  with the period's dates); the performance targets with their verdicts and
+  disclaimer; and the delay at each stop with the segment where it grows most. Both the
   chart and the stop table are drawn, one under the other. Picking a stop
   moves the chart's marker and the side panel to it; no figure changes.
 - **Not stored, and said so:** the map, the day's trips (the Marey diagram)
   and the comparison with the previous period read live data. The page
   draws none of them, and says so in one line beneath the figures, never
   showing today's data beside the frozen figures.
-- **No live links.** The strip's links on to the route's reports are left
+- **No live links.** The card's links on to the route's reports are left
   out, and the variant is named in a disabled picker with no other-direction
   button.
 - **The scope statement** strikes nothing through: the panels each honour
