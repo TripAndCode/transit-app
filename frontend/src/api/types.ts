@@ -650,10 +650,10 @@ type ReportEnvelope<T extends ReportType, Row> = {
   ctx?: ResponseCtx;
   definition: DefinitionMeta;
   /** How many groups (delay_certificate: trips) qualified before `limit` cut
-   *  the list (route_table, ranking, ranking_best, on_time, compare_ranking
-   *  and delay_certificate), and, for route_table, ranking and ranking_best
-   *  only, the observation count below which a group's figures are too thin
-   *  to trust. */
+   *  the list (route_table, ranking, ranking_best, on_time, compare_ranking,
+   *  route_delay and delay_certificate), and, for route_table, ranking and
+   *  ranking_best only, the observation count below which a group's figures
+   *  are too thin to trust. */
   rows_total?: number | null;
   reliable_min_samples?: number | null;
   /** delay_certificate: whether the scope holds any observed departure, so an

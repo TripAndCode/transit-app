@@ -49,7 +49,6 @@ export type Schema = {
 // scrolls sideways, which only works for a first column.
 const ROUTE_COL: Schema = { index: 0, labelKey: "common.route", align: "left", route: true };
 
-
 /** The columns of each report `ReportTable` draws, by report type. */
 export const SCHEMAS: Record<string, Schema[]> = {
   // (route_code, avg_min, on_time_pct, late5_pct, late5_count, samples,

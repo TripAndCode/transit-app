@@ -530,10 +530,10 @@ class ReportResponse(BaseModel):
     # tolerance, and a snapshot taken before the section existed has none.
     corridors: CouncilCorridors | None = None
     # How many routes (delay_certificate: trips) qualified before `limit` cut
-    # the list (route_table, ranking, ranking_best, on_time, compare_ranking
-    # and delay_certificate; None elsewhere), and, for route_table, ranking and
-    # ranking_best only, the observation count below which a route's figures
-    # are too thin to trust.
+    # the list (route_table, ranking, ranking_best, on_time, compare_ranking,
+    # route_delay and delay_certificate; None elsewhere), and, for route_table,
+    # ranking and ranking_best only, the observation count below which a
+    # route's figures are too thin to trust.
     rows_total: int | None = None
     reliable_min_samples: int | None = None
     # delay_certificate only (None elsewhere): whether the scope holds any
@@ -1900,8 +1900,8 @@ async def render_report(
         rows = listed(compared)
         intent = {"query_type": "compare_ranking"}
     elif report_type == "route_delay":
-        # A day-type split thins every route's sample, so this list floors at
-        # the group minimum rather than the ranking's league-table minimum.
+        # Floors at the group minimum, not the ranking's league-table minimum,
+        # so the list keeps its routes when the scope narrows to one timetable.
         listed_routes = await compute_ranking(
             agency_id, ctx, conn, ch=ch, sort_order="desc", limit=None, min_samples=MIN_GROUP_SAMPLES
         )
