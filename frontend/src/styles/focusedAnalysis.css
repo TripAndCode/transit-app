@@ -116,7 +116,7 @@
 .stop-bars__track { position: relative; height: 10px; border-radius: 2px; background: var(--track-bg); }
 .stop-bars__fill { height: 100%; border-radius: 2px; background: var(--accent); }
 /* The five-minute line runs past the track on both sides, so row after row
-   it reads as one dashed rule down the table. */
+   it reads as one continuous rule down the table. */
 .stop-bars__ref { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--text-tertiary); }
 .stop-bars__stop { padding: 0; border: 0; background: none; color: var(--text-primary); text-align: left; overflow-wrap: anywhere; }
 .stop-bars__stop:hover { text-decoration: underline; }
