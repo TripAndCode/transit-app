@@ -49,3 +49,13 @@ describe("focusedAnalysis.css chart floor", () => {
     expect(decl(ruleBody(print, "svg.focus-chart {"), "min-width")).toBe("0");
   });
 });
+
+describe("focusedAnalysis.css route summary", () => {
+  it("lays the summary figures two to a row on a narrow screen, where fitting by width would stack them", () => {
+    const narrow = [...css.matchAll(/@media \(max-width: 760px\) \{/g)].map((m) => ruleBody(css.slice(m.index), m[0]));
+    const columns = narrow
+      .filter((block) => block.includes(".route-summary__figures {"))
+      .map((block) => decl(ruleBody(block, ".route-summary__figures {"), "grid-template-columns"));
+    expect(columns).toEqual(["repeat(2, minmax(0, 1fr))"]);
+  });
+});

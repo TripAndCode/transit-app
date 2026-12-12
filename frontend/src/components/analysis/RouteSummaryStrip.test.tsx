@@ -70,6 +70,14 @@ const TOP = {
   worst_5min: [["R", null, 700, "6.8", 1200]],
 };
 
+/** R observed too rarely for the ranking or the on-time list: only the
+ *  over-5-minute list names it. */
+const WORST_ONLY = {
+  ranking: [["A", null, "5.1", "4", "9", 500]],
+  on_time: [["A", null, "60.0", "5.1", 500, false, 0.3]],
+  worst_5min: [["A", null, 90, "5.1", 500], ["R", null, 3, "-0.3", 15]],
+};
+
 /** R observed too rarely to rank: only the on-time list names it. */
 const UNRANKED = { on_time: [["R", null, "80.0", "0.5", 60, true, 9]] };
 
@@ -203,6 +211,22 @@ describe("RouteSummaryStrip", () => {
     const strip = render();
     expect(strip).toHaveTextContent("Mean delay—Not in the route lists: too few observations, or left out of them");
     expect(sentence(strip)).toBeNull();
+  });
+
+  it("waits for the over-5-minute list before saying a route only it names is in no list", () => {
+    reports(WORST_ONLY, { pending: ["worst_5min"] });
+    const strip = render();
+    expect(strip).toHaveTextContent("Mean delay…");
+    expect(strip).not.toHaveTextContent("Not in the route lists");
+  });
+
+  it("says a route only the over-5-minute list names, running early, is not ranked", () => {
+    reports(WORST_ONLY);
+    const strip = render();
+    expect(sentence(strip)!.textContent).toMatch(
+      /^Over the period this route ran -0\.3 min late on average\. It is not ranked: too few observations\./,
+    );
+    expect(strip).toHaveTextContent("Mean delay-0.3 minNot ranked: too few observations");
   });
 
   it("waits for the ranking before saying anything about a rank", () => {

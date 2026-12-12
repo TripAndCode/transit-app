@@ -161,7 +161,7 @@ export function RouteSummaryFigures({
       <dl className="route-summary__figures">
         <Figure
           label={t("summaryAvg")}
-          pending={pending.ranking || pending.onTime}
+          pending={pending.ranking || pending.onTime || (pending.worst && standing.avgMin == null)}
           value={standing.avgMin == null ? null : formatMinutes(standing.avgMin)}
           note={avgNote(t, standing)}
           reference={
