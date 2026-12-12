@@ -106,11 +106,11 @@ describe("cardHome", () => {
     });
   });
 
-  it("opens a per-stop card on its route's Stop table", () => {
+  it("opens a per-stop card on its route's stop-by-stop bars", () => {
     for (const tool of ["route_stop_patterns", "segment_hotspots"]) {
       expect(cardHome(8, tool, { route: "R 9/A", limit: 5 }, CONDITIONS)).toEqual({
         screen: "route_stops",
-        href: `/agencies/8/routes/R%209%2FA?${SCOPE}&sub_tab=byStop`,
+        href: `/agencies/8/routes/R%209%2FA?${SCOPE}&sub_tab=stops`,
       });
     }
   });

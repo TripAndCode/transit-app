@@ -391,15 +391,15 @@ describe("RichResult's link to the screen answering the card's question", () => 
     );
   });
 
-  it("links a per-stop card to its route's Stop table", () => {
+  it("links a per-stop card to its route's stop-by-stop bars", () => {
     renderWithProviders(
       <MemoryRouter>
         <Wrapper result={tableResult} tool="segment_hotspots" args={{ route: "R9" }} conditions={answered} agencyId={8} />
       </MemoryRouter>,
     );
-    expect(screen.getByRole("link", { name: "See it on this route's Stop table →" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "See it stop by stop on this route's page →" })).toHaveAttribute(
       "href",
-      "/agencies/8/routes/R9?from=2026-06-01&to=2026-06-07&dow=weekend&sub_tab=byStop",
+      "/agencies/8/routes/R9?from=2026-06-01&to=2026-06-07&dow=weekend&sub_tab=stops",
     );
   });
 

@@ -243,7 +243,7 @@ railway run --service app python gtfs_pipeline.py analyze_all
 Or just let the daily job (next step) do the first tick.
 
 **Live fetch (no Oracle).** `ingest_live` HTTP-GETs each agency's `feed_url`
-into `updates_live`. It samples the live feed once per call, so it needs no
+into `updates_live`. It polls the live feed once per call, so it needs no
 Oracle and no bucket, but a day sampled this way is only as dense as the
 calls. A sample reaches history and `agg_*` only when the cron poke (step 4)
 promotes its day after JST midnight:
@@ -412,7 +412,7 @@ DB stays private (step 1). Add a third service that runs once a day and exits:
 >
 > **Without collector streaming.** This same endpoint is then the only way RT
 > data reaches `updates_live`, so poke it on a shorter interval. Each poke
-> takes one `ingest_live` sample, and those samples are all the history a day
+> takes one `ingest_live` sample, and those are all the history a day
 > gets: promotion claims each day before its archive could be ingested. Stream
 > from the collector (next note) for dense history.
 

@@ -134,9 +134,9 @@ pooled.
 - **Exact arithmetic.** Each share and their sum are `Fraction`s, and the
   percentage rounds half-up from the exact mean. The interval is `assess`'s,
   with the sum of shares as the on-time count and the trip-days as the
-  samples, which `trip_interval` also counts as its trips.
+  sample size, which `trip_interval` also counts as its trips.
 - **Gate.** `trip_figures` runs the place figure's gate (`assess`,
-  `figures_shown`) with trip-days as the samples. Coverage divides the
+  `figures_shown`) with trip-days as the sample size. Coverage divides the
   trip-days observed by the serving trips the timetable plans on each day
   (`planned_by_day`, the day's version on its typical day of the day type),
   through `observed_through` of every operator with stops at the corridor's

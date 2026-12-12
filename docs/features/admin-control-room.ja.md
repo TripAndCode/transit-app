@@ -26,7 +26,7 @@
 
 エンドポイント:
 - `GET /api/admin/agencies` — 論理削除済みも含め、すべての事業者を返します（一覧用）。
-- `POST /api/agencies` と `PATCH /api/agencies/{agency_id}` — 追加と編集のフォームです（管理者のみ、CSRF 検査あり、`agency.created` と `agency.updated` として監査）。`alerts_url` は、事業者の任意の GTFS-RT サービスアラートのフィードで、サーバーが取得するため、`feed_url` と同じ SSRF のガード（`pipeline.url_guard.validate_feed_url`）を通ります。通らないリクエストは 422 です。空にすると消えます。これを持つのはこの管理者向けの形だけで、公開の事業者一覧には含まれません。そこから何を読むかは [annotations.md](annotations.md#service-alerts)（英語）にあります。
+- `POST /api/agencies` と `PATCH /api/agencies/{agency_id}` — 追加と編集のフォームです（管理者のみ、CSRF 検査あり、`agency.created` と `agency.updated` として監査）。`alerts_url` は、事業者の任意の GTFS-RT サービスアラートのフィードで、サーバーが取得するため、`feed_url` と同じ SSRF のガード（`pipeline.url_guard.validate_feed_url`）を通ります。通らないリクエストは 422 です。空にすると消えます。これを持つのはこの管理者向けの形だけで、公開の事業者一覧には含まれません。そこから何を読むかは [annotations.ja.md](annotations.ja.md#サービスアラート)にあります。
 - `DELETE /api/agencies/{agency_id}` と `POST /api/agencies/{agency_id}/restore` — 無効化と復元です（管理者のみ、CSRF 検査あり、`agency.deleted` と `agency.restored` として監査）。無効化は `deleted_at` を設定する論理削除で、どちらも冪等です。
 - `GET /api/admin/agencies/health` — 全事業者の状態の列に加えて、各事業者の時刻表の読み込み日、実行中のジョブの有無、運用者の最新の実行をステップごとに示したもの（`latest_run`）を返します。ページは、運用者の実行が進行中の間は 3 秒ごと、別のジョブ（多くは cron の巡回）だけが事業者を占有している間は 30 秒ごとにポーリングし、それ以外ではまったくポーリングしません。
 - `GET /api/admin/agencies/{agency_id}/diagnostics` — ドロワーのすべての内容をまとめて返します。鮮度、RT フィールドのカバレッジ、月次フィード品質のスコアカード、静的データのバージョンのタイムライン、クランプの履歴、気象観測所、運用者が編集する 2 つの方針テーブルです。
@@ -151,7 +151,7 @@
 - `PATCH /api/admin/corridors/{id}` — 既存の路線軸の定義全体を置き換えます。
 - `DELETE /api/admin/corridors/{id}` — 指定した路線軸を削除します。
 
-路線軸は、ページの場所検索で見つけた、2〜30 の重複しない場所を、順番どおりに持ちます。場所にいま停留所がない場合、書き込みはその場所を名指しして 422 で拒否します。フォームは、路線軸の場所を、いま読める形で編集します。そのため、再構築で動いた場所は、新しい id で保存されます（[corridors.md](corridors.md)（英語））。
+路線軸は、ページの場所検索で見つけた、2〜30 の重複しない場所を、順番どおりに持ちます。場所にいま停留所がない場合、書き込みはその場所を名指しして 422 で拒否します。フォームは、路線軸の場所を、いま読める形で編集します。そのため、再構築で動いた場所は、新しい id で保存されます（[corridors.ja.md](corridors.ja.md)）。
 
 テーブル: `corridors` と `corridor_points` を読み書きします。書き込みはすべて、独自のトランザクションで `admin_audit` に記録します（`corridor.create`、`.update`、`.delete`。変更の前後の行つき）。路線軸（全事業者）の画面は、有効な路線軸を `/api/corridors` から読みます（`api/routers/corridors.py`、`pipeline/reports/corridors.py`）。
 
@@ -165,7 +165,7 @@
 - `PATCH /api/admin/experiments/{id}` — 実験の定義全体を置き換えます。
 - `DELETE /api/admin/experiments/{id}` — 実験を削除します。
 
-実験は、最長 365 日の期間（`api.range.MAX_RANGE_DAYS`）、7〜366 日の事前期間、任意の事後期間、少なくとも 1 つは対象にした 1〜20 の系統、そして任意の拠点の場所を持ちます。不明な運行事業者や、停留所のない拠点の場所は、それを名指しして 422 で書き込みを拒否します（[experiments.md](experiments.md)（英語））。拠点を最後に書き込まれたとおりに指定する編集は、そのときに保持した停留所を保ちます。場所の再構築で場所の id が動いたあとも、それが有効に残ります。フォームが検索から拠点を選んだときに送る `refresh_hub` は、それらをもう一度読み直します。一覧と、すべての書き込みのレスポンスは、いまそれらの停留所を持つ場所を示し、フォームは、どの停留所もどの場所にも属さない拠点に印を付けます。
+実験は、最長 365 日の期間（`api.range.MAX_RANGE_DAYS`）、7〜366 日の事前期間、任意の事後期間、少なくとも 1 つは対象にした 1〜20 の系統、そして任意の拠点の場所を持ちます。不明な運行事業者や、停留所のない拠点の場所は、それを名指しして 422 で書き込みを拒否します（[experiments.ja.md](experiments.ja.md)）。拠点を最後に書き込まれたとおりに指定する編集は、そのときに保持した停留所を保ちます。場所の再構築で場所の id が動いたあとも、それが有効に残ります。フォームが検索から拠点を選んだときに送る `refresh_hub` は、それらをもう一度読み直します。一覧と、すべての書き込みのレスポンスは、いまそれらの停留所を持つ場所を示し、フォームは、どの停留所もどの場所にも属さない拠点に印を付けます。
 
 テーブル: `experiments`、`experiment_routes`、`experiment_hub_stops` を読み書きします。書き込みはすべて、独自のトランザクションで `admin_audit` に記録します（`experiment.create`、`.update`、`.delete`。その行と系統の、変更の前後つき）。論理削除された運行事業者の系統は、管理者が取り除けるように一覧に残りますが、それを名指す書き込みは拒否します。
 
@@ -180,13 +180,13 @@
 - `DELETE /api/admin/ridership/imports/{id}` — 取り込みと、その行を削除します。
 - `GET /api/admin/ridership/imports/{id}/coverage` — ある取り込みによる、各系統のカバレッジです。
 
-どちらの POST も、CSV を生の `text/csv` の本文として受け取り（読む前に大きさを制限します）、出どころ（`agency_id`、`source_kind`、`label`、`period_start`、`period_end`）をクエリパラメーターで受け取ります。ファイル全体の拒否、逆向きまたは 366 日を超える期間、不明な運行事業者は 422（大きさは 413）で、機械可読な `code` と、該当する `columns` を返し、ページがそれを閲覧者の言語で表示します。CSV の形式、保存される内容、k ≥ 10 の規則は [ridership.md](ridership.md)（英語）にあります。
+どちらの POST も、CSV を生の `text/csv` の本文として受け取り（読む前に大きさを制限します）、出どころ（`agency_id`、`source_kind`、`label`、`period_start`、`period_end`）をクエリパラメーターで受け取ります。ファイル全体の拒否、逆向きまたは 366 日を超える期間、不明な運行事業者は 422（大きさは 413）で、機械可読な `code` と、該当する `columns` を返し、ページがそれを閲覧者の言語で表示します。CSV の形式、保存される内容、k ≥ 10 の規則は [ridership.ja.md](ridership.ja.md)にあります。
 
 テーブル: `ridership_imports` と `ridership_observations` を読み書きします。取り込みと削除は、それぞれ独自のトランザクションで `admin_audit` に記録します（`ridership.import`、`ridership.delete`。取り込みの出どころの行だけで、観測の行は含めません）。
 
 ## 注釈
 
-専用のページはありません。管理者は、「時間」の推移グラフで日をクリックするか、そこで Enter または Space を押して、その日のメモ（`AnnotationNotePanel`）を開き、そこでメモを追加、編集、削除します（[annotations.md](annotations.md)（英語））。
+専用のページはありません。管理者は、「時間」の推移グラフで日をクリックするか、そこで Enter または Space を押して、その日のメモ（`AnnotationNotePanel`）を開き、そこでメモを追加、編集、削除します（[annotations.ja.md](annotations.ja.md)）。
 
 エンドポイント:
 - `POST /api/admin/annotations` — `agency_id` のメモを作成します。
@@ -199,7 +199,7 @@
 
 ## スナップショット
 
-専用のページはありません。管理者は、協議会向け報告、路線一覧、または路線のページにある「書き出し」メニューから、または協議会向け報告を印刷することでスナップショットを取り、API で一覧と削除を行います（[snapshots.md](snapshots.md)（英語））。
+専用のページはありません。管理者は、協議会向け報告、路線一覧、または路線のページにある「書き出し」メニューから、または協議会向け報告を印刷することでスナップショットを取り、API で一覧と削除を行います（[snapshots.ja.md](snapshots.ja.md)）。
 
 エンドポイント:
 - `POST /api/admin/snapshots` — 指定した画面のレスポンスを、与えられた範囲について計算して保存し、id と、その `/s/{id}` のページを返します。
@@ -210,7 +210,7 @@
 
 ## 成績表の発行
 
-専用のページはありません。管理者は、「路線」の「成績表」から、その月の系統の成績表を発行または取り下げします（[route-report-card.md](route-report-card.md)（英語））。
+専用のページはありません。管理者は、「路線」の「成績表」から、その月の系統の成績表を発行または取り下げします（[route-report-card.ja.md](route-report-card.ja.md)）。
 
 エンドポイント（`/api/admin/agencies/{agency_id}/report-card-issues` の下）:
 - `POST` に `month` と任意の `note` — 終了した月の成績表と、定義と等級付けの規則を、その時点のまま保存します。まだ終わっていない月は拒否し（422）、月の最後の日まで集計がまだ構築されていない場合も拒否し（409 `aggregates_behind`）、発行済みの月も拒否します（409 `already_issued`）。
