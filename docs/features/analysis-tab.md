@@ -255,7 +255,7 @@ per route over the scope:
     snapshot page;
   - the period summary's counts and the snapshot page's table.
 
-  The route page's stop table, the agencies board's interval and observations, the
+  The route page's stop bars, the agencies board's interval and observations, the
   notebook and the council report keep their counts: the board's are its
   fairness gate's evidence and the council report is the deliverable.
 

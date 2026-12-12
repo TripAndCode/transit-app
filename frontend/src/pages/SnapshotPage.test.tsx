@@ -661,6 +661,7 @@ describe("SnapshotPage, a route's page", () => {
     const byStop = within(screen.getByRole("region", { name: "Delay by stop" })).getByRole("table");
     expect(within(byStop).getByText("Stop #2")).toBeInTheDocument();
     expect(within(byStop).getByText("2.5")).toBeInTheDocument();
+    expect(screen.getByText("Each stop rests on 1,000–1,200 observations.")).toBeInTheDocument();
     expect(screen.getByText(/Delay grows most from Stop #2 to Summit/)).toBeInTheDocument();
     expect(screen.getByText("Source: test")).toBeInTheDocument();
   });

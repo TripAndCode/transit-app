@@ -29,13 +29,9 @@ vi.mock("./AnalysisMap", () => ({
     return <div>Map</div>;
   },
 }));
-// StopChart/MareyDiagram/PeriodChart render real, non-trivial SVGs from the
-// fixture data; no test here asserts on their contents (StopChart's stop
-// data is checked via the CSV export instead), so mounting the real
+// MareyDiagram/PeriodChart render real, non-trivial SVGs from the fixture
+// data; no test here asserts on their contents, so mounting the real
 // components only adds render cost without adding coverage.
-vi.mock("./StopChart", () => ({
-  StopChart: () => <div>StopChart</div>,
-}));
 vi.mock("../charts/MareyDiagram", () => ({
   MareyDiagram: () => <div>MareyDiagram</div>,
 }));
@@ -193,7 +189,7 @@ it("keeps the route map mounted across tab switches instead of recreating its We
   await waitFor(() => expect(mapMounts).toHaveBeenCalledTimes(1));
   expect(mapProps).toHaveBeenLastCalledWith(expect.objectContaining({ visible: true }));
 
-  await user.click(screen.getByRole("tab", { name: "Along the route" }));
+  await user.click(screen.getByRole("tab", { name: "By stop" }));
   expect(mapProps).toHaveBeenLastCalledWith(expect.objectContaining({ visible: false }));
 
   await user.click(screen.getByRole("tab", { name: "Map" }));

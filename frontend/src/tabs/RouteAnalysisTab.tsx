@@ -15,7 +15,7 @@ import { ExportMenu } from "../components/ExportMenu";
 import { useScreenQuery, withQuery } from "../api/screenScope";
 import type { RouteShapeStop } from "../api/types";
 import { ScopeBar } from "../components/scope/ScopeBar";
-import { RiseHeadline, SelectedStopAside, StopDelayTable, StopDelayTrend } from "../components/analysis/RouteStopDelay";
+import { RiseHeadline, SelectedStopAside, StopDelayBars, StopSamplesNote } from "../components/analysis/RouteStopDelay";
 import { orderedStops, matchedPrevious } from "../components/analysis/stopSeries";
 import { RouteSummaryStrip } from "../components/analysis/RouteSummaryStrip";
 import { TimetableFit } from "../components/analysis/TimetableFit";
@@ -47,15 +47,14 @@ const AnalysisMap = lazy(() =>
 
 /** Sub-tabs in the order they are rendered — also the order the arrow keys
  *  walk, and the closed set `sub_tab` may hold. */
-const SUB_TABS = ["trend", "marey", "map", "byStop", "timetableFit"] as const;
+const SUB_TABS = ["stops", "marey", "map", "timetableFit"] as const;
 const NO_MAP_POSITIONS: ScrubMapPosition[] = [];
 type SubTab = (typeof SUB_TABS)[number];
 
 const SUB_TAB_LABEL_KEYS: Record<SubTab, string> = {
-  trend: "tabTrend",
+  stops: "tabStops",
   marey: "tabMarey",
   map: "tabMap",
-  byStop: "tabByStop",
   timetableFit: "tabTimetableFit",
 };
 
@@ -111,7 +110,7 @@ export function RouteAnalysisTab() {
     patchUrl({ variant: shapeId, stop_route: null, stop_seq: null });
   }
   const [scrubSec, setScrubSec] = useState<number | null>(null);
-  const [activeTab, setActiveTab] = useUrlState<SubTab>("sub_tab", "trend", SUB_TABS);
+  const [activeTab, setActiveTab] = useUrlState<SubTab>("sub_tab", "stops", SUB_TABS);
   // Seeded from the URL so `?sub_tab=map` restores the map, and sticky
   // afterwards so leaving the sub-tab doesn't tear down the WebGL context.
   const [mapVisited, setMapVisited] = useState(activeTab === "map");
@@ -226,6 +225,7 @@ export function RouteAnalysisTab() {
         <div className="focus-header"><div><h2>{t("stopDelay")}</h2><span className="focus-muted">{t("mean")}</span></div>
           <label><input type="checkbox" checked={compare} onChange={(e) => setParams((old) => { const next = new URLSearchParams(old); if (e.target.checked) next.set("compare", "1"); else next.delete("compare"); return next; })} /> {t("compare")}</label>
         </div>
+        <StopSamplesNote stops={stops} />
         <RouteVariantPicker variants={pickableVariants(query.data?.variants ?? [], query.data?.shape_id ?? null, stops)} shown={query.data?.shape_id ?? null} onPick={pickVariant} />
         <RiseHeadline rise={rise} nextRise={nextRise} />
         {/* A comparison window before the retention floor has nothing to compare, not a failure. */}
@@ -251,8 +251,8 @@ export function RouteAnalysisTab() {
         </div>
         <div className="focus-split">
           <div>
-            {activeTab === "trend" && <div className="focus-tab-panel" role="tabpanel" id={panelId("trend")} aria-labelledby={tabId("trend")}>
-              <StopDelayTrend stops={stops} previous={prevStops} compare={compare} selected={selected?.stop_sequence ?? 0} onSelect={(sequence) => setSelection({ route, sequence })} rise={rise} from={ctx.from} to={ctx.to} />
+            {activeTab === "stops" && <div className="focus-tab-panel" role="tabpanel" id={panelId("stops")} aria-labelledby={tabId("stops")}>
+              <StopDelayBars stops={stops} previous={prevStops} compare={compare} selected={selected?.stop_sequence ?? 0} onSelect={(sequence) => setSelection({ route, sequence })} from={ctx.from} to={ctx.to} />
             </div>}
             {activeTab === "marey" && <div className="focus-tab-panel" role="tabpanel" id={panelId("marey")} aria-labelledby={tabId("marey")}>
               <AsyncSection loading={trips.isPending} error={trips.error} onRetry={() => void trips.refetch()} data={trips.data} hasContent={(d) => d.trips.length > 0} empty={<EmptyState title={t("empty")} />} skeleton={<SkeletonChart height={320} />}>
@@ -264,13 +264,10 @@ export function RouteAnalysisTab() {
                 <AnalysisMap data={query.data!} selected={selected} height={420} visible={activeTab === "map"} positions={mapPositions} />
               </Suspense>
             </div>}
-            {activeTab === "byStop" && <div className="focus-tab-panel" role="tabpanel" id={panelId("byStop")} aria-labelledby={tabId("byStop")}>
-              <StopDelayTable stops={stops} />
-            </div>}
             {activeTab === "timetableFit" && <div className="focus-tab-panel" role="tabpanel" id={panelId("timetableFit")} aria-labelledby={tabId("timetableFit")}>
               <TimetableFit agencyId={id} ctx={ctx} route={route} />
             </div>}
-            {/* The caveat reads the delay line; the timetable fit carries its own. */}
+            {/* The caveat reads the stop means; the timetable fit carries its own. */}
             {activeTab !== "timetableFit" && <p className="focus-muted">{t("caveat")}</p>}
             {/* A list names a route without its route_id; its own page keeps
                 it, for anyone matching the page against the feed. */}
