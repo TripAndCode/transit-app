@@ -552,9 +552,9 @@ async def _seed_route_page(pool, ch_client, agency_id):
 
 async def _live_route_page(client, agency_id, query, locale):
     """What the live route page's hooks fetch for ``query``: the agency's
-    route lists and overview over the scope without its route
-    (RouteSummaryStrip), the route's targets (PerformanceStandardPanel), and
-    its delay by stop on its variant (RouteAnalysisTab)."""
+    route lists over the scope without its route (RouteSummaryStrip), the
+    route's targets (PerformanceStandardPanel), and its delay by stop on its
+    variant (RouteAnalysisTab)."""
     headers = {"Accept-Language": locale}
     scope = {k: v for k, v in query.items() if k != "shape"}
     agency_wide = urlencode({k: v for k, v in scope.items() if k != "routes"})
@@ -568,12 +568,11 @@ async def _live_route_page(client, agency_id, query, locale):
     standards = await client.get(f"{base}/performance_standards?{own}", headers=headers)
     variant = f"&shape={query['shape']}" if "shape" in query else ""
     shape = await client.get(f"{base}/route-shape?{own}{variant}", headers=headers)
-    overview = await client.get(f"{base}/overview/summary?{agency_wide}", headers=headers)
-    for resp in (standards, shape, overview):
+    for resp in (standards, shape):
         assert resp.status_code == 200, resp.text
     page["standards"] = standards.json()
     page["shape"] = shape.json()
-    return page, overview.json()["concentration"]
+    return page
 
 
 @pytest.mark.asyncio
@@ -597,26 +596,25 @@ async def test_a_route_page_snapshot_freezes_what_the_live_page_reads(route_page
     assert created.json()["screen"] == "route_page"
 
     await _reanalyze(pool, agency_id, _PAGE_AFTER, _REBUILT)
-    moved, _ = await _live_route_page(client, agency_id, query, "ja")
+    moved = await _live_route_page(client, agency_id, query, "ja")
     # A time band is scanned live from the two observed departures, too few
     # to rank; every other case reads the aggregates a rebuild moves.
     if "time_band" not in query:
-        assert live["ja"][0]["ranking"]["rows"]
-        assert {r["route_code"] for r in live["ja"][1]["top_routes"]} == {"A", "B"}
-        assert moved["ranking"]["rows"] != live["ja"][0]["ranking"]["rows"]
+        assert live["ja"]["ranking"]["rows"]
+        assert moved["ranking"]["rows"] != live["ja"]["ranking"]["rows"]
 
     body = (await client.get(f"/api/snapshots/{snapshot_id}")).json()
     stored = body["payloads"]["route_page"]
     lists = body["payloads"]["route_lists"]
     assert set(stored) == {"ja", "en"}
     assert set(lists) == {"ranking", "on_time", "worst_5min"}
-    for locale, (page, concentration) in live.items():
+    for locale, page in live.items():
         for key, stored_list in lists.items():
             assert _figures(stored_list) == {k: v for k, v in _figures(page[key]).items() if k != "text"}, (locale, key)
         assert set(stored[locale]) == {"standards", "shape"}
         assert stored[locale]["standards"] == page["standards"]
         assert stored[locale]["shape"] == {**page["shape"], "geometry": None}
-        assert body["payloads"]["concentration"] == concentration
+    assert "concentration" not in body["payloads"]
     assert page["shape"]["geometry"] is not None
     assert [s["stop_sequence"] for s in stored["ja"]["shape"]["stops"]] == [1, 2]
     assert stored["ja"]["shape"]["stops"][1]["stop_name"] != stored["en"]["shape"]["stops"][1]["stop_name"]

@@ -185,7 +185,7 @@ function SnapshotBody({ snapshot }: { snapshot: Snapshot }) {
         <RoutePageSnapshot
           page={routePage}
           lists={routeLists}
-          concentration={snapshot.payloads.concentration}
+          agencyName={snapshot.agency_name}
           route={pageRoute}
           from={String(snapshot.params.from ?? "")}
           to={String(snapshot.params.to ?? "")}

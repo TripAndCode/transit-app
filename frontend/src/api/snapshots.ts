@@ -4,7 +4,6 @@ import { useLocalizedQuery } from "./hooks";
 import type {
   CapabilityTier,
   HeadwayQualityResponse,
-  OverviewConcentration,
   PerformanceStandardsResponse,
   ReportFigures,
   ReportResponse,
@@ -48,8 +47,8 @@ export type Snapshot = {
   payloads: {
     report?: Partial<Record<Locale, ReportResponse>>;
     /** A route's page, in place of `report`: the route's own responses per
-     *  language, and the agency's lists and lateness by route, written in no
-     *  language and so stored once. */
+     *  language, and the agency's route lists, written in no language and so
+     *  stored once. */
     route_page?: Partial<Record<Locale, RoutePagePayload>>;
     route_lists?: RouteListsPayload;
     /** A Routes table's side panels, which the screen asks for beside its
@@ -59,7 +58,6 @@ export type Snapshot = {
      *  stored has neither. */
     headway?: HeadwayQualityResponse;
     standards?: Partial<Record<Locale, PerformanceStandardsResponse>>;
-    concentration?: OverviewConcentration;
     routes?: Route[];
     credit?: Partial<Record<Locale, string | null>>;
   };

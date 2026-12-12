@@ -23,9 +23,6 @@
    .focus-chart-scroll instead of shrinking its text. */
 .focus-chart { width: 100%; height: 300px; min-height: 230px; min-width: 700px; }
 .focus-chart-scroll { overflow-x: auto; }
-/* Said only where the chart is wider than its column and scrolls. */
-.focus-chart-hint { display: none; margin: 0 0 4px; }
-@media (max-width: 760px) { .focus-chart-hint { display: block; } }
 /* `components/tableStyles.ts` is where table and cell styling belongs, and
    the tables on these pages read from it. `.focus-table` stays for the one
    consumer that has not moved -- the Marey diagram's narrow-viewport data
@@ -86,14 +83,15 @@
 .focus-breadcrumb a { color: var(--text-secondary); }
 .focus-subtitle { margin: 4px 0 0; }
 .focus-route-id { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-/* The route's standing within its agency: four figures in one row that
-   wraps to two on a phone, then the links to the route's other pages. */
-.route-summary { display: flex; flex-direction: column; gap: 8px; }
-.route-summary__figures { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
-.route-summary__figure { padding: 12px 14px; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--bg-surface); }
+/* The route's standing within its agency, as one card: the figures in
+   words, then the figures themselves in as many columns as fit (two on a
+   narrow screen, where five would otherwise stack), then the links to the
+   route's other pages. */
+.route-summary { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--bg-surface); }
+.route-summary__sentence { margin: 0; color: var(--text-primary); line-height: 1.6; }
+.route-summary__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 20px; margin: 0; }
 .route-summary__figure dt { font-size: var(--text-sm); color: var(--text-secondary); }
 .route-summary__figure dd { margin: 4px 0 0; display: flex; flex-direction: column; gap: 2px; }
-.route-summary__unlisted { font-size: var(--text-sm); }
 .route-summary__figure strong { font-size: var(--text-lg); color: var(--text-primary); }
 .route-summary .on-time-definition { margin: 0; font-size: var(--text-sm); color: var(--text-secondary); }
 .route-summary__links { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; font-size: var(--text-sm); }
@@ -106,9 +104,24 @@
 .route-rise { margin: 0 0 12px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--accent-soft); border-radius: var(--radius); }
 .route-rise p { margin: 0; }
 .route-rise__headline { font-weight: 600; color: var(--text-primary); }
-.route-rise__swatch { display: inline-block; width: 18px; height: 8px; border-radius: 4px; background: var(--accent); opacity: 0.3; vertical-align: middle; }
-/* The stop chart's no-observation tick, drawn small beside its label. */
-.route-missing__swatch { display: inline-block; width: 2px; height: 8px; margin: 0 4px; border-radius: 1px; background: var(--text-tertiary); vertical-align: middle; }
+/* One bar per stop on one shared minute scale. Every stop keeps its name in
+   full, so a narrow screen scrolls the table sideways in .focus-table-wrap
+   rather than squeezing the bars to nothing. */
+.stop-bars { table-layout: fixed; min-width: 640px; }
+.stop-bars__note { margin: 0 0 12px; }
+.stop-bars__ticks { position: relative; height: 1.4em; }
+.stop-bars__ticks span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.stop-bars__ticks span:first-child { transform: none; }
+.stop-bars__ticks span:last-child { transform: translateX(-100%); }
+.stop-bars__track { position: relative; height: 10px; border-radius: 2px; background: var(--track-bg); }
+.stop-bars__fill { height: 100%; border-radius: 2px; background: var(--accent); }
+/* The five-minute line runs past the track on both sides, so row after row
+   it reads as one continuous rule down the table. */
+.stop-bars__ref { position: absolute; top: -5px; bottom: -5px; width: 1px; background: var(--text-tertiary); }
+.stop-bars__stop { padding: 0; border: 0; background: none; color: var(--text-primary); text-align: left; overflow-wrap: anywhere; }
+.stop-bars__stop:hover { text-decoration: underline; }
+.stop-bars__row--selected { background: var(--accent-soft); }
+.stop-bars__row--selected .stop-bars__stop { font-weight: 600; }
 
 .reports-kpi__tiles {
   display: grid;

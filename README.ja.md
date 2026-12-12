@@ -9,7 +9,7 @@ Transit Delay App は、日本の事業者が公開している GTFS と GTFS-Re
 バスがどれだけ時刻どおりに走っているかをフィードや地域をまたいで比べ、遅延がどこで
 いつ起きているかを掘り下げたい人です。公開フィードだけで動き、事業者のシステムや
 協力は必要ありません。個人プロジェクト兼ポートフォリオですが、実際に使えるものとして
-作っています。[対象と役割](docs/features/audience.md)（英語）では、誰のためのアプリか、
+作っています。[利用者と役割](docs/features/audience.ja.md)では、誰のためのアプリか、
 各画面が何に答えるか、どの機能を凍結しているかを説明しています。
 [算出方法と訂正方針](docs/methodology.md)（[English](docs/methodology.en.md)）では、
 各数値をどう算出するか、何を算出しないか、数値の誤りをどう報告し訂正するかを説明しています。
@@ -52,7 +52,7 @@ Transit Delay App は、日本の事業者が公開している GTFS と GTFS-Re
 - 全体を通した日英両対応と、事業者、ユーザー、機能フラグ、パイプライン実行を扱う管理画面。
 
 系統ごとの成績表、Excel と PowerPoint のファイルを含む協議会向け報告、実証運行の評価、
-乗降データの取り込み、遅延予測は[凍結](docs/features/audience.md#frozen-features)（英語）
+乗降データの取り込み、遅延予測は[凍結](docs/features/audience.ja.md#凍結された機能)
 しています。コードには残しますが、新しい開発は行いません。
 
 **どう作られているか。**
@@ -169,14 +169,17 @@ Vite 経由でログインするには、`.env` に `FRONTEND_BASE_URL=http://lo
 
 ## ドキュメント
 
+以下のドキュメントは、どれも日本語と英語の両方で書いています。各ページの冒頭の行で、
+もう一方の言語に切り替えられます。`AGENTS.md` などのエージェント向けの指示は英語だけです。
+
 | 知りたいこと | 読むもの |
 | --- | --- |
-| 誰のためのアプリか、各画面が何に答えるか、どの機能を凍結しているか | [対象と役割](docs/features/audience.md)（英語） |
+| 誰のためのアプリか、各画面が何に答えるか、どの機能を凍結しているか | [利用者と役割](docs/features/audience.ja.md) |
 | 各数値をどう算出するか、何を算出しないか | [算出方法と訂正方針](docs/methodology.md)（[English](docs/methodology.en.md)） |
 | データの流れ、時刻表の照合、調査ノートと API の仕組み | [アーキテクチャ](docs/architecture.ja.md) |
 | データの読み込み、make ターゲット、設定とキルスイッチ | [運用](docs/operations.ja.md) |
 | 自分のホストで動かす | [自治体・研究室向けデプロイ手順](docs/deploy-standalone.md)（[English](docs/deploy-standalone.en.md)） |
-| 各機能の詳細 | [機能ガイド](docs/features/)（英語） |
+| 各機能の詳細 | [機能ガイド](docs/features/) |
 | 動作が確認されている公開フィード | [フィードディレクトリ](feeds/README.md) |
 
 ## リポジトリ構成

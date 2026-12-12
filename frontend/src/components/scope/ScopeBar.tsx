@@ -316,6 +316,7 @@ export function ScopeBar({
       phrases={phrases}
       defaultPeriod={resetPeriod}
       onSelect={(rc) => update(presetScopePatch(rc))}
+      pageRoute={pageRoute}
     />
   );
 

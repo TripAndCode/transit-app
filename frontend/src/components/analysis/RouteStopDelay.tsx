@@ -4,8 +4,8 @@ import { PlaceLink } from "../PlaceLink";
 import type { PlaceContext } from "../../pages/places/placesApi";
 import { SHARED_TABLE, td, th } from "../tableStyles";
 import { fixedTenth, formatDateRange, formatNumber } from "../../utils/format";
-import { DelayScaleLegend } from "../charts/DelayScaleLegend";
-import { StopChart } from "./StopChart";
+import { FEW_DATA_MIN_SAMPLES, isFewData } from "../fewData";
+import { barShare, matchedPrevious, stopBarScale, stopSamplesRange } from "./stopSeries";
 import { missingStopKey, previousWindow, windowDays, type SegmentRise } from "./routeDossier";
 import "../../styles/focusedAnalysis.css";
 
@@ -23,15 +23,33 @@ export function RiseHeadline({ rise, nextRise }: { rise: SegmentRise | undefined
   </div>;
 }
 
-/** The mean delay at each stop over `from`..`to`, with the equal-length
- *  window before it drawn beside when `compare` is on. */
-export function StopDelayTrend({
+/** How many observations each stop rests on, said under the heading so a
+ *  single stop's figure is read against it. Stops never observed are left
+ *  out of the range; they say so in their own row. */
+export function StopSamplesNote({ stops }: { stops: RouteShapeStop[] }) {
+  const { t } = useTranslation("design");
+  const range = stopSamplesRange(stops);
+  if (!range) return null;
+  const text = range.min === range.max
+    ? formatNumber(range.min)
+    : t("stopsRange", { min: formatNumber(range.min), max: formatNumber(range.max) });
+  const key = isFewData(range.max, FEW_DATA_MIN_SAMPLES) ? "stopsNoteThin"
+    : isFewData(range.min, FEW_DATA_MIN_SAMPLES) ? "stopsNoteSomeThin"
+      : "stopsNote";
+  return <p className="focus-muted stop-bars__note">{t(key, { range: text, floor: FEW_DATA_MIN_SAMPLES })}</p>;
+}
+
+const REFERENCE_MIN = 5;
+
+/** Every stop's mean delay over `from`..`to` as a named bar on one shared
+ *  scale, in route order, with the equal-length window before it as a
+ *  column of numbers when `compare` is on. */
+export function StopDelayBars({
   stops,
   previous,
   compare,
   selected,
   onSelect,
-  rise,
   from,
   to,
 }: {
@@ -40,27 +58,47 @@ export function StopDelayTrend({
   compare: boolean;
   selected: number;
   onSelect: (sequence: number) => void;
-  rise: SegmentRise | undefined;
   from: string;
   to: string;
 }) {
   const { t } = useTranslation("design");
+  const { max, ticks } = stopBarScale(stops);
+  const at = (min: number) => `${(min / max) * 100}%`;
   const previousLabel = t("previous", { days: windowDays(from, to) });
   const prior = previousWindow(from, to);
+  const figure = td({ align: "right" });
   return <>
-    <div className="focus-actions focus-muted"><span style={{ color: "var(--accent)" }}>― {t("selected")}</span>{compare && <span>┄ {previousLabel}</span>}{rise && <span><span aria-hidden="true" className="route-rise__swatch" /> {t("riseHighlight")}</span>}<span><span aria-hidden="true" className="route-missing__swatch" /> {t("missing")}</span><DelayScaleLegend /></div>
-    <p className="focus-muted focus-chart-hint">{t("chartScrollHint", { count: stops.length })}</p>
-    <div className="focus-chart-scroll"><StopChart stops={stops} previous={previous} selected={selected} onSelect={onSelect} highlight={rise ? { from: rise.from.stop_sequence, to: rise.to.stop_sequence } : null} /></div>
+    <div className="focus-table-wrap"><table className="stop-bars" style={SHARED_TABLE}>
+      <thead><tr>
+        <th style={th({ width: "3em", align: "right" })}>{t("order")}</th>
+        <th style={th({ width: "28%" })}>{t("stop")}</th>
+        <th style={{ ...th(), textTransform: "none", letterSpacing: 0 }}><div className="stop-bars__ticks">{ticks.map((tick) => <span key={tick} style={{ left: at(tick) }}>{t("barMinutes", { min: tick })}</span>)}</div></th>
+        <th style={th({ width: "6.5em", align: "right" })}>{t("meanColumn")}</th>
+        {compare && <th style={th({ width: "7em", align: "right" })}>{previousLabel}</th>}
+        <th style={th({ width: "6em", align: "right" })}>{t("samples")}</th>
+      </tr></thead>
+      <tbody>
+        {stops.map((s, i) => {
+          const pressed = s.stop_sequence === selected;
+          const prev = compare ? matchedPrevious(s, previous) : null;
+          return <tr key={s.stop_sequence} className={pressed ? "stop-bars__row stop-bars__row--selected" : "stop-bars__row"}>
+            <td style={{ ...figure, color: "var(--text-secondary)" }}>{formatNumber(i + 1)}</td>
+            <td style={td()}><button type="button" className="stop-bars__stop" aria-pressed={pressed} onClick={() => onSelect(s.stop_sequence)}>{s.stop_name}</button></td>
+            <td style={td()}>{s.avg_min == null
+              ? <span className="focus-muted">{t(missingStopKey(s, stops))}</span>
+              : <div className="stop-bars__track" aria-hidden="true">
+                <div className="stop-bars__fill" style={{ width: `${barShare(s.avg_min, max) * 100}%` }} />
+                <div className="stop-bars__ref" style={{ left: at(REFERENCE_MIN) }} />
+              </div>}</td>
+            <td style={figure}>{s.avg_min == null ? "—" : fixedTenth(s.avg_min)}</td>
+            {compare && <td style={figure}>{prev == null ? "—" : fixedTenth(prev)}</td>}
+            <td style={figure}>{formatNumber(s.samples)}</td>
+          </tr>;
+        })}
+      </tbody>
+    </table></div>
     <p className="focus-muted">{t("selected")} {formatDateRange(from, to)}{compare && ` · ${previousLabel} ${formatDateRange(prior.from, prior.to)}`}</p>
   </>;
-}
-
-/** Every stop's mean delay and observations, in stop order. */
-export function StopDelayTable({ stops }: { stops: RouteShapeStop[] }) {
-  const { t } = useTranslation("design");
-  return <div className="focus-table-wrap"><table style={SHARED_TABLE}><thead><tr><th style={th()}>{t("stop")}</th><th style={th()}>{t("mean")}</th><th style={th()}>{t("samples")}</th></tr></thead><tbody>
-    {stops.map((s) => <tr key={s.stop_sequence}><td style={td()}>{s.stop_name}</td><td style={td()}>{s.avg_min == null ? t(missingStopKey(s, stops)) : fixedTenth(s.avg_min)}</td><td style={td()}>{formatNumber(s.samples)}</td></tr>)}
-  </tbody></table></div>;
 }
 
 /** The chosen stop's own mean delay and observations, and a picker for it. */
