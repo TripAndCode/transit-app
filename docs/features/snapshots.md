@@ -132,7 +132,7 @@ stored responses in the reader's language
 (`frontend/src/pages/RoutePageSnapshot.tsx`): the route's name as its title,
 the definition block, the summary card (`RouteSummaryFigures`), the
 performance targets (`PerformanceStandardView`), and the delay by stop
-(`RiseHeadline`, `StopDelayTrend`, `StopDelayTable`, `SelectedStopAside`).
+(`RiseHeadline`, `StopSamplesNote`, `StopDelayBars`, `SelectedStopAside`).
 The live page fetches through hooks and hands the same parts its responses.
 
 - **Frozen:** the summary card, with its sentence on where the route stands
@@ -140,9 +140,10 @@ The live page fetches through hooks and hands the same parts its responses.
   late, each with its place or count and the route's 90-day reference;
   median delay with the delay one departure in ten reaches; observations
   with the period's dates); the performance targets with their verdicts and
-  disclaimer; and the delay at each stop with the segment where it grows most. Both the
-  chart and the stop table are drawn, one under the other. Picking a stop
-  moves the chart's marker and the side panel to it; no figure changes.
+  disclaimer; and the delay at each stop, as the live page's stop bars with
+  how many observations each rests on, and the segment where it grows most.
+  Picking a stop moves the bars' selected row and the side panel to it; no
+  figure changes.
 - **Not stored, and said so:** the map, the day's trips (the Marey diagram)
   and the comparison with the previous period read live data. The page
   draws none of them, and says so in one line beneath the figures, never

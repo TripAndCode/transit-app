@@ -8,7 +8,7 @@ import { EmptyState } from "../components/EmptyState";
 import { PerformanceStandardView } from "../components/PerformanceStandardPanel";
 import { RouteSummaryFigures } from "../components/analysis/RouteSummaryStrip";
 import { RouteVariantPicker } from "../components/analysis/RouteVariantPicker";
-import { RiseHeadline, SelectedStopAside, StopDelayTable, StopDelayTrend } from "../components/analysis/RouteStopDelay";
+import { RiseHeadline, SelectedStopAside, StopDelayBars, StopSamplesNote } from "../components/analysis/RouteStopDelay";
 import { initialStop, largestRises, pickableVariants } from "../components/analysis/routeDossier";
 import { orderedStops } from "../components/analysis/stopSeries";
 import "../styles/focusedAnalysis.css";
@@ -73,23 +73,20 @@ export function RoutePageSnapshot({
           <EmptyState title={td("empty")} />
         ) : (
           <>
+            <StopSamplesNote stops={stops} />
             <RouteVariantPicker variants={pickableVariants(shape.variants ?? [], shape.shape_id ?? null, stops)} shown={shape.shape_id ?? null} />
             <RiseHeadline rise={rise} nextRise={nextRise} />
             <div className="focus-split">
               <div>
-                <h3>{td("tabTrend")}</h3>
-                <StopDelayTrend
+                <StopDelayBars
                   stops={stops}
                   previous={NO_STOPS}
                   compare={false}
                   selected={selected?.stop_sequence ?? 0}
                   onSelect={setPicked}
-                  rise={rise}
                   from={from}
                   to={to}
                 />
-                <h3>{td("tabByStop")}</h3>
-                <StopDelayTable stops={stops} />
                 <p className="focus-muted">{td("caveat")}</p>
                 <p className="focus-muted focus-route-id">{td("routeId", { id: names.parts.get(route)?.id ?? route })}</p>
               </div>

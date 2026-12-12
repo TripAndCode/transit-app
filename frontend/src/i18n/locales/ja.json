@@ -1052,7 +1052,7 @@
       "open_home": "「{{screen}}」で開く →",
       "open_daily_trend": "日ごとの推移を「時間」で見る →",
       "open_route_page": "この系統のページを開く →",
-      "open_route_stops": "この系統の「停留所の表」で見る →"
+      "open_route_stops": "この系統のページで停留所順に見る →"
     },
     "workspace": {
       "investigations": "これまでの調査",

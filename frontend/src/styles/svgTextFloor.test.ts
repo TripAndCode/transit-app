@@ -39,7 +39,7 @@ describe("SVG text floor", () => {
     const rule = src("styles/focusedAnalysis.css").match(/\.focus-chart\s*\{([^}]*)\}/)![1];
     const floor = Number(rule.match(/min-width:\s*(\d+)px/)![1]);
     const boxHeight = Number(rule.match(/(?:^|;)\s*height:\s*(\d+)px/)![1]);
-    for (const f of ["components/analysis/StopChart.tsx", "components/analysis/PeriodChart.tsx"]) {
+    for (const f of ["components/analysis/PeriodChart.tsx"]) {
       // A literal viewBox, or the full-width size its constants name.
       const code = src(f);
       const literal = code.match(/viewBox="0 0 (\d+) (\d+)"/);
