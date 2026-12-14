@@ -144,9 +144,9 @@ def test_every_backend_job_sets_up_through_the_shared_action(job_name: str) -> N
 
 
 def test_poetry_is_installed_after_setup_python() -> None:
-    """The VPS runner supplies no system `pip`, so Poetry can only be
-    installed once setup-python has put an interpreter on PATH, and every
-    backend job can be pointed at the VPS.
+    """A self-hosted runner need not supply a system `pip`, so Poetry can
+    only be installed once setup-python has put an interpreter on PATH, and
+    `vars.CI_BACKEND_RUNNER` can point every backend job at such a runner.
 
     This forecloses `cache: poetry`, which requires the opposite order —
     Poetry present before setup-python runs. Inverting the steps to gain the
@@ -159,7 +159,7 @@ def test_poetry_is_installed_after_setup_python() -> None:
     poetry_index = next(i for i, s in enumerate(steps) if "install poetry" in s.get("name", "").lower())
     assert setup_index < poetry_index, "setup-python must run first; without it there is no pip to install Poetry with"
     assert setup_python.get("with", {}).get("cache") != "poetry", (
-        "cache: poetry needs Poetry installed before this step, which the VPS runner cannot do"
+        "cache: poetry needs Poetry installed before this step, which a pip-less runner cannot do"
     )
 
 

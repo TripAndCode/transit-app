@@ -315,40 +315,37 @@ def test_tiles_always_cover_every_collector_even_with_no_documents():
     [("healthy", "ok"), ("degraded", "warn"), ("stale", "warn"), ("failed", "down"), ("unknown", "unknown")],
 )
 def test_collector_state_maps_onto_the_tile_status(state, status):
-    docs = [{"component": "r2", "state": state, "last_success_at": None, "details": {}}]
+    docs = [{"component": "github", "state": state, "last_success_at": None, "details": {}}]
     tiles = {t["key"]: t for t in collector_tiles(docs, NOW)}
-    assert tiles["r2"]["status"] == status
+    assert tiles["github"]["status"] == status
 
 
 def test_tile_carries_the_last_success_and_its_reason():
     docs = [
         {
-            "component": "oracle_crawler",
+            "component": "github",
             "state": "degraded",
             "last_success_at": "2026-09-20T08:05:00Z",
             "details": {},
         }
     ]
-    tiles = {t["key"]: t for t in collector_tiles(docs, NOW, reasons={"oracle_crawler": "RT feed is degraded"})}
-    tile = tiles["oracle_crawler"]
+    tiles = {t["key"]: t for t in collector_tiles(docs, NOW, reasons={"github": "1 PR(s) conflicting"})}
+    tile = tiles["github"]
     assert tile["last_success_at"] == "2026-09-20T08:05:00Z"
-    assert tile["detail"] == "RT feed is degraded"
+    assert tile["detail"] == "1 PR(s) conflicting"
     assert tile["history"] == [1] * 24
 
 
 def test_tile_says_when_its_status_check_itself_could_not_run():
-    docs = [
-        {
-            "component": "oracle_crawler",
-            "state": "unknown",
-            "last_success_at": None,
-            "details": {"collector_error": "OracleStatusUnavailable: no heartbeat run found"},
-        },
-        {"component": "r2", "state": "degraded", "last_success_at": None, "details": {}},
-    ]
-    tiles = {t["key"]: t for t in collector_tiles(docs, NOW)}
-    assert tiles["oracle_crawler"]["check_failed"] is True
-    assert tiles["r2"]["check_failed"] is False
+    errored = {
+        "component": "github",
+        "state": "unknown",
+        "last_success_at": None,
+        "details": {"collector_error": "RuntimeError: gh not found"},
+    }
+    behind = {"component": "github", "state": "degraded", "last_success_at": None, "details": {}}
+    assert collector_tiles([errored], NOW)[0]["check_failed"] is True
+    assert collector_tiles([behind], NOW)[0]["check_failed"] is False
 
 
 def test_unparseable_last_success_degrades_to_an_empty_history():

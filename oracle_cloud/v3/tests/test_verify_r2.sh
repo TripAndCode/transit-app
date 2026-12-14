@@ -84,8 +84,7 @@ grep -q "2 agencies checked" "$TEST_BASE/out.log" || fail "success summary missi
 pass "a fresh, intact R2 mirror for every agency exits 0"
 
 # A successful run records a result marker: "<iso> ok <total_object_count>",
-# read by status-snapshot.sh for the oracle_crawler heartbeat -- 3 objects
-# here (rt/1, rt/8, static/8, one line each from seed_healthy's LS_ fixtures).
+# 3 objects here (rt/1, rt/8, static/8, one line each from seed_healthy's LS_ fixtures).
 marker="$COLLECTOR_BASE/.verify-r2.last-result"
 [ -f "$marker" ] || fail "verify-r2.sh did not write a result marker on success"
 read -r marker_ts marker_result marker_total < "$marker"
@@ -95,9 +94,9 @@ read -r marker_ts marker_result marker_total < "$marker"
     || fail "the marker's timestamp is not a valid ISO 8601 UTC timestamp: $marker_ts"
 pass "a successful run records an ok result marker with the total object count"
 
-# A successful run also records a separate success-only marker -- the one
-# status-snapshot.sh reads for this subsystem's genuine last_success_at,
-# distinct from the result marker written on every completed run either way.
+# A successful run also records a separate success-only marker, the genuine
+# last success, distinct from the result marker written on every completed run
+# either way.
 success_marker="$COLLECTOR_BASE/.verify-r2.last-success"
 [ -f "$success_marker" ] || fail "verify-r2.sh did not write a success marker on success"
 success_ts=$(cat "$success_marker")
@@ -122,8 +121,7 @@ grep -q "no RT objects in R2 under rt/1/" "$TEST_BASE/out.log" || fail "missing-
 pass "an agency with no RT objects in R2 fails"
 
 # A failing run still records a result marker -- "fail", not silently absent,
-# so a heartbeat reading it can't mistake "never checked" for "just checked
-# and failed".
+# so a reader can't mistake "never checked" for "just checked and failed".
 read -r marker_ts marker_result marker_total < "$COLLECTOR_BASE/.verify-r2.last-result"
 [ "$marker_result" = "fail" ] || fail "a failing run should record result=fail, got '$marker_result'"
 pass "a failing run records a fail result marker rather than leaving none at all"

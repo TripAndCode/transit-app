@@ -208,7 +208,7 @@ def test_collector_failure_degrades_to_unknown_tiles_not_an_error(monkeypatch):
 def test_a_healthy_collector_reaches_the_tile(monkeypatch):
     documents = [
         {
-            "component": "r2",
+            "component": "github",
             "state": "healthy",
             # Read at call time, not module import: the endpoint builds the
             # 24-hour history against its own `now`, so a success pinned to
@@ -220,8 +220,8 @@ def test_a_healthy_collector_reaches_the_tile(monkeypatch):
     ]
     monkeypatch.setattr(admin_router, "_collect_documents", _stub_documents(documents))
     tiles = {t["key"]: t for t in _client(_Conn()).get("/api/admin/board").json()["collectors"]}
-    assert tiles["r2"]["status"] == "ok"
-    assert sum(tiles["r2"]["history"]) == 24
+    assert tiles["github"]["status"] == "ok"
+    assert sum(tiles["github"]["history"]) == 24
 
 
 def test_a_missing_feed_health_table_falls_back_to_the_plain_agency_list():

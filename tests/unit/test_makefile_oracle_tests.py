@@ -99,7 +99,7 @@ def test_runner_fails_when_the_directory_holds_no_suites(tmp_path):
 
 def test_oracle_tests_target_covers_every_suite_on_disk():
     suites = _oracle_test_suite_names()
-    assert len(suites) == 16, f"expected 16 oracle bash suites, found {len(suites)}: {suites}"
+    assert len(suites) == 13, f"expected 13 oracle bash suites, found {len(suites)}: {suites}"
 
 
 def test_nightly_workflow_references_oracle_tests():

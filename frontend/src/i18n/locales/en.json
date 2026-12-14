@@ -2269,8 +2269,6 @@
       "rebuild_scope": "({{from}} to {{to}}, {{preset}}, method {{version}})",
       "collectors_title": "Collectors",
       "collector": {
-        "oracle_crawler": "Oracle crawler",
-        "r2": "R2 sync",
         "github": "CI (GitHub)"
       },
       "status": {

@@ -117,9 +117,9 @@ list from `scripts/comment_lint.py` and enforces `AGENTS.md`'s durable-content r
   file forbids `git checkout`/`switch`/`reset` inside it and requires
   `git show <rev>:<path>` for other revisions.
 
-## VPS operations
+## Clones and hosts
 
-- Provisioning the VPS's persistent clone must include one `make hooks` (or
+- Provisioning a new persistent clone must include one `make hooks` (or
   `make bootstrap`) run, which installs the pinned, mandatory gitleaks
   pre-commit hook via `scripts/setup_git_hooks.sh` — it fails loudly rather
   than silently skip if gitleaks/pre-commit can't be installed. `git
@@ -127,14 +127,12 @@ list from `scripts/comment_lint.py` and enforces `AGENTS.md`'s durable-content r
   git dir, not per-worktree), so this one run also covers every worktree
   cut from that clone afterward. `make doctor` reports whether the hook is
   currently installed.
-- Shared hooks apply on the VPS too. VPS-only permissions live in the ignored
+- Shared hooks apply on every host. Host-only permissions live in the ignored
   `.claude/settings.local.json` and must never be committed.
-- Non-interactive SSH and cron shells do not source `~/.bashrc`. Put required OAuth
-  variables in `/etc/environment` and expose binaries through `/usr/local/bin`.
 - The pre-push step timeouts live in `.claude/hooks/guard-push-quality.sh`
   (read the ceilings there, not a hardcoded figure here). Each is sized to
-  clear its suite's legitimate wall-clock with headroom, including on a small
-  VPS, which can run noticeably slower than a typical dev machine; that
+  clear its suite's legitimate wall-clock with headroom, including on a busy
+  or small host, which can run noticeably slower than an idle one; that
   script's own `.claude/settings.json` entry bounds the sum of every ceiling
   in it, and `tests/unit/test_guard_push_quality_hook.py` fails once they no
   longer fit. A blocked push names each step that failed, with that step's own

@@ -20,31 +20,13 @@ function days(states: ("fresh" | "stale" | "missing")[], clampOnLast = 0.2) {
 const BOARD: AdminBoard = {
   collectors: [
     {
-      key: "oracle_crawler",
-      label: "Oracle crawler",
-      status: "ok",
-      last_success_at: "2026-09-20T08:10:00Z",
-      detail: null,
-      check_failed: false,
-      history: Array(24).fill(1),
-    },
-    {
-      key: "r2",
-      label: "R2 sync",
-      status: "warn",
-      last_success_at: "2026-09-20T04:10:00Z",
-      detail: "disk usage is degraded",
-      check_failed: false,
-      history: [...Array(20).fill(1), 0, 0, 0, 0],
-    },
-    {
       key: "github",
       label: "CI (GitHub)",
-      status: "unknown",
-      last_success_at: null,
-      detail: "collector could not run: OracleStatusUnavailable: no oracle-heartbeat-listener.yml run found, or `gh run list` failed (exit 0):",
-      check_failed: true,
-      history: Array(24).fill(0),
+      status: "warn",
+      last_success_at: "2026-09-20T04:10:00Z",
+      detail: "1 PR(s) conflicting",
+      check_failed: false,
+      history: [...Array(20).fill(1), 0, 0, 0, 0],
     },
   ],
   freshness: [
@@ -173,19 +155,37 @@ describe("AdminBoardPage", () => {
   });
 
   it("says in words when a collector's status could not be checked, and keeps the raw reason behind Details", () => {
+    mockQuery = {
+      ...mockQuery,
+      data: {
+        ...BOARD,
+        collectors: [
+          {
+            key: "github",
+            label: "CI (GitHub)",
+            status: "unknown",
+            last_success_at: null,
+            detail: "collector could not run: RuntimeError: gh not found",
+            check_failed: true,
+            history: Array(24).fill(0),
+          },
+        ],
+      },
+    };
     wrap(<AdminBoardPage />);
-    const tile = screen.getAllByTestId("collector-tile")[2];
+    const tile = screen.getByTestId("collector-tile");
     expect(within(tile).getByText("Couldn't check its status")).toBeInTheDocument();
+    expect(within(tile).getByText(i18n.t("admin.board.never"))).toBeInTheDocument();
     const details = within(tile).getByText("Details").closest("details") as HTMLDetailsElement;
     expect(details.open).toBe(false);
-    expect(details).toHaveTextContent("OracleStatusUnavailable");
+    expect(details).toHaveTextContent("RuntimeError: gh not found");
   });
 
   it("keeps a healthy-but-behind collector's own reason behind Details too", () => {
     wrap(<AdminBoardPage />);
-    const tile = screen.getAllByTestId("collector-tile")[1];
+    const tile = screen.getByTestId("collector-tile");
     expect(within(tile).queryByText("Couldn't check its status")).toBeNull();
-    expect(within(tile).getByText("Details").closest("details")).toHaveTextContent("disk usage is degraded");
+    expect(within(tile).getByText("Details").closest("details")).toHaveTextContent("1 PR(s) conflicting");
   });
 
   it("colours each legend swatch the way the heatmap colours its cells", () => {
@@ -218,15 +218,15 @@ describe("AdminBoardPage", () => {
   it("renders one tile per collector with its status and last success", () => {
     wrap(<AdminBoardPage />);
     const tiles = screen.getAllByTestId("collector-tile");
-    expect(tiles).toHaveLength(3);
-    expect(within(tiles[0]).getByText(i18n.t("admin.board.collector.oracle_crawler"))).toBeInTheDocument();
-    expect(within(tiles[0]).getByText(i18n.t("admin.board.status.ok"))).toBeInTheDocument();
-    expect(within(tiles[2]).getByText(i18n.t("admin.board.never"))).toBeInTheDocument();
+    expect(tiles).toHaveLength(1);
+    expect(within(tiles[0]).getByText(i18n.t("admin.board.collector.github"))).toBeInTheDocument();
+    expect(within(tiles[0]).getByText(i18n.t("admin.board.status.warn"))).toBeInTheDocument();
+    expect(within(tiles[0]).queryByText(i18n.t("admin.board.never"))).toBeNull();
   });
 
   it("gives every collector sparkline an accessible summary instead of bare shapes", () => {
     wrap(<AdminBoardPage />);
-    const sparkline = screen.getAllByTestId("collector-sparkline")[1];
+    const sparkline = screen.getByTestId("collector-sparkline");
     expect(sparkline).toHaveAttribute("role", "img");
     expect(sparkline.getAttribute("aria-label")).toContain("20");
   });

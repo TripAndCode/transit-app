@@ -1,19 +1,17 @@
-#!/usr/bin/env python3
 """The operations-status contract: one versioned, read-only status document shape
-shared by every ops component (GitHub, the Oracle crawler, and R2).
+shared by the admin board's ops collectors.
 
-An Oracle heartbeat publisher, a GitHub collector, a
-storage-metrics (R2) collector, and a status page that assembles them each
-publish or collect one component's health. Without a shared contract, each
-would invent its own state names, freshness math, and bounds -- and the page
-assembling them would have no common ground to render against. This module is
-that shared ground: it is data-only (a snapshot of what is true right now,
-never a command or a write path) and versioned (`schema_version`) so a future
-incompatible change can be detected by a consumer instead of silently misread.
+A collector produces one component's health and the admin board renders it.
+Without a shared contract, each collector would invent its own state names,
+freshness math, and bounds, and the board would have no common ground to
+render against. This module is that shared ground: it is data-only (a
+snapshot of what is true right now, never a command or a write path) and
+versioned (`schema_version`) so a future incompatible change can be detected
+by a consumer instead of silently misread.
 
 Every component status is a `ComponentStatus`, carrying exactly:
 
-- `component`: one of `COMPONENTS` (`github`, `oracle_crawler`, `r2`).
+- `component`: one of `COMPONENTS` (`github`).
 - `state`: one of `STATES`:
     - `healthy`  -- observed recently, age within the component's own
                     healthy threshold.
@@ -37,23 +35,17 @@ Every component status is a `ComponentStatus`, carrying exactly:
   per-object listing -- those are unbounded by construction and do not
   belong in a status snapshot.
 
-`JSON_SCHEMA` mirrors these rules in portable JSON Schema form (draft
-2020-12) for any non-Python producer (e.g. a future Oracle-side script) to
-read as documentation; `validate_document` is the authoritative enforcement
-of the same rules, usable directly on a parsed JSON dict without going
-through the dataclass.
+`validate_document` enforces the same rules directly on a parsed JSON dict,
+without going through the dataclass.
 """
 
 from __future__ import annotations
 
-import argparse
 import json
 import re
-import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
-from typing import Mapping, Sequence
+from typing import Mapping
 
 
 class OpsStatusError(ValueError):
@@ -62,14 +54,14 @@ class OpsStatusError(ValueError):
 
 SCHEMA_VERSION = 1
 
-COMPONENTS: frozenset[str] = frozenset({"github", "oracle_crawler", "r2"})
+COMPONENTS: frozenset[str] = frozenset({"github"})
 
 STATES: frozenset[str] = frozenset({"healthy", "degraded", "stale", "failed", "unknown"})
 
 # How far a document's own `observed_at` may sit ahead of the validating
 # process's wall clock before it is treated as untrustworthy rather than
-# genuinely fresh. Bounds ordinary NTP drift between machines (Oracle, the
-# status host, GitHub-reported timestamps) while still catching a badly-skewed clock
+# genuinely fresh. Bounds ordinary NTP drift between machines (the collecting
+# host, GitHub-reported timestamps) while still catching a badly-skewed clock
 # reporting a future timestamp.
 DEFAULT_MAX_CLOCK_SKEW_SECONDS = 300.0
 
@@ -110,65 +102,6 @@ _FORBIDDEN_KEY_SUBSTRINGS = (
 _FORBIDDEN_KEY_EXACT = frozenset(
     {"log", "logs", "traceback", "stacktrace", "stack_trace", "raw_log", "full_log", "stdout", "stderr"}
 )
-
-# Built from the same constants `validate_details` enforces at runtime, so
-# `JSON_SCHEMA`'s copy of the forbidden-key rule cannot drift from it. The tail
-# of the pattern inlines `_NAME_RE`'s own lowercase/length identifier shape
-# (rather than relying on `validate_details`'s separate, Python-only check),
-# so a schema-only validator rejects a mixed-/upper-case forbidden-like key
-# (e.g. `API_KEY`, `Secret`) exactly like `validate_details` does. No
-# case-insensitive flag is needed: any uppercase character already fails the
-# `[a-z]`-only shape, so the forbidden-word lookaheads only need to match the
-# lowercase spellings.
-_FORBIDDEN_KEY_PATTERN = (
-    "^(?!(?:" + "|".join(sorted(re.escape(k) for k in _FORBIDDEN_KEY_EXACT)) + r")$)"
-    "(?!.*(?:" + "|".join(re.escape(s) for s in _FORBIDDEN_KEY_SUBSTRINGS) + "))"
-    r"[a-z][a-z0-9_]{0,63}$"
-)
-
-JSON_SCHEMA: dict = {
-    "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://transit-app.internal/schemas/ops-status/v1",
-    "title": "Operations component status",
-    "description": __doc__,
-    "type": "object",
-    "additionalProperties": False,
-    "required": [
-        "schema_version",
-        "component",
-        "state",
-        "observed_at",
-        "last_success_at",
-        "age_seconds",
-        "details",
-    ],
-    # JSON Schema has no keyword for a whole-document byte ceiling; this
-    # vendor extension documents the same bound `validate_document` enforces
-    # at runtime so a schema-only reader still knows it exists.
-    "maxPayloadBytes": MAX_PAYLOAD_BYTES,
-    "properties": {
-        "schema_version": {"const": SCHEMA_VERSION},
-        "component": {"type": "string", "enum": sorted(COMPONENTS)},
-        "state": {"type": "string", "enum": sorted(STATES)},
-        "observed_at": {"type": "string", "format": "date-time"},
-        "last_success_at": {"type": ["string", "null"], "format": "date-time"},
-        "age_seconds": {"type": ["integer", "null"], "minimum": 0},
-        "details": {
-            "type": "object",
-            "maxProperties": MAX_DETAIL_KEYS,
-            "propertyNames": {"pattern": _FORBIDDEN_KEY_PATTERN},
-            "additionalProperties": {
-                "type": ["string", "number", "boolean", "null", "array"],
-                "maxLength": MAX_DETAIL_STRING_LENGTH,
-                "items": {
-                    "type": ["string", "number", "boolean", "null"],
-                    "maxLength": MAX_DETAIL_STRING_LENGTH,
-                },
-                "maxItems": MAX_DETAIL_LIST_LENGTH,
-            },
-        },
-    },
-}
 
 
 @dataclass(frozen=True)
@@ -224,8 +157,7 @@ def classify_state(
     """Derive `(state, age_seconds)` from raw facts, per the module docstring's state semantics.
 
     `healthy_max_age_seconds` and `stale_max_age_seconds` are supplied by the
-    caller (each component has its own cadence -- an hourly heartbeat and
-    a per-minute R2 sync do not share one threshold), not fixed here.
+    caller, since each component has its own cadence, not fixed here.
 
     Clock skew is handled two ways, both resolving to `unknown` rather than a
     misleading fresh/stale verdict:
@@ -453,7 +385,7 @@ def _parse_timestamp(value: str, *, field_name: str) -> datetime:
 
 
 def to_json_dict(status: ComponentStatus) -> dict:
-    """Render a `ComponentStatus` as a plain, JSON-serializable dict matching `JSON_SCHEMA`."""
+    """Render a `ComponentStatus` as a plain, JSON-serializable dict in the contract's shape."""
 
     return {
         "schema_version": status.schema_version,
@@ -557,33 +489,3 @@ def validate_document(
     size = len(json.dumps(data, separators=(",", ":")).encode("utf-8"))
     if size > MAX_PAYLOAD_BYTES:
         raise OpsStatusError(f"status document is {size} bytes, more than the {MAX_PAYLOAD_BYTES}-byte limit")
-
-
-def main(argv: Sequence[str] | None = None) -> int:
-    """CLI entry point: `--validate FILE` checks one status document against the contract."""
-
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--validate", type=Path, required=True, help="Path to a JSON status document to validate")
-    args = parser.parse_args(argv)
-
-    try:
-        data = json.loads(args.validate.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError) as exc:
-        print(f"ERROR: cannot read {args.validate}: {exc}", file=sys.stderr)
-        return 2
-    except json.JSONDecodeError as exc:
-        print(f"ERROR: {args.validate} is not valid JSON: {exc}", file=sys.stderr)
-        return 2
-
-    try:
-        validate_document(data)
-    except OpsStatusError as exc:
-        print(f"ERROR: {exc}", file=sys.stderr)
-        return 1
-
-    print(f"OK: {args.validate} matches the operations-status contract (schema_version {SCHEMA_VERSION})")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
