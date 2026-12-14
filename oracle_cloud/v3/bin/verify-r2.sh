@@ -44,19 +44,18 @@
 # and passed/failed at time T" record, written on every completed run (not
 # just successes), plus the total
 # object count already gathered for free while listing each agency's own
-# prefixes. status-snapshot.sh reads this to report R2 verify freshness
-# without ever needing R2 credentials or a listing call of its own.
+# prefixes. An operator on the VM reads it to see when R2 was last verified
+# without R2 credentials or a listing call of their own.
 #
 # RESULT_MARKER's timestamp is the last *completed run*, success or failure --
 # it is not safe to read as "last success". SUCCESS_MARKER is the success-only
 # counterpart (mirroring sync-r2.sh's OK_MARKER): written only when a run
-# passes, so its timestamp (or absence) is what status-snapshot.sh reads for
-# this subsystem's actual last-known-success, keeping a failed run's own
-# timestamp from ever masquerading as a success.
+# passes, so its timestamp (or absence) is the last-known success, and a
+# failed run's own timestamp never masquerades as one.
 #
 # Both markers are written best-effort: a marker write failure is logged but
-# never changes this script's own pass/fail verdict, since the markers only
-# feed an optional downstream heartbeat, not this script's actual job.
+# never changes this script's own pass/fail verdict, since the markers are a
+# record for whoever reads them, not this script's actual job.
 set -uo pipefail
 
 SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -155,8 +154,7 @@ count_lines() {
 # "<ISO8601 UTC> <ok|fail> <total_objects>" to RESULT_MARKER on every
 # completed run, then, only when the run succeeded, the same timestamp alone
 # to SUCCESS_MARKER. Never changes this script's own exit status: a failure
-# here only degrades an optional downstream heartbeat, not verify-r2.sh's
-# actual verdict.
+# here only loses that record, not verify-r2.sh's actual verdict.
 record_result() {
     local result="$1" ts tmp
     ts=$(date -u +%Y-%m-%dT%H:%M:%SZ)

@@ -1,19 +1,18 @@
 #!/usr/bin/env python3
 """The operations-status contract: one versioned, read-only status document shape
-shared by every ops component (GitHub, the Oracle crawler, and R2).
+shared by the admin board's ops collectors.
 
-An Oracle heartbeat publisher, a GitHub collector, a
-storage-metrics (R2) collector, and a status page that assembles them each
-publish or collect one component's health. Without a shared contract, each
-would invent its own state names, freshness math, and bounds -- and the page
-assembling them would have no common ground to render against. This module is
-that shared ground: it is data-only (a snapshot of what is true right now,
-never a command or a write path) and versioned (`schema_version`) so a future
-incompatible change can be detected by a consumer instead of silently misread.
+A collector produces one component's health and the admin board renders it.
+Without a shared contract, each collector would invent its own state names,
+freshness math, and bounds, and the board would have no common ground to
+render against. This module is that shared ground: it is data-only (a
+snapshot of what is true right now, never a command or a write path) and
+versioned (`schema_version`) so a future incompatible change can be detected
+by a consumer instead of silently misread.
 
 Every component status is a `ComponentStatus`, carrying exactly:
 
-- `component`: one of `COMPONENTS` (`github`, `oracle_crawler`, `r2`).
+- `component`: one of `COMPONENTS` (`github`).
 - `state`: one of `STATES`:
     - `healthy`  -- observed recently, age within the component's own
                     healthy threshold.
@@ -38,7 +37,7 @@ Every component status is a `ComponentStatus`, carrying exactly:
   belong in a status snapshot.
 
 `JSON_SCHEMA` mirrors these rules in portable JSON Schema form (draft
-2020-12) for any non-Python producer (e.g. a future Oracle-side script) to
+2020-12) for any non-Python producer to
 read as documentation; `validate_document` is the authoritative enforcement
 of the same rules, usable directly on a parsed JSON dict without going
 through the dataclass.
@@ -62,14 +61,14 @@ class OpsStatusError(ValueError):
 
 SCHEMA_VERSION = 1
 
-COMPONENTS: frozenset[str] = frozenset({"github", "oracle_crawler", "r2"})
+COMPONENTS: frozenset[str] = frozenset({"github"})
 
 STATES: frozenset[str] = frozenset({"healthy", "degraded", "stale", "failed", "unknown"})
 
 # How far a document's own `observed_at` may sit ahead of the validating
 # process's wall clock before it is treated as untrustworthy rather than
-# genuinely fresh. Bounds ordinary NTP drift between machines (Oracle, the
-# status host, GitHub-reported timestamps) while still catching a badly-skewed clock
+# genuinely fresh. Bounds ordinary NTP drift between machines (the collecting
+# host, GitHub-reported timestamps) while still catching a badly-skewed clock
 # reporting a future timestamp.
 DEFAULT_MAX_CLOCK_SKEW_SECONDS = 300.0
 
@@ -224,8 +223,7 @@ def classify_state(
     """Derive `(state, age_seconds)` from raw facts, per the module docstring's state semantics.
 
     `healthy_max_age_seconds` and `stale_max_age_seconds` are supplied by the
-    caller (each component has its own cadence -- an hourly heartbeat and
-    a per-minute R2 sync do not share one threshold), not fixed here.
+    caller, since each component has its own cadence, not fixed here.
 
     Clock skew is handled two ways, both resolving to `unknown` rather than a
     misleading fresh/stale verdict:

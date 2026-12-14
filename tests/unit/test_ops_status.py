@@ -397,13 +397,13 @@ def test_validate_component_status_enforces_max_payload_size_even_when_details_p
 
 
 def test_all_named_components_are_accepted():
-    for component in ("github", "oracle_crawler", "r2"):
+    for component in ("github",):
         ops_status.validate_component_status(_status(component=component))
 
 
 def test_build_status_derives_state_and_validates():
     status = ops_status.build_status(
-        component="r2",
+        component="github",
         observed_at=utc(seconds=10),
         last_success_at=T0,
         healthy_max_age_seconds=60,
@@ -413,7 +413,7 @@ def test_build_status_derives_state_and_validates():
     )
     assert status.state == "healthy"
     assert status.age_seconds == 10
-    assert status.component == "r2"
+    assert status.component == "github"
 
 
 # --- to_json_dict / from_json_dict round trip ---------------------------------
