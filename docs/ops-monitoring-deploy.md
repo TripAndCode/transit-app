@@ -155,6 +155,14 @@ uploaded stays for `sync-r2.sh` to retry. The bytes left after cleanup are
 checked against the required `SPOOL_DISK_BUDGET_BYTES`; exceeding it is
 reported as a failure, never answered with more deletion.
 
+Neither `spool-cleanup.sh` nor `prune.sh` deletes while a sync runs:
+`sync-r2.sh` reads each archive through a link, so one deleted mid-run fails
+that agency's sync and withholds the marker. Each waits for the sync's lock
+and holds it until it exits, so a sync started meanwhile skips until the next
+day. A wait past `SPOOL_CLEANUP_SYNC_WAIT_SECONDS` or
+`PRUNE_SYNC_WAIT_SECONDS` (default one hour each) deletes nothing and fails
+the job (exit 1 and exit 65 respectively).
+
 `prune-r2.sh` enforces the R2 horizons in [Data retention](#data-retention).
 It only looks at prefixes for ids in the current roster, so
 `reconcile-r2.sh` covers the rest. It lists the whole bucket and flags any

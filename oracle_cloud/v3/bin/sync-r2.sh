@@ -44,15 +44,17 @@ OK_MARKER="${SYNC_R2_OK_MARKER:-$BASE_DIR/.sync-r2.last-ok}"
 
 # Prevent an overlapping run (e.g. a slow first-time backlog upload still
 # running when the next day's cron fires) from racing this one against the
-# same R2 prefixes. `flock -n` on our own fd: if another instance already
-# holds the lock, exit 0 immediately rather than failing the cron job.
+# same R2 prefixes. `flock -n` on our own fd: if the lock is already held,
+# exit 0 immediately rather than failing the cron job. prune.sh and
+# spool-cleanup.sh hold this lock too while they delete archives, since a
+# file removed mid-sync fails that agency's sync.
 # `flock` is util-linux (Oracle Linux collector VM has it); macOS dev/test
 # boxes don't ship it, so degrade to "no locking" there with a warning
 # rather than failing outright.
 if command -v flock >/dev/null 2>&1; then
     exec 9>"$LOCK_FILE"
     if ! flock -n 9; then
-        echo "sync-r2: another run is already in progress, skipping"
+        echo "sync-r2: another run is already in progress, or prune.sh/spool-cleanup.sh is deleting archives; skipping"
         exit 0
     fi
 else
