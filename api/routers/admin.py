@@ -1292,8 +1292,7 @@ async def get_architecture_doc(
 
 # ── Control board ────────────────────────────────────────────────────────
 
-#: Where the ops collectors find the git checkout they read. Named to match
-#: the standalone status server's own override so one setting covers both.
+#: Where the ops collector finds the git checkout it reads.
 _OPS_STATUS_REPO_ENV = "OPS_STATUS_REPO"
 
 _COLLECTOR_BUDGET_SECONDS = 5.0
@@ -1398,10 +1397,10 @@ class AdminBoard(BaseModel):
 
 
 def _collect_all() -> list[dict[str, Any]]:
-    """The three ops collectors, imported lazily.
+    """The ops collectors, imported lazily.
 
     `scripts/` is not part of the installed package set, and the collectors
-    reach for `gh`/`aws` and the filesystem, so importing them at module scope
+    reach for `gh` and the filesystem, so importing them at module scope
     would tie every admin route's importability to a tree the API does not
     otherwise need.
     """
@@ -1409,10 +1408,9 @@ def _collect_all() -> list[dict[str, Any]]:
 
     # The collectors read a git checkout, and their default is the VPS's own
     # path. Any other host -- the API container among them -- has the tree
-    # somewhere else or not at all, so the same `OPS_STATUS_REPO` override
-    # the standalone status server reads decides where to look; without it
-    # every tile degrades to `unknown` on every request rather than on a
-    # real collector outage.
+    # somewhere else or not at all, so the `OPS_STATUS_REPO` override decides
+    # where to look; without it every tile degrades to `unknown` on every
+    # request rather than on a real collector outage.
     override = os.environ.get(_OPS_STATUS_REPO_ENV)
     if override:
         return ops_status_page.collect_all(local_repo=Path(override))
@@ -1421,7 +1419,7 @@ def _collect_all() -> list[dict[str, Any]]:
 
 def _collector_reasons(documents: list[dict[str, Any]]) -> dict[str, str]:
     """Each non-healthy component's short human-facing explanation, reusing
-    the combined status page's own reason builders rather than re-deriving
+    `scripts/ops_status_page.py`'s reason builders rather than re-deriving
     them from the raw `details` bags."""
     try:
         from scripts import ops_status_page

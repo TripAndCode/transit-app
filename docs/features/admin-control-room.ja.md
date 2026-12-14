@@ -12,7 +12,7 @@
 
 遅延の警告は `pipeline.health.aggregate_freshness` から来ます。これは `GET /api/admin/ops` が読むのと同じチェックなので、ボードと運用状況は、遅れている事業者として常に同じ事業者を挙げます。一度も分析されていない事業者は、警告を 1 つにまとめます。遅延は日単位でしか動かず、ページは数秒ごとにポーリングするため、ボードはこの結果をプロセスごとに数分間保持します。運用状況はその都度読みます。
 
-3 つの運用コレクター（`github`、`oracle_crawler`、`r2`。`scripts/ops_status_page.py` で実行）は、リクエストの経路の外にあるワーカースレッドで、実時間の予算の範囲内で動きます。`github` はデータベースではなく、`OPS_STATUS_REPO` が示すパスの git のチェックアウトを読みます（`docs/operations.md` と `.env.example` を参照）。
+運用コレクター（`github`。`scripts/ops_status_page.py` で実行）は、リクエストの経路の外にあるワーカースレッドで、実時間の予算の範囲内で動きます。このコレクターはデータベースではなく、`OPS_STATUS_REPO` が示すパスの git のチェックアウトを読みます（`docs/operations.md` と `.env.example` を参照）。
 
 `POST /api/admin/runs` は手動の実行を起動し、`pipeline_runs` に書き込みます（`api/admin_runs.py` を参照）。
 

@@ -114,8 +114,9 @@ jobs:
   # lockfile only one install path accepts, an app import of a dependency
   # outside Poetry's `main` group) passes both and fails at deploy time.
   # Not path-filtered: what the image reads is nearly the whole tree, so a
-  # filter could only ever be a stale subset of it. Hosted, like `frontend`,
-  # so it runs alongside `test` instead of queueing on the one VPS runner.
+  # filter could only ever be a stale subset of it. Always hosted, like
+  # `frontend`, whatever `vars.CI_BACKEND_RUNNER` names, so it never queues
+  # behind the test shards on a single self-hosted runner.
   image:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -155,8 +156,8 @@ jobs:
   # oracle_cloud/v3/bin, oracle_cloud/v3/tests, or scripts/run_oracle_tests.sh
   # is checked before it merges, not only on nightly-extended.yml's schedule.
   # The collector's bash suites run against shimmed curl/aws, so they need no
-  # network, browser, model download, Docker or database -- hosted, like
-  # `frontend`, rather than queueing on the one VPS runner.
+  # network, browser, model download, Docker or database -- always hosted,
+  # like `frontend`, whatever `vars.CI_BACKEND_RUNNER` names.
   oracle-bash-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -170,9 +171,10 @@ jobs:
 
   # The backend jobs run where `vars.CI_BACKEND_RUNNER` says, GitHub-hosted
   # while it is unset: standard hosted runners cost nothing for a public
-  # repository. The day hosted minutes start counting, register a runner on
-  # the VPS, set this to `["self-hosted","vps"]`, and set `vars.CI_TEST_SHARDS`
-  # to `[0]`, since one runner would only run the shards one after another.
+  # repository. The day hosted minutes start counting, register a self-hosted
+  # runner, set this to its labels as JSON (e.g. `["self-hosted"]`), and set
+  # `vars.CI_TEST_SHARDS` to `[0]`, since one runner would only run the shards
+  # one after another.
   #
   # Whole-tree static checks, beside the test shards rather than ahead of them.
   backend-static:

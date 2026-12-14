@@ -31,11 +31,10 @@ check `GET /api/admin/ops` reads, so the board and Ops always name the same
 agencies as behind; agencies never analyzed share one alert. The board holds
 that answer for a few minutes per process, since staleness moves by whole
 days and the page polls every few seconds; Ops reads it live.
-The three ops collectors (`github`, `oracle_crawler`, `r2`, run
-via `scripts/ops_status_page.py`) run off the request path in a worker
-thread under a wall-clock budget; `github` reads a git
-checkout at the path `OPS_STATUS_REPO` names (see `docs/operations.md` and
-`.env.example`), not the database.
+The ops collector (`github`, run via `scripts/ops_status_page.py`) runs
+off the request path in a worker thread under a wall-clock budget; it
+reads a git checkout at the path `OPS_STATUS_REPO` names (see
+`docs/operations.md` and `.env.example`), not the database.
 
 `POST /api/admin/runs` triggers a manual run and writes `pipeline_runs`
 (see `api/admin_runs.py`).

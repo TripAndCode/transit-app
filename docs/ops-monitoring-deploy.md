@@ -1,12 +1,12 @@
-# Operating the collector, the monitoring hub and data retention
+# Operating the collector and data retention
 
 English | [日本語](ops-monitoring-deploy.ja.md)
 
-This doc covers three things. The Oracle collector polls every feed and
-archives it to Cloudflare R2. The VPS monitoring hub watches the collector, R2
-and GitHub. The retention table says how long each store keeps data. Each
-script's and unit file's own header comment covers its file-specific details;
-this doc sequences them and holds the facts that span several files.
+This doc covers two things. The Oracle collector polls every feed and
+archives it to Cloudflare R2. The retention table says how long each store
+keeps data. Each script's and unit file's own header comment covers its
+file-specific details; this doc sequences them and holds the facts that span
+several files.
 
 ## The Oracle collector
 
@@ -39,10 +39,6 @@ both by day, and mirrors them to R2, which everything else is rebuilt from.
 | Sunday 09:35 | `prune-r2.sh` | Prunes R2 by age |
 | Sunday 09:40 | `reconcile-r2.sh` | Reports R2 objects no roster row explains |
 | Every 30 min | `health-check.sh` | Checks every output for freshness and pages |
-| :05 and :35 | `status-snapshot.sh` | Writes the operations-status document |
-| :07 and :37 | `publish-status.sh` | Sends it to GitHub |
-| :10 and :40 | `storage-metrics.sh` | Writes the storage document |
-| :12 and :42 | `publish-status.sh` | Sends that one to GitHub |
 
 `cron-wrap.sh` wraps every job but `health-check.sh`
 ([Alerting](#alerting)). The horizons the two prunes enforce are in
@@ -86,10 +82,9 @@ sudo systemctl daemon-reload
 The settings go in `/etc/environment` (cron does not source `~/.bashrc`):
 `OBJECT_STORE_ENDPOINT`, `OBJECT_STORE_BUCKET`, `OBJECT_STORE_ACCESS_KEY_ID`,
 `OBJECT_STORE_SECRET_ACCESS_KEY` and `SPOOL_DISK_BUDGET_BYTES`, then
-`ALERT_PING_URL` (and optionally `CRON_ALERT_PING_URL`),
-`ORACLE_STATUS_GH_TOKEN` and the two `COLLECTOR_INGEST_*` values described
-below. The units load the file with `EnvironmentFile=`. The crontab lines
-that reach R2 or GitHub source it themselves; the other jobs, `health-check.sh`
+`ALERT_PING_URL` (and optionally `CRON_ALERT_PING_URL`) and the two
+`COLLECTOR_INGEST_*` values described below. The units load the file with
+`EnvironmentFile=`. The crontab lines that reach R2 source it themselves; the other jobs, `health-check.sh`
 among them, see it only through cron's PAM stack (`pam_env`), so a job added
 to the crontab that needs one of these values sources it the same way. Every
 job in the snippet is live once it is installed, so set them before installing
@@ -234,43 +229,6 @@ ALERT_PING_URL= COLLECTOR_BASE=/tmp/nope /home/opc/collector/bin/health-check.sh
 # expect exit=64 (missing roster) and the reason on stderr, nothing pinged
 ```
 
-### Status and storage heartbeats
-
-`status-snapshot.sh` writes one operations-status document (the contract is
-`scripts/ops_status.py`) to `$COLLECTOR_BASE/.status/oracle-crawler-status.json`.
-It reads the same evidence `health-check.sh` and `verify-r2.sh` leave on disk:
-RT and static freshness, disk usage, `.sync-r2.last-ok`, and two markers from
-`verify-r2.sh`. `.verify-r2.last-result` (`<ISO8601> <ok|fail>
-<object_count>`) is written on every completed run and drives the `failed`
-state. `.verify-r2.last-success` is written only on success, and
-`last_success_at` always comes from it, so a failed run's time never passes for
-a success; with no success on record, `last_success_at` is `null`. An
-unhealthy state in the document is a valid result, not a failure, so this job
-never pages on its own.
-
-`storage-metrics.sh` writes a second document, component `"r2"`, to
-`.status/r2-storage-status.json`: the VM's disk usage and R2's object count
-and bytes per prefix (`rt/`, `static/`, `vp/`), each against a warning and a
-critical threshold (`DISK_WARN_PCT`/`DISK_CRIT_PCT`, default 80/90;
-`R2_BYTES_WARN_THRESHOLD`/`R2_BYTES_CRIT_THRESHOLD`, default 50/100 GiB). It
-needs the `OBJECT_STORE_*` values; without them `r2_state` is
-`not_applicable`. A prefix whose listing fails reports `r2_state=failed` with
-null numbers, and `.storage-metrics.last-success` keeps the time of the last
-run where every prefix listed.
-
-`publish-status.sh` sends each document to GitHub as a `repository_dispatch`
-event; `ORACLE_STATUS_FILE` and `ORACLE_STATUS_EVENT_TYPE` choose which.
-It authenticates with `ORACLE_STATUS_GH_TOKEN`, a fine-grained token for this
-repository. The dispatch endpoint's only grant is Contents read and write,
-which can also push commits, so hold and rotate it as push access. With it
-unset, publishing logs that it is off and exits 0, and every other job runs as
-before. The VPS reads the events back through `gh`
-(`.github/workflows/oracle-heartbeat-listener.yml` with
-`scripts/collect_oracle_status.py`, and
-`.github/workflows/r2-storage-heartbeat-listener.yml` with
-`scripts/collect_r2_status.py`), so no Oracle or R2 credential ever reaches it
-([Least-privilege credentials](#least-privilege-credentials)).
-
 ### VehiclePositions archive
 
 Every delay figure in the app is a feed's TripUpdates prediction
@@ -309,8 +267,6 @@ What each job does with them:
 - `reconcile-r2.sh` and `prune-r2.sh` treat `vp/<id>/` as expected for any id
   in `agencies.tsv`, so stopping collection never turns the archive into
   orphans. `prune-r2.sh` prunes it at `R2_VP_RETENTION_DAYS`.
-- `storage-metrics.sh` reports `vp_object_count`/`vp_bytes` and counts them in
-  `r2_bytes_total`. `status-snapshot.sh` leaves VP out.
 
 #### Enable
 
@@ -369,187 +325,6 @@ The archive stays in R2:
 
 ```bash
 aws s3 ls "s3://$OBJECT_STORE_BUCKET/vp/" --recursive --endpoint-url "$OBJECT_STORE_ENDPOINT"
-```
-
-## The VPS monitoring hub
-
-The monitoring hub is the combined operations-status page, CLI and JSON
-endpoint (`scripts/ops_status_server.py`, `scripts/ops_status_page.py`), plus
-anomaly-only alerting (`scripts/ops_alerts.py`) on top of it. Both ship as
-systemd units in `deploy/systemd/`.
-
-### What runs, and as what
-
-| Unit | Type | Trigger | Purpose |
-|---|---|---|---|
-| `ops-status.service` | `simple` (long-running) | `systemctl enable --now` | Serves the authenticated HTML/text/JSON status page on `127.0.0.1:8642`. |
-| `ops-alerts.service` + `ops-alerts.timer` | `oneshot` | Timer, every 5 minutes | One poll: compares the current combined status document against persisted history and reports only genuine transitions (see `scripts/ops_alerts.py`'s own docstring). |
-
-Both run as `User=root` under `WorkingDirectory=/root/transit-app`, matching
-every other VPS-side automation this repo already runs that way (see
-`.claude/README.md`'s "VPS operations" section — the persistent clone itself
-is provisioned and owned as `root`). Splitting these two units onto a
-separate, narrower system user would need re-provisioning the checkout's own
-ownership without affecting every other root-run VPS unit that reads/writes
-the same tree — out of scope here; least-privilege for this feature instead
-comes from bounding *credentials*, not the OS user (see
-[Least-privilege credentials](#least-privilege-credentials)).
-
-### Least-privilege credentials
-
-Only one genuinely new secret exists for this feature: `OPS_STATUS_TOKEN`,
-the HTTP Basic password gating the status page (see
-`deploy/systemd/ops-status.env.example`). It is VPS-local, unrelated to any
-other credential in this repo, and grants nothing beyond read access to the
-already-read-only status page — generate it with `openssl rand -hex 32` and
-never commit it.
-
-Nothing else on the VPS side needed a new or broadened credential:
-
-- **GitHub** (`scripts/collect_github_status.py`): shells out to the `gh`
-  CLI, reusing whatever `gh auth` session already exists on the
-  VPS — no separate token, and no new scope requested.
-- **Oracle** (`scripts/collect_oracle_status.py`): reads a heartbeat
-  relayed through GitHub Actions run logs. The VPS never holds an Oracle
-  credential of any kind, and specifically never the Oracle SSH private key
-  — a compromised VPS gains nothing toward Oracle.
-- **R2** (`scripts/collect_r2_status.py`): same relay pattern as Oracle —
-  storage metrics are aggregated on Oracle (where the R2 credentials
-  already live) and only the aggregated numbers are relayed through GitHub.
-  The VPS never holds an R2/AWS credential.
-
-The optional `OPS_ALERT_PING_URL` ([Notification endpoint](#notification-endpoint))
-is the only other secret-shaped value this feature can introduce, and only if
-an operator chooses to configure real notification delivery.
-
-### Install
-
-```bash
-# 1. Status page token (required — the page fails closed without it):
-sudo install -m 600 -o root -g root /dev/null /etc/transit/ops-status.env
-echo "OPS_STATUS_TOKEN=$(openssl rand -hex 32)" | sudo tee /etc/transit/ops-status.env
-
-# 2. Alerting overrides (optional — see ops-alerts.env.example):
-sudo install -m 600 -o root -g root /dev/null /etc/transit/ops-alerts.env
-
-# 3. Install the units:
-sudo cp deploy/systemd/ops-status.service deploy/systemd/ops-alerts.service \
-     deploy/systemd/ops-alerts.timer /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now ops-status.service ops-alerts.timer
-
-# 4. Log rotation:
-sudo cp deploy/logrotate/ops-monitoring /etc/logrotate.d/ops-monitoring
-sudo logrotate -d /etc/logrotate.d/ops-monitoring   # dry run, confirm no errors
-```
-
-Each unit file's own header comment covers the file-specific details
-(paths, exact env var names); this doc only sequences them.
-
-### Restart limits
-
-`ops-status.service` sets `StartLimitIntervalSec=300`/`StartLimitBurst=6`
-alongside its existing `Restart=on-failure`/`RestartSec=5`: six crashes
-within five minutes stops systemd from retrying further (`systemctl status`
-then shows a plain `failed` instead of an endless restart cycle chewing CPU
-on, e.g., a bad `EnvironmentFile` or the port already in use elsewhere).
-
-`ops-alerts.service` deliberately has no such limit — see the comment in
-that file. It is a `Type=oneshot` unit invoked fresh by the timer every 5
-minutes, and exit code 1 is its *expected*, correct outcome for as long as a
-real anomaly is ongoing. A start limit here would eventually stop the timer
-from being able to start new polls at all mid-incident, silencing the one
-thing meant to keep firing throughout it — worse than the crash-loop such a
-limit would otherwise guard against.
-
-### Notification endpoint
-
-`scripts/ops_alerts.py` can forward every poll's outcome to an external
-endpoint via `OPS_ALERT_PING_URL`, reusing the same healthchecks.io-style
-convention `oracle_cloud/v3/bin/alert-lib.sh` already uses on the Oracle
-collector side: a bare ping to the configured URL means "nothing is bad right
-now", a ping to `<url>/fail` (carrying the rendered alert text, or a summary of
-what is still bad, as the POST body) means "something is bad". Both follow the
-current health, so a poll inside the dedup window during an outage still
-sends `/fail`. To set it up:
-
-1. Create a check at a healthchecks.io-compatible provider (or point the
-   variable at any endpoint that accepts a plain POST body).
-2. Set `OPS_ALERT_PING_URL=<that url>` in `/etc/transit/ops-alerts.env`
-   (mode 600, **not committed** — the URL itself is a bearer secret; anyone
-   holding it can POST a false all-clear).
-3. `sudo systemctl restart ops-alerts.timer` to pick it up.
-
-Leaving the variable unset is fully supported: delivery is skipped and the
-existing systemd exit-code signal (`systemctl --failed`, journald) is
-unchanged either way — see `scripts/ops_alerts.py`'s module docstring for
-the exact delivery/no-op contract, and
-`tests/unit/test_ops_alerts.py`'s "ping delivery" section for the behavior
-under test.
-
-### Smoke check
-
-`scripts/ops_smoke_check.py` verifies the three collectors (`github`,
-`oracle_crawler`, `r2`) are wired correctly — not that the
-underlying systems they observe are currently healthy. Run it right after
-install, and again after any rollback, before trusting the deployed state:
-
-```bash
-poetry run python3 scripts/ops_smoke_check.py
-```
-
-Exit 0 means all three components were returned by
-`scripts/ops_status_page.collect_all` and every one validates against the
-shared `scripts/ops_status.py` contract — `unknown` is an expected state
-right after a fresh install and does not fail the check on its own. A
-`collector_error` on one component (e.g. `gh` not authenticated yet, a cache
-path that doesn't exist yet) is printed as a `WARN` line, not a failure — fix
-it and re-run to confirm it clears, or leave it if it is expected on this box
-(e.g. no `gh` auth configured on a throwaway host). Exit 1 means the wiring
-itself is broken: a missing component, an unexpected one, or a document that
-fails contract validation.
-
-### Rollback
-
-Both units are ordinary, idempotent installs — rolling back means reversing
-the [Install](#install) steps:
-
-```bash
-sudo systemctl disable --now ops-status.service ops-alerts.timer
-sudo rm -f /etc/systemd/system/ops-status.service \
-           /etc/systemd/system/ops-alerts.service \
-           /etc/systemd/system/ops-alerts.timer
-sudo systemctl daemon-reload
-sudo rm -f /etc/logrotate.d/ops-monitoring
-```
-
-This does not touch `/etc/transit/ops-status.env` or
-`/etc/transit/ops-alerts.env` (the secrets are left in place, so a
-subsequent re-install does not need a new token) or the persisted alert
-history at `/root/.ops-alert-state.json` (safe to leave — the next install's
-first poll reads it as ordinary prior state, not something requiring a
-clean slate). Delete either by hand only if a token itself needs rotating or
-a corrupted state file needs discarding.
-
-After rolling back, run the [smoke check](#smoke-check) against the
-*previous* deployed checkout to confirm the three collectors still work there,
-and `journalctl -u ops-status.service -u ops-alerts.service --since "-10min"`
-to confirm no stray process from the rolled-back units is still running.
-
-To roll back to a specific previous commit rather than removing the units
-entirely, check out that commit in the deployed checkout and skip straight
-to re-running the smoke check — the unit files themselves rarely need
-reinstalling unless the rollback target predates them.
-
-### CI on an ops-monitoring PR
-
-Nothing here is special: this hub follows the repo-wide CI rule in
-`AGENTS.md`'s "Git and pull requests" section, and `transit-app-gotchas`'s
-"Git" section owns how a push decides whether CI runs.
-
-```bash
-# What the gate reads. An EMPTY rollup means no run was triggered, not a pass.
-gh pr view <number> --json statusCheckRollup
 ```
 
 ## Data retention

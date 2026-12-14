@@ -192,7 +192,7 @@ English only.
 api/                    FastAPI app, auth, routers, middleware
 pipeline/               ingest, static loading, aggregation, reports, Ask
 db/                     Postgres/PostGIS and ClickHouse schemas
-deploy/                 systemd units and log rotation for ops monitoring
+deploy/                 standalone delivery crontab and the VPS ML replica's compose stack
 frontend/               React SPA and translations
 oracle_cloud/           Oracle VM collector agent (v3): archive fetch, R2 sync, health checks, alerting
 scripts/                operational tools and review helpers
