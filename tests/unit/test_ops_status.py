@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -505,7 +504,8 @@ def test_validate_document_rejects_bool_schema_version():
 def test_validate_document_rejects_non_string_component_with_ops_status_error():
     # A list is unhashable, so `in COMPONENTS` (a frozenset) would raise a raw
     # `TypeError` instead of the module's own `OpsStatusError` unless the type
-    # is checked first -- and `main()` only catches `OpsStatusError`.
+    # is checked first -- and `collect_github_status.py`'s cache reader only
+    # catches `OpsStatusError`.
     document = _document(component=["github"])
     with pytest.raises(OpsStatusError, match="component must be a string"):
         ops_status.validate_document(document)
@@ -551,101 +551,3 @@ def test_validate_document_round_trips_through_json_dumps_and_loads():
     document = _document()
     reloaded = json.loads(json.dumps(document))
     ops_status.validate_document(reloaded)
-
-
-# --- JSON_SCHEMA sanity --------------------------------------------------------
-
-
-def test_json_schema_lists_all_required_fields():
-    assert set(ops_status.JSON_SCHEMA["required"]) == set(ops_status._REQUIRED_FIELDS)
-
-
-def test_json_schema_component_enum_matches_components_constant():
-    assert set(ops_status.JSON_SCHEMA["properties"]["component"]["enum"]) == ops_status.COMPONENTS
-
-
-def test_json_schema_state_enum_matches_states_constant():
-    assert set(ops_status.JSON_SCHEMA["properties"]["state"]["enum"]) == ops_status.STATES
-
-
-def test_json_schema_encodes_max_payload_bytes():
-    assert ops_status.JSON_SCHEMA["maxPayloadBytes"] == ops_status.MAX_PAYLOAD_BYTES
-
-
-def test_json_schema_details_list_items_enforce_string_length_cap():
-    items_schema = ops_status.JSON_SCHEMA["properties"]["details"]["additionalProperties"]["items"]
-    assert items_schema["maxLength"] == ops_status.MAX_DETAIL_STRING_LENGTH
-
-
-def test_json_schema_forbidden_key_pattern_rejects_exact_log_like_keys():
-    pattern = re.compile(ops_status.JSON_SCHEMA["properties"]["details"]["propertyNames"]["pattern"])
-    for key in sorted(ops_status._FORBIDDEN_KEY_EXACT):
-        assert not pattern.match(key), f"schema pattern should reject exact forbidden key {key!r}"
-
-
-def test_json_schema_forbidden_key_pattern_rejects_credential_like_substrings():
-    pattern = re.compile(ops_status.JSON_SCHEMA["properties"]["details"]["propertyNames"]["pattern"])
-    for substring in ops_status._FORBIDDEN_KEY_SUBSTRINGS:
-        key = f"{substring}_value"
-        assert not pattern.match(key), f"schema pattern should reject credential-like key {key!r}"
-
-
-def test_json_schema_forbidden_key_pattern_allows_ordinary_keys():
-    pattern = re.compile(ops_status.JSON_SCHEMA["properties"]["details"]["propertyNames"]["pattern"])
-    for key in ("agencies_ok", "note", "ratio", "catalog_size"):
-        assert pattern.match(key), f"schema pattern should allow ordinary key {key!r}"
-
-
-@pytest.mark.parametrize(
-    "key",
-    ["API_KEY", "Secret", "PASSWORD", "Api_Key", "TOKEN", "AccessKey", "LOG", "Traceback"],
-)
-def test_json_schema_forbidden_key_pattern_rejects_uppercase_and_mixed_case_keys(key):
-    # Reproduces the schema-only-validator gap: a document checked only against
-    # `JSON_SCHEMA` (not `validate_details`) must reject these the same way
-    # `validate_details` does, which relies on `_NAME_RE` requiring lowercase.
-    pattern = re.compile(ops_status.JSON_SCHEMA["properties"]["details"]["propertyNames"]["pattern"])
-    assert not pattern.match(key), f"schema pattern should reject non-lowercase forbidden-like key {key!r}"
-
-
-# --- CLI ------------------------------------------------------------------------
-
-
-def test_main_validate_exits_zero_for_valid_document(tmp_path, capsys):
-    path = tmp_path / "status.json"
-    path.write_text(json.dumps(_document()), encoding="utf-8")
-    exit_code = ops_status.main(["--validate", str(path)])
-    assert exit_code == 0
-    assert "OK" in capsys.readouterr().out
-
-
-def test_main_validate_exits_one_for_invalid_document(tmp_path, capsys):
-    path = tmp_path / "status.json"
-    document = _document()
-    del document["state"]
-    path.write_text(json.dumps(document), encoding="utf-8")
-    exit_code = ops_status.main(["--validate", str(path)])
-    assert exit_code == 1
-    assert "ERROR" in capsys.readouterr().err
-
-
-def test_main_validate_exits_two_for_missing_file(tmp_path, capsys):
-    exit_code = ops_status.main(["--validate", str(tmp_path / "missing.json")])
-    assert exit_code == 2
-    assert "ERROR" in capsys.readouterr().err
-
-
-def test_main_validate_exits_two_for_invalid_json(tmp_path, capsys):
-    path = tmp_path / "status.json"
-    path.write_text("{not json", encoding="utf-8")
-    exit_code = ops_status.main(["--validate", str(path)])
-    assert exit_code == 2
-    assert "ERROR" in capsys.readouterr().err
-
-
-def test_main_validate_exits_two_for_invalid_utf8(tmp_path, capsys):
-    path = tmp_path / "status.json"
-    path.write_bytes(b"\xff\xfe\x00not valid utf-8")
-    exit_code = ops_status.main(["--validate", str(path)])
-    assert exit_code == 2
-    assert "ERROR" in capsys.readouterr().err
