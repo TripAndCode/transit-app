@@ -159,6 +159,14 @@ SHIM
         || fail "timeout reason absent: $(cat "$TEST_BASE/prune.log")"
     [ -f "$rt/20200101.tar.gz" ] || fail "prune.sh deleted while sync-r2.sh still held its lock"
     pass "a sync-r2.sh still running past the wait makes prune.sh refuse without deleting"
+
+    # A lock file that cannot be opened is refused the same way.
+    prune_rc=0
+    SYNC_R2_LOCK="$TEST_BASE/no-such-dir/sync.lock" RETENTION_DAYS=90 STATIC_RETENTION_DAYS=365 \
+        ../bin/prune.sh > "$TEST_BASE/prune.log" 2>&1 || prune_rc=$?
+    [ "$prune_rc" -eq 65 ] || fail "an unusable sync-r2.sh lock should exit 65, got $prune_rc: $(cat "$TEST_BASE/prune.log")"
+    [ -f "$rt/20200101.tar.gz" ] || fail "prune.sh deleted without sync-r2.sh's lock"
+    pass "an unusable sync-r2.sh lock makes prune.sh refuse without deleting"
 else
     echo "SKIP: flock not installed on this platform, sync-r2 lock behavior not exercised"
 fi

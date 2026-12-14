@@ -241,6 +241,13 @@ if command -v flock >/dev/null 2>&1; then
     [ -s "$AWS_LOG" ] && fail "R2 was listed while sync-r2.sh still held its lock"
     [ -f "$rt1/20260910.tar.gz" ] || fail "spool-cleanup.sh removed an archive while sync-r2.sh still held its lock"
     pass "a sync-r2.sh still running past the wait fails spool-cleanup.sh without listing or removing"
+
+    # A lock file that cannot be opened fails the run the same way.
+    SYNC_R2_LOCK="$TEST_BASE/no-such-dir/sync.lock" run_cleanup
+    [ "$rc" -eq 1 ] || fail "an unusable sync-r2.sh lock should exit 1, got $rc: $(cat "$TEST_BASE/out.log")"
+    [ -s "$AWS_LOG" ] && fail "R2 was listed without sync-r2.sh's lock"
+    [ -f "$rt1/20260910.tar.gz" ] || fail "spool-cleanup.sh removed an archive without sync-r2.sh's lock"
+    pass "an unusable sync-r2.sh lock fails spool-cleanup.sh without listing or removing"
 else
     echo "SKIP: flock not installed on this platform, sync-r2 lock behavior not exercised"
 fi
