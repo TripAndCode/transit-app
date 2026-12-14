@@ -31,6 +31,26 @@ SHIM
     chmod +x "$SHIM_DIR/curl"
 }
 
+# hold_lock <lock-file> <seconds>
+# Stands in for an in-flight sync-r2.sh: a background process holds
+# <lock-file> for <seconds>. Sets holder_pid and returns once the lock is held.
+hold_lock() {
+    local lock="$1" seconds="$2"
+    rm -f "$TEST_BASE/lock-held"
+    (
+        exec 9>"$lock"
+        flock 9
+        touch "$TEST_BASE/lock-held"
+        sleep "$seconds"
+    ) &
+    holder_pid=$!
+    for _ in $(seq 1 100); do
+        [ -f "$TEST_BASE/lock-held" ] && return 0
+        sleep 0.05
+    done
+    fail "background lock holder never acquired $lock (test setup issue)"
+}
+
 teardown_base() {
     rm -rf "$TEST_BASE" "$SHIM_DIR"
 }

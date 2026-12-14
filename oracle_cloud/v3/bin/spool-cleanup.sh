@@ -41,6 +41,10 @@
 # confirmed-safe-to-delete upload, so the only two honest responses are "wait
 # for sync-r2.sh to catch up" or "page a human," never "delete it anyway."
 #
+# Never lists or deletes while sync-r2.sh runs: it waits up to
+# SPOOL_CLEANUP_SYNC_WAIT_SECONDS (default 3600) for sync-r2.sh's lock and
+# holds it until it exits, and fails (exit 1) when the wait runs out.
+#
 # One agency's or one file's problem must not hide behind another's or abort
 # the rest of the run, matching sync-r2.sh/prune-r2.sh/verify-r2.sh.
 set -uo pipefail
@@ -48,6 +52,8 @@ set -uo pipefail
 BASE_DIR="${COLLECTOR_BASE:-/home/opc/collector}"
 AWS="${AWS_CLI:-aws}"
 LOCK_FILE="${SPOOL_CLEANUP_LOCK:-$BASE_DIR/spool-cleanup.lock}"
+SYNC_LOCK="${SYNC_R2_LOCK:-$BASE_DIR/sync-r2.lock}"
+SPOOL_CLEANUP_SYNC_WAIT_SECONDS="${SPOOL_CLEANUP_SYNC_WAIT_SECONDS-3600}"
 
 : "${OBJECT_STORE_ENDPOINT:?OBJECT_STORE_ENDPOINT is required}"
 : "${OBJECT_STORE_BUCKET:?OBJECT_STORE_BUCKET is required}"
@@ -76,6 +82,13 @@ if [ "$((10#$SPOOL_DISK_BUDGET_BYTES))" -le 0 ]; then
     exit 64
 fi
 printf -v SPOOL_DISK_BUDGET_BYTES '%d' "$((10#$SPOOL_DISK_BUDGET_BYTES))"
+case "$SPOOL_CLEANUP_SYNC_WAIT_SECONDS" in
+    ''|*[!0-9]*)
+        echo "spool-cleanup.sh: SPOOL_CLEANUP_SYNC_WAIT_SECONDS must be a non-negative integer, got '$SPOOL_CLEANUP_SYNC_WAIT_SECONDS'" >&2
+        exit 64
+        ;;
+esac
+printf -v SPOOL_CLEANUP_SYNC_WAIT_SECONDS '%d' "$((10#$SPOOL_CLEANUP_SYNC_WAIT_SECONDS))"
 
 # Prevent an overlapping run (e.g. a slow first-time backlog reclaim still
 # running when the next day's cron fires) from racing this one against the
@@ -93,6 +106,22 @@ if command -v flock >/dev/null 2>&1; then
     fi
 else
     echo "spool-cleanup: WARNING flock not found — running without an overlap guard" >&2
+fi
+
+# sync-r2.sh hands the AWS CLI links to the archives it mirrors, so an archive
+# removed mid-run fails that agency's sync and withholds the success marker.
+# Unlike verify-r2.sh, which only reads and so merely waits for the lock, this
+# script deletes: it holds the lock on fd 8 (fd 9 is its own overlap guard)
+# until it exits, so no sync can start between the wait and the last removal.
+# A sync-r2.sh run that fires meanwhile skips, and the next day's run mirrors
+# what it would have. Without flock it runs unlocked, as above.
+if command -v flock >/dev/null 2>&1; then
+    if ! { exec 8>"$SYNC_LOCK"; } 2>/dev/null || ! flock -w "$SPOOL_CLEANUP_SYNC_WAIT_SECONDS" 8; then
+        echo "spool-cleanup.sh: PROBLEM sync-r2.sh still running, or its lock $SYNC_LOCK is unusable: not acquired within ${SPOOL_CLEANUP_SYNC_WAIT_SECONDS}s — nothing listed or removed" >&2
+        exit 1
+    fi
+else
+    echo "spool-cleanup: WARNING flock not found — not waiting for an in-flight sync-r2.sh run" >&2
 fi
 
 # r2_list <prefix> — echoes one line per object under

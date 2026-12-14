@@ -17,11 +17,16 @@ export OBJECT_STORE_SECRET_ACCESS_KEY="secrettest"
 export SPOOL_DISK_BUDGET_BYTES=1000000
 
 # LS_<sanitized-prefix> env vars feed canned `aws s3 ls --recursive` output,
-# matching test_verify_r2.sh's/test_prune_r2.sh's shim convention.
+# matching test_verify_r2.sh's/test_prune_r2.sh's shim convention. When
+# LOCK_PROBE names a lock file, each call also records whether another
+# process could take that lock at that moment.
 export AWS_LOG="$TEST_BASE/aws.log"
 cat > "$SHIM_DIR/aws" <<'SHIM'
 #!/usr/bin/env bash
 echo "$@" >> "$AWS_LOG"
+if [ -n "${LOCK_PROBE:-}" ]; then
+    if flock -n "$LOCK_PROBE" true; then echo free; else echo held; fi >> "$COLLECTOR_BASE/lock-probe.log"
+fi
 if [ "$1" = s3 ] && [ "$2" = ls ]; then
     url="$3"
     prefix="${url#s3://*/}"
@@ -180,3 +185,62 @@ set -e
 [ -f "$vp8/20260902.tar.gz" ] || fail "budget overage deleted an unverified VP day"
 rm -rf "$VP_BASE"
 pass "pending VP days count toward the spool budget"
+
+# A non-numeric wait for sync-r2.sh's lock is rejected before anything else.
+rc=0; SPOOL_CLEANUP_SYNC_WAIT_SECONDS=soon ../bin/spool-cleanup.sh > /dev/null 2>&1 || rc=$?
+[ "$rc" -eq 64 ] || fail "a non-numeric SPOOL_CLEANUP_SYNC_WAIT_SECONDS should exit 64, got $rc"
+pass "a non-numeric SPOOL_CLEANUP_SYNC_WAIT_SECONDS is rejected"
+
+# sync-r2.sh hands the AWS CLI links to the archives it mirrors, so an
+# archive removed while it runs fails that agency's sync and withholds the
+# marker. spool-cleanup.sh therefore waits for sync-r2.sh's lock and holds it
+# while it lists and deletes. Where `flock` is absent (e.g. macOS) the script
+# runs unlocked and the tests above cover that path; this block skips cleanly.
+if command -v flock >/dev/null 2>&1; then
+    printf 'RTDATA-1-LATE' > "$rt1/20260910.tar.gz"
+    size_late=$(wc -c < "$rt1/20260910.tar.gz" | tr -d ' ')
+    export LS_rt_1_="$fresh $size_late rt/1/20260910.tar.gz"$'\n'
+
+    # A sync in flight: nothing is listed or removed until it releases the
+    # lock, and the archive it confirmed is reclaimed afterwards.
+    hold_lock "$COLLECTOR_BASE/sync-r2.lock" 2
+    : > "$AWS_LOG"
+    SPOOL_CLEANUP_SYNC_WAIT_SECONDS=30 ../bin/spool-cleanup.sh > "$TEST_BASE/out.log" 2>&1 &
+    cleanup_pid=$!
+    sleep 0.5
+    [ -f "$rt1/20260910.tar.gz" ] || fail "spool-cleanup.sh removed an archive while sync-r2.sh held its lock"
+    [ -s "$AWS_LOG" ] && fail "spool-cleanup.sh listed R2 while sync-r2.sh held its lock"
+    wait "$holder_pid"
+    rc=0; wait "$cleanup_pid" || rc=$?
+    [ "$rc" -eq 0 ] || fail "spool-cleanup.sh should succeed once the sync is done, got rc=$rc: $(cat "$TEST_BASE/out.log")"
+    [ -f "$rt1/20260910.tar.gz" ] && fail "the R2-confirmed archive survived once the sync was done"
+    pass "spool-cleanup.sh waits for an in-flight sync-r2.sh, then reclaims"
+
+    # The lock is held through the listing and deletion, not just waited on,
+    # so a sync starting mid-run cannot pick up a file that is about to go.
+    rm -f "$COLLECTOR_BASE/lock-probe.log"
+    LOCK_PROBE="$COLLECTOR_BASE/sync-r2.lock" run_cleanup
+    [ "$rc" -eq 0 ] || fail "spool-cleanup.sh should exit 0 here, got rc=$rc: $(cat "$TEST_BASE/out.log")"
+    [ -s "$COLLECTOR_BASE/lock-probe.log" ] || fail "the lock probe never ran (test setup issue)"
+    grep -q free "$COLLECTOR_BASE/lock-probe.log" \
+        && fail "sync-r2.sh's lock was free while spool-cleanup.sh ran: $(cat "$COLLECTOR_BASE/lock-probe.log")"
+    pass "spool-cleanup.sh holds sync-r2.sh's lock while it lists and deletes"
+
+    # A sync still running when the wait runs out is a problem: nothing is
+    # listed or removed. A non-default SYNC_R2_LOCK proves the script waits
+    # on the same lock file sync-r2.sh uses.
+    printf 'RTDATA-1-LATE' > "$rt1/20260910.tar.gz"
+    export SYNC_R2_LOCK="$TEST_BASE/custom-sync.lock"
+    hold_lock "$SYNC_R2_LOCK" 4
+    SPOOL_CLEANUP_SYNC_WAIT_SECONDS=1 run_cleanup
+    wait "$holder_pid"
+    unset SYNC_R2_LOCK
+    [ "$rc" -eq 1 ] || fail "a sync still running past the wait should exit 1, got $rc: $(cat "$TEST_BASE/out.log")"
+    grep -q "PROBLEM sync-r2.sh still running" "$TEST_BASE/out.log" \
+        || fail "timeout reason absent: $(cat "$TEST_BASE/out.log")"
+    [ -s "$AWS_LOG" ] && fail "R2 was listed while sync-r2.sh still held its lock"
+    [ -f "$rt1/20260910.tar.gz" ] || fail "spool-cleanup.sh removed an archive while sync-r2.sh still held its lock"
+    pass "a sync-r2.sh still running past the wait fails spool-cleanup.sh without listing or removing"
+else
+    echo "SKIP: flock not installed on this platform, sync-r2 lock behavior not exercised"
+fi
