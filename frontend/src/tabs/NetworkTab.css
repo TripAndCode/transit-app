@@ -68,7 +68,7 @@
    ranking: a rule and plain text, not a warning. */
 .network-unranked { margin: 16px 0 4px; padding: 12px 10px 0; border-top: 1px solid var(--border-soft); }
 .network-unranked__title { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-primary); }
-.network-unranked__criteria { max-width: 60ch; margin: 4px 0 0; font-size: var(--text-xs); line-height: 1.5; color: var(--text-secondary); }
+.network-unranked__order { max-width: 60ch; margin: 4px 0 0; font-size: var(--text-xs); line-height: 1.5; color: var(--text-secondary); }
 
 .network-row__meta {
   grid-column: 1 / -1;

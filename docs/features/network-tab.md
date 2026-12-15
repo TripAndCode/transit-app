@@ -46,18 +46,26 @@ What the user sees/does:
   from its default shows greyed in the row; it keeps its value for the
   screens that use it until Reset returns it to its default. It carries no
   saved views or pin.
-- **Agency card list** — one card per agency. The comparable agencies
+- **Agency card list** — one card per agency with an observation in the
+  period (a non-null `data_to`). The comparable agencies
   (`comparable`) come first, sorted client-side worst-avg-delay first
   (`byDelayDescending`), agencies whose data stopped after the current ones
-  and agencies with no data in range last (`dataRank`). Then, under a quiet
-  `h3` divider ("Not ranked" / 「順位を付けない事業者」) that states the
-  ranking conditions once (figures made from observed passing times, and the
-  gate's thresholds), the other agencies in name order (`byAgencyName`,
+  (`dataRank`). Then, under a quiet `h3` divider ("Not ranked" /
+  「順位を付けない事業者」) with one line saying they are listed by name,
+  the other agencies in name order (`byAgencyName`,
   the agency picker's Japanese collation; the API returns them in
   `agency_id` order and never by delay), each with its
   `comparable_reason` in words beside the figure and threshold it missed,
   such as "Observation coverage 41.0% (below 70%)". The divider is left out
-  when every agency is ranked, and opens the list when none is. "Stopped" is the agency picker's rule
+  when every agency is ranked, and opens the list when none is. An agency
+  with no observation in the period gets no card: one line after the list
+  (`NoDataLine`) names them all in name order, each linking to its Live view
+  and the current one tagged "Viewing", since a card of dashes would push the
+  agencies with figures down the page and say nothing more than the name.
+  Under it, one basis line states how many agencies have figures, the
+  observations they rest on (the sum of their `samples`) and the period, then
+  the ranking conditions once (figures made from observed passing times, and
+  the gate's thresholds). "Stopped" is the agency picker's rule
   (`hasStopped` in `components/agencyDirectory.ts`): the row's `data_to`
   trails the newest `data_to` on the board by three days or more, and the
   row then reads the picker's "No updates after <date>". Each card shows:
@@ -300,10 +308,12 @@ default order is still by delay among the comparable agencies.
    just without a comparison.
 2. Click "Compare" in the rail, then its "Agencies" button → URL
    `/agencies/:agencyId/compare?by=agencies`.
-3. Expect the "Not ranked" divider first and every agency below it in name
-   order, each with its reason, the current agency's card visually
+3. Expect the "Not ranked" divider first and every agency with data below
+   it in name order, each with its reason, the current agency's card visually
    highlighted and tagged "Viewing": an agency whose data passes every check
-   reads that its figures are the feed's predicted delays. A short period (a
+   reads that its figures are the feed's predicted delays. Agencies with no
+   observation in the period are named on one line after the list, and the
+   basis line under it gives the count, observations and period. A short period (a
    few days) usually gives the smaller agencies `ci_wide` instead.
 4. Click another agency's name — expect navigation to that agency's
    Live view, carrying the scope params the URL states outright minus
