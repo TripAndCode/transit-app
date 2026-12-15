@@ -1331,14 +1331,10 @@
     },
     "dow_band": {
       "empty": "No data for this period.",
-      "worst_hour_one": "Over the past day, the latest hour was {{day}} {{hour}}:00 ({{avg}}).",
-      "worst_hour_other": "Over the past {{count}} days, the latest hour was {{day}} {{hour}}:00 ({{avg}}).",
-      "worst_band": "By time band, {{day}} {{band}} ran latest ({{avg}}).",
-      "worst_band_only_one": "Over the past day, by time band, {{day}} {{band}} ran latest ({{avg}}).",
-      "worst_band_only_other": "Over the past {{count}} days, by time band, {{day}} {{band}} ran latest ({{avg}})."
+      "peak_hour": "Hour by hour, the latest was {{day}} {{hour}}:00 ({{avg}})."
     },
     "heat_surface": {
-      "title": "Day × hour surface",
+      "title": "Average delay by weekday × hour",
       "aria": "Average delay by weekday and hour",
       "profile_label": "Profile",
       "profile_hourly": "By hour",
@@ -1515,7 +1511,14 @@
       "value_with_unit": "{{value}} {{unit}}"
     },
     "trend": {
-      "single_day": "A trend needs more than one day. Pick a longer period to see how delay moved from day to day."
+      "single_day": "A trend needs more than one day. Pick a longer period to see how delay moved from day to day.",
+      "answer": {
+        "title": "Latest on average: {{day}} {{band}} ({{hours}})",
+        "basis_one": "Average of {{samples}} observations over one day ({{day}}). No other weekday and time band ran later.",
+        "basis_other": "Average of {{samples}} observations over {{count}} days ({{day}}). No other weekday and time band ran later."
+      },
+      "basis_note_one": "Based on {{samples}} observations on the one day with data in {{range}}.",
+      "basis_note_other": "Based on {{samples}} observations on the {{count}} days with data in {{range}}."
     },
     "service_note": "Service: the timetable the trip ran on (weekday, weekend and holiday, or a special day).",
     "ranking_coverage": {

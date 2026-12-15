@@ -31,7 +31,7 @@ const hourly = [{ date: "2026-10-05", hour: 8, avg_min: 4, samples: 10 }, { date
 const grid: ForecastOverviewGridCell[] = [
   { dow: 1, band: "morning", expected_avg_min: 2, samples: 10, low_confidence: false, source: "baseline" },
 ];
-const surface = () => <HeatSurface hourly={hourly} grid={grid} worst={null} rangeDays={14} />;
+const surface = () => <HeatSurface hourly={hourly} grid={grid} />;
 const mount = () => renderWithProviders(surface());
 const cellAt = (dow: number, hour: number) => document.querySelector<HTMLElement>(`.heat-surface [data-dow="${dow}"][data-hour="${hour}"]`)!;
 
@@ -128,13 +128,13 @@ describe("HeatSurface", () => {
     expect(screen.getAllByRole("gridcell").filter((c) => c.getAttribute("tabindex") === "0")).toEqual([cellAt(4, 12)]);
   });
   it("says so when neither profile holds data", () => {
-    renderWithProviders(<HeatSurface hourly={[]} grid={[]} worst={null} rangeDays={14} />);
+    renderWithProviders(<HeatSurface hourly={[]} grid={[]} />);
     expect(screen.queryByRole("grid")).toBeNull();
     expect(screen.getByText("No data for this period.")).toBeTruthy();
   });
   it("draws a weekday-hour pooled from few observations faint", () => {
     renderWithProviders(
-      <HeatSurface hourly={[...hourly, { date: "2026-10-06", hour: 8, avg_min: 1, samples: 40 }]} grid={grid} worst={null} rangeDays={14} />,
+      <HeatSurface hourly={[...hourly, { date: "2026-10-06", hour: 8, avg_min: 1, samples: 40 }]} grid={grid} />,
     );
     expect(cellAt(1, 8).style.getPropertyValue("--mark-opacity")).toBe("0.75");
     expect(cellAt(2, 8).style.getPropertyValue("--mark-opacity")).toBe("");
@@ -152,33 +152,29 @@ describe("HeatSurface", () => {
     screen.getByRole("grid").focus();
     expect(document.activeElement).toBe(cellAt(3, 5));
   });
-  it("names the single latest hour first, then the band it pools into with that band's hours", () => {
+  it("names the single latest hour under its weekday × hour title, and leaves the band to the trend's answer", () => {
     const busy = [
       { date: "2026-10-09", hour: 18, avg_min: 8.5, samples: 400 },
       { date: "2026-10-09", hour: 17, avg_min: 5.0, samples: 400 },
       { date: "2026-10-05", hour: 8, avg_min: 3.0, samples: 400 },
     ];
-    renderWithProviders(
-      <HeatSurface hourly={busy} grid={grid} worst={{ dow: 5, band: "evening", expected_avg_min: 6.2, samples: 1200, source: "baseline" }} rangeDays={30} />,
-    );
-    const headline = screen.getByTestId("heat-surface-worst");
-    expect(headline).toHaveTextContent("Over the past 30 days, the latest hour was Fri 18:00 (avg 8.5 min late).");
-    expect(headline).toHaveTextContent("By time band, Fri Evening 17–20h ran latest (avg 6.2 min late).");
+    renderWithProviders(<HeatSurface hourly={busy} grid={grid} />);
+    expect(screen.getByRole("heading", { name: "Average delay by weekday × hour" })).toBeInTheDocument();
+    const headline = screen.getByTestId("heat-surface-peak");
+    expect(headline).toHaveTextContent("Hour by hour, the latest was Fri 18:00 (avg 8.5 min late).");
+    expect(headline).not.toHaveTextContent(/time band/i);
   });
-  it("names the band alone when no single hour has enough observations to name", () => {
-    renderWithProviders(<HeatSurface hourly={hourly} grid={grid} worst={{ dow: 1, band: "morning", expected_avg_min: 2, samples: 40, source: "baseline" }} rangeDays={14} />);
-    expect(screen.getByTestId("heat-surface-worst")).toHaveTextContent("Over the past 14 days, by time band, Mon Morning 5–9h ran latest (avg 2.0 min late).");
+  it("says nothing of a peak when no single hour has enough observations to name", () => {
+    renderWithProviders(<HeatSurface hourly={hourly} grid={grid} />);
+    expect(screen.queryByTestId("heat-surface-peak")).toBeNull();
   });
-  it("names the hour in Japanese as 金曜18時台 and the band with its hours", async () => {
+  it("names the hour in Japanese as 金曜18時台", async () => {
     const busy = [{ date: "2026-10-09", hour: 18, avg_min: 8.5, samples: 400 }];
     await i18n.changeLanguage("ja");
     try {
-      renderWithProviders(
-        <HeatSurface hourly={busy} grid={grid} worst={{ dow: 5, band: "evening", expected_avg_min: 6.2, samples: 1200, source: "baseline" }} rangeDays={30} />,
-      );
-      const headline = screen.getByTestId("heat-surface-worst");
-      expect(headline).toHaveTextContent("過去30日間で最も遅れたのは金曜18時台（平均8.5分の遅れ）。"); // i18n-ignore: asserting the ja copy
-      expect(headline).toHaveTextContent("時間帯でまとめると金曜の夕 17〜20時（平均6.2分の遅れ）。"); // i18n-ignore: asserting the ja copy
+      renderWithProviders(<HeatSurface hourly={busy} grid={grid} />);
+      expect(screen.getByRole("heading", { name: "曜日 × 時刻の平均遅延" })).toBeInTheDocument(); // i18n-ignore: asserting the ja copy
+      expect(screen.getByTestId("heat-surface-peak")).toHaveTextContent("1時間ごとに見ると、最も遅れたのは金曜18時台（平均8.5分の遅れ）。"); // i18n-ignore: asserting the ja copy
     } finally {
       await i18n.changeLanguage("en");
     }
@@ -274,7 +270,7 @@ describe("HeatSurface in the linked trend view", () => {
 describe("HeatSurface past midnight", () => {
   it("adds a column after 23 for a departure past midnight on its service day's clock, and keys End to it", () => {
     renderWithProviders(
-      <HeatSurface hourly={[...hourly, { date: "2026-10-05", hour: 24, avg_min: 3, samples: 10 }]} grid={grid} worst={null} rangeDays={14} />,
+      <HeatSurface hourly={[...hourly, { date: "2026-10-05", hour: 24, avg_min: 3, samples: 10 }]} grid={grid} />,
     );
     const surfaceGrid = document.querySelector<HTMLElement>(".heat-surface")!;
     expect(surfaceGrid.style.getPropertyValue("--heat-hours")).toBe("25");

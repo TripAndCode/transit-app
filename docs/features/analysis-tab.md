@@ -101,7 +101,17 @@ What the user sees/does:
   applies: clear the route filter, reset the service type to all, and jump
   to the latest data. Admins also get a collapsed raw-rows `<details>` under
   any report other than `trend` or `route_forecast` that has rows; it shows
-  the response's text summary. `trend` instead renders `TrendBlock` (defined inline in
+  the response's text summary. `trend` opens with its answer in place of the
+  report name: `TrendAnswerHeading`
+  (`frontend/src/components/analysis/TrendAnswerHeading.tsx`) names the
+  weekday and time band with the highest average delay (`dow_band.worst`,
+  which already leaves out low-confidence buckets), that average, and the
+  days and observations it pools (`frontend/src/components/charts/trendAnswer.ts`,
+  counting the same hourly cells the server pools). With no `worst`, or over
+  a single day, the heading stays the report name. The period line and the
+  definitions move from under the heading to under the heat surface, beside
+  the days and observations the charts rest on. `trend` then renders
+  `TrendBlock` (defined inline in
   `AnalysisTab.tsx`): a day-of-week x hour heat surface with "By hour" and
   "By band" profiles
   (`frontend/src/components/charts/HeatSurface.tsx`; its bands, like the
@@ -670,6 +680,7 @@ without them.
 | `frontend/src/components/charts/HourlyHeatmap.tsx` | Trend report's hourly heatmap |
 | `frontend/src/components/charts/DowBandGrid.tsx` | `BandGrid`/`Legend` — dow x time-band grid used by `RouteForecastSection` |
 | `frontend/src/components/charts/HeatSurface.tsx`, `heatSurfaceModel.ts` | The trend report's dow x hour surface: the two profiles, the faint low-confidence cells, and the generated row/column dim rules |
+| `frontend/src/components/analysis/TrendAnswerHeading.tsx`, `frontend/src/components/charts/trendAnswer.ts` | The trend report's answer heading (the latest weekday and time band, its average and basis) and the basis note under the surface |
 | `frontend/src/components/charts/CompareBars.tsx`, `compareBarMath.ts` | `compare_ranking` report body: gap-ranked dumbbells on one axis, the top 15 with the rest folded, a gap figure per row and a table view |
 | `frontend/src/components/charts/delayAxis.ts` | The stepped delay axis (6/12/18/24 min) the compare bars and the Network screen's agency bars each pick from their own figures |
 | `frontend/src/components/RouteForecastSection.tsx` | `route_forecast` report body (agency-wide + per-route views) |
@@ -731,7 +742,9 @@ without them.
    first report (`trend`) to be selected.
 3. Click each report-type button in the report row on Time. Expect the
    URL's `report` param to update and the body to show either a table (with a working CSV download
-   link) or, for `trend`, the daily chart + hourly heatmap + day x hour surface.
+   link) or, for `trend`, a heading naming the latest weekday and time band
+  (or the report name when there is none) over the day x hour surface, the
+  period and definitions note, the daily chart and the hourly heatmap.
    Open Why and "Day types & agencies" (by periods) - expect one full-width
    report with no list, and the same report whatever `?report=` holds.
    Open `/agencies/:agencyId/routes?report=on_time` - expect the Routes table

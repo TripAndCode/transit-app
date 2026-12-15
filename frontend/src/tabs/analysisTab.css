@@ -25,3 +25,5 @@
 .why-not-shown__name { font-size: var(--text-sm); font-weight: 500; }
 .why-not-shown__text { margin: 4px 0 0; font-size: var(--text-sm); color: var(--text-secondary); }
 .why-not-shown__elsewhere { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.trend-basis { margin: 0 0 16px; }
+.trend-basis__note { margin: 0 0 4px; color: var(--text-tertiary); font-size: var(--text-sm); word-break: auto-phrase; }

@@ -476,6 +476,54 @@ describe("AnalysisTab", () => {
     renderAnalysis("/agencies/1/analysis/when?report=trend&from=2026-09-28&to=2026-09-28", ["trend"]);
     expect(screen.getByText("A trend needs more than one day. Pick a longer period to see how delay moved from day to day.")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /daily/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: "Trend" })).toBeInTheDocument();
+    expect(screen.queryByTestId("trend-answer")).toBeNull();
+    expect(within(screen.getByTestId("trend-basis")).getByTestId("definition-meta")).toBeInTheDocument();
+  });
+
+  it("opens the trend with its answer, the latest weekday and band with its basis, and puts the period and definitions under the charts", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    const rows: TrendPayload[] = [
+      {
+        days: [],
+        hourly: [
+          { date: "2026-10-07", hour: 7, avg_min: 3.2, samples: 300 },
+          { date: "2026-10-14", hour: 8, avg_min: 3.9, samples: 200 },
+          { date: "2026-10-08", hour: 7, avg_min: 1.1, samples: 100 },
+        ],
+        dow_band: { grid: [], worst: { dow: 3, band: "morning", expected_avg_min: 3.5, samples: 500, source: "baseline" } },
+      },
+    ];
+    const ctx = { from: "2026-10-01", to: "2026-10-28", dow: "all", time_band: "all" };
+    vi.spyOn(hooks, "useReport").mockReturnValue({ data: { ...reportResponse("trend"), rows, ctx } as ReportResponse, isFetching: false, error: null, refetch: vi.fn() } as never);
+    renderAnalysis("/agencies/1/analysis/when?report=trend&from=2026-10-01&to=2026-10-28", ["trend"]);
+
+    const answer = screen.getByTestId("trend-answer");
+    expect(within(answer).getByRole("heading", { level: 2, name: "Latest on average: Wed Morning (5–9h)" })).toBeInTheDocument();
+    expect(answer).toHaveTextContent("avg 3.5 min late");
+    expect(answer).toHaveTextContent("Average of 500 observations over 2 days (Wed). No other weekday and time band ran later.");
+    expect(screen.queryByRole("heading", { level: 2, name: "Trend" })).toBeNull();
+    expect(screen.queryByText(/^Range:/)).toBeNull();
+
+    const basis = screen.getByTestId("trend-basis");
+    expect(basis).toHaveTextContent(/^Based on 600 observations on the 3 days with data in .+2026.*\./);
+    expect(within(basis).getByTestId("definition-meta")).toBeInTheDocument();
+    const surface = document.querySelector(".heat-surface-card")!;
+    expect(surface.compareDocumentPosition(basis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(answer.compareDocumentPosition(surface) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the Trend heading when no weekday and band has enough data to name, and still dates the charts underneath", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    const rows: TrendPayload[] = [{ days: [], hourly: [], dow_band: { grid: [], worst: null } }];
+    const ctx = { from: "2026-10-01", to: "2026-10-28", dow: "all", time_band: "all" };
+    vi.spyOn(hooks, "useReport").mockReturnValue({ data: { ...reportResponse("trend"), rows, ctx } as ReportResponse, isFetching: false, error: null, refetch: vi.fn() } as never);
+    renderAnalysis("/agencies/1/analysis/when?report=trend&from=2026-10-01&to=2026-10-28", ["trend"]);
+    expect(screen.getByRole("heading", { level: 2, name: "Trend" })).toBeInTheDocument();
+    expect(screen.queryByTestId("trend-answer")).toBeNull();
+    expect(screen.getByTestId("trend-basis")).toHaveTextContent(/^Range: /);
   });
 
   it("marks the clicked report as active in the URL-driven list, switching report-type selection", async () => {
