@@ -18,11 +18,12 @@ import { EmptyState } from "../../components/EmptyState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { InlineSparkline } from "../../components/InlineSparkline";
 import { ScopeBar } from "../../components/scope/ScopeBar";
+import { TimetableControl } from "../../components/scope/scopeControls";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { buildStyle, getMapStyleOverride, JAPAN_VIEW, readMapStylePref } from "../../styles/mapStyle";
 import { delayRampStops, mutedColorResolved } from "../../styles/tokens";
 import { useThemeSignal } from "../../styles/theme";
-import { EM_DASH, formatDate, formatNumber } from "../../utils/format";
+import { EM_DASH, formatDate, formatDateRange, formatNumber } from "../../utils/format";
 import { createSafeMap } from "../map/createSafeMap";
 import { repaintLayer } from "../map/repaintLayer";
 import { whenStyleReady } from "../map/styleReady";
@@ -33,7 +34,7 @@ import {
   type SlowZoneSegmentData,
 } from "./slowZonesApi";
 import { SlowZoneDaysControl, SlowZoneTimeControl } from "./slowZoneControls";
-import { SLOW_ZONE_APPLIED, slowZoneBand, slowZoneDayType, slowZoneScope } from "./slowZoneScope";
+import { SLOW_ZONE_APPLIED, slowZoneBand, slowZoneDayType, slowZonePeriod, slowZoneScope } from "./slowZoneScope";
 import {
   observedExcess,
   segmentBounds,
@@ -124,12 +125,14 @@ export function SlowZonesView() {
     );
   }
   const weeks = data?.weeks ?? [];
+  const period = slowZonePeriod(weeks);
   const csv = new URLSearchParams({ time_band: band, day_type: dayType, format: "csv" });
 
   return (
     <section aria-label={t("slow_zones.map_label")} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <ScopeBar
         figures={false}
+        actions={false}
         applied={SLOW_ZONE_APPLIED}
         screen={{
           scope: slowZoneScope(dayType, band, weeks),
@@ -138,7 +141,7 @@ export function SlowZonesView() {
             days: t(`slow_zones.day_type.${dayType}`),
             ...(weeks.length === 0 ? { period: t("slow_zones.period_latest") } : {}),
           },
-          controls: { days: SlowZoneDaysControl, time: SlowZoneTimeControl },
+          controls: { days: SlowZoneDaysControl, service: TimetableControl, time: SlowZoneTimeControl },
         }}
       />
       <div style={CSV_ROW}>
@@ -150,13 +153,12 @@ export function SlowZonesView() {
       {hasSegments || !data ? (
         <SlowZonesMap data={data} fallbackBounds={stopBounds.data ?? null} onSelect={setSelectedKey} />
       ) : null}
-      {data?.available && weeks.length > 0 && (
+      {data?.available && period && (
         <p style={{ fontSize: "var(--text-sm)" }}>
           {t("slow_zones.summary", {
             segments: segments.length,
             zones: zones.length,
-            from: formatDate(weeks[0]),
-            to: formatDate(weeks[weeks.length - 1]),
+            period: formatDateRange(period.from, period.to),
           })}
         </p>
       )}

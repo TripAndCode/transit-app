@@ -20,8 +20,9 @@ export function slowZoneBand(scope: Pick<Scope, "time_band">): Band {
   return scope.time_band === "all" ? "morning" : scope.time_band;
 }
 
-/** The days and band are the only conditions the slow zones read; every other
- *  field is named so the bar greys it rather than counting it as used. */
+/** The days and band are the only conditions the slow zones read. Every other
+ *  field is named, so the bar greys one only once it differs from its default
+ *  rather than counting it as used; the period and routes are locked instead. */
 export const SLOW_ZONE_APPLIED: ScopeApplied = {
   dow: true,
   time_band: true,
@@ -36,11 +37,21 @@ export const SLOW_ZONE_APPLIED: ScopeApplied = {
   early: false,
 };
 
+/** The days preset that reads back as the day type. */
+export function slowZoneDow(dayType: SlowZoneDayType): Scope["dow"] {
+  return dayType === "weekend_holiday" ? "weekend" : "weekday";
+}
+
+/** The dates the weeks cover, from the first week's Monday to the last
+ *  week's Sunday; unknown until the weeks arrive. */
+export function slowZonePeriod(weeks: readonly string[]): Pick<Scope, "from" | "to"> | null {
+  if (weeks.length === 0) return null;
+  return { from: weeks[0], to: isoDaysBefore(weeks[weeks.length - 1], -6) };
+}
+
 /** The scope the slow zones answer for, as the bar shows it: the day type and
  *  band they were found for, every route, and the weeks they were found over
  *  once those are known. */
 export function slowZoneScope(dayType: SlowZoneDayType, band: Band, weeks: readonly string[]): Partial<Scope> {
-  const shown: Partial<Scope> = { dow: dayType === "weekend_holiday" ? "weekend" : "weekday", time_band: band, hour: null, routes: [] };
-  if (weeks.length === 0) return shown;
-  return { ...shown, from: weeks[0], to: isoDaysBefore(weeks[weeks.length - 1], -6) };
+  return { dow: slowZoneDow(dayType), time_band: band, hour: null, routes: [], ...slowZonePeriod(weeks) };
 }

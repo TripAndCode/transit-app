@@ -530,10 +530,10 @@ the same bar and controls:
 | Day types & agencies ▸ Agencies | The URL's | The endpoint's `scope_applied`, and `BOARD_SCOPE_APPLIED` (the period alone) until it answers | No |
 | Places, Corridors | The URL's, outside any agency | The period alone | No |
 | Notebook | The open thread's `filter_ctx` (`source`), seeded from the URL's for a new thread | `THREAD_SCOPE_APPLIED` (`tabs/ask/filterCtx.ts`): the period, days, time band, timetable and routes, the conditions a thread stores | No |
+| Why ▸ slow segments | Its own (`slowZoneScope` in `tabs/segments/slowZoneScope.ts`): the day type and departure band the URL's days and time read as, every route, and the latest complete weeks once they arrive | `SLOW_ZONE_APPLIED`: the days and time band | No |
 
-The route forecast, the delay record, Why ▸ slow segments, Day types &
-agencies ▸ the planned-departures map and Day types & agencies ▸ Transfers
-have no bar. The forecast's own route picker reads and sets the
+The route forecast, the delay record, Day types & agencies ▸ the
+planned-departures map and Day types & agencies ▸ Transfers have no bar. The forecast's own route picker reads and sets the
 shared `routes` condition, and no other condition reaches it; the
 delay record picks its own route and departure; the Transfers board reads a
 defined pair (`pair`), one of its day types (`pair_day`) and the last 28
@@ -545,12 +545,17 @@ type above its figures.
 out the URL's scope. `figures={false}` keeps the controls from fetching the
 scope summary and the period's coverage: both are one agency's over the
 scope's period, which the board (every agency), Places and Corridors (outside
-any agency) and Live (no period) do not count by, so their controls show
-without them.
-`locked` names the conditions a screen fixes whatever the scope holds, and the
-values it fixes them at: they show those values greyed, open nothing, are left
-alone by Reset, and one reason line under the row says why. Why fixes its time
-of day at the whole day this way.
+any agency), Live (no period) and the slow segments (their own weeks) do not
+count by, so their controls show without them.
+`screen` fits the bar to a screen that answers for less than the URL's scope.
+Its `scope` overrides the values the bar shows, `labels` replaces a value's
+wording, and `controls` swaps in the screen's own control for a condition.
+`locked` names the conditions it fixes whatever the scope holds: they show
+their values greyed, open nothing, are left alone by Reset, and one reason line
+under the row says why. Why fixes its time of day at the whole day this way.
+The slow segments lock the period and routes, and their own controls offer
+only weekdays or weekends and holidays, a departure band with no whole day,
+and the timetable.
 
 - **Words.** `scopeTokens` in `components/scope/scopePhrases.ts` turns a
   scope into one labelled token per condition and names the `scope_applied`

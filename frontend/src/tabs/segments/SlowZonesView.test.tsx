@@ -168,6 +168,46 @@ describe("SlowZonesView", () => {
     expect(screen.getByRole("button", { name: "Period Latest complete weeks" })).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("leaves out the saved views, which would carry conditions the slow segments don't read", () => {
+    stub(response);
+    open();
+    expect(screen.getByRole("button", { name: "Days Weekdays" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Saved views/ })).not.toBeInTheDocument();
+  });
+
+  it("dates the summary from the first week's Monday to the last week's Sunday, as the period chip does", () => {
+    stub(response);
+    open();
+    expect(screen.getByText("Mar 16 – Apr 12, 2026: 2 segments, 1 slow zones.")).toBeInTheDocument();
+  });
+
+  it("leaves the scope as it is when the shown day type or band is picked again", async () => {
+    stub(response);
+    const { router } = open("&dow=mon,tue");
+    const before = router.state.location.search;
+    await userEvent.click(screen.getByRole("button", { name: "Days Weekdays" }));
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Days" })).getByRole("radio", { name: "Weekdays" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Time Morning/ }));
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Time of day" })).getByRole("radio", { name: /^Morning/ }));
+    expect(router.state.location.search).toBe(before);
+  });
+
+  it("says beside the day types that public holidays count with weekends", async () => {
+    stub(response);
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Days Weekdays" }));
+    expect(screen.getByText("Public holidays are counted with weekends.")).toBeInTheDocument();
+  });
+
+  it("opens only the timetable from the timetable chip, never the free pick of days", async () => {
+    stub(response);
+    open(`&service=${encodeURIComponent("平日")}`);
+    await userEvent.click(screen.getByRole("button", { name: /^Timetable/ }));
+    expect(screen.getByRole("combobox", { name: "Timetable type" })).toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mon" })).not.toBeInTheDocument();
+  });
+
   it("lists only the slow zones, as feed-based estimates, with a CSV of them", () => {
     stub(response);
     open();
