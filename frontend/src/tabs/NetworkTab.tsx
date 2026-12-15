@@ -63,12 +63,13 @@ function newestDataTo(agencies: readonly NetworkAgencyRow[]): string | null {
   return newest;
 }
 
-/** An agency with data in the period: `data_to` is its last observed day
- *  there, null only when it has no observation in the period at all. */
+/** An agency with observations in the period, `data_to` being its last
+ *  observed day there. The count decides, as it decides the server's
+ *  `no_data` reason: an aggregate row can carry a date with no samples. */
 type AgencyWithData = NetworkAgencyRow & { data_to: string };
 
 function hasData(a: NetworkAgencyRow): a is AgencyWithData {
-  return a.data_to != null;
+  return a.data_to != null && a.samples > 0;
 }
 
 /** 0 for current data, 1 for data that stopped: a stopped agency's figures

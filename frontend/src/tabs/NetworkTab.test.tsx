@@ -152,8 +152,8 @@ describe("NetworkTab", () => {
     fireEvent.focusOut(staleBadge);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
     // clamp dot boundary: present only for HiroBus (10%), absent for
-    // Hiroden (0.14 < 1) and Aomori (null) — no secondary line at all for
-    // Hiroden since neither clamp nor stale triggers.
+    // Hiroden (0.14 < 1) — no secondary line at all for Hiroden since
+    // neither clamp nor stale triggers.
     expect(screen.getAllByTestId("clamp-dot")).toHaveLength(1);
     expect(screen.getByText("Apr 1 – Apr 2, 2026")).toBeInTheDocument();
     expect(screen.getByTestId("network-no-data")).toHaveTextContent("Aomori");
@@ -718,6 +718,7 @@ describe("NetworkTab", () => {
           row({ agency_id: 5, agency_name: "Alpha", avg_delay_min: 2.5, ...unranked, comparable_reason: "coverage_unknown", observed_trips: null, coverage_planned_trips: null }),
           row({ agency_id: 6, agency_name: "Gamma", avg_delay_min: 7, ...unranked, comparable_reason: "clamp_high", clamp_pct: 7.1, coverage_pct: 95 }),
           row({ agency_id: 7, agency_name: "Delta", avg_delay_min: null, ...unranked, comparable_reason: "no_data", samples: 0, data_from: null, data_to: null }),
+          row({ agency_id: 10, agency_name: "Epsilon", avg_delay_min: null, ...unranked, comparable_reason: "no_data", samples: 0 }),
           row({ agency_id: 8, agency_name: "Planless", avg_delay_min: 3, ...unranked, comparable_reason: "coverage_unknown", planned_trips: 0, coverage_planned_trips: 0, observed_trips: null }),
           row({ agency_id: 9, agency_name: "Predicted", avg_delay_min: 6, ...unranked, comparable_reason: "predicted_basis", ci_low: 84.9, ci_high: 87.5, coverage_pct: 90 }),
         ],
@@ -731,7 +732,7 @@ describe("NetworkTab", () => {
     expect(sequence).toEqual(["Worst", "Mild", "|", "Alpha", "Beta", "Gamma", "Planless", "Predicted", "Zeta"]);
     expect(screen.getByRole("heading", { level: 3, name: "Not ranked" })).toBeInTheDocument();
     expect(screen.getByTestId("network-unranked")).toHaveTextContent("Not rankedThese are listed by name.");
-    expect(screen.getByTestId("network-no-data")).toHaveTextContent("Delta");
+    expect(screen.getByTestId("network-no-data")).toHaveTextContent("Delta, Epsilon");
     const card = (name: string) => screen.getByText(name).closest(".network-row");
     expect(card("Beta")).toHaveTextContent("Observation coverage 41.0% (below 70%)");
     expect(card("Zeta")).toHaveTextContent("On-time % interval ±6.6 points (wider than ±3)");
