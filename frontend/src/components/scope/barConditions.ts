@@ -4,7 +4,7 @@ import { conditionUsed, tokenChanged, type ConditionKey, type ScopeApplied } fro
 export type BarLayout = {
   /** The scope the bar shows: an hour the screen reads as its band is left out. */
   shown: Scope;
-  conditions: { key: ConditionKey; unused: boolean; changed: boolean }[];
+  conditions: { key: ConditionKey; unused: boolean; changed: boolean; locked?: true }[];
   /** The scope holds an hour the screen does not take, though it reads the band. */
   unusedHour: boolean;
   /** The routes are exactly the route page's own route. */
@@ -32,17 +32,21 @@ function present(key: ConditionKey, scope: Scope): boolean {
 /** Which conditions the scope bar shows, and how. A condition the screen does
  *  not use stays only while it differs from its default, greyed, so the reader
  *  can see and reset it; left at its default it is hidden. Before the screen's
- *  first answer (`applied` unknown) every condition counts as used. */
+ *  first answer (`applied` unknown) every condition counts as used. A locked
+ *  condition is one the screen fixes itself: always shown, at the screen's
+ *  value, whatever the scope holds. */
 export function barConditions(
   scope: Scope,
   applied: ScopeApplied,
   resetPeriod: Pick<Scope, "from" | "to"> | null,
   pageRoute: string | null,
+  locked: ReadonlySet<ConditionKey> = new Set(),
 ): BarLayout {
   const onPageRoute = pageRoute != null && scope.routes.length === 1 && scope.routes[0] === pageRoute;
-  const unusedHour = scope.hour != null && applied?.hour === false && applied?.time_band !== false;
+  const unusedHour = !locked.has("time") && scope.hour != null && applied?.hour === false && applied?.time_band !== false;
   const shown = unusedHour ? { ...scope, hour: null } : scope;
-  const conditions = BAR_ORDER.filter((key) => present(key, shown)).flatMap((key) => {
+  const conditions = BAR_ORDER.filter((key) => locked.has(key) || present(key, shown)).flatMap((key) => {
+    if (locked.has(key)) return [{ key, unused: false, changed: false, locked: true as const }];
     const used = conditionUsed(key, applied);
     const changed = key === "routes" && onPageRoute ? false : tokenChanged(key, shown, resetPeriod);
     return used || changed ? [{ key, unused: !used, changed }] : [];

@@ -80,6 +80,19 @@ describe("barConditions", () => {
     },
   );
 
+  it("keeps a locked condition on the bar, neither unused nor changed, whatever the scope holds", () => {
+    const LOCKED = new Set<ConditionKey>(["time"]);
+    const band = barConditions(scopeOf("time_band=morning"), PERIOD_ONLY, D, null, LOCKED);
+    expect(cond(band, "time")).toEqual({ key: "time", unused: false, changed: false, locked: true });
+    expect(keys(barConditions(scopeOf(""), PERIOD_ONLY, D, null, LOCKED))).toEqual(["period", "time"]);
+  });
+
+  it("notes no unused hour when the time is locked", () => {
+    const layout = barConditions(scopeOf("hour=7-9"), { hour: false, time_band: true }, D, null, new Set(["time"]));
+    expect(layout.unusedHour).toBe(false);
+    expect(cond(layout, "time")?.locked).toBe(true);
+  });
+
   it("keeps the timetable out of the scope's tokens at its default, which saved views and statements name", () => {
     const ctx = { t: i18n.getFixedT("en"), agencyName: "x", routeLabel: (c: string) => c };
     expect(scopeTokens(scopeOf(""), ctx).map((tok) => tok.key)).not.toContain("service");

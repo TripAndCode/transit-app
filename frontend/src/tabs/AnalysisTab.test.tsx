@@ -1049,6 +1049,42 @@ describe("Why screen without arrival times", () => {
   });
 });
 
+describe("Why screen under a time of day", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  function showWhy(query: string) {
+    mockSupportHooks();
+    const route = { route_code: "R1", service_type: null, dwell_samples: 400, dwell_avg_sec: 20, dwell_p50_sec: 18, dwell_p90_sec: 40, run_samples: 400, run_avg_sec: 90, run_p50_sec: 85, run_p90_sec: 130 };
+    const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({
+      data: { ...emptyReport("dwell_run"), rows: [{ available: true, time_band_supported: true, routes: [route] }] },
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    const rendered = renderSingleReport(`/agencies/1/analysis/why?from=2026-09-01&to=2026-09-07&${query}`, "dwell_run");
+    return { useReport, ...rendered };
+  }
+
+  it.each(["time_band=morning", "hour=7-9"])("asks for and exports the whole day under %s", (query) => {
+    const { useReport } = showWhy(query);
+    expect(useReport.mock.calls.at(-1)?.[2]).toMatchObject({ time_band: "all", hour: null, from: "2026-09-01" });
+    const csv = new URL(screen.getByRole("link", { name: /CSV/ }).getAttribute("href")!, "http://localhost");
+    expect(csv.searchParams.has("time_band")).toBe(false);
+    expect(csv.searchParams.has("hour")).toBe(false);
+  });
+
+  it("shows the time fixed at the whole day on the scope bar, with the reason beneath", async () => {
+    const { router } = showWhy("time_band=morning");
+    const time = screen.getByRole("button", { name: "Time All day" });
+    expect(time).toHaveAttribute("aria-disabled", "true");
+    expect(time).toHaveAccessibleDescription("These analyses can't be split by time of day, so they cover the whole day.");
+    await userEvent.click(time);
+    expect(new URLSearchParams(router.state.location.search).get("time_band")).toBe("morning");
+  });
+});
+
 describe("AnalysisTab council report", () => {
   afterEach(() => {
     vi.restoreAllMocks();
