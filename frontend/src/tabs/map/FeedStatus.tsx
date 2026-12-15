@@ -118,37 +118,40 @@ export function FeedStatus({
       {t("operations.refresh_now")}
     </button>
   );
-  const result = <span className="feed-status__result" aria-live="polite">{refreshMessage}</span>;
-
-  if (!quietTitle) {
-    return (
-      <div className="feed-status">
-        <div className="feed-status__row">
-          <ReceiptLine latestReport={latestReport} clock={clock} t={t} />
-          {refresh}
-        </div>
-        {hoursLine}
-        {result}
-      </div>
-    );
-  }
-
+  // One wrapper and one live region in both states: a refresh that brings the
+  // first trips, or finds the feed gone quiet, must not remount the region
+  // that announces it.
   return (
-    <section className="feed-status feed-status--quiet" aria-labelledby={headingId}>
-      <h2 id={headingId} className="feed-status__title">{quietTitle.title}</h2>
-      {quietTitle.hint && <p className="feed-status__hint">{quietTitle.hint}</p>}
-      {!headingDatesFeed && <ReceiptLine latestReport={latestReport} clock={clock} t={t} />}
-      {hoursLine}
-      <p className="feed-status__basis">{t("operations.status.arrives_hint")}</p>
-      <div className="feed-status__actions">
-        {refresh}
-        {onShowLastReported && (
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onShowLastReported}>
-            {t("operations.empty.show_last_reported")}
-          </button>
-        )}
-      </div>
-      {result}
+    <section
+      className={quietTitle ? "feed-status feed-status--quiet" : "feed-status"}
+      aria-labelledby={quietTitle ? headingId : undefined}
+    >
+      {quietTitle ? (
+        <>
+          <h2 id={headingId} className="feed-status__title">{quietTitle.title}</h2>
+          {quietTitle.hint && <p className="feed-status__hint">{quietTitle.hint}</p>}
+          {!headingDatesFeed && <ReceiptLine latestReport={latestReport} clock={clock} t={t} />}
+          {hoursLine}
+          <p className="feed-status__basis">{t("operations.status.arrives_hint")}</p>
+          <div className="feed-status__actions">
+            {refresh}
+            {onShowLastReported && (
+              <button type="button" className="btn btn--ghost btn--sm" onClick={onShowLastReported}>
+                {t("operations.empty.show_last_reported")}
+              </button>
+            )}
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="feed-status__row">
+            <ReceiptLine latestReport={latestReport} clock={clock} t={t} />
+            {refresh}
+          </div>
+          {hoursLine}
+        </>
+      )}
+      <span className="feed-status__result" aria-live="polite">{refreshMessage}</span>
     </section>
   );
 }

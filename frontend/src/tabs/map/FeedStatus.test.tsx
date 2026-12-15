@@ -161,4 +161,16 @@ describe("FeedStatus refresh", () => {
     );
     expect(within(container).getByText("Fetched the latest reading.").getAttribute("aria-live")).toBe("polite");
   });
+
+  it.each([
+    ["the first trips arrive", "stale", null],
+    ["the feed falls quiet", null, "stale"],
+  ] as const)("keeps the same live region when a refresh means %s, so its outcome is still announced", (_, before, after) => {
+    const props = { latestReport: TWO_DAYS_AGO, clock: CLOCK, hours: HOURS, refreshing: false, refreshDisabled: false, onRefresh: vi.fn() };
+    const { container, rerender } = renderWithProviders(<FeedStatus {...props} quiet={before} refreshMessage={null} />);
+    const region = container.querySelector("[aria-live='polite']");
+    rerender(<FeedStatus {...props} quiet={after} refreshMessage="Fetched the latest reading." />);
+    expect(container.querySelector("[aria-live='polite']")).toBe(region);
+    expect(region?.textContent).toBe("Fetched the latest reading.");
+  });
 });
