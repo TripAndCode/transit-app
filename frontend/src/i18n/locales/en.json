@@ -1492,7 +1492,8 @@
       "unavailable": "Not available"
     },
     "why": {
-      "not_shown_title": "Analyses not shown"
+      "not_shown_title": "Analyses not shown",
+      "basic_title": "{{agency}}'s feed can't separate dwell from running time"
     },
     "desc": {
       "ranking": "Which routes run latest, worst first.",
@@ -3069,7 +3070,8 @@
       "few": "Too few runs",
       "slow_zone": "Slow for weeks",
       "title": "Over the timetable, newest week"
-    }
+    },
+    "basic_title": "{{agency}}'s feed can't show which segments run slower than the timetable"
   },
   "supply": {
     "map_label": "Map of planned departures at every operator's stops",

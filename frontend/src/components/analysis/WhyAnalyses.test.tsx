@@ -251,18 +251,39 @@ describe("WhyAnalyses", () => {
     expect(screen.queryByRole("region", { name: "Analyses not shown" })).not.toBeInTheDocument();
   });
 
-  it("states a basic-tier agency's tier instead of a pipeline reason", () => {
-    vi.spyOn(hooks, "useAgencies").mockReturnValue({
-      data: [{ agency_id: 1, agency_name: "Aomori", feed_url: "", static_url: null, latest_data_date: null, capability_tier: "basic" }],
-    } as never);
-    show(unavailableDwell("feed_unsupported"), WEATHER, { rows: [], ctx: CTX, unavailable_reason: "feed_unsupported", last_checked: null });
+  describe("for a basic-data agency", () => {
+    const UNSUPPORTED_HEADWAY: HeadwayQualityResponse = { rows: [], ctx: CTX, unavailable_reason: "feed_unsupported", last_checked: null };
+    const basicAgency = () =>
+      vi.spyOn(hooks, "useAgencies").mockReturnValue({
+        data: [{ agency_id: 1, agency_name: "Aomori", feed_url: "", static_url: null, latest_data_date: null, capability_tier: "basic" }],
+      } as never);
 
-    for (const name of ["Dwell/running time", "Headway quality"]) {
-      expect(within(row(name)).getByText("Basic data")).toBeInTheDocument();
-      expect(within(row(name)).getByText(BASIC_REASON)).toBeInTheDocument();
-    }
-    expect(screen.queryByText("Not supported")).not.toBeInTheDocument();
-    expect(screen.queryByText(/can't be taken from this agency's feed/)).not.toBeInTheDocument();
+    it("says once, naming the agency, what its feed can't separate, and offers one way on", async () => {
+      basicAgency();
+      const { router } = show(unavailableDwell("feed_unsupported"), WEATHER, UNSUPPORTED_HEADWAY);
+
+      expect(screen.getByText("Aomori's feed can't separate dwell from running time")).toBeInTheDocument();
+      expect(screen.getAllByText(BASIC_REASON)).toHaveLength(1);
+      expect(screen.queryByRole("region", { name: "Analyses not shown" })).not.toBeInTheDocument();
+      expect(screen.queryByText("Basic data")).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Compare weekdays with weekends and holidays" })).not.toBeInTheDocument();
+      expect(screen.getByText("Station: Example Station")).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("button", { name: "See when delay happens" }));
+      expect(router.state.location.pathname).toBe("/agencies/1/time");
+      expect(new URLSearchParams(router.state.location.search).get("from")).toBe("2026-09-01");
+    });
+
+    it("still lists a gap with another cause below that one statement", () => {
+      basicAgency();
+      show(unavailableDwell("feed_unsupported"), NO_STATION, UNSUPPORTED_HEADWAY);
+
+      expect(within(row("Rain vs. dry average delay")).getByText("Not set up")).toBeInTheDocument();
+      expect(within(notShown()).queryByRole("listitem", { name: "Dwell/running time" })).not.toBeInTheDocument();
+      expect(within(notShown()).queryByRole("listitem", { name: "Headway quality" })).not.toBeInTheDocument();
+      expect(screen.getAllByRole("button", { name: "See when delay happens" })).toHaveLength(1);
+      expect(screen.getAllByText(BASIC_REASON)).toHaveLength(1);
+    });
   });
 
   it("dates a refutation and calls it unsupported", () => {

@@ -33,8 +33,9 @@ vi.mock("maplibre-gl", async () => {
   return { ...mock, Map: CapturedMap };
 });
 
-// A full-tier agency, whose not-shown reason is the feed's own.
-vi.mock("../../api/useCapabilityTier", () => ({ useCapabilityTier: () => "full" }));
+// A full-tier agency, whose not-shown reason is the feed's own, unless a test says otherwise.
+const tier = vi.hoisted(() => ({ current: "full" }));
+vi.mock("../../api/useCapabilityTier", () => ({ useCapabilityTier: () => tier.current }));
 
 const slow: SlowZoneSegmentData = {
   from_stop_id: "S1",
@@ -95,9 +96,10 @@ function stubStopBounds(bounds: [number, number, number, number] | null = STOP_B
 
 function open() {
   const router = createMemoryRouter([{ path: "agencies/:agencyId/why", element: <SlowZonesView /> }], {
-    initialEntries: ["/agencies/9/why?by=segments"],
+    initialEntries: ["/agencies/9/why?by=segments&from=2026-09-01&to=2026-09-07"],
   });
   renderWithProviders(<RouterProvider router={router} />);
+  return { router };
 }
 
 describe("SlowZonesView", () => {
@@ -106,7 +108,10 @@ describe("SlowZonesView", () => {
     stubStopBounds();
     await i18n.changeLanguage("en");
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    tier.current = "full";
+    vi.restoreAllMocks();
+  });
 
   it("asks for weekday mornings by default and passes a chosen band and day type on", async () => {
     const hook = stub(response);
@@ -215,5 +220,31 @@ describe("SlowZonesView", () => {
     expect(screen.queryByTestId("delay-scale-legend")).not.toBeInTheDocument();
     expect(screen.queryByText("No segment has stayed slow in these weeks.")).not.toBeInTheDocument();
     expect(screen.getByText(/can't be taken from this agency's feed/)).toBeInTheDocument();
+  });
+
+  it("says once, naming the agency, that a basic-data feed can't show slow segments, with no controls and no map", async () => {
+    tier.current = "basic";
+    vi.spyOn(hooks, "useAgencies").mockReturnValue({
+      data: [{ agency_id: 9, agency_name: "Aomori", feed_url: "", static_url: null, latest_data_date: null, capability_tier: "basic" }],
+    } as never);
+    const slowZones = stub(undefined);
+    const stopBounds = stubStopBounds();
+    const { router } = open();
+
+    expect(screen.getByText("Aomori's feed can't show which segments run slower than the timetable")).toBeInTheDocument();
+    expect(slowZones).not.toHaveBeenCalledWith(9, expect.anything(), expect.anything());
+    expect(stopBounds).not.toHaveBeenCalledWith(9);
+    expect(
+      screen.getByText(
+        "This agency's feed carries basic data only, which covers on-time performance. This needs timetable-matched records its feed doesn't provide.",
+      ),
+    ).toBeInTheDocument();
+    expect(maps).toHaveLength(0);
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Basic data")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "See when delay happens" }));
+    expect(router.state.location.pathname).toBe("/agencies/9/time");
+    expect(new URLSearchParams(router.state.location.search).get("from")).toBe("2026-09-01");
   });
 });
