@@ -44,7 +44,9 @@
       "axis_title": "平均遅延（分）",
       "gap": "+{{minutes}}分 {{side}}",
       "fold": "ほか{{count}}系統",
-      "tip_side": "{{side}} {{minutes}}分（{{samples}}件）"
+      "tip_side": "{{side}} {{minutes}}分（{{samples}}件）",
+      "title": "平日と土日祝の差が大きい系統",
+      "order": "差の大きい順"
     },
     "mode_supply": "運行本数",
     "mode_transfers": "乗継ぎ",
@@ -52,7 +54,25 @@
     "question_agencies": "事業者どうしで、遅れ方はどう違うか。",
     "question_supply": "停留所ごとに、時刻表の便はどれだけあるか。",
     "question_transfers": "乗継ぎは、計画どおりにつながったか。",
-    "days_locked": "このページは平日と土日祝を並べて比べるため、曜日の条件は使いません。"
+    "days_locked": "このページは平日と土日祝を並べて比べるため、曜日の条件は使いません。",
+    "answer": {
+      "title": "平日と土日祝の平均遅延の差",
+      "later": "{{side}}のほうが平均{{minutes}}分遅い",
+      "even": "平均遅延に差はありません",
+      "sides": "{{weekday}} {{weekdayMin}}分 ／ {{weekend}} {{weekendMin}}分",
+      "side_days_one": "{{side}}{{count}}日・観測{{samples}}回",
+      "side_days_other": "{{side}}{{count}}日・観測{{samples}}回",
+      "basis_one": "平日と土日祝の両方で観測が十分な{{count}}系統を合わせた平均です（{{weekday}}、{{weekend}}）。",
+      "basis_other": "平日と土日祝の両方で観測が十分な{{count}}系統を合わせた平均です（{{weekday}}、{{weekend}}）。",
+      "by_route_one": "系統ごとに見ると（{{count}}系統）",
+      "by_route_other": "系統ごとに見ると（{{count}}系統）",
+      "count_later": "{{side}}のほうが遅い",
+      "count_even": "差なし",
+      "routes_n_one": "{{count}}系統",
+      "routes_n_other": "{{count}}系統",
+      "bridge": "全体の差は{{overall}}分ですが、系統によっては最大{{largest}}分の差があります。",
+      "bridge_even": "全体では差はありませんが、系統によっては最大{{largest}}分の差があります。"
+    }
   },
   "saved": {
     "title": "レポート",

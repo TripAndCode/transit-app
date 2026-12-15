@@ -78,7 +78,7 @@ def _dedup_cte_ch(
     ``agency_id`` — callers must add it themselves (``build_dedup_ch_sql``'s
     inner WHERE references ``{agency_id:UInt16}``), same as every other
     ClickHouse call site in this codebase (see e.g.
-    ``pipeline.reports.rankings._route_wd_we_avg_ch``).
+    ``pipeline.reports.rankings._compare_sides_ch``).
     """
     filing.check(ctx.from_date, ctx.to_date)
     where = band_candidates(updates_filter_ch(ctx, refit=filing.stamp.refiles), ctx.time_band, filing)

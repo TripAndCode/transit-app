@@ -44,7 +44,9 @@
       "axis_title": "Average delay (min)",
       "gap": "+{{minutes}} min {{side}}",
       "fold": "{{count}} more routes",
-      "tip_side": "{{side}} {{minutes}} min ({{samples}} observations)"
+      "tip_side": "{{side}} {{minutes}} min ({{samples}} observations)",
+      "title": "Routes with the largest weekday vs weekend/holiday gap",
+      "order": "Largest gap first"
     },
     "mode_supply": "Planned departures",
     "mode_transfers": "Transfers",
@@ -52,7 +54,25 @@
     "question_agencies": "How does delay differ from one agency to another?",
     "question_supply": "How many departures does the timetable plan at each stop?",
     "question_transfers": "Did the planned transfers connect?",
-    "days_locked": "This page sets weekdays beside weekends and holidays, so it does not use the days condition."
+    "days_locked": "This page sets weekdays beside weekends and holidays, so it does not use the days condition.",
+    "answer": {
+      "title": "Average delay, weekday vs weekend/holiday",
+      "later": "{{side}}: {{minutes}} min later on average",
+      "even": "No gap in average delay",
+      "sides": "{{weekday}} {{weekdayMin}} min / {{weekend}} {{weekendMin}} min",
+      "side_days_one": "{{side}}: one day, {{samples}} observations",
+      "side_days_other": "{{side}}: {{count}} days, {{samples}} observations",
+      "basis_one": "Average over the one route observed enough on both day types ({{weekday}}; {{weekend}}).",
+      "basis_other": "Average over the {{count}} routes observed enough on both day types, taken together ({{weekday}}; {{weekend}}).",
+      "by_route_one": "Route by route (one route)",
+      "by_route_other": "Route by route ({{count}} routes)",
+      "count_later": "{{side}} later",
+      "count_even": "No gap",
+      "routes_n_one": "{{count}} route",
+      "routes_n_other": "{{count}} routes",
+      "bridge": "The overall gap is {{overall}} min, but it reaches {{largest}} min on some routes.",
+      "bridge_even": "Overall there is no gap, but it reaches {{largest}} min on some routes."
+    }
   },
   "saved": {
     "title": "Reports",

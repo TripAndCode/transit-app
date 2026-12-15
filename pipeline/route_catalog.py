@@ -235,10 +235,10 @@ def left_out_counts(rows: Sequence[Sequence[Any]], left_out: Mapping[str, frozen
     return {reason: sum(1 for r in rows if r[0] in codes) for reason, codes in left_out.items()}
 
 
-def listed_count(rows: Sequence[Sequence[Any]], left_out: Mapping[str, frozenset[str]], kept: Collection[str]) -> int:
-    """How many of ``rows`` a list keeps, ignoring its length."""
+def kept_rows(rows: Sequence[Sequence[Any]], left_out: Mapping[str, frozenset[str]], kept: Collection[str]) -> list:
+    """The ``rows`` a list keeps, ignoring its length."""
     dropped = _dropped(left_out, kept)
-    return sum(1 for r in rows if r[0] not in dropped)
+    return [r for r in rows if r[0] not in dropped]
 
 
 def _dropped(left_out: Mapping[str, frozenset[str]], kept: Collection[str]) -> frozenset[str]:

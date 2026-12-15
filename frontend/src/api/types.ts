@@ -676,6 +676,25 @@ type ReportEnvelope<T extends ReportType, Row> = {
    *  figures over the 90 days before the period, under the same scope and
    *  on-time window. */
   reference?: RouteReferences | null;
+  /** compare_ranking only (null elsewhere, and when no route has enough
+   *  observations on both day types): the answer over every route the list
+   *  keeps, whatever `limit` shows. */
+  compare_summary?: CompareSummary | null;
+};
+
+/** The weekday and weekend means over every route a compare list keeps, and
+ *  how many of those routes run later on each day type or print no gap. */
+export type CompareSummary = {
+  weekday_avg_min: number;
+  weekend_avg_min: number;
+  weekday_samples: number;
+  weekend_samples: number;
+  weekday_days: number;
+  weekend_days: number;
+  routes: number;
+  weekday_later: number;
+  weekend_later: number;
+  even: number;
 };
 
 /** One route's figures over the reference window: null whenever `reason`

@@ -193,15 +193,27 @@ What the user sees/does:
   `route_forecast` instead renders `frontend/src/components/RouteForecastSection.tsx`
   (agency-wide landing view, or a per-route detail view when exactly one
   route is selected in the shared filter - see its own file-header comment).
-  `compare_ranking` instead renders
-  `frontend/src/components/charts/CompareBars.tsx`: one dumbbell per route on
+  `compare_ranking` opens with its answer in place of the report name:
+  `CompareAnswerHeading` (`frontend/src/components/analysis/CompareAnswer.tsx`)
+  names the day type with the higher average delay over every compared route
+  taken together and by how much (「平均遅延に差はありません」 when the two print the
+  same), both means, and the days and observations each side rests on. Those
+  figures are the response's `compare_summary`, which pools every departure of
+  the routes the list keeps (`pipeline.reports.rankings.summarize_compare`); a
+  CSV carries none, and with none the heading stays the report name. Above the
+  list, `CompareBreakdown` counts, as plain text, the routes running later on
+  each day type and those with no gap, as their printed figures read, and adds
+  a line leading into the list when some route's printed gap is wider than the
+  overall one. The list is
+  `frontend/src/components/charts/CompareBars.tsx`, under its own title
+  (「平日と土日祝の差が大きい系統」, 「差の大きい順」): one dumbbell per route on
   a single minutes axis, a circle (series 1) for the 平日 mean and a diamond
   (series 2) for the 土日祝 mean, joined by a thin line, so the two read
   apart by shape as well as colour. The legend (body size, both marks) and
   the axis sit above the rows. Routes are ranked by the printed gap, largest
   first, and the gap is one compact figure at the row end (「+3.0分 平日」, the
   later side named, in a neutral ink; 「差なし」 when the two print the same).
-  The top 15 are listed and the rest fold behind 「ほか○系統」. Hovering or
+  The top 10 are listed and the rest fold behind 「ほか○系統」. Hovering or
   focusing a row shows both means and the observations each rests on
   (`compare_ranking` rows carry `weekday_samples` and `weekend_samples` after
   the five figures; the CSV keeps its five columns), and a row resting on fewer
@@ -710,7 +722,8 @@ and the timetable.
 | `frontend/src/components/charts/DowBandGrid.tsx` | `BandGrid`/`Legend` — dow x time-band grid used by `RouteForecastSection` |
 | `frontend/src/components/charts/HeatSurface.tsx`, `heatSurfaceModel.ts` | The trend report's dow x hour surface: the two profiles, the faint low-confidence cells, and the generated row/column dim rules |
 | `frontend/src/components/analysis/TrendAnswerHeading.tsx`, `frontend/src/components/charts/trendAnswer.ts` | The trend report's answer heading (the latest weekday and time band, its average and basis) and the basis note under the surface |
-| `frontend/src/components/charts/CompareBars.tsx`, `compareBarMath.ts` | `compare_ranking` report body: gap-ranked dumbbells on one axis, the top 15 with the rest folded, and a gap figure per row |
+| `frontend/src/components/analysis/CompareAnswer.tsx` | The `compare_ranking` answer heading (the later day type over every compared route, both means and their basis) and the route split above the list |
+| `frontend/src/components/charts/CompareBars.tsx`, `compareBarMath.ts` | `compare_ranking` report body: gap-ranked dumbbells on one axis, the top 10 with the rest folded, and a gap figure per row |
 | `frontend/src/components/charts/delayAxis.ts` | The stepped delay axis (6/12/18/24 min) the compare bars and the Network screen's agency bars each pick from their own figures |
 | `frontend/src/components/RouteForecastSection.tsx` | `route_forecast` report body (agency-wide + per-route views) |
 | `frontend/src/components/InsightHint.tsx` | `?` hint popover explaining each report type |
@@ -753,6 +766,7 @@ and the timetable.
   `frontend/src/components/charts/DowBandGrid.test.tsx`,
   `frontend/src/components/charts/HeatSurface.test.tsx`,
   `frontend/src/components/charts/heatSurfaceModel.test.ts`,
+  `frontend/src/components/analysis/CompareAnswer.test.tsx`,
   `frontend/src/components/charts/CompareBars.test.tsx`,
   `frontend/src/components/charts/compareBarMath.test.ts`,
   `frontend/src/components/RouteForecastSection.test.tsx`,

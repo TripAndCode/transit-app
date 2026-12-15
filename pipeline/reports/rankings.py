@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
-from typing import Final, Literal
+from typing import Final, Literal, NamedTuple
 
 from api.range import (
     RangeCtx,
@@ -736,8 +738,117 @@ async def _day_type_ctx(agency_id: int, ctx: RangeCtx, conn, service: ServiceTyp
     )
 
 
-@perf.timed("reports.compare_ranking")
+class CompareSides(NamedTuple):
+    """One route's 平日 and 土日祝 departures as raw sums, so per-route means
+    and the pooled mean over any set of routes come from the same figures.
+
+    ``*_days`` holds a bit per date of that side's window
+    (:func:`_day_type_dates`), set where the route has an observation then."""
+
+    wd_sum_sec: int
+    wd_n: int
+    wd_days: int
+    we_sum_sec: int
+    we_n: int
+    we_days: int
+
+
+def _day_mask(dates: Iterable[date] | None, position: Mapping[date, int]) -> int:
+    """The bits of ``dates`` by their ``position`` in a side's window."""
+    mask = 0
+    for d in dates or ():
+        mask |= 1 << position[d]
+    return mask
+
+
+def _exact_min(sum_sec: int, n: int) -> Decimal:
+    return Decimal(sum_sec) / n / 60
+
+
+def _exact_gap(s: CompareSides) -> Decimal:
+    return _exact_min(s.we_sum_sec, s.we_n) - _exact_min(s.wd_sum_sec, s.wd_n)
+
+
+def _printed_tenths(v: Decimal) -> int:
+    """``v`` in tenths as the screen prints it (``frontend/src/utils/format.ts``
+    ``roundTo``): half away from zero on the float the JSON carries, so a
+    route counted even here shows no gap on its row."""
+    x = float(v)
+    return int(math.copysign(math.floor(abs(x) * 10 + 0.5), x))
+
+
+def compare_rows(sides: Mapping[str, CompareSides], limit: int | None) -> list[tuple]:
+    """The ranking rows :func:`compute_compare_ranking` documents, largest
+    unrounded gap first; ties break on route_code ascending, as nothing else
+    orders them."""
+    ranked = sorted(sides.items(), key=lambda kv: (-abs(_exact_gap(kv[1])), kv[0]))
+    rows = []
+    for route_code, s in ranked[:limit]:
+        wd = _exact_min(s.wd_sum_sec, s.wd_n)
+        we = _exact_min(s.we_sum_sec, s.we_n)
+        rows.append(
+            (
+                route_code,
+                wd.quantize(_MIN, rounding=ROUND_HALF_UP),
+                we.quantize(_MIN, rounding=ROUND_HALF_UP),
+                abs(wd - we).quantize(_MIN, rounding=ROUND_HALF_UP),
+                (we - wd).quantize(_MIN, rounding=ROUND_HALF_UP),
+                s.wd_n,
+                s.we_n,
+            )
+        )
+    return rows
+
+
+def summarize_compare(sides: Mapping[str, CompareSides], routes: Collection[str]) -> dict | None:
+    """The compare's answer over ``routes``: each side's mean over every one of
+    their departures pooled, what it rests on, and how many routes run later
+    on each side as their printed figures read. None when no route is compared."""
+    compared = [sides[r] for r in routes if r in sides]
+    if not compared:
+        return None
+    wd_sum = sum(s.wd_sum_sec for s in compared)
+    wd_n = sum(s.wd_n for s in compared)
+    we_sum = sum(s.we_sum_sec for s in compared)
+    we_n = sum(s.we_n for s in compared)
+    wd_days = we_days = 0
+    leans = {"weekday_later": 0, "weekend_later": 0, "even": 0}
+    for s in compared:
+        wd_days |= s.wd_days
+        we_days |= s.we_days
+        gap = _printed_tenths(_avg_min(s.wd_sum_sec, s.wd_n)) - _printed_tenths(_avg_min(s.we_sum_sec, s.we_n))
+        leans["weekday_later" if gap > 0 else "weekend_later" if gap < 0 else "even"] += 1
+    return {
+        "weekday_avg_min": float(_avg_min(wd_sum, wd_n)),
+        "weekend_avg_min": float(_avg_min(we_sum, we_n)),
+        "weekday_samples": wd_n,
+        "weekend_samples": we_n,
+        "weekday_days": wd_days.bit_count(),
+        "weekend_days": we_days.bit_count(),
+        "routes": len(compared),
+        **leans,
+    }
+
+
 @async_lru_cache(maxsize=64, ttl_seconds=300, agency_arg="agency_id")
+async def _compare_sides(agency_id: int, ctx: RangeCtx, conn, ch=None) -> dict[str, CompareSides]:
+    """Every route observed more than 10 times on both sides, by route code.
+
+    The two sides are the agency's 平日 and 土日祝 days (:func:`_day_type_ctx`),
+    which replace the user's ``dow`` and ``service`` filters, so each side's
+    mean is the one the route_delay report gives the route under
+    ``service=平日`` or ``service=土日祝``. ``routes`` is kept so
+    route-restricted comparisons work.
+    """
+    if not aggregates_serve(ctx) and ch is None:
+        raise RuntimeError("compute_compare_ranking's time_band-filtered live fallback requires a ClickHouse client")
+    weekday_dates, weekend_dates = await _day_type_dates(agency_id, ctx, conn)
+    if not aggregates_serve(ctx):
+        return await _compare_sides_ch(agency_id, ctx, conn, ch, weekday_dates, weekend_dates)
+    return await _compare_sides_agg(agency_id, ctx, conn, weekday_dates, weekend_dates)
+
+
+@perf.timed("reports.compare_ranking")
 async def compute_compare_ranking(
     agency_id: int,
     ctx: RangeCtx,
@@ -750,23 +861,24 @@ async def compute_compare_ranking(
     Each row is ``(route_code, weekday_avg_min, weekend_avg_min, abs_delta,
     signed_delta, weekday_samples, weekend_samples)``: the counts are what each
     side's mean rests on. Consumers that name columns slice to the first five.
-
-    The two sides are the agency's 平日 and 土日祝 days (:func:`_day_type_ctx`),
-    which replace the user's ``dow`` and ``service`` filters, so each side's
-    mean is the one the route_delay report gives the route under
-    ``service=平日`` or ``service=土日祝``. ``routes`` is kept so
-    route-restricted comparisons work. ``limit=None`` returns every compared
-    route, for a caller that reports the total.
+    The sides are :func:`_compare_sides`'. ``limit=None`` returns every
+    compared route, for a caller that reports the total.
     """
-    if not aggregates_serve(ctx) and ch is None:
-        raise RuntimeError("compute_compare_ranking's time_band-filtered live fallback requires a ClickHouse client")
-    weekday_dates, weekend_dates = await _day_type_dates(agency_id, ctx, conn)
-    if not aggregates_serve(ctx):
-        return await _compare_ranking_live(agency_id, ctx, conn, ch, weekday_dates, weekend_dates, limit)
+    return compare_rows(await _compare_sides(agency_id, ctx, conn, ch=ch), limit)
 
-    # Both sides from one agg_daily_trend pass (split by date via FILTER), summed
-    # across service/date per route. dow and service stay 'all' so _agg_filter
-    # emits neither clause.
+
+async def compute_compare_summary(agency_id: int, ctx: RangeCtx, conn, routes: Collection[str], ch=None) -> dict | None:
+    """:func:`summarize_compare` over the ``routes`` a compare lists, from the
+    same sides as its ranking."""
+    return summarize_compare(await _compare_sides(agency_id, ctx, conn, ch=ch), routes)
+
+
+async def _compare_sides_agg(
+    agency_id: int, ctx: RangeCtx, conn, weekday_dates: list[date], weekend_dates: list[date]
+) -> dict[str, CompareSides]:
+    """Both sides from one agg_daily_trend pass, split by date via FILTER and
+    summed across service and date per route. dow and service stay 'all' so
+    _agg_filter emits neither clause."""
     agg_ctx = RangeCtx(
         from_date=ctx.from_date,
         to_date=ctx.to_date,
@@ -776,46 +888,42 @@ async def compute_compare_ranking(
         routes=ctx.routes,
     )
     where, params, n = _agg_filter(agg_ctx, next_param=2)
-    wd = f"date = ANY(${n}::date[])"
-    we = f"date = ANY(${n + 1}::date[])"
+    # sum_delay_sec is nullable (unlike samples), so each side's sum, count and
+    # >10 gate read only rows where it is set: a row with samples but no sum
+    # would otherwise count toward the gate while adding nothing to the mean
+    # (the matched population pipeline/reports/overview.py's
+    # _route_weekly_history reads too).
+    wd_pop = f"date = ANY(${n}::date[]) AND sum_delay_sec IS NOT NULL"
+    we_pop = f"date = ANY(${n + 1}::date[]) AND sum_delay_sec IS NOT NULL"
     params.extend([weekday_dates, weekend_dates])
-    n += 2
-    # sum_delay_sec is nullable (unlike samples); each side's numerator AND
-    # denominator (including the wd_n/we_n minimum-sample gate below) are
-    # additionally FILTERed to sum_delay_sec IS NOT NULL so a row with
-    # samples set but sum_delay_sec still NULL can't inflate wd_n/we_n past
-    # the >10 gate while contributing nothing to wd_avg/we_avg — same
-    # matched-population rationale as pipeline/reports/overview.py's
-    # _route_weekly_history.
-    wd_pop = f"{wd} AND sum_delay_sec IS NOT NULL"
-    we_pop = f"{we} AND sum_delay_sec IS NOT NULL"
     sql = (
-        "WITH per_route AS (\n"
-        "    SELECT route_code,\n"
-        f"           SUM(sum_delay_sec) FILTER (WHERE {wd_pop})::numeric\n"
-        f"             / NULLIF(SUM(samples) FILTER (WHERE {wd_pop}), 0) / 60.0 AS wd_avg,\n"
-        f"           SUM(samples) FILTER (WHERE {wd_pop}) AS wd_n,\n"
-        f"           SUM(sum_delay_sec) FILTER (WHERE {we_pop})::numeric\n"
-        f"             / NULLIF(SUM(samples) FILTER (WHERE {we_pop}), 0) / 60.0 AS we_avg,\n"
-        f"           SUM(samples) FILTER (WHERE {we_pop}) AS we_n\n"
-        "    FROM agg_daily_trend\n"
-        f"    WHERE agency_id = $1 AND {where}\n"
-        "    GROUP BY route_code\n"
-        ")\n"
         "SELECT route_code,\n"
-        "       ROUND(wd_avg::numeric, 2) AS heijitsu,\n"
-        "       ROUND(we_avg::numeric, 2) AS kyujitsu,\n"
-        "       ROUND(ABS(wd_avg - we_avg)::numeric, 2) AS abs_delta,\n"
-        "       ROUND((we_avg - wd_avg)::numeric, 2) AS signed_delta,\n"
-        "       wd_n::int AS wd_samples,\n"
-        "       we_n::int AS we_samples\n"
-        "FROM per_route\n"
-        "WHERE wd_n > 10 AND we_n > 10\n"
-        "ORDER BY ABS(wd_avg - we_avg) DESC, route_code\n"
-        f"LIMIT ${n}"
+        f"       SUM(sum_delay_sec) FILTER (WHERE {wd_pop})::bigint AS wd_sum,\n"
+        f"       SUM(samples) FILTER (WHERE {wd_pop})::bigint AS wd_n,\n"
+        f"       array_agg(DISTINCT date) FILTER (WHERE {wd_pop} AND samples > 0) AS wd_days,\n"
+        f"       SUM(sum_delay_sec) FILTER (WHERE {we_pop})::bigint AS we_sum,\n"
+        f"       SUM(samples) FILTER (WHERE {we_pop})::bigint AS we_n,\n"
+        f"       array_agg(DISTINCT date) FILTER (WHERE {we_pop} AND samples > 0) AS we_days\n"
+        "FROM agg_daily_trend\n"
+        f"WHERE agency_id = $1 AND {where}\n"
+        "GROUP BY route_code\n"
+        f"HAVING SUM(samples) FILTER (WHERE {wd_pop}) > 10 AND SUM(samples) FILTER (WHERE {we_pop}) > 10"
     )
-    rows = await conn.fetch(sql, agency_id, *params, limit)
-    return [tuple(r) for r in rows]
+    rows = await conn.fetch(sql, agency_id, *params)
+    return _sides_by_route(rows, weekday_dates, weekend_dates)
+
+
+def _sides_by_route(
+    rows: Iterable[Sequence], weekday_dates: list[date], weekend_dates: list[date]
+) -> dict[str, CompareSides]:
+    wd_at = {d: i for i, d in enumerate(weekday_dates)}
+    we_at = {d: i for i, d in enumerate(weekend_dates)}
+    return {
+        route_code: CompareSides(
+            int(wd_sum), int(wd_n), _day_mask(wd_days, wd_at), int(we_sum), int(we_n), _day_mask(we_days, we_at)
+        )
+        for route_code, wd_sum, wd_n, wd_days, we_sum, we_n, we_days in rows
+    }
 
 
 async def _day_type_dates(agency_id: int, ctx: RangeCtx, conn) -> tuple[list[date], list[date]]:
@@ -825,25 +933,17 @@ async def _day_type_dates(agency_id: int, ctx: RangeCtx, conn) -> tuple[list[dat
     return weekday or [], weekend or []
 
 
-async def _route_wd_we_avg_ch(
+async def _compare_sides_ch(
     agency_id: int, ctx: RangeCtx, conn, ch, weekday_dates: list[date], weekend_dates: list[date]
-) -> dict[str, tuple[float, int, float, int]]:
-    """Per-route (wd_avg_min, wd_n, we_avg_min, we_n) from ClickHouse `updates`,
-    the sides being the service dates in ``weekday_dates`` and in
-    ``weekend_dates`` (:func:`_day_type_dates`),
-    computed with ONE query via conditional aggregates instead of two separate
-    queries (weekday ctx + weekend ctx) plus a Python-side mean/count/HAVING
-    reduction over every raw deduped row. The aggregation (and the >10-sample
-    HAVING gate) runs in ClickHouse, so only one row per qualifying route
-    crosses the wire rather than every raw deduped row.
+) -> dict[str, CompareSides]:
+    """:class:`CompareSides` per route from ClickHouse `updates`, the sides
+    being the service dates in ``weekday_dates`` and in ``weekend_dates``, in
+    one query whose conditional aggregates and >10-sample gate run in
+    ClickHouse, so one row per qualifying route crosses the wire.
 
     Deduped on a narrower key than `build_dedup_ch_sql` (no service_type/
-    scheduled_time — the weekday-vs-weekend rollup doesn't need them; assumes
-    (trip_id, date) determines service_type in clean data, same assumption
-    the original Postgres wd_dedup/we_dedup CTEs made). Routes with <=10
-    deduped weekday OR weekend observations are dropped entirely (both sides
-    must clear the gate), mirroring the original SQL's HAVING COUNT(*) > 10
-    on each side.
+    scheduled_time, which the weekday-vs-weekend rollup does not need); this
+    assumes (trip_id, date) determines service_type in clean data.
 
     The inner subquery's `dep_delay`/`captured_at` references are qualified
     with the `u.` table alias for the same reason `build_dedup_ch_sql`
@@ -881,10 +981,12 @@ async def _route_wd_we_avg_ch(
     result = await ch.query(
         f"""
         SELECT route_code,
-               avgIf(dep_delay, sd IN {{cmp_wd:Array(Date)}}) AS wd_avg,
-               countIf(sd IN {{cmp_wd:Array(Date)}})          AS wd_n,
-               avgIf(dep_delay, sd IN {{cmp_we:Array(Date)}}) AS we_avg,
-               countIf(sd IN {{cmp_we:Array(Date)}})          AS we_n
+               sumIf(dep_delay, sd IN {{cmp_wd:Array(Date)}})         AS wd_sum,
+               countIf(sd IN {{cmp_wd:Array(Date)}})                  AS wd_n,
+               groupUniqArrayIf(sd, sd IN {{cmp_wd:Array(Date)}})     AS wd_days,
+               sumIf(dep_delay, sd IN {{cmp_we:Array(Date)}})         AS we_sum,
+               countIf(sd IN {{cmp_we:Array(Date)}})                  AS we_n,
+               groupUniqArrayIf(sd, sd IN {{cmp_we:Array(Date)}})     AS we_days
         FROM (
             SELECT u.route_code AS route_code,
                    {latest_departure_ch()} AS dep_delay,
@@ -904,39 +1006,7 @@ async def _route_wd_we_avg_ch(
             **filed.params,
         },
     )
-    return {
-        route_code: (wd_avg / 60.0, wd_n, we_avg / 60.0, we_n)
-        for route_code, wd_avg, wd_n, we_avg, we_n in result.result_rows
-    }
-
-
-async def _compare_ranking_live(
-    agency_id: int, ctx: RangeCtx, conn, ch, weekday_dates: list[date], weekend_dates: list[date], limit: int | None
-) -> list[tuple]:
-    """Live raw-scan 平日-vs-土日祝 compare — fallback for time_band queries."""
-    stats = await _route_wd_we_avg_ch(agency_id, ctx, conn, ch, weekday_dates, weekend_dates)
-
-    out: list[tuple] = []
-    for route_code, (wd_mean, wd_n, we_mean, we_n) in stats.items():
-        out.append(
-            (
-                route_code,
-                _round2(wd_mean),
-                _round2(we_mean),
-                _round2(abs(wd_mean - we_mean)),
-                _round2(we_mean - wd_mean),
-                wd_n,
-                we_n,
-            )
-        )
-    # Sort by the UNROUNDED delta (matches the original SQL's ORDER BY
-    # ABS(wd.avg_min - we.avg_min), computed before the display-only ROUND),
-    # route_code as an explicit tie-break: `stats` is built from ClickHouse's
-    # arbitrary GROUP BY output order, so two routes tied on delta would
-    # otherwise keep whatever order they happened to arrive in — the same
-    # bug class already fixed for movers ranking in overview.py.
-    out.sort(key=lambda r: (-abs(stats[r[0]][0] - stats[r[0]][2]), r[0]))
-    return out[:limit]
+    return _sides_by_route(result.result_rows, weekday_dates, weekend_dates)
 
 
 # Trend (new endpoint, not just a report row)
