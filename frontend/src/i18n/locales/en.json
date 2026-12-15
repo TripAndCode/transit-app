@@ -1514,8 +1514,8 @@
       "single_day": "A trend needs more than one day. Pick a longer period to see how delay moved from day to day.",
       "answer": {
         "title": "Latest on average: {{day}} {{band}} ({{hours}})",
-        "basis_one": "Average of {{samples}} observations over one day ({{day}}). No other weekday and time band ran later.",
-        "basis_other": "Average of {{samples}} observations over {{count}} days ({{day}}). No other weekday and time band ran later."
+        "basis_one": "Average of {{samples}} observations over one day ({{day}}). Among weekday and time bands with enough observations, none ran later.",
+        "basis_other": "Average of {{samples}} observations over {{count}} days ({{day}}). Among weekday and time bands with enough observations, none ran later."
       },
       "basis_note_one": "Based on {{samples}} observations on the one day with data in {{range}}.",
       "basis_note_other": "Based on {{samples}} observations on the {{count}} days with data in {{range}}."

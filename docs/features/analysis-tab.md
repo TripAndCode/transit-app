@@ -106,9 +106,11 @@ What the user sees/does:
   its average as shown (one decimal). Each fold is a `<details>` whose
   heading names the band, how many routes it holds, and its slowest route
   with that route's average. An empty band is left out, and only the slowest
-  band opens. The folds are slices of one sorted `ReportTable` list, so ranks
-  run on from fold to fold. The list is keyed by the report and the scope,
-  so a timetable chip or any other scope change folds it back. Same-name
+  band opens. A closed fold mounts its rows only once opened, because a fold
+  draws its slice without `ReportTable`'s row cap. The folds are slices of one
+  sorted `ReportTable` list, so ranks run on from fold to fold. The list is
+  keyed by the report and the scope, so a timetable chip or any other scope
+  change folds it back. Same-name
   routes are told apart by `useRouteNames`, which adds where each runs and
   its route ID. Admins also get a collapsed raw-rows `<details>` under
   any report other than `trend` or `route_forecast` that has rows; it shows

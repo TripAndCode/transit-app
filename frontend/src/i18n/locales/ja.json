@@ -1514,8 +1514,8 @@
       "single_day": "推移を見るには2日以上の期間が必要です。期間を広げると、日ごとの遅延の動きが分かります。",
       "answer": {
         "title": "最も遅れやすいのは{{day}}曜の{{band}}（{{hours}}）",
-        "basis_one": "{{day}}曜{{count}}日、{{samples}}回の観測の平均です。曜日と時間帯の組み合わせのうち、最も遅れています。",
-        "basis_other": "{{day}}曜{{count}}日、{{samples}}回の観測の平均です。曜日と時間帯の組み合わせのうち、最も遅れています。"
+        "basis_one": "{{day}}曜{{count}}日、{{samples}}回の観測の平均です。観測が十分な曜日と時間帯の組み合わせのうち、最も遅れています。",
+        "basis_other": "{{day}}曜{{count}}日、{{samples}}回の観測の平均です。観測が十分な曜日と時間帯の組み合わせのうち、最も遅れています。"
       },
       "basis_note_one": "{{range}}のうち観測のあった{{count}}日、{{samples}}回の観測をもとにしています。",
       "basis_note_other": "{{range}}のうち観測のあった{{count}}日、{{samples}}回の観測をもとにしています。"

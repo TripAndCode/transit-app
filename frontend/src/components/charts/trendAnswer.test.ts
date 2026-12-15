@@ -36,6 +36,9 @@ describe("trendAnswer", () => {
     expect(trendAnswer(payload(), 1)).toBeNull();
     expect(trendAnswer(undefined, 35)).toBeNull();
   });
+  it("has no answer when no hourly cell backs the worst weekday and band", () => {
+    expect(trendAnswer(payload({ ...worst, dow: 1 }), 35)).toBeNull();
+  });
 });
 
 describe("trendBasis", () => {

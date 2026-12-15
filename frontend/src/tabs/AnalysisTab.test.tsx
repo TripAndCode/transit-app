@@ -526,7 +526,7 @@ describe("AnalysisTab", () => {
     const answer = screen.getByTestId("trend-answer");
     expect(within(answer).getByRole("heading", { level: 2, name: "Latest on average: Wed Morning (5–9h)" })).toBeInTheDocument();
     expect(answer).toHaveTextContent("avg 3.5 min late");
-    expect(answer).toHaveTextContent("Average of 500 observations over 2 days (Wed). No other weekday and time band ran later.");
+    expect(answer).toHaveTextContent("Average of 500 observations over 2 days (Wed). Among weekday and time bands with enough observations, none ran later.");
     expect(screen.queryByRole("heading", { level: 2, name: "Trend" })).toBeNull();
     expect(screen.queryByText(/^Range:/)).toBeNull();
 
@@ -536,6 +536,29 @@ describe("AnalysisTab", () => {
     const surface = document.querySelector(".heat-surface-card")!;
     expect(surface.compareDocumentPosition(basis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(answer.compareDocumentPosition(surface) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("reads the answer's period from the response still on screen while a narrower one loads", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    const rows: TrendPayload[] = [
+      {
+        days: [],
+        hourly: [{ date: "2026-10-07", hour: 7, avg_min: 3.2, samples: 300 }],
+        dow_band: { grid: [], worst: { dow: 3, band: "morning", expected_avg_min: 3.5, samples: 300, source: "baseline" } },
+      },
+    ];
+    const ctx = { from: "2026-10-01", to: "2026-10-28", dow: "all", time_band: "all" };
+    vi.spyOn(hooks, "useReport").mockReturnValue({
+      data: { ...reportResponse("trend"), rows, ctx } as ReportResponse,
+      isFetching: true,
+      isPlaceholderData: true,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    renderAnalysis("/agencies/1/analysis/when?report=trend&from=2026-10-28&to=2026-10-28", ["trend"]);
+    expect(within(screen.getByTestId("trend-answer")).getByRole("heading", { level: 2, name: "Latest on average: Wed Morning (5–9h)" })).toBeInTheDocument();
+    expect(screen.queryByText("A trend needs more than one day. Pick a longer period to see how delay moved from day to day.")).toBeNull();
   });
 
   it("keeps the Trend heading when no weekday and band has enough data to name, and still dates the charts underneath", () => {

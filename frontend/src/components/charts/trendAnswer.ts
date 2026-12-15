@@ -26,7 +26,8 @@ function observed(cell: HourlyCell): boolean {
 }
 
 /** The answer the trend opens with. Over a single day there is no weekday
- *  pattern to name, and a range whose every bucket is too thin has no worst. */
+ *  pattern to name, and a range whose every bucket is too thin has no worst.
+ *  A worst that none of the hourly cells backs has no basis to state. */
 export function trendAnswer(payload: TrendPayload | undefined, rangeDays: number): TrendAnswer | null {
   const worst = payload?.dow_band.worst;
   if (!payload || !worst || rangeDays < 2) return null;
@@ -34,6 +35,7 @@ export function trendAnswer(payload: TrendPayload | undefined, rangeDays: number
   for (const cell of payload.hourly) {
     if (observed(cell) && isoDow(cell.date) === worst.dow && bandOf(cell.hour) === worst.band) dates.add(cell.date);
   }
+  if (dates.size === 0) return null;
   return { dow: worst.dow, band: worst.band, avgMin: worst.expected_avg_min, samples: worst.samples, days: dates.size };
 }
 

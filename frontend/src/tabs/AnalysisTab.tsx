@@ -231,8 +231,13 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
   );
   const [rawRowsOpen, setRawRowsOpen] = useState(false);
   const isAdmin = useIsAdmin();
+  // The period the shown figures cover: a scope change keeps the last
+  // response on screen until the next one lands.
+  const shownRange = detail.data?.ctx ?? ctx;
   const answer =
-    detail.data?.report_type === "trend" ? trendAnswer(detail.data.rows[0], rangeDaysOf(ctx.from, ctx.to)) : null;
+    detail.data?.report_type === "trend"
+      ? trendAnswer(detail.data.rows[0], rangeDaysOf(shownRange.from, shownRange.to))
+      : null;
   // What a snapshot of the council report stores: the one query its Export
   // menu and its print both send, which only an admin's screen has.
   const councilSnapshot: SnapshotSpec | null =
@@ -324,7 +329,7 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
               <TrendBlock
                 data={detail.data.rows}
                 ctx={ctx}
-                range={detail.data.ctx ?? ctx}
+                range={shownRange}
                 definition={detail.data.definition}
               />
             ) : detail.data.report_type === "dwell_run" ? (
@@ -547,7 +552,7 @@ function TrendBlock({
     hourly: [],
     dow_band: { grid: [], worst: null },
   };
-  const rangeDays = rangeDaysOf(ctx.from, ctx.to);
+  const rangeDays = rangeDaysOf(range.from, range.to);
   const basisNote = <TrendBasisNote hourly={payload.hourly} range={range} definition={definition} />;
   // One provider over all three charts: hovering a mark in any of them dims
   // the marks in the others that don't share its day or weekday.

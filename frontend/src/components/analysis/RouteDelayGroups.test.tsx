@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import * as hooks from "../../api/hooks";
@@ -51,8 +52,17 @@ describe("RouteDelayGroups", () => {
     expect(summaryOf(light)).toHaveTextContent("Slowest: Unnamed route (ID A), avg 1.2 min.");
   });
 
-  it("ranks a band's rows from where the band starts in the whole list", () => {
+  it("draws a closed band's rows only once the reader opens it", async () => {
+    render([row("A", 6), row("B", 1.4)]);
+    expect(groups()[1].querySelector("summary + *")).toBeNull();
+    await userEvent.click(summaryOf(groups()[1]));
+    expect(groups()[1].open).toBe(true);
+    expect(within(groups()[1]).getAllByRole("row")).toHaveLength(2);
+  });
+
+  it("ranks a band's rows from where the band starts in the whole list", async () => {
     render([row("A", 6), row("B", 5.5), row("C", 4)]);
+    await userEvent.click(summaryOf(groups()[1]));
     const second = groups()[1];
     const rank = within(second).getAllByRole("row").slice(1).map((r) => within(r).getAllByRole("cell")[0].textContent);
     expect(rank).toEqual(["3"]);
