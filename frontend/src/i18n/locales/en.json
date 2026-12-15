@@ -3071,7 +3071,9 @@
       "slow_zone": "Slow for weeks",
       "title": "Over the timetable, newest week"
     },
-    "basic_title": "{{agency}}'s feed can't show which segments run slower than the timetable"
+    "basic_title": "{{agency}}'s feed can't show which segments run slower than the timetable",
+    "period_latest": "Latest complete weeks",
+    "fixed_reason": "Slow segments are found from the latest complete weeks across every route, so the period and routes can't be changed here."
   },
   "supply": {
     "map_label": "Map of planned departures at every operator's stops",

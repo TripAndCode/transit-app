@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, screen } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -88,18 +88,21 @@ function stub(data: SlowZonesResponse | undefined) {
   } as unknown as UseQueryResult<SlowZonesResponse>);
 }
 
+const FIXED_REASON =
+  "Slow segments are found from the latest complete weeks across every route, so the period and routes can't be changed here.";
+
 const STOP_BOUNDS: [number, number, number, number] = [140.6, 40.7, 140.9, 40.9];
 
 function stubStopBounds(bounds: [number, number, number, number] | null = STOP_BOUNDS) {
   return vi.spyOn(hooks, "useStopBounds").mockReturnValue({ data: bounds } as never);
 }
 
-function open() {
+function open(scope = "") {
   const router = createMemoryRouter([{ path: "agencies/:agencyId/why", element: <SlowZonesView /> }], {
-    initialEntries: ["/agencies/9/why?by=segments&from=2026-09-01&to=2026-09-07"],
+    initialEntries: [`/agencies/9/why?by=segments&from=2026-09-01&to=2026-09-07${scope}`],
   });
-  renderWithProviders(<RouterProvider router={router} />);
-  return { router };
+  const view = renderWithProviders(<RouterProvider router={router} />);
+  return { router, unmount: view.unmount };
 }
 
 describe("SlowZonesView", () => {
@@ -113,13 +116,56 @@ describe("SlowZonesView", () => {
     vi.restoreAllMocks();
   });
 
-  it("asks for weekday mornings by default and passes a chosen band and day type on", async () => {
+  it("asks for weekday mornings by default, and takes the days and band from the bar's chips", async () => {
     const hook = stub(response);
     open();
     expect(hook).toHaveBeenCalledWith(9, "morning", "weekday");
-    await userEvent.selectOptions(screen.getByLabelText("Departure time band"), "evening");
-    await userEvent.selectOptions(screen.getByLabelText("Days"), "weekend_holiday");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Time Morning/ }));
+    const bands = screen.getByRole("radiogroup", { name: "Time of day" });
+    expect(within(bands).queryByRole("radio", { name: "All hours" })).toBeNull();
+    await userEvent.click(within(bands).getByRole("radio", { name: "Evening (17–20)" }));
+    expect(hook).toHaveBeenLastCalledWith(9, "evening", "weekday");
+    await userEvent.click(screen.getByRole("button", { name: "Days Weekdays" }));
+    const days = screen.getByRole("radiogroup", { name: "Days" });
+    expect(within(days).getAllByRole("radio").map((r) => r.textContent)).toEqual(["Weekdays", "Weekends and holidays"]);
+    await userEvent.click(within(days).getByRole("radio", { name: "Weekends and holidays" }));
     expect(hook).toHaveBeenLastCalledWith(9, "evening", "weekend_holiday");
+    expect(screen.getByRole("button", { name: "Days Weekends and holidays" })).toBeInTheDocument();
+  });
+
+  it("reads the days and band a scope already names", () => {
+    const hook = stub(response);
+    open("&dow=weekend&time_band=evening");
+    expect(hook).toHaveBeenLastCalledWith(9, "evening", "weekend_holiday");
+    expect(screen.getByRole("button", { name: /^Time Evening/ })).toBeInTheDocument();
+  });
+
+  it("reads a pick of weekend days as weekends and holidays, and a pick with any weekday in it as weekdays", () => {
+    const hook = stub(response);
+    const first = open("&dow=sat");
+    expect(hook).toHaveBeenLastCalledWith(9, "morning", "weekend_holiday");
+    first.unmount();
+    open("&dow=fri,sat");
+    expect(hook).toHaveBeenLastCalledWith(9, "morning", "weekday");
+  });
+
+  it("fixes the period at the weeks it reads and the routes at all of them, and says why once", () => {
+    stub(response);
+    open("&routes=R1");
+    const period = screen.getByRole("button", { name: /^Period 3\/16 – 4\/12/ });
+    expect(period).toHaveAttribute("aria-disabled", "true");
+    const routes = screen.getByRole("button", { name: "Routes All" });
+    expect(routes).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getAllByText(FIXED_REASON)).toHaveLength(1);
+    expect(period).toHaveAccessibleDescription(FIXED_REASON);
+    expect(routes).toHaveAccessibleDescription(FIXED_REASON);
+  });
+
+  it("names the latest complete weeks as the period until the weeks arrive", () => {
+    stub(undefined);
+    open();
+    expect(screen.getByRole("button", { name: "Period Latest complete weeks" })).toHaveAttribute("aria-disabled", "true");
   });
 
   it("lists only the slow zones, as feed-based estimates, with a CSV of them", () => {

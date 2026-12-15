@@ -4,6 +4,7 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { LayerSpecification } from "maplibre-gl";
 import { apiUrl } from "../../api/client";
+import { useScope } from "../../api/scope";
 import { useStopBounds } from "../../api/hooks";
 import type { StopBounds } from "../../api/types";
 import { useAgencyId } from "../../api/useAgencyId";
@@ -16,6 +17,7 @@ import { segmentRuntimeNotShown } from "../../components/analysis/notShown";
 import { EmptyState } from "../../components/EmptyState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { InlineSparkline } from "../../components/InlineSparkline";
+import { ScopeBar } from "../../components/scope/ScopeBar";
 import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { buildStyle, getMapStyleOverride, JAPAN_VIEW, readMapStylePref } from "../../styles/mapStyle";
 import { delayRampStops, mutedColorResolved } from "../../styles/tokens";
@@ -24,16 +26,14 @@ import { EM_DASH, formatDate, formatNumber } from "../../utils/format";
 import { createSafeMap } from "../map/createSafeMap";
 import { repaintLayer } from "../map/repaintLayer";
 import { whenStyleReady } from "../map/styleReady";
-import type { Band } from "../../api/timeBands";
-import { buildTimeBandOptions } from "../../components/timeBandOptions";
 import {
-  SLOW_ZONE_DAY_TYPES,
   useSlowZones,
   type SegmentWeek,
   type SlowZonesResponse,
-  type SlowZoneDayType,
   type SlowZoneSegmentData,
 } from "./slowZonesApi";
+import { SlowZoneDaysControl, SlowZoneTimeControl } from "./slowZoneControls";
+import { SLOW_ZONE_APPLIED, slowZoneBand, slowZoneDayType, slowZoneScope } from "./slowZoneScope";
 import {
   observedExcess,
   segmentBounds,
@@ -65,8 +65,7 @@ function linePaint(): LinePaint {
   };
 }
 
-const CONTROL_ROW: CSSProperties = { display: "flex", flexWrap: "wrap", gap: 12, alignItems: "end", marginBottom: 10 };
-const FIELD: CSSProperties = { display: "flex", flexDirection: "column", gap: 2, fontSize: "var(--text-sm)" };
+const CSV_ROW: CSSProperties = { display: "flex", justifyContent: "flex-end" };
 const MUTED: CSSProperties = { color: "var(--text-secondary)", fontSize: "var(--text-sm)" };
 const LINK_BUTTON: CSSProperties = {
   padding: 0,
@@ -97,8 +96,9 @@ function stopPair(s: SlowZoneSegmentData): string {
 export function SlowZonesView() {
   const { t } = useTranslation();
   const id = useAgencyId();
-  const [band, setBand] = useState<Band>("morning");
-  const [dayType, setDayType] = useState<SlowZoneDayType>("weekday");
+  const [scope] = useScope();
+  const band = slowZoneBand(scope);
+  const dayType = slowZoneDayType(scope.dow);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const tier = useCapabilityTier(id);
   // A basic-data feed never has the matched running times this view rests
@@ -128,29 +128,20 @@ export function SlowZonesView() {
 
   return (
     <section aria-label={t("slow_zones.map_label")} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={CONTROL_ROW}>
-        <label style={FIELD}>
-          {t("slow_zones.day_type_label")}
-          <select value={dayType} onChange={(e) => setDayType(e.target.value as SlowZoneDayType)}>
-            {SLOW_ZONE_DAY_TYPES.map((d) => (
-              <option key={d} value={d}>
-                {t(`slow_zones.day_type.${d}`)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label style={FIELD}>
-          {t("slow_zones.band_label")}
-          <select value={band} onChange={(e) => setBand(e.target.value as Band)}>
-            {buildTimeBandOptions(t)
-              .filter((option) => option.value !== "all")
-              .map(({ value, label }) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-          </select>
-        </label>
+      <ScopeBar
+        figures={false}
+        applied={SLOW_ZONE_APPLIED}
+        screen={{
+          scope: slowZoneScope(dayType, band, weeks),
+          locked: { keys: ["period", "routes"], reason: t("slow_zones.fixed_reason") },
+          labels: {
+            days: t(`slow_zones.day_type.${dayType}`),
+            ...(weeks.length === 0 ? { period: t("slow_zones.period_latest") } : {}),
+          },
+          controls: { days: SlowZoneDaysControl, time: SlowZoneTimeControl },
+        }}
+      />
+      <div style={CSV_ROW}>
         <CsvLink href={apiUrl(`/api/${id}/segments/slow-zones?${csv.toString()}`)} />
       </div>
       <p style={MUTED}>{t("slow_zones.estimate_note")}</p>

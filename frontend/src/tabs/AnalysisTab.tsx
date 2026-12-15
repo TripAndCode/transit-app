@@ -260,7 +260,7 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
       {!ownsScope && (
         <ScopeBar
           applied={scopeApplied}
-          locked={isWhy ? { keys: ["time"], scope: WHOLE_DAY, reason: t("reports.why.time_locked") } : undefined}
+          screen={isWhy ? { scope: WHOLE_DAY, locked: { keys: ["time"], reason: t("reports.why.time_locked") } } : undefined}
         />
       )}
       <div className="analysis-body" style={{ flex: 1, minHeight: 0 }}>

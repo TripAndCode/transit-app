@@ -13,6 +13,7 @@ import { LIVE_SCOPE_APPLIED } from "../../tabs/map/liveScope";
 import { useTopmostEscape } from "../../hooks/useFocusTrap";
 import { ScopeBar } from "./ScopeBar";
 import type { ScopeField } from "./scopePhrases";
+import type { ControlProps } from "./scopeControls";
 
 function Probe() {
   const [params] = useSearchParams();
@@ -740,7 +741,12 @@ describe("ScopeBar with a condition the screen fixes", () => {
   afterEach(() => vi.restoreAllMocks());
 
   const REASON = "These figures cover the whole day.";
-  const WHOLE_DAY = <ScopeBar applied={{ from: true, to: true, dow: true, time_band: false, hour: false }} locked={{ keys: ["time"], scope: { time_band: "all", hour: null }, reason: REASON }} />;
+  const WHOLE_DAY = (
+    <ScopeBar
+      applied={{ from: true, to: true, dow: true, time_band: false, hour: false }}
+      screen={{ scope: { time_band: "all", hour: null }, locked: { keys: ["time"], reason: REASON } }}
+    />
+  );
 
   it("shows the screen's own value, described by the reason, and opens nothing", async () => {
     mount("?from=2026-09-01&to=2026-09-30&time_band=morning", undefined, WHOLE_DAY);
@@ -770,5 +776,37 @@ describe("ScopeBar with a condition the screen fixes", () => {
     phoneWidth(true);
     mount("?from=2026-09-01&to=2026-09-30&time_band=morning", undefined, WHOLE_DAY);
     expect(screen.getByRole("button", { expanded: false, name: /9\/1/ })).toHaveTextContent("9/1 – 9/30, every day, all hours, all routes");
+  });
+});
+
+describe("ScopeBar with a screen's own control and wording", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  function EveningOnly({ update }: ControlProps) {
+    return (
+      <button type="button" onClick={() => update({ time_band: "evening", hour: null })}>
+        Evening only
+      </button>
+    );
+  }
+
+  it("opens the screen's own control in place of the shared one", async () => {
+    mount("?from=2026-09-01&to=2026-09-30", undefined, <ScopeBar screen={{ controls: { time: EveningOnly } }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Time All day" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).queryByRole("radiogroup")).toBeNull();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Evening only" }));
+    expect(params().get("time_band")).toBe("evening");
+  });
+
+  it("names a condition in the screen's own words, on its chip and on a phone's folded line", () => {
+    const own = <ScopeBar screen={{ scope: { dow: "weekday" }, labels: { days: "Weekdays and holidays" } }} />;
+    const { unmount } = mount("?from=2026-09-01&to=2026-09-30", undefined, own);
+    expect(screen.getByRole("button", { name: "Days Weekdays and holidays" })).toBeInTheDocument();
+    unmount();
+    phoneWidth(true);
+    mount("?from=2026-09-01&to=2026-09-30", undefined, own);
+    expect(screen.getByRole("button", { expanded: false, name: /9\/1/ })).toHaveTextContent("9/1 – 9/30, Weekdays and holidays, all hours");
   });
 });
