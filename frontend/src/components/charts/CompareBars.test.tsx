@@ -54,6 +54,13 @@ describe("CompareBars", () => {
     expect(at).toEqual(["0.55", "0.875"]);
   });
 
+  it("is titled as the routes with the largest gap, in that order, above its legend", () => {
+    mount();
+    const title = screen.getByRole("heading", { level: 3, name: "Routes with the largest weekday vs weekend/holiday gap" });
+    expect(screen.getByText("Largest gap first")).toBeInTheDocument();
+    expect(title.compareDocumentPosition(screen.getByTestId("compare-bars-legend")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("shows the legend above the rows with both marks, and the axis above the rows", () => {
     mount();
     const legend = screen.getByTestId("compare-bars-legend");
@@ -67,10 +74,10 @@ describe("CompareBars", () => {
     expect(axis).toHaveTextContent("Average delay (min)");
   });
 
-  it("lists the top 15 and folds the rest behind a disclosure naming how many", async () => {
+  it("lists the top 10 and folds the rest behind a disclosure naming how many", async () => {
     mount(many(40));
-    expect(screen.getAllByTestId("compare-row")).toHaveLength(15);
-    const fold = screen.getByRole("button", { name: "25 more routes" });
+    expect(screen.getAllByTestId("compare-row")).toHaveLength(10);
+    const fold = screen.getByRole("button", { name: "30 more routes" });
     expect(fold).toHaveAttribute("aria-expanded", "false");
     await userEvent.click(fold);
     expect(fold).toHaveAttribute("aria-expanded", "true");
@@ -78,14 +85,14 @@ describe("CompareBars", () => {
   });
 
   it("has no disclosure when everything fits, and folds again for a different list", async () => {
-    const { rerender } = mount(many(15));
+    const { rerender } = mount(many(10));
     expect(screen.queryByRole("button", { name: /more routes/ })).toBeNull();
-    const ui = (key: string) => <MemoryRouter initialEntries={["/agencies/1/compare"]}><CompareBars rows={many(20)} resetKey={key} /></MemoryRouter>;
+    const ui = (key: string) => <MemoryRouter initialEntries={["/agencies/1/compare"]}><CompareBars rows={many(15)} resetKey={key} /></MemoryRouter>;
     rerender(ui("scope-a"));
     await userEvent.click(screen.getByRole("button", { name: "5 more routes" }));
-    expect(screen.getAllByTestId("compare-row")).toHaveLength(20);
-    rerender(ui("scope-b"));
     expect(screen.getAllByTestId("compare-row")).toHaveLength(15);
+    rerender(ui("scope-b"));
+    expect(screen.getAllByTestId("compare-row")).toHaveLength(10);
   });
 
   it("carries both means and their sample counts for a hover and a screen reader", async () => {

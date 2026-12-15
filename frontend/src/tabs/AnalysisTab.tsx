@@ -42,6 +42,7 @@ import { reportDescriptionKey, reportLabel } from "../components/analysis/report
 import { WhyAnalyses } from "../components/analysis/WhyAnalyses";
 import { WHOLE_DAY } from "../components/analysis/wholeDay";
 import { TrendAnswerHeading } from "../components/analysis/TrendAnswerHeading";
+import { CompareAnswerHeading, CompareBreakdown } from "../components/analysis/CompareAnswer";
 import "./analysisTab.css";
 import { useIsAdmin } from "../api/useIsAdmin";
 import { CouncilSummaryBlock } from "../components/analysis/CouncilSummaryBlock";
@@ -300,6 +301,8 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
               {answer ? (
                 <TrendAnswerHeading answer={answer} />
+              ) : detail.data.report_type === "compare_ranking" && detail.data.compare_summary ? (
+                <CompareAnswerHeading summary={detail.data.compare_summary} />
               ) : (
                 <h2 style={{ margin: 0 }}>{reportLabel(t, detail.data.report_type)}</h2>
               )}
@@ -362,6 +365,7 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
               />
             ) : detail.data.report_type === "compare_ranking" && detail.data.rows.length > 0 ? (
               <>
+                {detail.data.compare_summary && <CompareBreakdown summary={detail.data.compare_summary} rows={detail.data.rows} />}
                 <CompareBars rows={detail.data.rows} resetKey={`${id ?? "none"}:${scopeToQueryString(ctx)}`} />
                 {/* Already the API's longest list, so there is no "show all". */}
                 {detail.data.rows_total != null && detail.data.rows_total > detail.data.rows.length && (

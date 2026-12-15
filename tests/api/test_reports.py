@@ -1248,6 +1248,18 @@ async def test_reports_compare_ranking_reads_agg(reports_client, ch_client):
     assert float(r[2]) == 6.0  # kyujitsu (weekend)
     assert float(r[3]) == 4.0  # abs delta
     assert (r[5], r[6]) == (15, 15)  # samples behind each side
+    assert resp.json()["compare_summary"] == {
+        "weekday_avg_min": 2.0,
+        "weekend_avg_min": 6.0,
+        "weekday_samples": 15,
+        "weekend_samples": 15,
+        "weekday_days": 1,
+        "weekend_days": 1,
+        "routes": 1,
+        "weekday_later": 0,
+        "weekend_later": 1,
+        "even": 0,
+    }
 
     resp = await client.get(f"/api/{agency_id}/reports/compare_ranking?from=2026-05-18&to=2026-05-24&format=csv")
     assert resp.status_code == 200
@@ -2006,7 +2018,7 @@ async def test_reports_trend_live_bucket_totals_include_thin_groups_but_offender
 @pytest.mark.asyncio
 async def test_reports_compare_ranking_falls_back_to_live_under_time_band(reports_client, ch_client, ch_async_client):
     """A time_band filter bypasses agg_daily_trend and reads live
-    `updates` from ClickHouse via `_route_avg_by_dow_ch` / `_compare_ranking_live`.
+    `updates` from ClickHouse via `_compare_sides_ch`.
 
     Hand-computable case: route R1 gets 15 weekday (Tue 2026-05-19)
     observations at 120s (2.00 min) and 15 weekend (Sat 2026-05-23)
@@ -2020,7 +2032,7 @@ async def test_reports_compare_ranking_falls_back_to_live_under_time_band(report
       weren't applied, this would blow the weekday average far past 2.00.
     - A second route (R_THIN) with only 5 weekday/5 weekend in-band
       observations — below the ``> 10`` minimum-sample-count gate
-      (`_route_avg_by_dow_ch`'s dedup HAVING-equivalent) — must not appear
+      (`_compare_sides_ch`'s HAVING) — must not appear
       in the results at all.
     """
     from api.main import app
@@ -2055,6 +2067,9 @@ async def test_reports_compare_ranking_falls_back_to_live_under_time_band(report
     assert float(r[2]) == 5.0  # kyujitsu (weekend)
     assert float(r[3]) == 3.0  # abs delta
     assert float(r[4]) == 3.0  # signed delta (kyujitsu - heijitsu, both positive here)
+    summary = resp.json()["compare_summary"]
+    assert (summary["routes"], summary["weekday_avg_min"], summary["weekend_avg_min"]) == (1, 2.0, 5.0)
+    assert (summary["weekday_samples"], summary["weekend_samples"], summary["weekend_later"]) == (15, 15, 1)
 
 
 @pytest.mark.asyncio
@@ -4150,6 +4165,7 @@ async def test_non_ranking_reports_carry_no_ranking_counts(reports_client):
     data = (await client.get(f"/api/{agency_id}/reports/worst_5min")).json()
     assert data["rows_total"] is None
     assert data["reliable_min_samples"] is None
+    assert data["compare_summary"] is None
 
 
 @pytest.mark.asyncio
@@ -4281,6 +4297,27 @@ async def test_route_lists_leave_out_retired_codes_unless_asked(reports_client):
 
     trend = (await client.get(f"/api/{agency_id}/reports/trend?{window}")).json()
     assert trend["retired_rows"] is None
+
+
+@pytest.mark.asyncio
+async def test_the_compare_answer_reads_the_routes_its_list_keeps(reports_client):
+    """Past the list's limit, but a retired code only when the list keeps it;
+    its days are those any of the routes ran, not their sum."""
+    client, agency_id, pool = reports_client
+    await pool.execute("INSERT INTO static_routes (agency_id, route_id) VALUES ($1, '100')", agency_id)
+    await seed_observed_route(pool, agency_id, "100", "2026-09-24", "2026-10-23")
+    await seed_observed_route(pool, agency_id, "OLD", "2026-09-24", "2026-09-30")
+    url = f"/api/{agency_id}/reports/compare_ranking?from=2026-09-24&to=2026-10-23&limit=1"
+
+    default = (await client.get(url)).json()
+    kept = (await client.get(f"{url}&include_retired=1")).json()
+
+    assert (default["compare_summary"]["routes"], default["rows_total"]) == (1, 1)
+    assert (kept["compare_summary"]["routes"], kept["rows_total"], len(kept["rows"])) == (2, 2, 1)
+    assert kept["compare_summary"]["weekday_samples"] > default["compare_summary"]["weekday_samples"]
+    for side in ("weekday_days", "weekend_days"):
+        assert kept["compare_summary"][side] == default["compare_summary"][side] > 0
+    assert kept["compare_summary"]["even"] == 2
 
 
 @pytest.mark.asyncio

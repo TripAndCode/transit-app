@@ -985,6 +985,43 @@ describe("AnalysisTab route list coverage", () => {
     expect(screen.queryByText(/^Showing/)).not.toBeInTheDocument();
   });
 
+  it("answers the compare question in its heading and splits the routes above the list", () => {
+    const rows = [["3", 3.4, 2.7, 0.7, 0.7, 120, 80]];
+    const compare_summary = {
+      weekday_avg_min: 2.04,
+      weekend_avg_min: 2.36,
+      weekday_samples: 900,
+      weekend_samples: 300,
+      weekday_days: 20,
+      weekend_days: 8,
+      routes: 1,
+      weekday_later: 1,
+      weekend_later: 0,
+      even: 0,
+    };
+    setup(
+      "/agencies/1/analysis/rider?report=compare_ranking",
+      { ...reportResponse("compare_ranking"), rows, rows_total: 1, compare_summary } as ReportResponse,
+      ["compare_ranking"],
+    );
+    const answer = screen.getByTestId("compare-answer");
+    expect(within(answer).getByRole("heading", { level: 2, name: "Average delay, weekday vs weekend/holiday" })).toBeInTheDocument();
+    const breakdown = screen.getByTestId("compare-breakdown");
+    expect(breakdown.compareDocumentPosition(screen.getAllByTestId("compare-row")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("keeps the report's own heading and no split when the response carries no compare summary", () => {
+    const rows = [["3", 3.4, 2.7, 0.7, 0.7]];
+    setup(
+      "/agencies/1/analysis/rider?report=compare_ranking",
+      { ...reportResponse("compare_ranking"), rows, rows_total: 1, compare_summary: null } as ReportResponse,
+      ["compare_ranking"],
+    );
+    expect(screen.queryByTestId("compare-answer")).toBeNull();
+    expect(screen.queryByTestId("compare-breakdown")).toBeNull();
+    expect(screen.getAllByRole("heading", { level: 2 }).length).toBeGreaterThan(0);
+  });
+
   it("asks for the API's longest compare list, since the bars re-rank it by period rather than by gap", () => {
     const { useReport } = setup("/agencies/1/analysis/rider?report=compare_ranking", reportResponse("compare_ranking"), ["compare_ranking"]);
     expect(useReport.mock.calls.at(-1)?.[3]).toEqual({ limit: 500, includeRetired: false, includeZeroDelay: false });

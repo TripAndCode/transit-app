@@ -661,12 +661,12 @@ async def test_a_time_band_route_table_scan_reads_the_timetable_in_force(refiled
 
 async def test_the_weekday_weekend_compare_reads_the_timetable_in_force(refiled, aconn, ch_async_client):
     from pipeline.db import MAX_PLAUSIBLE_DELAY_SEC
-    from pipeline.reports.rankings import _route_wd_we_avg_ch
+    from pipeline.reports.rankings import _compare_sides_ch
 
     day = refiled.day
     spy = _Spy(ch_async_client)
-    stats = await _route_wd_we_avg_ch(refiled.agency_id, _noon(day), aconn, spy, [day], [day])
-    assert {route: (wd_n, we_n) for route, (_wd, wd_n, _we, we_n) in stats.items()} == {ROUTE: (24, 24)}
+    stats = await _compare_sides_ch(refiled.agency_id, _noon(day), aconn, spy, [day], [day])
+    assert {route: (s.wd_n, s.we_n) for route, s in stats.items()} == {ROUTE: (24, 24)}
     # The plausibility clamp every other departure read applies.
     assert f"BETWEEN -{MAX_PLAUSIBLE_DELAY_SEC} AND {MAX_PLAUSIBLE_DELAY_SEC}" in spy.queries[-1][0]
 
@@ -808,7 +808,7 @@ async def test_a_departure_the_feed_withdrew_is_in_no_scan_of_a_refiled_day(
     from api.range import updates_filter_ch
     from pipeline.db import build_dedup_ch_sql
     from pipeline.reports.filters import _dedup_cte_ch, ctx_filing
-    from pipeline.reports.rankings import _route_wd_we_avg_ch, compute_hourly_heatmap
+    from pipeline.reports.rankings import _compare_sides_ch, compute_hourly_heatmap
     from pipeline.reports.route_table import compute_route_table
 
     agency_id, day = withdrawn.agency_id, withdrawn.day
@@ -834,8 +834,8 @@ async def test_a_departure_the_feed_withdrew_is_in_no_scan_of_a_refiled_day(
 
     rows = await compute_route_table(agency_id, ctx, aconn, ch=ch_async_client, min_samples=1)
     assert {r[0]: r[5] for r in rows} == {ROUTE: 15, OTHER: 6}
-    stats = await _route_wd_we_avg_ch(agency_id, ctx, aconn, ch_async_client, [day], [day])
-    assert {route: (wd_n, we_n) for route, (_wd, wd_n, _we, we_n) in stats.items()} == {ROUTE: (15, 15)}
+    stats = await _compare_sides_ch(agency_id, ctx, aconn, ch_async_client, [day], [day])
+    assert {route: (s.wd_n, s.we_n) for route, s in stats.items()} == {ROUTE: (15, 15)}
 
     whole_day = RangeCtx(from_date=day, to_date=day)
     from_aggregate = await compute_hourly_heatmap(agency_id, whole_day, aconn)
