@@ -69,14 +69,13 @@ export function SidebarLineMap({
         />
         {SIDEBAR_NAV_ITEMS.map((item) => {
           const label = t(item.labelKey);
-          const railLabel = "railLabelKey" in item ? t(item.railLabelKey) : label;
           const figure = collapsed ? undefined : figures[item.to];
           return (
             <RailTooltip key={item.to} collapsed={collapsed} label={label}>
               <PendingNavLink
                 to={withQuery(`/agencies/${agencyId}/${item.to}`, screenQuery(agencyId, item.to))}
                 className="rail-station"
-                aria-label={collapsed || figure || railLabel !== label ? label : undefined}
+                aria-label={collapsed || figure ? label : undefined}
                 aria-describedby={figure ? `${figureId}-${item.to}` : undefined}
                 onMouseEnter={() => prefetchRouteChunk(item.to)}
                 onFocus={() => prefetchRouteChunk(item.to)}
@@ -85,9 +84,7 @@ export function SidebarLineMap({
                   <item.Icon size={18} strokeWidth={2} />
                 </span>
                 {!collapsed && (
-                  <span className="rail-name" title={railLabel !== label ? label : undefined}>
-                    {railLabel}
-                  </span>
+                  <span className="rail-name">{label}</span>
                 )}
                 {/* The link keeps the screen's name through aria-label and
                     reads the figure as its description. */}

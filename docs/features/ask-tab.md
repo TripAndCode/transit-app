@@ -73,7 +73,7 @@ What the user sees/does:
 - **Link to the question's home** — every card's answer is a figure a screen
   also shows, so each ends with a link to that screen
   (`frontend/src/tabs/ask/cardHome.ts`). A ranking, on-time or
-  weekday/weekend card ends with "Open on Routes / Day types & agencies", and
+  weekday/weekend card ends with "Open on Routes / Compare", and
   a trend card with "See the daily trend on Time": the screen that answers
   its question in full (`analysis-tab.md` ▸ One home per question). A route
   overview card opens its route's page, and a stop-pattern or hotspot card

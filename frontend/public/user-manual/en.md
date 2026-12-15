@@ -15,7 +15,7 @@ The screenshots were taken with real data from Aomori City Bus (青森市バス)
 5. [Routes — which routes run late](#5-routes--which-routes-run-late)
 6. [Time — when delay happens](#6-time--when-delay-happens)
 7. [Why — what the data can explain](#7-why--what-the-data-can-explain)
-8. [Day types & agencies — side by side](#8-day-types--agencies--side-by-side)
+8. [Compare — side by side](#8-compare--side-by-side)
 9. [Live — the trips running now](#9-live--the-trips-running-now)
 10. [Reports — documents to hand on](#10-reports--documents-to-hand-on)
 11. [Notebook — ready-made analyses](#11-notebook--ready-made-analyses)
@@ -58,7 +58,7 @@ The sidebar on the left lists the screens. Each one answers one kind of question
 | **Routes** | Which routes run late or on time, and how one route looks stop by stop |
 | **Time** | When delay happens: by day, by hour and by day of the week |
 | **Why** | Where the time goes: waiting at stops or running between them |
-| **Day types & agencies** | Weekdays against weekends and holidays route by route, and agencies against each other |
+| **Compare** | Weekdays against weekends and holidays route by route, and agencies against each other |
 | **Live** | The trips running now |
 | **Reports** | Pages to print or hand on: a period summary, a council report, a delay record (for reference) |
 | **Notebook** | Ready-made analyses of delay, run as tables and charts, saved as investigations you can export |
@@ -87,7 +87,7 @@ On a narrow screen the sidebar becomes a bar along the bottom with **Pulse**, **
 
 ### Notices at the top
 
-On Pulse, Routes, Time, Why and Day types & agencies, a notice can appear above the screen.
+On Pulse, Routes, Time, Why and Compare, a notice can appear above the screen.
 
 “… implausible readings are left out of the figures. The figures shown already exclude them.” appears when 0.1% or more of the readings over the last 7 analyzed days were set aside as implausible (likely a stuck or stale feed). Below that there is no notice, and the count appears only under “How fresh the data is”. × dismisses it.
 
@@ -95,7 +95,7 @@ On Pulse, Routes, Time, Why and Day types & agencies, a notice can appear above 
 
 ## 3. The scope bar: what a screen shows
 
-**Pulse**, **Routes**, **Time**, **Why** and **Day types & agencies** (weekdays and weekends/holidays), and the period summary and council report in **Reports**, show the conditions the screen is counting under in one bar, in the strip at the top of the screen (the agency menu at its left end, how fresh the data is at its right) (the delay record for reference has none, since the date and route chosen on it are its conditions). With the default conditions, Pulse’s bar reads like this:
+**Pulse**, **Routes**, **Time**, **Why** and **Compare** (weekdays and weekends/holidays), and the period summary and council report in **Reports**, show the conditions the screen is counting under in one bar, in the strip at the top of the screen (the agency menu at its left end, how fresh the data is at its right) (the delay record for reference has none, since the date and route chosen on it are its conditions). With the default conditions, Pulse’s bar reads like this:
 
 > Period [(period) 30 days ▾]  Days [All ▾]  Timetable [All ▾]  Time [All day ▾]  Routes [All ▾]  Saved views ▾
 
@@ -142,7 +142,7 @@ Under the average delay, a sentence says what the figure is and how much data it
 - “Average delay”: the period’s average delay in minutes. The sentence at the foot of its card says what that is (for each departure from a stop, the delay the operator’s real-time feed last reported for it: a prediction, not a measured departure, with early departures counted as negative) and what it rests on: “Based on … observations on … days.” When the days the figure covers are not the period the scope bar names, they are given in brackets.
 - “Average delay by day”: beside the figure, the daily averages over the period, with a line at the period’s average. “See the trend on Time →” opens the full trend on **Time** (section 6) for the same period and conditions. With fewer than two days of data there is no line to draw, so this card is left out and the link sits under the average delay.
 - “Past 90 days (…): average delay”: the average delay over the 90 days up to the day before the period starts, a guide to this agency’s usual level. It keeps the scope bar’s days of the week, time of day, timetable and routes, and is worked out the same way as the period’s average delay. When the feed missed some days, it says how many days had data. The tag beside it says “Better than the past 90 days”, “About the same as the past 90 days” or “Worse than the past 90 days”, with “about the same” by the same rule as the sentence at the top: a difference under 0.1 min, or under 5% of the past 90 days’ average. When either average is below 0 min (departures running early), it is not judged better or worse. When the feed has data on fewer than four in five of the days the conditions select (an agency collected only recently, or a long outage), or there are fewer than 100 observations, no figure is shown and the line says why. With both a time of day and routes chosen, the past 90 days are not compared. When the sentence at the top compares with “the 90 days before”, those are the same 90 days, so this line is left out. The ⓘ icon explains how it is worked out.
-- The row below the average delay: “Heaviest hour”, “Averaging … min or more late” (how many routes averaged at least a set number of minutes late, out of the routes observed 100 or more times in the period), **By service day** and **Delay concentration**. “Heaviest hour” opens **Time** (section 6) for the same period and conditions, where every hour is shown by day; “Averaging … min or more late” takes you to **Routes to check**. **By service day** gives each day type’s average delay with the slowest named: weekdays, Saturdays, and Sundays & holidays, or weekdays and weekends & holidays for an agency whose Saturdays and Sundays share one timetable. A day’s type is the timetable the agency’s schedule ran that day; a day type with too few days or observations shows “not enough data” and is left out of the comparison. It links to **Day types & agencies** (section 8), which compares weekdays with weekends and holidays route by route, for the same period and conditions. **Delay concentration** shows whether delay sits with a few routes: the share of all delay the top routes carry. Click it for a larger view, which also says which routes the share does not count.
+- The row below the average delay: “Heaviest hour”, “Averaging … min or more late” (how many routes averaged at least a set number of minutes late, out of the routes observed 100 or more times in the period), **By service day** and **Delay concentration**. “Heaviest hour” opens **Time** (section 6) for the same period and conditions, where every hour is shown by day; “Averaging … min or more late” takes you to **Routes to check**. **By service day** gives each day type’s average delay with the slowest named: weekdays, Saturdays, and Sundays & holidays, or weekdays and weekends & holidays for an agency whose Saturdays and Sundays share one timetable. A day’s type is the timetable the agency’s schedule ran that day; a day type with too few days or observations shows “not enough data” and is left out of the comparison. It links to **Compare** (section 8), which compares weekdays with weekends and holidays route by route, for the same period and conditions. **Delay concentration** shows whether delay sits with a few routes: the share of all delay the top routes carry. Click it for a larger view, which also says which routes the share does not count.
 - **Routes to check**: the first five rows of the **Routes** table (section 5-3) for the period and conditions, sorted by average delay, worst first, with the same routes and figures. Only routes observed 100 or more times are listed, since a handful of trips can swing an average. Click a route to open its page (section 5-6), or “See all … routes” to open the **Routes** table over the same days and conditions, with these routes at its top. “No routes need attention” means none qualifies.
 
 If the period has no observations, the screen says so and suggests a change to the conditions.
@@ -153,7 +153,7 @@ If the period has no observations, the screen says so and suggests a change to t
 
 ### 5-1. The report screens
 
-**Time** and the council report and the delay record (for reference) in **Reports** share one layout. **Why** and **Day types & agencies** (weekdays and weekends/holidays) each show their one report across the whole page, with no report row above it, and **Routes** holds every route in one table (5-3).
+**Time** and the council report and the delay record (for reference) in **Reports** share one layout. **Why** and **Compare** (weekdays and weekends/holidays) each show their one report across the whole page, with no report row above it, and **Routes** holds every route in one table (5-3).
 
 | Area | Where | What it holds |
 |---|---|---|
@@ -337,13 +337,13 @@ Choose **Slow segments** in the switch at the top to see, on a map, how far the 
 
 ---
 
-## 8. Day types & agencies — side by side
+## 8. Compare — side by side
 
-Four buttons at the top switch between **Weekdays and weekends/holidays**, **Agencies**, **Planned departures** and **Transfers**.
+Four buttons at the top switch between **Weekdays and weekends/holidays**, **Agencies**, **Planned departures** and **Transfers**. One line under the heading asks the question the chosen comparison answers, such as “How does delay differ between weekdays and weekends/holidays, and on which routes is the gap largest?”.
 
 ### 8-1. Weekdays and weekends/holidays
 
-**Weekday and weekend/holiday gap** places each route’s average delay on weekdays and on weekends and holidays on one minutes axis (“Average delay (min)”): a circle for weekdays and a diamond for weekends and holidays, joined by a thin line. Routes with the largest gap come first, and each row ends with the gap and the later side, such as “+3.0 min Weekday” (“No gap” when the two figures are the same). The 15 routes with the largest gaps are listed, and “… more routes” shows the rest. Point at or focus a row to see both averages and how many observations each rests on; a route with fewer than 100 observations on either side carries “few data”. The axis starts at 0 and reaches below it only when a route runs early. **Chart** and **Table** switch between the dumbbells and a table of the same routes. Days are split the same way as in the reports of section 6-2, so public holidays count as weekends and holidays.
+**Weekday and weekend/holiday gap** places each route’s average delay on weekdays and on weekends and holidays on one minutes axis (“Average delay (min)”): a circle for weekdays and a diamond for weekends and holidays, joined by a thin line. Routes with the largest gap come first, and each row ends with the gap and the later side, such as “+3.0 min Weekday” (“No gap” when the two figures are the same). The 15 routes with the largest gaps are listed, and “… more routes” shows the rest. Point at or focus a row to see both averages and how many observations each rests on; a route with fewer than 100 observations on either side carries “few data”. The axis starts at 0 and reaches below it only when a route runs early. Days are split the same way as in the reports of section 6-2, so public holidays count as weekends and holidays. Because the page sets weekdays beside weekends and holidays, the bar shows the days fixed at “All”, greyed, with the reason under the row: “This page sets weekdays beside weekends and holidays, so it does not use the days condition.”
 
 ### 8-2. Agencies
 
@@ -512,7 +512,7 @@ The investigation notebook holds ready-made analyses of delay. Each one is a car
 - The analysis name heads the result, with the table or chart under it.
 - “Where this result comes from” names the route, the conditions and how the figures were made. A “SQL only” badge means they were computed directly from the data; “LLM” marks a summary written by a language model from a result already fetched.
 - Buttons under the result suggest next steps, such as “View morning peak only”, “View on the map”, “Compare with two weeks ago” and “Save as PNG”.
-- Each result ends with a link that opens the screen its figures come from, for the result’s own period and conditions: “Open on …” after a ranking or weekday-against-weekend result (**Routes** or **Day types & agencies**), “See the daily trend on Time” after a trend, “Open this route's page” after a route overview, and “See it stop by stop on this route's page” after a stop analysis. A result kept from before these links were added has none.
+- Each result ends with a link that opens the screen its figures come from, for the result’s own period and conditions: “Open on …” after a ranking or weekday-against-weekend result (**Routes** or **Compare**), “See the daily trend on Time” after a trend, “Open this route's page” after a route overview, and “See it stop by stop on this route's page” after a stop analysis. A result kept from before these links were added has none.
 - “Download result (JSON)”, and a CSV for each table, save the result.
 - Each analysis you run becomes a step of the investigation. “Investigation steps” lists them so you can look back; “Return to latest” brings you back to the newest.
 

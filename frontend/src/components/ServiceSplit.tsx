@@ -65,8 +65,7 @@ function SplitRow({ entry, max, t }: { entry: OverviewServiceSplitEntry; max: nu
 
 /** Pulse's day-type figures: one sentence comparing them, each day type's
  *  mean as a bar on one shared scale with its figure beside it, and a link
- *  to Day types & agencies, where weekday against weekend is compared route
- *  by route. */
+ *  to Compare, where weekday against weekend is compared route by route. */
 export function ServiceSplit({
   service_split,
   compareHref,

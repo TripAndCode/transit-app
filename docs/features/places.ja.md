@@ -54,7 +54,7 @@ PostGIS が絞り込むのは組み合わせだけです。`_CANDIDATES_SQL` は
 
 ## 要モニタリング地点
 
-`GET /api/network/supply/monitoring?date=&day_type=&from_hour=&to_hour=&max_gap_min=&min_departures=&compare=&format=json|csv|xlsx&lang=` は、ある時間帯の計画上の出発本数が足りない場所を挙げます（`pipeline/reports/monitoring.py`）。方法論の要モニタリング地点一覧です（[要モニタリング地点一覧](../methodology.md#要モニタリング地点一覧)）。運行本数の地図（日種別・事業者の比較 → 運行本数）は、地図の日付、日種別、時間帯に対する Excel と CSV のダウンロードをリンクします。
+`GET /api/network/supply/monitoring?date=&day_type=&from_hour=&to_hour=&max_gap_min=&min_departures=&compare=&format=json|csv|xlsx&lang=` は、ある時間帯の計画上の出発本数が足りない場所を挙げます（`pipeline/reports/monitoring.py`）。方法論の要モニタリング地点一覧です（[要モニタリング地点一覧](../methodology.md#要モニタリング地点一覧)）。運行本数の地図（比較 → 運行本数）は、地図の日付、日種別、時間帯に対する Excel と CSV のダウンロードをリンクします。
 
 - **読み取り。** `read_supply_day` は、時間帯としきい値にかかわらず、日付に各事業者の有効なバージョンから日種別のすべてのメンバー停留所の時間帯を一つのクエリ（`_PLACES_SQL`）で読み、場所ごとの停留所を時間帯ごとに畳み込み（`fold`）、運行本数の地図と同じようにキャッシュされます。そのため、時間帯やしきい値を変えても何も読み直しません。キャッシュは `stop_place_builds.built_at` もキーにします。場所の再構築はどの集計の構築も動かさず、別のプロセスで行われることもあるため、どの無効化もそこには届かないからです。比較の日付は、同じ形の二回目の読み取りです。併合とファイルの作成は、イベントループの外で実行します。
 - **数える停留所。** 地図と同じく、そのバージョンがいずれかの日種別に出発する停留所だけです。終点は、どの日にも何も出発しません。

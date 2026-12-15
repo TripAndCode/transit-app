@@ -105,7 +105,7 @@ The default screen after choosing an agency is **Pulse**.
 | **Routes** (路線) | Which routes account for it? Its report-card view is frozen. |
 | **Time** (時間) | At which days and hours? |
 | **Why** (要因) | Is it dwell at stops or running between them, and which segments run slower than the timetable? |
-| **Day types & agencies** (日種別・事業者の比較) | Period against period, agency against agency, planned departures at every stop, and connections at hubs. |
+| **Compare** (比較) | Period against period, agency against agency, planned departures at every stop, and connections at hubs. |
 | **Live** (ライブ) | What is running today, and how did delay move across a day? A look, not a dispatch console. |
 | **Reports** (レポート) | The period summary, saved analyses and timetable revisions. Its "Council report & delay record" view holds the frozen council report beside the delay record. |
 | **Notebook** (調査ノート) | Ready-made analyses run as tables and charts, kept as saved threads with exports and per-stop evidence. Its figures are the screens' own, kept as a record with their conditions, and each result links to the screen it comes from. Not a free-text Q&A; an optional AI follow-up on a result exists where enabled. |

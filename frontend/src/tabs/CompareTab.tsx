@@ -21,7 +21,7 @@ export function CompareTab() {
     <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
       {/* One header for every mode, so the toggle under it stays put when the
           mode switches. The agencies board titles itself as a section. */}
-      <PageHeader title={t("nav.compare")} />
+      <PageHeader title={t("nav.compare")} subtitle={t(`compare.question_${mode}`)} />
       <ByModeSwitch label={t("nav.compare")} modes={COMPARE_MODES} current={mode} onChange={setMode} />
       <div style={{ flex: 1, minHeight: 0 }}>
         {mode === "agencies" ? (

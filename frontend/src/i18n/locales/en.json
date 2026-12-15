@@ -16,7 +16,7 @@
     "routes": "Routes",
     "time": "Time",
     "why": "Why",
-    "compare": "Day types & agencies",
+    "compare": "Compare",
     "reports": "Reports",
     "destinations_label": "Destinations",
     "other": "Other",
@@ -28,7 +28,6 @@
     "station_figure_mean": "Today's mean {{delay}}",
     "station_figure_unusual": "{{n}} unusually late today",
     "bus-town": "Bus Town",
-    "compare_short": "Days & agencies",
     "places": "Places",
     "corridors": "Corridors",
     "experiments": "Pilot evaluations",
@@ -45,13 +44,15 @@
       "axis_title": "Average delay (min)",
       "gap": "+{{minutes}} min {{side}}",
       "fold": "{{count}} more routes",
-      "tip_side": "{{side}} {{minutes}} min ({{samples}} observations)",
-      "view_label": "View",
-      "view_chart": "Chart",
-      "view_table": "Table"
+      "tip_side": "{{side}} {{minutes}} min ({{samples}} observations)"
     },
     "mode_supply": "Planned departures",
-    "mode_transfers": "Transfers"
+    "mode_transfers": "Transfers",
+    "question_periods": "How does delay differ between weekdays and weekends/holidays, and on which routes is the gap largest?",
+    "question_agencies": "How does delay differ from one agency to another?",
+    "question_supply": "How many departures does the timetable plan at each stop?",
+    "question_transfers": "Did the planned transfers connect?",
+    "days_locked": "This page sets weekdays beside weekends and holidays, so it does not use the days condition."
   },
   "saved": {
     "title": "Reports",
@@ -1892,7 +1893,7 @@
       "age_hours": "{{h}} h ago",
       "age_minutes": "{{m}} min ago",
       "unknown": "Unknown",
-      "network_link": "To compare delay across agencies, open Day types & agencies and choose Agencies.",
+      "network_link": "To compare delay across agencies, open Compare and choose Agencies.",
       "deploy_at": "Last deploy {{when}}",
       "deploy_none": "No deploy recorded yet",
       "deploy_unknown": "Deploy record unavailable",

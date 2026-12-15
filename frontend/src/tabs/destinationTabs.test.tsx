@@ -75,7 +75,7 @@ describe("destination screens", () => {
   it.each([
     ["/agencies/9/time", "agencies/:agencyId/time", <TimeTab key="time" />, "Time"],
     ["/agencies/9/why", "agencies/:agencyId/why", <WhyTab key="why" />, "Why"],
-    ["/agencies/9/compare", "agencies/:agencyId/compare", <CompareTab key="compare" />, "Day types & agencies"],
+    ["/agencies/9/compare", "agencies/:agencyId/compare", <CompareTab key="compare" />, "Compare"],
   ] as const)("titles %s with one level-1 heading", async (path, route, element, title) => {
     open(path, route, element);
     await screen.findByText(/^(analysis-tab|single-report)/);
@@ -83,9 +83,9 @@ describe("destination screens", () => {
   });
 
   it.each([
-    ["?by=periods", /^single-report/, "Day types & agencies"],
-    ["?by=agencies", /network-tab/, "Day types & agencies"],
-    ["?by=transfers", /transfers-view/, "Day types & agencies"],
+    ["?by=periods", /^single-report/, "Compare"],
+    ["?by=agencies", /network-tab/, "Compare"],
+    ["?by=transfers", /transfers-view/, "Compare"],
   ])("has exactly one level-1 heading on Compare%s", async (search, content, title) => {
     open(`/agencies/9/compare${search}`, "agencies/:agencyId/compare", <CompareTab />);
     await screen.findByText(content);
@@ -101,9 +101,21 @@ describe("destination screens", () => {
   ])("keeps the same title directly above the mode toggle on Compare%s, so switching modes does not move it", async (search, content) => {
     open(`/agencies/9/compare${search}`, "agencies/:agencyId/compare", <CompareTab />);
     await screen.findByText(content);
-    const heading = screen.getByRole("heading", { level: 1, name: "Day types & agencies" });
-    const toggle = screen.getByRole("group", { name: "Day types & agencies" });
+    const heading = screen.getByRole("heading", { level: 1, name: "Compare" });
+    const toggle = screen.getByRole("group", { name: "Compare" });
     expect(heading.closest("header")?.nextElementSibling).toBe(toggle);
+  });
+
+  it.each([
+    ["?by=periods", /^single-report/, "How does delay differ between weekdays and weekends/holidays, and on which routes is the gap largest?"],
+    ["?by=agencies", /network-tab/, "How does delay differ from one agency to another?"],
+    ["?by=supply", /supply-map/, "How many departures does the timetable plan at each stop?"],
+    ["?by=transfers", /transfers-view/, "Did the planned transfers connect?"],
+  ])("asks the question Compare%s answers under its title", async (search, content, question) => {
+    open(`/agencies/9/compare${search}`, "agencies/:agencyId/compare", <CompareTab />);
+    await screen.findByText(content);
+    const header = screen.getByRole("heading", { level: 1, name: "Compare" }).closest("header");
+    expect(header).toHaveTextContent(question);
   });
 
   it("shows the agencies board on Compare by agencies and switches back to periods", async () => {

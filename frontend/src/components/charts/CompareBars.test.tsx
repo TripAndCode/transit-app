@@ -104,24 +104,12 @@ describe("CompareBars", () => {
     expect(gaps[1].querySelector(".caveat-badge")).toBeNull();
   });
 
-  it("switches to the table view of the same figures and back", async () => {
+  it("draws one view only: no chart/table switch and no second table of the same figures", () => {
     mount();
-    expect(screen.getByRole("button", { name: "Chart" })).toHaveAttribute("aria-pressed", "true");
-    await userEvent.click(screen.getByRole("button", { name: "Table" }));
-    expect(screen.getByRole("table")).toBeInTheDocument();
-    expect(screen.queryByTestId("compare-bars-legend")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Chart" }));
+    expect(screen.queryByRole("button", { name: "Chart" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Table" })).toBeNull();
+    expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByTestId("compare-bars-legend")).toBeInTheDocument();
-  });
-
-  it("keeps the few-data mark in the table view, with both sides' observations behind it", async () => {
-    mount();
-    await userEvent.click(screen.getByRole("button", { name: "Table" }));
-    const [thin, full] = screen.getAllByRole("row").slice(1);
-    expect(within(thin).getByText("few data")).toBeInTheDocument();
-    expect(within(full).queryByText("few data")).toBeNull();
-    await userEvent.hover(within(thin).getByText("few data"));
-    expect(await screen.findByRole("tooltip")).toHaveTextContent("Weekday 3.4 min (120 observations) · Weekend/Holiday 2.7 min (80 observations)");
   });
 
   it("leaves a side with no reading undrawn and the gap blank", () => {
