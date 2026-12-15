@@ -46,9 +46,9 @@ const BOARD_SCOPE_APPLIED: ScopeApplied = {
   early: false,
 };
 
-/** Worst first, then agencies with no data in range -- ordering by a metric
- *  puts the rows that need attention where the eye lands first, and a null
- *  delay is an absence of evidence, not a good result. */
+/** Worst first, then any agency without a delay figure -- ordering by a
+ *  metric puts the rows that need attention where the eye lands first, and a
+ *  null delay is an absence of evidence, not a good result. */
 function byDelayDescending(a: NetworkAgencyRow, b: NetworkAgencyRow): number {
   if (a.avg_delay_min == null) return b.avg_delay_min == null ? 0 : 1;
   if (b.avg_delay_min == null) return -1;
@@ -63,12 +63,51 @@ function newestDataTo(agencies: readonly NetworkAgencyRow[]): string | null {
   return newest;
 }
 
-/** 0 for current data, 1 for data that stopped, 2 for none: a stopped
- *  agency's figures cover fewer days than the window, so it is ranked after
- *  the agencies whose figures cover it, as the agency picker orders them. */
-function dataRank(a: NetworkAgencyRow, newest: string | null): number {
-  if (a.data_to == null) return 2;
+/** An agency with data in the period: `data_to` is its last observed day
+ *  there, null only when it has no observation in the period at all. */
+type AgencyWithData = NetworkAgencyRow & { data_to: string };
+
+function hasData(a: NetworkAgencyRow): a is AgencyWithData {
+  return a.data_to != null;
+}
+
+/** 0 for current data, 1 for data that stopped: a stopped agency's figures
+ *  cover fewer days than the window, so it is ranked after the agencies whose
+ *  figures cover it, as the agency picker orders them. */
+function dataRank(a: AgencyWithData, newest: string | null): number {
   return hasStopped(a.data_to, newest) ? 1 : 0;
+}
+
+/** The agencies with no observation in the period, by name on one line: an
+ *  empty row per agency would push the ones with figures down the page
+ *  without telling the reader more than their names. */
+function NoDataLine({
+  agencies,
+  currentAgencyId,
+  linkSuffix,
+}: {
+  agencies: readonly NetworkAgencyRow[];
+  currentAgencyId: number | null;
+  linkSuffix: string;
+}) {
+  const { t } = useTranslation();
+  return (
+    <p className="network-footnote network-no-data" data-testid="network-no-data">
+      {t("network.no_data_line", { count: agencies.length })}
+      {t("definitionMeta.sentence_separator")}
+      {agencies.map((a, i) => (
+        <Fragment key={a.agency_id}>
+          {i > 0 && t("common.list_separator")}
+          <Link to={`/agencies/${a.agency_id}/live${linkSuffix}`}>{a.agency_name}</Link>
+          {a.agency_id === currentAgencyId && (
+            <span data-testid="viewing-badge" className="network-row__viewing">
+              {t("network.viewing_badge")}
+            </span>
+          )}
+        </Fragment>
+      ))}
+    </p>
+  );
 }
 
 /** The gate's thresholds as the copy quotes them. */
@@ -133,7 +172,7 @@ function AgencyRow({
   newest,
   limits,
 }: {
-  agency: NetworkAgencyRow;
+  agency: AgencyWithData;
   isCurrent: boolean;
   weightedView: boolean;
   linkSuffix: string;
@@ -147,19 +186,17 @@ function AgencyRow({
   const a = agency;
   const displayedOnTimePct = weightedView ? a.weighted_on_time_pct : a.on_time_pct;
   const axisPct = delayAxisShare(a.avg_delay_min, axisMax) * 100;
-  const stopped = a.data_to != null && hasStopped(a.data_to, newest);
+  const stopped = hasStopped(a.data_to, newest);
   // The period is the board's own heading; a row repeats it only where its
   // data covers less of it.
   const coverage =
-    a.data_to == null
-      ? t("network.no_data_in_range")
-      : a.data_from != null && a.data_from > windowFrom && a.data_to === windowTo
-        ? t("network.data_from_only", {
-            date: formatDate(a.data_from, { year: a.data_from.slice(0, 4) !== windowTo.slice(0, 4) }),
-          })
-        : a.data_from !== windowFrom || a.data_to !== windowTo
-          ? formatDateRange(a.data_from ?? a.data_to, a.data_to)
-          : null;
+    a.data_from != null && a.data_from > windowFrom && a.data_to === windowTo
+      ? t("network.data_from_only", {
+          date: formatDate(a.data_from, { year: a.data_from.slice(0, 4) !== windowTo.slice(0, 4) }),
+        })
+      : a.data_from !== windowFrom || a.data_to !== windowTo
+        ? formatDateRange(a.data_from ?? a.data_to, a.data_to)
+        : null;
   const planned =
     a.delivered_missing === "unreadable"
       ? "—"
@@ -214,7 +251,7 @@ function AgencyRow({
         )}
         {basic && <span className="network-row__sub">{t("capability.basic.label")}</span>}
         {coverage != null && <span className="network-row__sub">{coverage}</span>}
-        {stopped && a.data_to != null && newest != null && (
+        {stopped && newest != null && (
           <span className="network-row__sub network-row__stopped">
             {t("onboarding.stopped", { date: formatDate(a.data_to, { year: a.data_to.slice(0, 4) !== newest.slice(0, 4) }) })}
           </span>
@@ -362,16 +399,19 @@ export function NetworkTab() {
   const suffix = linkQS ? `?${linkQS}` : "";
 
   const newest = data ? newestDataTo(data.agencies) : null;
+  const agencies = data?.agencies ?? [];
+  const withData = agencies.filter(hasData);
   // Only the agencies the data can compare are ranked. The rest follow by
   // name, so no figure the gate refused to compare implies an order; the
   // server leaves them in agency_id order for this.
-  const ranked = (data?.agencies ?? [])
+  const ranked = withData
     .filter((a) => a.comparable)
     .sort((a, b) => dataRank(a, newest) - dataRank(b, newest) || byDelayDescending(a, b));
-  const unranked = (data?.agencies ?? [])
-    .filter((a) => !a.comparable)
-    .sort((a, b) => byAgencyName(a, b) || a.agency_id - b.agency_id);
+  const byName = (a: NetworkAgencyRow, b: NetworkAgencyRow) => byAgencyName(a, b) || a.agency_id - b.agency_id;
+  const unranked = withData.filter((a) => !a.comparable).sort(byName);
   const ordered = [...ranked, ...unranked];
+  const noData = agencies.filter((a) => !hasData(a)).sort(byName);
+  const observations = withData.reduce((sum, a) => sum + a.samples, 0);
   // Every agency's figure, not only the shown ones, so "show more" never
   // rescales the bars already on screen.
   const axisMax = delayAxisMax(data?.agencies.map((a) => a.avg_delay_min) ?? []);
@@ -435,47 +475,61 @@ export function NetworkTab() {
       >
         {(summary) => (
           <>
-            <div className="network-rows" data-testid="network-card-list" ref={rowsRef}>
-              <div className="network-row network-row--head" aria-hidden="true">
-                <span>{t("network.col_agency")}</span>
-                <span style={{ textAlign: "right" }}>{t("network.col_avg_delay")}</span>
-                <span>{t("network.axis_caption", { max: axisMax })}</span>
-                <span style={{ textAlign: "right" }}>{t("network.col_on_time")}</span>
+            {ordered.length > 0 && (
+              <div className="network-rows" data-testid="network-card-list" ref={rowsRef}>
+                <div className="network-row network-row--head" aria-hidden="true">
+                  <span>{t("network.col_agency")}</span>
+                  <span style={{ textAlign: "right" }}>{t("network.col_avg_delay")}</span>
+                  <span>{t("network.axis_caption", { max: axisMax })}</span>
+                  <span style={{ textAlign: "right" }}>{t("network.col_on_time")}</span>
+                </div>
+                {cappedAgencies.visible.map((a, i) => (
+                  <Fragment key={a.agency_id}>
+                    {/* Before the first unranked row: `visible` is a prefix of `ordered`. */}
+                    {i === ranked.length && (
+                      <div className="network-unranked" data-testid="network-unranked">
+                        <h3 className="network-unranked__title">{t("network.unranked_heading")}</h3>
+                        <p className="network-unranked__order">{t("network.unranked_order")}</p>
+                      </div>
+                    )}
+                    <AgencyRow
+                      agency={a}
+                      isCurrent={currentAgencyId != null && a.agency_id === currentAgencyId}
+                      // Falls back to this agency's own unweighted on_time_pct when
+                      // the toggle is on but THIS agency has no configured weight --
+                      // never blocks rendering, just can't show a weighted figure
+                      // that doesn't exist.
+                      weightedView={showRidershipWeighted && a.has_ridership_weights}
+                      linkSuffix={suffix}
+                      axisMax={axisMax}
+                      windowFrom={data?.from ?? ctx.from}
+                      windowTo={data?.to ?? ctx.to}
+                      newest={newest}
+                      limits={summary.comparability}
+                    />
+                  </Fragment>
+                ))}
+                {cappedAgencies.remaining > 0 && (
+                  <button type="button" className="btn btn--secondary btn--sm" onClick={cappedAgencies.showMore}>
+                    {t("common.show_more", { count: cappedAgencies.remaining })}
+                  </button>
+                )}
               </div>
-              {cappedAgencies.visible.map((a, i) => (
-                <Fragment key={a.agency_id}>
-                  {/* Before the first unranked row: `visible` is a prefix of `ordered`. */}
-                  {i === ranked.length && (
-                    <div className="network-unranked" data-testid="network-unranked">
-                      <h3 className="network-unranked__title">{t("network.unranked_heading")}</h3>
-                      <p className="network-unranked__criteria">
-                        {t("network.unranked_criteria", thresholdValues(summary.comparability))}
-                      </p>
-                    </div>
-                  )}
-                  <AgencyRow
-                    agency={a}
-                    isCurrent={currentAgencyId != null && a.agency_id === currentAgencyId}
-                    // Falls back to this agency's own unweighted on_time_pct when
-                    // the toggle is on but THIS agency has no configured weight --
-                    // never blocks rendering, just can't show a weighted figure
-                    // that doesn't exist.
-                    weightedView={showRidershipWeighted && a.has_ridership_weights}
-                    linkSuffix={suffix}
-                    axisMax={axisMax}
-                    windowFrom={data?.from ?? ctx.from}
-                    windowTo={data?.to ?? ctx.to}
-                    newest={newest}
-                    limits={summary.comparability}
-                  />
-                </Fragment>
-              ))}
-              {cappedAgencies.remaining > 0 && (
-                <button type="button" className="btn btn--secondary btn--sm" onClick={cappedAgencies.showMore}>
-                  {t("common.show_more", { count: cappedAgencies.remaining })}
-                </button>
-              )}
-            </div>
+            )}
+            {noData.length > 0 && (
+              <NoDataLine agencies={noData} currentAgencyId={currentAgencyId} linkSuffix={suffix} />
+            )}
+            {ordered.length > 0 && (
+              <p className="network-footnote" data-testid="network-basis">
+                {t("network.basis", {
+                  count: ordered.length,
+                  samples: formatNumber(observations),
+                  range: formatDateRange(summary.from, summary.to),
+                })}
+                {t("definitionMeta.sentence_separator")}
+                {t("network.ranking_criteria", thresholdValues(summary.comparability))}
+              </p>
+            )}
             {cappedAgencies.visible.some(isPartlyTimetabled) && (
               <p className="network-footnote" data-testid="network-plan-coverage-footnote">
                 {t("network.plan_coverage_footnote")}

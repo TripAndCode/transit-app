@@ -122,7 +122,7 @@ describe("NetworkTab", () => {
     expect(block).toHaveTextContent("HiroBus — none recorded 7 days (of 7 days)");
   });
 
-  it("renders one row per agency with stale badge, no-data dash, clamp % dot", () => {
+  it("renders one row per agency with figures, with stale badge and clamp % dot", () => {
     vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
       data: {
         from: "2026-04-01", to: "2026-04-07", definition, comparability,
@@ -137,7 +137,7 @@ describe("NetworkTab", () => {
     renderTab();
     const names = screen.getAllByText(/Hiroden|HiroBus|Aomori/).map((n) => n.textContent);
     expect(names).toEqual(["Hiroden", "HiroBus", "Aomori"]);
-    expect(screen.getAllByTestId("network-row")).toHaveLength(3);
+    expect(screen.getAllByTestId("network-row")).toHaveLength(2);
     expect(screen.getAllByText(/^10\.0/).length).toBeGreaterThan(0);
     expect(document.querySelector(".network-row__value")!.textContent).not.toContain("+");
     expect(screen.getByText("50.0%")).toBeInTheDocument(); // Hiroden's on-time %
@@ -151,13 +151,12 @@ describe("NetworkTab", () => {
     expect(screen.getByRole("tooltip")).toHaveTextContent(/haven't caught up yet/);
     fireEvent.focusOut(staleBadge);
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    expect(screen.getAllByText("—").length).toBeGreaterThanOrEqual(1);
     // clamp dot boundary: present only for HiroBus (10%), absent for
     // Hiroden (0.14 < 1) and Aomori (null) — no secondary line at all for
     // Hiroden since neither clamp nor stale triggers.
     expect(screen.getAllByTestId("clamp-dot")).toHaveLength(1);
     expect(screen.getByText("Apr 1 – Apr 2, 2026")).toBeInTheDocument();
-    expect(screen.getByText("no data in range")).toBeInTheDocument();
+    expect(screen.getByTestId("network-no-data")).toHaveTextContent("Aomori");
     expect(screen.getByText("How to read this")).toBeInTheDocument();
   });
 
@@ -729,18 +728,16 @@ describe("NetworkTab", () => {
     const sequence = [...screen.getByTestId("network-card-list").children]
       .filter((el) => !el.classList.contains("network-row--head"))
       .map((el) => (el.getAttribute("data-testid") === "network-unranked" ? "|" : el.querySelector("a")?.textContent));
-    expect(sequence).toEqual(["Worst", "Mild", "|", "Alpha", "Beta", "Delta", "Gamma", "Planless", "Predicted", "Zeta"]);
+    expect(sequence).toEqual(["Worst", "Mild", "|", "Alpha", "Beta", "Gamma", "Planless", "Predicted", "Zeta"]);
     expect(screen.getByRole("heading", { level: 3, name: "Not ranked" })).toBeInTheDocument();
-    expect(screen.getByTestId("network-unranked")).toHaveTextContent(
-      "Ranked only where the figures are made from observed passing times, observation coverage is at least 70%, the on-time % interval is within ±3 points and implausible readings are at most 5%.",
-    );
+    expect(screen.getByTestId("network-unranked")).toHaveTextContent("Not rankedThese are listed by name.");
+    expect(screen.getByTestId("network-no-data")).toHaveTextContent("Delta");
     const card = (name: string) => screen.getByText(name).closest(".network-row");
     expect(card("Beta")).toHaveTextContent("Observation coverage 41.0% (below 70%)");
     expect(card("Zeta")).toHaveTextContent("On-time % interval ±6.6 points (wider than ±3)");
     expect(card("Gamma")).toHaveTextContent("Implausible readings 7.1% (above 5%)");
     expect(card("Alpha")).toHaveTextContent("Observation coverage can't be measured (this feed's trips can't be matched to the timetable)");
     expect(card("Planless")).toHaveTextContent("Observation coverage can't be measured (no timetable plans this period)");
-    expect(card("Delta")).toHaveTextContent("No observations in the period");
     expect(card("Predicted")).toHaveTextContent(
       "Figures are the feed's predicted delays, which differ from observed passing times by a different amount for each feed",
     );
@@ -778,6 +775,106 @@ describe("NetworkTab", () => {
       .filter((el) => !el.classList.contains("network-row--head"))
       .map((el) => (el.getAttribute("data-testid") === "network-unranked" ? "|" : el.querySelector("a")?.textContent));
     expect(sequence).toEqual(["|", "HiroBus", "Hiroden"]);
+  });
+
+  it("folds the agencies without data in the period into one line under the table, each linking to its own view", () => {
+    const none = { avg_delay_min: null, on_time_pct: null, samples: 0, data_from: null, data_to: null, comparable: false, comparable_reason: "no_data" } as const;
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [
+          row({ agency_id: 2, agency_name: "Hiroden" }),
+          row({ agency_id: 4, agency_name: "Tosaden", ...none }),
+          row({ agency_id: 1, agency_name: "Aomori", ...none }),
+          row({ agency_id: 3, agency_name: "HiroBus" }),
+        ],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab("1");
+    expect(screen.getAllByTestId("network-row").map((r) => r.querySelector("a")?.textContent)).toEqual(["Hiroden", "HiroBus"]);
+    const fold = screen.getByTestId("network-no-data");
+    expect(fold).toHaveTextContent("No observations in this period (2 agencies): AomoriViewing, Tosaden");
+    expect(within(fold).getByRole("link", { name: "Aomori" })).toHaveAttribute("href", "/agencies/1/live");
+    expect(within(fold).getByRole("link", { name: "Tosaden" })).toHaveAttribute("href", "/agencies/4/live");
+    expect(within(fold).getByTestId("viewing-badge")).toBeInTheDocument();
+    const table = screen.getByTestId("network-card-list");
+    expect(table.compareDocumentPosition(fold) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(table).not.toContainElement(fold);
+  });
+
+  it("joins the folded agencies with the Japanese list mark", async () => {
+    const none = { avg_delay_min: null, on_time_pct: null, samples: 0, data_from: null, data_to: null, comparable: false, comparable_reason: "no_data" } as const;
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [row({ agency_id: 2, agency_name: "広電" }), row({ agency_id: 3, agency_name: "青森", ...none }), row({ agency_id: 4, agency_name: "土佐電", ...none })],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    await i18n.changeLanguage("ja");
+    renderTab("9");
+    expect(screen.getByTestId("network-no-data")).toHaveTextContent("この期間に観測のない事業者（2）：青森・土佐電");
+  });
+
+  it("leaves the fold line out when every agency has data", () => {
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [row({ agency_id: 1, agency_name: "Hiroden" }), row({ agency_id: 2, agency_name: "HiroBus" })],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab();
+    expect(screen.queryByTestId("network-no-data")).not.toBeInTheDocument();
+  });
+
+  it("puts the basis under the table: how many agencies have figures, over which period, from how many observations, and when one is ranked", () => {
+    const none = { avg_delay_min: null, on_time_pct: null, samples: 0, data_from: null, data_to: null, comparable: false, comparable_reason: "no_data" } as const;
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [
+          row({ agency_id: 1, agency_name: "Hiroden", samples: 1200 }),
+          row({ agency_id: 2, agency_name: "HiroBus", samples: 34, comparable: false, comparable_reason: "predicted_basis" }),
+          row({ agency_id: 3, agency_name: "Aomori", ...none }),
+        ],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab();
+    const basis = screen.getByTestId("network-basis");
+    expect(basis).toHaveTextContent(
+      "Figures for 2 agencies, from 1,234 observations over Apr 1 – Apr 7, 2026. " +
+        "Ranked only where the figures are made from observed passing times, observation coverage is at least 70%, the on-time % interval is within ±3 points and implausible readings are at most 5%.",
+    );
+    expect(screen.getByTestId("network-unranked")).not.toHaveTextContent("Ranked only where");
+    const fold = screen.getByTestId("network-no-data");
+    expect(fold.compareDocumentPosition(basis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("says one agency in the singular in the basis", () => {
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: { from: "2026-04-01", to: "2026-04-07", definition, comparability, agencies: [row({ agency_id: 1, agency_name: "Hiroden", samples: 340 })] },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab();
+    expect(screen.getByTestId("network-basis")).toHaveTextContent("Figures for 1 agency, from 340 observations over Apr 1 – Apr 7, 2026.");
+  });
+
+  it("shows only the fold line when no agency has data in the period", () => {
+    const none = { avg_delay_min: null, on_time_pct: null, samples: 0, data_from: null, data_to: null, comparable: false, comparable_reason: "no_data" } as const;
+    vi.spyOn(hooks, "useNetworkSummary").mockReturnValue({
+      data: {
+        from: "2026-04-01", to: "2026-04-07", definition, comparability,
+        agencies: [row({ agency_id: 1, agency_name: "Hiroden", ...none }), row({ agency_id: 2, agency_name: "HiroBus", ...none })],
+      },
+      isPending: false, error: null, refetch: vi.fn(),
+    } as never);
+    renderTab();
+    expect(screen.queryByTestId("network-card-list")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("network-basis")).not.toBeInTheDocument();
+    expect(screen.getByTestId("network-no-data")).toHaveTextContent("No observations in this period (2 agencies): HiroBus, Hiroden");
   });
 
   it("shows every row's on-time % with its interval and its observation coverage, over 100% included", () => {
@@ -917,7 +1014,7 @@ describe("NetworkTab", () => {
       isPending: false, error: null, refetch: vi.fn(),
     } as never);
     renderTab();
-    expect(screen.getByText(/233,148/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("network-row")).getByText(/233,148/)).toBeInTheDocument();
     // One bar per row, and its length is the delay (3 of 6 minutes), never
     // the sample count.
     const fills = screen.getAllByTestId("network-axis-fill");
