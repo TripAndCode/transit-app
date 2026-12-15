@@ -892,7 +892,6 @@
       "days_other": "{{count}}日"
     },
     "no_update": "最終更新なし",
-    "refresh": "ライブ観測を取得",
     "refresh_now": "今すぐ更新",
     "refreshing": "再取得中…",
     "refresh_updated": "ライブデータを{{count}}件取得（{{when}}）",
@@ -963,7 +962,6 @@
       "stale_title": "{{time}}から新しい運行情報が届いていません（{{duration}}）",
       "stale_hint": "事業者の配信が止まったか、こちらの収集が遅れている可能性があります。",
       "none_title": "まだ運行情報を受信していません",
-      "none_hint": "事業者の配信から報告が届くと、ここに車両が表示されます。",
       "show_last_reported": "最終報告時点の位置を表示"
     },
     "last_reported": {
@@ -988,7 +986,11 @@
       "toggle_off": "現在の運行に戻る"
     },
     "refresh_busy": "別のデータ更新が実行中です。終わってからもう一度お試しください",
-    "refresh_recent": "直前に取得したライブデータを表示しています"
+    "refresh_recent": "直前に取得したライブデータを表示しています",
+    "status": {
+      "hours": "本日の時刻表：始発 {{first}}・最終到着 {{last}}",
+      "arrives_hint": "便の報告が届くと、遅れている便の一覧・定時の割合・各便の進み具合がここに出ます。"
+    }
   },
   "map": {
     "style": {

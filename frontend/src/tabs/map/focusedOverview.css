@@ -1,6 +1,5 @@
 .focused-overview .ops-header { flex-wrap: wrap; }
 .focused-overview .ops-heading h1 { font: 650 28px/1.4 var(--font-body, sans-serif); }
-.focused-overview .ops-freshness { margin-left: auto; }
 /* The workspace fills what the pane leaves below the page header (`flex: 1`);
    the max-height is only a ceiling. This rule, not the base `.ops-workspace`
    one, is what sizes this screen -- it overrides height, min-height and

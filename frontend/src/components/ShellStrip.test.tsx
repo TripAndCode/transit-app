@@ -135,6 +135,12 @@ describe("ShellStrip", () => {
       expect(screen.getByRole("button", { name: "last reading 2 days ago" })).toBeInTheDocument();
     });
 
+    it("leaves the live part to the Live screen, which states it in its own panel", () => {
+      renderStrip("/agencies/9/live", "2026-09-28T11:41:00Z");
+      const chip = screen.getByRole("button", { name: "Analyzed through Tue, Sep 29" });
+      expect(chip.querySelector(".data-freshness__dot")).toBeNull();
+    });
+
     it("leaves the live part out before any reading has arrived", () => {
       renderStrip("/agencies/9/pulse", null);
       expect(screen.getByRole("button", { name: "Analyzed through Tue, Sep 29" })).toBeInTheDocument();

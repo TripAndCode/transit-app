@@ -2,7 +2,7 @@ import { use, useEffect, useEffectEvent, useRef, useState, type CSSProperties } 
 import { Link, useSearchParams } from "react-router-dom";
 import { routeHref } from "../routes/destinations";
 import { useTranslation } from "react-i18next";
-import { Download, Maximize2, RefreshCw } from "lucide-react";
+import { Download, Maximize2 } from "lucide-react";
 import { ScopeBar } from "../components/scope/ScopeBar";
 import { applyLiveScopePatch, LIVE_SCOPE_APPLIED, liveShapeScope } from "./map/liveScope";
 import { PlaybackToggle } from "./map/PlaybackToggle";
@@ -22,19 +22,18 @@ import { DataEndContext, useScope, type ScopePatch } from "../api/scope";
 import { scopeWindow, windowSide } from "../api/onTimeDefault";
 import { durationLabel, windowLabels } from "../components/scope/scopePhrases";
 import { useUrlPatch, useUrlState, type UrlPatch } from "../api/useUrlState";
-import type { LiveTrip, ServiceHoursResponse } from "../api/types";
+import type { LiveTrip } from "../api/types";
 import { useRouteNames } from "../api/useRouteNames";
 import { RouteLabel } from "../components/RouteLabel";
 import { useAgencyId } from "../api/useAgencyId";
 import { ApiError, apiPost, rangeNotRetainedFloor } from "../api/client";
-import { hhmm, quietFor } from "./map/format";
+import { hhmm } from "./map/format";
 import { relativeTime } from "../utils/relativeTime";
-import { FILTER_SEPARATOR, formatJstTime, formatReportTime } from "../utils/format";
+import { FILTER_SEPARATOR, formatReportTime } from "../utils/format";
 import { buildStyle, getMapStyleOverride, MAP_STYLE_IDS, readMapDimPref, writeMapDimPref } from "../styles/mapStyle";
 import { useMapStylePref } from "./map/useMapStylePref";
 import { MapStyleControl } from "./map/MapStyleControl";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { EmptyState } from "../components/EmptyState";
 import { MapReference } from "./map/MapReference";
 import { StatTile } from "../components/StatTile";
 import { signedMin } from "./live/signedMin";
@@ -48,9 +47,9 @@ import { meanRouteDelaySec } from "./map/selectedRouteDelay";
 import { PlaybackRail } from "./map/PlaybackRail";
 import { useDayPlayback } from "./map/useDayPlayback";
 import { useTimelineLayers } from "./map/useTimelineLayers";
-import { filterLastReportedRows, filterLiveRows, MAX_REPORT_AGE_MS } from "./map/liveRowsFilter";
-import { emptyMapReason, serviceDateOf, type EmptyMapReason } from "./map/emptyMapReason";
-import { CLOCK_SKEW_ALLOWANCE_MS } from "../utils/clockSkew";
+import { filterLastReportedRows, filterLiveRows } from "./map/liveRowsFilter";
+import { emptyMapReason, serviceDateOf } from "./map/emptyMapReason";
+import { FeedStatus } from "./map/FeedStatus";
 import { nextBoundaryMs } from "./map/staleness";
 import { createSafeMap } from "./map/createSafeMap";
 import { useCappedList } from "../hooks/useCappedList";
@@ -73,55 +72,7 @@ const DELAYED_TRIPS_CAP = 200;
 // scheduling only ever exact boundaries would otherwise never re-check.
 const STALENESS_SAFETY_TICK_MS = 60_000;
 
-type Freshness = "normal" | "delayed" | "stale" | "unknown";
 type RouteSelection = { agencyId: number | null; route: string | "all" | null };
-
-function freshnessFor(timestamp: string | null | undefined, now: number): Freshness {
-  if (!timestamp) return "unknown";
-  const age = now - new Date(timestamp).getTime();
-  // Rows this far ahead of the client clock are still drawn as live
-  // (filterLiveRows), so the badge judges them by the same allowance.
-  if (!Number.isFinite(age) || age < CLOCK_SKEW_ALLOWANCE_MS) return "unknown";
-  if (age <= 2 * 60_000) return "normal";
-  if (age <= MAX_REPORT_AGE_MS) return "delayed";
-  return "stale";
-}
-
-/** The empty map's explanation. The timetable's hours, or the night without
- *  them, are named only when they account for the silence, and a stalled feed
- *  says since when it has been quiet. */
-function emptyMapCopy(
-  reason: EmptyMapReason,
-  latestReport: string | null,
-  hours: ServiceHoursResponse["hours"],
-  clock: number,
-  t: ReturnType<typeof useTranslation>["t"],
-): { title: string; hint?: string } {
-  if (reason === "none") return { title: t("operations.empty.none_title"), hint: t("operations.empty.none_hint") };
-  if (reason === "ended" && hours) {
-    return {
-      title: t("operations.empty.ended_title", { time: formatJstTime(hours.last_arrival_at) }),
-      hint: t("operations.empty.ended_hint"),
-    };
-  }
-  if (reason === "before_first" && hours) {
-    return {
-      title: t("operations.empty.before_first_title", { time: formatJstTime(hours.first_departure_at) }),
-      hint: t("operations.empty.before_first_hint"),
-    };
-  }
-  if (reason === "overnight") return { title: t("operations.empty.title"), hint: t("operations.empty.overnight_hint") };
-  if (reason === "stale" && latestReport) {
-    return {
-      title: t("operations.empty.stale_title", {
-        time: formatReportTime(latestReport),
-        duration: quietFor(clock - Date.parse(latestReport), t),
-      }),
-      hint: t("operations.empty.stale_hint"),
-    };
-  }
-  return { title: t("operations.empty.title") };
-}
 
 /** Asks the server to poll the feed now, refetches what the feed drives, and
  *  returns the line the refresh button reports. It never throws, so its caller
@@ -329,19 +280,20 @@ export function MapTab() {
   const stopProfileQuery = useRouteStopProfile(id, effectiveRoute);
   // The live table keeps only the last few days, so a feed stalled longer has
   // no live timestamp; the summary then dates its newest report from the
-  // history. The header and the empty map read this one value.
+  // history. The feed status reads this one value.
   const latestReport = liveQuery.data?.latest_captured_at ?? summaryQuery.data?.latest_captured_at ?? null;
-  const freshness = freshnessFor(latestReport, clock);
   const emptyReason = emptyMapReason(latestReport, clock, hoursQuery.data);
   const lastReportedRows = emptyReason === "stale" ? filterLastReportedRows(liveQuery.data?.rows ?? [], ctx.routes) : [];
   const showingLastReported = !playbackOn && liveRows.length === 0 && lastReportedRows.length > 0
     && lastReportedFor != null && lastReportedFor === latestReport;
   // Without a live timestamp the summary dates the feed, so until it answers
-  // the empty map names no reason. Nor does it while the timetable's hours are
+  // the feed status names no reason. Nor does it while the timetable's hours are
   // on their way; hours that fail to arrive leave the fixed night in their place.
   const emptyReasonPending = (liveQuery.data?.latest_captured_at == null && (summaryQuery.isLoading || !!summaryQuery.error))
     || hoursQuery.isLoading;
-  const emptyCopy = emptyMapCopy(emptyReason, latestReport, hoursQuery.data?.hours ?? null, clock, t);
+  // A failed fetch also leaves no rows; the error banner speaks for it instead.
+  const quietReason = !liveQuery.isLoading && !liveQuery.error && !emptyReasonPending && liveRows.length === 0 ? emptyReason : null;
+  const todayHours = hoursQuery.data?.date === serviceDateOf(clock) ? hoursQuery.data.hours : null;
 
   const onTripClick = useEffectEvent((event: maplibregl.MapLayerMouseEvent) => {
     const tripId = event.features?.[0]?.properties?.trip_id;
@@ -606,13 +558,24 @@ export function MapTab() {
   // trips.
   const queueContent = (
     <>
-          <h2 className="focus-queue-title">{td("attention")}</h2>
+          <FeedStatus
+            latestReport={latestReport}
+            clock={clock}
+            quiet={quietReason}
+            hours={todayHours}
+            refreshing={isRefreshing}
+            refreshDisabled={isRefreshing || liveQuery.isFetching || summaryQuery.isFetching}
+            refreshMessage={refreshMessage}
+            onRefresh={() => { void refreshOperations(); }}
+            onShowLastReported={lastReportedRows.length > 0 && !showingLastReported && !playbackOn ? () => setLastReportedFor(latestReport) : undefined}
+          />
+          {quietReason == null && <h2 className="focus-queue-title">{td("attention")}</h2>}
           {/* The only live reading of these counts on the screen. Repeating
               them next to the filters invited the reader to check whether the
               two agreed instead of reading either. With no trip reporting
               there is nothing to count, and a zero would claim more than a
-              stalled or silent feed shows, so the empty map's message is the
-              one statement. */}
+              stalled or silent feed shows, so the feed status is the one
+              statement. */}
           {liveRows.length > 0 && (
             <div className="focus-summary-strip">
               <StatTile label={td("observedLabel")} value={liveRows.length} />
@@ -648,7 +611,7 @@ export function MapTab() {
               {t("common.show_more", { count: cappedDelayedRows.remaining })}
             </button>
           )}
-          <details className="focus-queue-inspect"><summary>{td("allObserved")}</summary><OperationsTripPanel
+          {quietReason == null && <details className="focus-queue-inspect"><summary>{td("allObserved")}</summary><OperationsTripPanel
           routeName={effectiveRoute ? routeNames.format(effectiveRoute) : t("operations.all_routes")}
           reporting={liveRows.length > 0}
           activeRoutes={activeRouteOptions}
@@ -670,8 +633,7 @@ export function MapTab() {
             }
           }}
           t={t}
-        /></details>
-        
+        /></details>}
     </>
   );
 
@@ -683,28 +645,6 @@ export function MapTab() {
             <h1>{td("live")}</h1>
           </div>
         </div>
-        <div className={`ops-freshness ops-freshness--${freshness}`}>
-          <span />
-          {!latestReport
-            ? t("operations.no_update")
-            : freshness === "stale"
-              ? t("operations.feed_quiet", { duration: quietFor(clock - Date.parse(latestReport), t), time: formatReportTime(latestReport) })
-              : t("operations.last_updated", { when: relativeTime(latestReport, clock) })}
-        </div>
-        <button
-          type="button"
-          className="ops-refresh"
-          aria-label={t("operations.refresh")}
-          onClick={() => { void refreshOperations(); }}
-          disabled={isRefreshing || liveQuery.isFetching || summaryQuery.isFetching}
-          aria-busy={isRefreshing}
-        >
-          <RefreshCw size={17} aria-hidden="true" />
-          <span className="ops-refresh__label">{isRefreshing ? t("operations.refreshing") : t("operations.refresh_now")}</span>
-        </button>
-        {refreshMessage && (
-          <span className="ops-refresh-result" aria-live="polite">{refreshMessage}</span>
-        )}
       </header>
 
       <ScopeBar source={{ scope: ctx, update: updateScope }} applied={LIVE_SCOPE_APPLIED} actions={false} figures={false} />
@@ -770,23 +710,6 @@ export function MapTab() {
             />
           )}
           {(liveQuery.isLoading || summaryQuery.isLoading) && <div className="ops-map__loading">{t("operations.loading")}</div>}
-          {/* Playback draws the day's frames on this same map, so the empty
-              overlay steps aside while it runs. A failed fetch also leaves no
-              rows; the error banner above speaks for it instead. */}
-          {!mapUnavailable && !liveQuery.isLoading && !liveQuery.error && !emptyReasonPending && !playbackOn && !showingLastReported && liveRows.length === 0 && (
-            <div className="ops-map__empty">
-              <EmptyState
-                title={emptyCopy.title}
-                hint={emptyCopy.hint}
-                recoveries={[
-                  ...(lastReportedRows.length > 0
-                    ? [{ label: t("operations.empty.show_last_reported"), onClick: () => setLastReportedFor(latestReport) }]
-                    : []),
-                  { label: t("operations.playback.toggle_on"), onClick: () => setPlaybackOn(true) },
-                ]}
-              />
-            </div>
-          )}
           {showingLastReported && latestReport && (
             <div className="ops-map__last-reported map-chrome" role="status">
               <span>{t("operations.last_reported.note", { time: formatReportTime(latestReport) })}</span>

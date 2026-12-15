@@ -79,7 +79,7 @@ A route you check often can go into **My routes** in the sidebar: on the route�
 
 At the right end of the strip above every agency screen, “Analyzed through …” shows the last service day the reports include, followed by when the last live reading arrived: “live HH:MM” when one came today, otherwise “last reading … ago”. Click it to see “How fresh the data is”: how far the reports reach, when the last live reading arrived, and how many readings were set aside as implausible; the figures on screen already leave those out. Days without observations are left out, not counted as on time.
 
-When no new reading has arrived for a day or more, a small dot marks the start of that label, and “How fresh the data is” opens with “No new data has arrived; the last reading came ….” Data collection is running behind; the app itself is working.
+When no new reading has arrived for a day or more, a small dot marks the start of that label, and “How fresh the data is” opens with “No new data has arrived; the last reading came ….” Data collection is running behind; the app itself is working. On Live, which states the last live reading in its own side panel, the label shows “Analyzed through …” alone, without the dot.
 
 ### On a phone
 
@@ -406,7 +406,7 @@ A corridor an administrator has defined, such as 広島駅 → 紙屋町, read a
 
 ## 9. Live — the trips running now
 
-Live shows the trips reporting now, under the heading “Current observations”. It refreshes itself every 30 seconds, and **Refresh now** fetches at once. Beside it, “Last updated …” says how recent the last report is, or “No reports for …” when reports have stopped; if another data update is already running, **Refresh now** says so rather than reporting a failure.
+Live shows the trips reporting now, under the heading “Current observations”. It refreshes itself every 30 seconds. At the top of the side panel, “Last updated …” says how recent the last report is, or “No reports for …” when reports have stopped, and, when the timetable has trips that day, “Today's timetable: first departure …, last arrival …” follows. **Refresh now**, beside them, fetches at once; if another data update is already running, it says so rather than reporting a failure.
 
 ![Live](./11-live.en.png)
 
@@ -416,7 +416,7 @@ Live shows the trips reporting now, under the heading “Current observations”
 - **Play the day** replays the day’s observations on the map; “Back to current observations” returns to now.
 - **Trips to check**, on the right: “Observed”, “More than 5 min late” and “On-time rate” for the trips reporting now, **Download CSV** for those trips, and a list of the trips later than the on-time window allows (by default more than five minutes late), most delayed first. Under the figures, a note names the on-time window the rate uses and says that it counts different trips from a period’s on-time rate, and another says how many trips left earlier than the window allows, if any did (13-2). Each trip in the list links to its route’s page. “View observed trips” lets you pick a running route, a direction and a trip, and follow how its delay has developed.
 
-When no vehicle is reporting, the map says why, going by the agency’s timetable for the day. After the last trip it says that today’s service has ended and when the last trip arrived; before the first trip it says when the first trip leaves. If the timetable has no trips for the day, late at night (00:00–05:00) it says “No vehicles are reporting right now”, which is normal. When no new report has arrived for more than ten minutes during service hours, it says when the last one came and how long ago, and that either the operator’s feed has stopped or the app’s own collection is behind. “Observed” and “More than 5 min late” then read “—” rather than 0, and “Show last reported positions” draws the last reported positions on the map, labelled as not current.
+When no vehicle is reporting, the top of the side panel says why, once. Nothing is laid over the map, so the map and **Play the day** stay usable. Going by the agency’s timetable for the day, after the last trip it says that today’s service has ended and when the last trip arrived; before the first trip it says when the first trip leaves. If the timetable has no trips for the day, late at night (00:00–05:00) it says “No vehicles are reporting right now”, which is normal. When no new report has arrived for more than ten minutes during service hours, it says when the last one came and how long ago, and that either the operator’s feed has stopped or the app’s own collection is behind. When nothing has ever been received, it says “No live reports received yet”. It goes on to say what the panel will show once trips report, and offers **Refresh now**; when reports have stopped, “Show last reported positions” draws the last reported positions on the map, labelled as not current. The figures and list under **Trips to check** appear only while trips are reporting.
 
 ---
 

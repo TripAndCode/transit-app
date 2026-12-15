@@ -23,44 +23,6 @@
 .ops-heading h1 { margin: 0; font-size: 21px; line-height: 1.15; }
 .ops-eyebrow { display: block; color: var(--text-tertiary); font-size: var(--text-xs); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 
-.ops-freshness {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-  color: var(--text-secondary);
-  font-size: var(--text-xs);
-}
-
-/* One rule per state `freshnessFor` can return, so no named state depends on
-   inheriting the base. The base stays a fallback for a state that does not
-   exist yet, rather than being load-bearing for one that does. */
-.ops-freshness > span { width: 8px; height: 8px; border-radius: 50%; background: var(--color-warning); box-shadow: 0 0 0 4px rgba(201,154,46,.12); }
-.ops-freshness--normal > span { background: var(--delay-ok); box-shadow: 0 0 0 4px rgba(46,168,122,.12); }
-/* A quiet feed (`stale`) is amber like a lagging one, not alarm red: it is
-   often just the night, and the label says how long it has been quiet. */
-.ops-freshness--delayed > span,
-.ops-freshness--stale > span { background: var(--color-warning); box-shadow: 0 0 0 4px rgba(201,154,46,.12); }
-/* Neutral, not amber: "unknown" means there is no reading to judge -- no
-   timestamp at all, labelled "no update" -- which is a different fact from a
-   feed that is lagging. Sharing the warning colour with `delayed` presented
-   the two identically at a glance. */
-.ops-freshness--unknown > span { background: var(--text-tertiary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--text-tertiary) 12%, transparent); }
-/* A slow breath on the one state that means "live", mirroring the overview
-   hero's own feed dot (ov-breath) -- the same calm idiom reused rather than
-   a second one invented for this screen. Opacity only, never scale or
-   colour, since this is a feed read continuously, not a one-shot alert. */
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes ops-freshness-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
-  .ops-freshness--normal > span { animation: ops-freshness-breathe calc(var(--dur-4) * 3) var(--ease-in-out) infinite; }
-}
-.ops-refresh { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-width: 34px; height: 34px; padding: 0 10px; border: 1px solid var(--border-subtle); border-radius: var(--radius); color: var(--text-primary); background: var(--bg-surface); font-size: var(--text-xs); font-weight: 700; }
-.ops-refresh:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
-@media (prefers-reduced-motion: no-preference) {
-  .ops-refresh:disabled svg { animation: ops-spin calc(var(--dur-4) * 0.75) linear infinite; }
-}
-.ops-refresh-result { max-width: 190px; color: var(--text-tertiary); font-size: var(--text-xs); line-height: 1.35; }
-
 .ops-workspace { display: grid; grid-template-columns: minmax(0, 2fr) minmax(360px, 440px); flex: 1 1 auto; min-height: clamp(320px, calc(100vh - 300px), 560px); overflow: hidden; border: 1px solid var(--border-subtle); border-radius: var(--radius-lg); background: var(--bg-surface); box-shadow: var(--el-2); }
 .ops-map { position: relative; min-width: 0; overflow: hidden; }
 .ops-map__canvas { position: absolute; inset: 0; }
@@ -249,8 +211,6 @@
    rule only carries the dock's own layout. */
 .ops-dock { position: absolute; top: 12px; left: 12px; z-index: var(--z-map-overlay); display: flex; align-items: center; max-width: calc(100% - 24px); padding: 6px; border-radius: var(--radius-xl); }
 
-@keyframes ops-spin { to { transform: rotate(360deg); } }
-
 /* BP.lg */
 @media (max-width: 1200px) {
   .ops-header { flex-wrap: wrap; }
@@ -269,21 +229,6 @@
 @media (max-width: 640px) {
   .ops-header { gap: 10px; }
   .ops-heading { width: 100%; }
-  /* A zero basis, not `auto`: flex-wrap collects items onto a line by their
-     hypothetical size, and at `auto` (the whole unwrapped sentence) that is
-     wider than the row, so the refresh button would drop to its own line.
-     At zero the two always share the line, and the sentence wraps in the
-     room the button leaves. */
-  .ops-freshness {
-    flex: 1;
-    min-width: 0;
-    white-space: normal;
-  }
-  /* The dot would otherwise shrink along with the row and read as an oval. */
-  .ops-freshness > span { flex: none; }
-  /* Never shares a row: beside a zero-basis sentence, a result message
-     would squeeze it into a sliver. */
-  .ops-refresh-result { flex: 1 1 100%; max-width: none; }
 }
 
 /* The map's own width, not the viewport's, decides when its overlays

@@ -1,6 +1,4 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Routes, Route, useNavigate, useSearchParams } from "react-router-dom";
@@ -12,7 +10,6 @@ import * as useRouteNamesModule from "../api/useRouteNames";
 import * as mapStyle from "../styles/mapStyle";
 import { MapTab } from "./MapTab";
 import { stubReducedMotion } from "../test/reducedMotion";
-import { decl, ruleBody } from "../test/cssRules";
 import { formatDateTime, formatReportTime } from "../utils/format";
 import type { LiveTrip, LiveTripsResponse, RouteSummaryResponse, ServiceHoursResponse } from "../api/types";
 import { MockMap } from "../test/maplibreMock";
@@ -439,25 +436,27 @@ describe("MapTab when no trip is reporting", () => {
     };
   }
 
-  function emptyOverlay(): HTMLElement | null {
-    return document.querySelector<HTMLElement>(".ops-map__empty");
+  function quietPanel(): HTMLElement | null {
+    return document.querySelector<HTMLElement>(".feed-status--quiet");
   }
 
   // 18:16 JST, eleven minutes after the feed last reported.
   const DAYTIME = "2026-10-25T09:16:49Z";
   const LAST_REPORT = "2026-10-25T09:05:49Z";
 
-  it("says since when no report has arrived in the daytime, instead of calling it night", () => {
+  it("says once, beside the map, since when no report has arrived in the daytime, instead of calling it night", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(DAYTIME));
     mockLive(LAST_REPORT, [reported("t1", LAST_REPORT)]);
     renderMap();
     const time = formatDateTime(LAST_REPORT, { timeStyle: "short", timeZone: "Asia/Tokyo" });
-    const empty = emptyOverlay()!;
+    const empty = quietPanel()!;
     expect(empty).toHaveTextContent(`No new reports since ${time} JST (11 min)`);
     expect(empty).toHaveTextContent("Either the operator's feed has stopped or our collection is behind.");
     expect(empty).not.toHaveTextContent("late at night");
     expect(empty).not.toHaveTextContent("No vehicles are reporting right now");
+    expect(screen.queryByText(/^No reports for/)).toBeNull();
+    expect(document.querySelector(".ops-map__empty")).toBeNull();
   });
 
   it("shows no counts while the feed is stale, leaving the empty map to say so", () => {
@@ -476,10 +475,13 @@ describe("MapTab when no trip is reporting", () => {
     vi.setSystemTime(new Date("2026-10-25T17:30:00Z"));
     mockLive("2026-10-25T14:40:00Z");
     renderMap();
-    const empty = emptyOverlay()!;
+    const empty = quietPanel()!;
     expect(empty).toHaveTextContent("No vehicles are reporting right now");
     expect(empty).toHaveTextContent("late at night");
     expect(empty).not.toHaveTextContent("our collection is behind");
+    // The heading names no time, so the receipt line beneath it dates the feed.
+    const receipt = within(empty).getByText(/^No reports for .+ · last report /);
+    expect(receipt).toHaveClass("feed-status__line--stale");
     expect(screen.queryByText("Observed")).toBeNull();
   });
 
@@ -489,7 +491,7 @@ describe("MapTab when no trip is reporting", () => {
     vi.setSystemTime(new Date("2026-10-25T05:00:00Z"));
     mockLive("2026-10-25T04:59:00Z", [reported("t1", "2026-10-25T04:59:00Z", "R1")]);
     renderMap("1", "?routes=R2");
-    const empty = emptyOverlay()!;
+    const empty = quietPanel()!;
     expect(empty).toHaveTextContent("No vehicles are reporting right now");
     expect(empty).not.toHaveTextContent("late at night");
     expect(empty).not.toHaveTextContent("our collection is behind");
@@ -518,7 +520,7 @@ describe("MapTab when no trip is reporting", () => {
     mockLive("2026-10-25T12:40:00Z"); // 21:40 JST
     mockHours(HOURS_25);
     renderMap();
-    const empty = emptyOverlay()!;
+    const empty = quietPanel()!;
     expect(empty).toHaveTextContent(`Today's service has ended (last trip arrived ${jstTime(HOURS_25.hours!.last_arrival_at)})`);
     expect(empty).toHaveTextContent("The timetable has no trips until the next first departure.");
     expect(empty).not.toHaveTextContent("our collection is behind");
@@ -532,7 +534,7 @@ describe("MapTab when no trip is reporting", () => {
     mockLive("2026-10-24T12:40:00Z"); // 21:40 JST the evening before
     mockHours(HOURS_25);
     renderMap();
-    const empty = emptyOverlay()!;
+    const empty = quietPanel()!;
     expect(empty).toHaveTextContent(`The first trip leaves at ${jstTime(HOURS_25.hours!.first_departure_at)}`);
     expect(empty).toHaveTextContent("The timetable has no trips before the first departure.");
     expect(empty).not.toHaveTextContent("our collection is behind");
@@ -545,7 +547,7 @@ describe("MapTab when no trip is reporting", () => {
     mockLive(LAST_REPORT);
     mockHours(HOURS_25);
     renderMap();
-    expect(emptyOverlay()).toHaveTextContent("Either the operator's feed has stopped or our collection is behind.");
+    expect(quietPanel()).toHaveTextContent("Either the operator's feed has stopped or our collection is behind.");
     expect(screen.queryByText("Observed")).toBeNull();
   });
 
@@ -564,7 +566,7 @@ describe("MapTab when no trip is reporting", () => {
     mockLive(LAST_REPORT);
     mockHours(undefined, { isLoading: true });
     renderMap();
-    expect(emptyOverlay()).toBeNull();
+    expect(quietPanel()).toBeNull();
   });
 
   it("falls back to the fixed night when the hours cannot be read", () => {
@@ -573,7 +575,7 @@ describe("MapTab when no trip is reporting", () => {
     mockLive("2026-10-25T14:40:00Z");
     mockHours(undefined, { error: new Error("unavailable") });
     renderMap();
-    expect(emptyOverlay()).toHaveTextContent("late at night");
+    expect(quietPanel()).toHaveTextContent("late at night");
   });
 
   it("puts the end of service and the first trip in Japanese with their times", async () => {
@@ -584,12 +586,12 @@ describe("MapTab when no trip is reporting", () => {
       mockLive("2026-10-25T12:40:00Z");
       mockHours(HOURS_25);
       renderMap();
-      expect(emptyOverlay()).toHaveTextContent("本日の運行は終了しました（最終便の到着 21:48 JST）"); // i18n-ignore: asserts the ja copy
+      expect(quietPanel()).toHaveTextContent("本日の運行は終了しました（最終便の到着 21:48 JST）"); // i18n-ignore: asserts the ja copy
       cleanup();
       vi.setSystemTime(new Date("2026-10-24T20:30:00Z")); // 05:30 JST
       mockLive("2026-10-24T12:40:00Z");
       renderMap();
-      expect(emptyOverlay()).toHaveTextContent("始発は 6:05 JST です"); // i18n-ignore: asserts the ja copy
+      expect(quietPanel()).toHaveTextContent("始発は 6:05 JST です"); // i18n-ignore: asserts the ja copy
     } finally {
       await i18n.changeLanguage("en");
     }
@@ -598,20 +600,20 @@ describe("MapTab when no trip is reporting", () => {
   it("says nothing has been received when neither the live feed nor the history has a report", () => {
     mockLive(null);
     renderMap();
-    expect(emptyOverlay()).toHaveTextContent("No live reports received yet");
-    expect(emptyOverlay()).not.toHaveTextContent("late at night");
+    expect(quietPanel()).toHaveTextContent("No live reports received yet");
+    expect(quietPanel()).not.toHaveTextContent("late at night");
     expect(screen.queryByText("Observed")).toBeNull();
   });
 
-  it("dates a feed whose live rows have aged out by the summary's newest report, in the header and on the map", () => {
+  it("dates a feed whose live rows have aged out by the summary's newest report, once", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(DAYTIME));
     mockLive(null);
     mockSummary("2026-10-22T12:59:00Z");
     renderMap();
     const time = formatReportTime("2026-10-22T12:59:00Z");
-    expect(screen.getByText(`No reports for 2 days · last report ${time}`)).toBeInTheDocument();
-    expect(emptyOverlay()).toHaveTextContent(`No new reports since ${time} (2 days)`);
+    expect(quietPanel()).toHaveTextContent(`No new reports since ${time} (2 days)`);
+    expect(screen.queryByText(/^No reports for/)).toBeNull();
     expect(screen.queryByText("Observed")).toBeNull();
   });
 
@@ -619,7 +621,7 @@ describe("MapTab when no trip is reporting", () => {
     mockLive(null);
     mockSummary(null, true);
     renderMap();
-    expect(emptyOverlay()).toBeNull();
+    expect(quietPanel()).toBeNull();
   });
 
   it("offers the last reported positions of a stalled feed, labelled as not current", () => {
@@ -634,16 +636,17 @@ describe("MapTab when no trip is reporting", () => {
     renderMap();
     expect(liveSourceFeatures()).toBe(0);
 
-    fireEvent.click(within(emptyOverlay()!).getByRole("button", { name: "Show last reported positions" }));
+    fireEvent.click(within(quietPanel()!).getByRole("button", { name: "Show last reported positions" }));
     const time = formatDateTime(LAST_REPORT, { timeStyle: "short", timeZone: "Asia/Tokyo" });
-    expect(emptyOverlay()).toBeNull();
+    expect(within(quietPanel()!).queryByRole("button", { name: "Show last reported positions" })).toBeNull();
     expect(screen.getByText(`Last reported positions as of ${time} JST, not where vehicles are now`)).toBeInTheDocument();
     expect(liveSourceFeatures()).toBe(2);
     // The snapshot is drawn, not counted.
     expect(screen.queryByText("Observed")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Hide last reported positions" }));
-    expect(emptyOverlay()).toHaveTextContent(`No new reports since ${time} JST`);
+    expect(quietPanel()).toHaveTextContent(`No new reports since ${time} JST`);
+    expect(within(quietPanel()!).getByRole("button", { name: "Show last reported positions" })).toBeInTheDocument();
     expect(liveSourceFeatures()).toBe(0);
   });
 
@@ -653,17 +656,17 @@ describe("MapTab when no trip is reporting", () => {
     mockLive(null);
     mockSummary(LAST_REPORT);
     renderMap();
-    expect(within(emptyOverlay()!).queryByRole("button", { name: "Show last reported positions" })).toBeNull();
+    expect(within(quietPanel()!).queryByRole("button", { name: "Show last reported positions" })).toBeNull();
   });
 
-  it("says how long the feed has been quiet and when it last reported", () => {
+  it("says once how long the feed has been quiet and when it last reported", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-10-03T13:24:00Z"));
     mockLive("2026-10-03T12:41:00Z");
     renderMap();
     const time = formatDateTime("2026-10-03T12:41:00Z", { timeStyle: "short", timeZone: "Asia/Tokyo" });
-    const status = screen.getByText(`No reports for 43 min · last report ${time} JST`);
-    expect(status.closest(".ops-freshness")).toHaveClass("ops-freshness--stale");
+    expect(quietPanel()).toHaveTextContent(`No new reports since ${time} JST (43 min)`);
+    expect(screen.queryByText(/^No reports for/)).toBeNull();
   });
 
   it("reads a report a few seconds ahead of a lagging client clock as just updated, not unknown", () => {
@@ -671,8 +674,7 @@ describe("MapTab when no trip is reporting", () => {
     vi.setSystemTime(new Date("2026-10-03T13:24:00Z"));
     mockLive("2026-10-03T13:24:20Z");
     renderMap();
-    const status = screen.getByText("Last updated just now");
-    expect(status.closest(".ops-freshness")).toHaveClass("ops-freshness--normal");
+    expect(screen.getByText("Last updated just now")).toHaveClass("feed-status__line--normal");
   });
 
   it("still calls a report far ahead of the client clock unknown", () => {
@@ -680,7 +682,7 @@ describe("MapTab when no trip is reporting", () => {
     vi.setSystemTime(new Date("2026-10-03T13:24:00Z"));
     mockLive("2026-10-03T13:30:00Z");
     renderMap();
-    expect(screen.getByText("Last updated —").closest(".ops-freshness")).toHaveClass("ops-freshness--unknown");
+    expect(screen.getByText("Last updated —")).toHaveClass("feed-status__line--unknown");
   });
 
   it("counts a feed quiet since an earlier day in days, and dates its last report", () => {
@@ -688,21 +690,34 @@ describe("MapTab when no trip is reporting", () => {
     vi.setSystemTime(new Date("2026-10-03T13:24:00Z"));
     mockLive("2026-09-29T00:59:00Z");
     renderMap();
-    expect(screen.getByText(`No reports for 4 days · last report ${formatDateTime("2026-09-29T00:59:00Z", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tokyo" })} JST`)).toBeInTheDocument();
+    expect(quietPanel()).toHaveTextContent(`No new reports since ${formatDateTime("2026-09-29T00:59:00Z", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tokyo" })} JST (4 days)`);
   });
 
-  it("marks a quiet feed in amber, not alarm red", () => {
-    const css = readFileSync(resolve(process.cwd(), "src/tabs/map/operationsMap.css"), "utf8");
-    expect(decl(ruleBody(css, ".ops-freshness--stale > span"), "background")).toBe("var(--color-warning)");
-  });
-
-  it("offers the day's replay on an empty map, which then has the map to itself", async () => {
+  it("leaves the day's replay on the map while nothing is reporting, and still says why beside it", async () => {
     mockLive(null);
     renderMap();
-    const empty = emptyOverlay()!;
-    await userEvent.click(within(empty).getByRole("button", { name: "Play the day" }));
-    expect(emptyOverlay()).toBeNull();
+    expect(within(quietPanel()!).queryByRole("button", { name: "Play the day" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Play the day" }));
     expect(screen.getByRole("button", { name: "Back to current observations" })).toHaveAttribute("aria-pressed", "true");
+    expect(quietPanel()).toHaveTextContent("No live reports received yet");
+  });
+
+  it("puts the feed's statement first in the phone's sheet, and hides the attention list it would contradict", () => {
+    vi.spyOn(window, "matchMedia").mockImplementation((query: string) => ({
+      matches: query.includes("prefers-reduced-motion") || query.includes("max-width"),
+      media: query,
+      onchange: null,
+      addListener: () => {},
+      removeListener: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      dispatchEvent: () => false,
+    }) as unknown as MediaQueryList);
+    mockLive(null);
+    renderMap();
+    const body = document.querySelector(".bottom-sheet__body")!;
+    expect(body.firstElementChild).toBe(quietPanel());
+    expect(within(body as HTMLElement).queryByRole("heading", { name: "Trips to check" })).toBeNull();
   });
 
   it("offers no export and no framing while there is nothing to export or frame", () => {
@@ -899,7 +914,7 @@ describe("MapTab delayed-trips cap", () => {
     } as never);
     vi.spyOn(client, "apiPost").mockRejectedValue(new client.ApiError(status, ""));
     renderMap();
-    await userEvent.click(screen.getByRole("button", { name: "Fetch the latest live observation" }));
+    await userEvent.click(screen.getByRole("button", { name: "Refresh now" }));
     expect(await screen.findByText(message)).toBeInTheDocument();
   });
 
@@ -915,7 +930,7 @@ describe("MapTab delayed-trips cap", () => {
     } as never);
     vi.spyOn(client, "apiPost").mockRejectedValue(new client.ApiError(409, ""));
     renderMap();
-    await userEvent.click(screen.getByRole("button", { name: "Fetch the latest live observation" }));
+    await userEvent.click(screen.getByRole("button", { name: "Refresh now" }));
     expect(await screen.findByText("Another data update is running; try again once it finishes")).toBeInTheDocument();
   });
 });
@@ -957,7 +972,7 @@ describe("MapTab manual refresh", () => {
     vi.spyOn(client, "apiPost").mockResolvedValue({ status: "ok", inserted: 3 } as never);
     renderMap();
     vi.setSystemTime(mounted + 30_000);
-    fireEvent.click(screen.getByRole("button", { name: "Fetch the latest live observation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh now" }));
     expect(await screen.findByText("Live data loaded: 3 rows (just now)")).toBeInTheDocument();
   });
 
@@ -980,7 +995,7 @@ describe("MapTab manual refresh", () => {
     } as never);
     vi.spyOn(client, "apiPost").mockResolvedValue({ status: "recent", inserted: 0 } as never);
     renderMap();
-    fireEvent.click(screen.getByRole("button", { name: "Fetch the latest live observation" }));
+    fireEvent.click(screen.getByRole("button", { name: "Refresh now" }));
     expect(await screen.findByText("Live data was fetched moments ago; showing it now")).toBeInTheDocument();
     expect(refetchLive).toHaveBeenCalled();
   });
