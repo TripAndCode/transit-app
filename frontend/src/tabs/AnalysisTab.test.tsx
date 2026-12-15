@@ -142,8 +142,32 @@ describe("AnalysisTab", () => {
     } as never);
     renderAnalysis("/agencies/1/analysis/when?report=route_delay", ["route_delay"]);
     expect(screen.getByRole("checkbox", { name: "Show statistics" })).not.toBeChecked();
-    expect(screen.queryByRole("columnheader", { name: "Observations" })).toBeNull();
-    expect(screen.getByText("few data")).toHaveClass("caveat-badge");
+    expect(screen.getByRole("columnheader", { name: "Observations" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /Median/ })).toBeNull();
+    const badge = screen.getByText("few data");
+    expect(badge).toHaveClass("caveat-badge");
+    expect(badge.closest("td")).toHaveTextContent("40");
+  });
+
+  it("folds the route delay list into delay bands, the slowest open", () => {
+    mockSupportHooks();
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("route_delay")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(hooks, "useReport").mockReturnValue({
+      data: {
+        ...reportResponse("route_delay"),
+        rows: [
+          ["R1", null, 1.8, 1.5, 3.0, 300],
+          ["R2", null, 5.4, 5.0, 9.0, 300],
+        ],
+      },
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    renderAnalysis("/agencies/1/analysis/when?report=route_delay", ["route_delay"]);
+    const folds = [...document.querySelectorAll<HTMLDetailsElement>("details.route-delay-group")];
+    expect(folds.map((d) => d.querySelector(".route-delay-group__range")?.textContent)).toEqual(["5 min or more", "under 2.5 min"]);
+    expect(folds.map((d) => d.open)).toEqual([true, false]);
   });
 
   it("greys the scope conditions the open report did not use", () => {
@@ -867,6 +891,16 @@ describe("AnalysisTab route list coverage", () => {
     expect(useReport.mock.calls.at(-1)?.[2]).toMatchObject({ service: "土日祝" });
     await userEvent.click(chips.getByRole("radio", { name: "All services" }));
     expect(new URLSearchParams(router.state.location.search).has("service")).toBe(false);
+  });
+
+  it("folds the route delay list back to its slowest band when another timetable chip is chosen", async () => {
+    setup("/agencies/1/analysis/when?report=route_delay", routeDelayResponse());
+    const folds = () => [...document.querySelectorAll<HTMLDetailsElement>("details.route-delay-group")];
+    expect(folds().map((d) => d.open)).toEqual([true, false]);
+    folds()[1].open = true;
+    const chips = within(screen.getByRole("radiogroup", { name: "Timetable type" }));
+    await userEvent.click(chips.getByRole("radio", { name: "Weekday" }));
+    expect(folds().map((d) => d.open)).toEqual([true, false]);
   });
 
   it("checks no timetable chip when the bar holds a timetable the chips do not offer", () => {

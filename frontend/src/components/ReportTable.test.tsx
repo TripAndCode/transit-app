@@ -696,27 +696,29 @@ describe("ReportTable statistics columns", () => {
 
   const headers = () => screen.getAllByRole("columnheader").map((h) => h.textContent);
 
-  it.each([
-    ["route_table", tableRow("A", 6.0, { samples: 150 })],
-    ["route_delay", ["A", "土日祝", 4.2, 3.9, 7.1, 150]], // i18n-ignore: query contract
-  ])("leaves the %s observation count out unless statistics are asked for", (reportType, row) => {
-    renderTable([row], reportType, { showStatistics: false });
+  it("leaves the Routes table's observation count out unless statistics are asked for", () => {
+    const row = tableRow("A", 6.0, { samples: 150 });
+    renderTable([row], "route_table", { showStatistics: false });
     expect(headers()).not.toContain("Observations");
     expect(screen.queryByText("150")).toBeNull();
     cleanup();
-    renderTable([row], reportType, { showStatistics: true });
+    renderTable([row], "route_table", { showStatistics: true });
     expect(headers()).toContain("Observations");
   });
 
-  it("moves a thin route-delay row's few-data badge onto its average while the count is hidden", () => {
-    renderTable(
-      [
-        ["THIN", null, 4.2, 4.0, 6.9, 40],
-        ["SOLID", null, 3.1, 2.7, 5.8, 150],
-      ],
-      "route_delay",
-      { showStatistics: false, minSamples: 100 },
-    );
+  // Each average on the route delay list is read against how much data it
+  // rests on, so the count stays in view with the spreads hidden.
+  it("keeps the route delay list's observation count with statistics hidden", () => {
+    renderTable([["A", "土日祝", 4.2, 3.9, 7.1, 150]], "route_delay", { showStatistics: false }); // i18n-ignore: query contract
+    expect(headers()).toEqual(["#", "Route", "Avg (min)", "Observations"]);
+    expect(screen.getByText("150")).toBeInTheDocument();
+  });
+
+  it("moves an unsorted thin row's few-data badge onto its first figure while the count is hidden", () => {
+    renderTable([tableRow("THIN", 4.2, { samples: 40 }), tableRow("SOLID", 3.1, { samples: 150 })], "route_table", {
+      showStatistics: false,
+      minSamples: 100,
+    });
     const [thin, solid] = screen.getAllByRole("row").slice(1);
     expect(within(within(thin).getAllByRole("cell")[2]).getByText("few data")).toHaveClass("caveat-badge");
     expect(within(solid).queryByText("few data")).toBeNull();

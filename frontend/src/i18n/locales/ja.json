@@ -1639,7 +1639,12 @@
       "basis_other": "{{range}}。平均遅延と観測数はすべての系統、定時率と5分超の割合は観測{{min}}回以上の{{count}}系統を合わせた値です。",
       "basis_none": "{{range}}。平均遅延と観測数はすべての系統の値です。観測{{min}}回以上の系統がないため、定時率と5分超の割合は示していません。"
     },
-    "download_xlsx": "Excelダウンロード"
+    "download_xlsx": "Excelダウンロード",
+    "route_delay_groups": {
+      "count_one": "{{count}}系統",
+      "count_other": "{{count}}系統",
+      "slowest": "最も遅いのは{{route}}、平均{{avg}}。"
+    }
   },
   "routeTable": {
     "title": "系統別の遅れ",

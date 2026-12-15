@@ -51,6 +51,7 @@ import { pickReport } from "../routes/destinations";
 import { LeftOutToggle, RowsShown } from "../components/analysis/RankingCoverage";
 import { CsvLink } from "../components/analysis/CsvLink";
 import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
+import { RouteDelayGroups } from "../components/analysis/RouteDelayGroups";
 import { useShowStatistics } from "../api/statisticsPref";
 import { ExportMenu } from "../components/ExportMenu";
 import type { SnapshotSpec } from "../api/snapshots";
@@ -353,14 +354,25 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
             ) : detail.data.rows.length > 0 ? (
               <>
                 {hasStatisticsColumns(detail.data.report_type) && <StatisticsToggle />}
-                {/* The route delay list names no floor of its own; the ranking
-                    floor marks a thin route's average while its count is hidden. */}
-                <ReportTable
-                  reportType={detail.data.report_type}
-                  rows={detail.data.rows}
-                  minSamples={detail.data.reliable_min_samples ?? FEW_DATA_MIN_SAMPLES}
-                  showStatistics={showStatistics}
-                />
+                {/* The route delay list names no floor of its own, so the
+                    ranking floor marks a thin route. */}
+                {detail.data.report_type === "route_delay" ? (
+                  // Keyed by scope so a timetable chip or a new period
+                  // folds the list back to its slowest band.
+                  <RouteDelayGroups
+                    key={`${id ?? "none"}:${scopeToQueryString(ctx)}`}
+                    rows={detail.data.rows}
+                    minSamples={detail.data.reliable_min_samples ?? FEW_DATA_MIN_SAMPLES}
+                    showStatistics={showStatistics}
+                  />
+                ) : (
+                  <ReportTable
+                    reportType={detail.data.report_type}
+                    rows={detail.data.rows}
+                    minSamples={detail.data.reliable_min_samples ?? FEW_DATA_MIN_SAMPLES}
+                    showStatistics={showStatistics}
+                  />
+                )}
               </>
             ) : (
               <EmptyState
