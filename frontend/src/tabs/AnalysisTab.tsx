@@ -11,7 +11,7 @@ import {
 import { apiUrl } from "../api/client";
 import { useJumpToLatestDataRange } from "../api/latestDataWindow";
 import { DataEndContext, defaultPeriod, scopeToQueryString, useScope, type Scope, type ServiceFilter } from "../api/scope";
-import type { ReportResponse, TrendPayload } from "../api/types";
+import type { DefinitionMeta, ReportResponse, TrendPayload } from "../api/types";
 import { ScopeBar } from "../components/scope/ScopeBar";
 import { EmptyState } from "../components/EmptyState";
 import { buildFilterCtxRecoveries, buildFilterCtxReasons } from "../components/emptyStateRecoveries";
@@ -23,12 +23,13 @@ import { AnnotationNotePanel } from "../components/charts/AnnotationNotePanel";
 import { useAnnotations } from "../api/annotations";
 import { HourlyHeatmap } from "../components/charts/HourlyHeatmap";
 import { HeatSurface } from "../components/charts/HeatSurface";
+import { rangeDaysOf, trendAnswer, trendBasis } from "../components/charts/trendAnswer";
 import { TrendFocusProvider } from "../components/charts/TrendFocusContext";
 import { CompareBars } from "../components/charts/CompareBars";
 import { ReportTable } from "../components/ReportTable";
 import { hasStatisticsColumns } from "../components/reportTableSchemas";
 import { FEW_DATA_MIN_SAMPLES } from "../components/fewData";
-import { FILTER_SEPARATOR, formatDate, formatDateRange } from "../utils/format";
+import { FILTER_SEPARATOR, formatDate, formatDateRange, formatNumber } from "../utils/format";
 import { serviceValueLabel } from "../utils/filterValueLabels";
 import { DefinitionMetaBlock } from "../components/DefinitionMetaBlock";
 import { RouteForecastSection } from "../components/RouteForecastSection";
@@ -39,6 +40,7 @@ import { MOBILE_BREAKPOINT_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 import { Segmented } from "../components/ui/Segmented";
 import { reportDescriptionKey, reportLabel } from "../components/analysis/reportGroups";
 import { WhyAnalyses } from "../components/analysis/WhyAnalyses";
+import { TrendAnswerHeading } from "../components/analysis/TrendAnswerHeading";
 import "./analysisTab.css";
 import { useIsAdmin } from "../api/useIsAdmin";
 import { CouncilSummaryBlock } from "../components/analysis/CouncilSummaryBlock";
@@ -49,6 +51,7 @@ import { pickReport } from "../routes/destinations";
 import { LeftOutToggle, RowsShown } from "../components/analysis/RankingCoverage";
 import { CsvLink } from "../components/analysis/CsvLink";
 import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
+import { RouteDelayGroups } from "../components/analysis/RouteDelayGroups";
 import { useShowStatistics } from "../api/statisticsPref";
 import { ExportMenu } from "../components/ExportMenu";
 import type { SnapshotSpec } from "../api/snapshots";
@@ -228,6 +231,13 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
   );
   const [rawRowsOpen, setRawRowsOpen] = useState(false);
   const isAdmin = useIsAdmin();
+  // The period the shown figures cover: a scope change keeps the last
+  // response on screen until the next one lands.
+  const shownRange = detail.data?.ctx ?? ctx;
+  const answer =
+    detail.data?.report_type === "trend"
+      ? trendAnswer(detail.data.rows[0], rangeDaysOf(shownRange.from, shownRange.to))
+      : null;
   // What a snapshot of the council report stores: the one query its Export
   // menu and its print both send, which only an admin's screen has.
   const councilSnapshot: SnapshotSpec | null =
@@ -276,7 +286,11 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
         {reportType !== "route_forecast" && !isCertificate && detail.data && (
           <div>
             <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
-              <h2 style={{ margin: 0 }}>{reportLabel(t, detail.data.report_type)}</h2>
+              {answer ? (
+                <TrendAnswerHeading answer={answer} />
+              ) : (
+                <h2 style={{ margin: 0 }}>{reportLabel(t, detail.data.report_type)}</h2>
+              )}
               {hasCsv(detail.data) && <CsvLink href={`${reportHref(detail.data.report_type)}&format=csv`} />}
               {/* Every reader gets the council report's Excel and PowerPoint
                   files here. It prints from its own button, which for an
@@ -291,7 +305,7 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
                 />
               )}
             </div>
-            <ReportMeta data={detail.data} />
+            {detail.data.report_type !== "trend" && <ReportMeta data={detail.data} />}
             {detail.data.retired_rows != null && detail.data.retired_rows > 0 && (
               <LeftOutToggle
                 reason="retired"
@@ -312,7 +326,12 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
               <TimetableChips service={ctx.service} onChange={(service) => update({ service })} />
             )}
             {detail.data.report_type === "trend" ? (
-              <TrendBlock data={detail.data.rows} ctx={ctx} />
+              <TrendBlock
+                data={detail.data.rows}
+                ctx={ctx}
+                range={shownRange}
+                definition={detail.data.definition}
+              />
             ) : detail.data.report_type === "dwell_run" ? (
               id != null && <WhyAnalyses aid={id} payload={detail.data.rows[0]} showStatistics={showStatistics} />
             ) : detail.data.report_type === "council_summary" && detail.data.rows.length > 0 ? (
@@ -340,14 +359,25 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
             ) : detail.data.rows.length > 0 ? (
               <>
                 {hasStatisticsColumns(detail.data.report_type) && <StatisticsToggle />}
-                {/* The route delay list names no floor of its own; the ranking
-                    floor marks a thin route's average while its count is hidden. */}
-                <ReportTable
-                  reportType={detail.data.report_type}
-                  rows={detail.data.rows}
-                  minSamples={detail.data.reliable_min_samples ?? FEW_DATA_MIN_SAMPLES}
-                  showStatistics={showStatistics}
-                />
+                {/* The route delay list names no floor of its own, so the
+                    ranking floor marks a thin route. */}
+                {detail.data.report_type === "route_delay" ? (
+                  // Keyed by scope so a timetable chip or a new period
+                  // folds the list back to its slowest band.
+                  <RouteDelayGroups
+                    key={`${id ?? "none"}:${scopeToQueryString(ctx)}`}
+                    rows={detail.data.rows}
+                    minSamples={detail.data.reliable_min_samples ?? FEW_DATA_MIN_SAMPLES}
+                    showStatistics={showStatistics}
+                  />
+                ) : (
+                  <ReportTable
+                    reportType={detail.data.report_type}
+                    rows={detail.data.rows}
+                    minSamples={detail.data.reliable_min_samples ?? FEW_DATA_MIN_SAMPLES}
+                    showStatistics={showStatistics}
+                  />
+                )}
               </>
             ) : (
               <EmptyState
@@ -472,12 +502,42 @@ function ReportMeta({ data }: { data: ReportResponse }) {
   );
 }
 
+/** The trend's period, how much data its charts rest on, and the definitions
+ *  they were computed under, kept under the charts they describe. */
+function TrendBasisNote({
+  hourly,
+  range,
+  definition,
+}: {
+  hourly: TrendPayload["hourly"];
+  range: { from: string; to: string };
+  definition: DefinitionMeta | undefined;
+}) {
+  const { t } = useTranslation();
+  const basis = trendBasis(hourly);
+  const rangeText = formatDateRange(range.from, range.to);
+  return (
+    <div className="trend-basis" data-testid="trend-basis">
+      <p className="trend-basis__note">
+        {basis.samples > 0
+          ? t("reports.trend.basis_note", { count: basis.days, samples: formatNumber(basis.samples), range: rangeText })
+          : t("reports.range_suffix", { range: rangeText })}
+      </p>
+      {definition && <DefinitionMetaBlock definition={definition} />}
+    </div>
+  );
+}
+
 function TrendBlock({
   data,
   ctx,
+  range,
+  definition,
 }: {
   data: TrendPayload[];
   ctx: Scope;
+  range: { from: string; to: string };
+  definition: DefinitionMeta | undefined;
 }) {
   const { t } = useTranslation();
   const agencyId = useAgencyId();
@@ -492,10 +552,8 @@ function TrendBlock({
     hourly: [],
     dow_band: { grid: [], worst: null },
   };
-  const rangeDays = Math.max(
-    1,
-    Math.round((new Date(ctx.to).getTime() - new Date(ctx.from).getTime()) / 86400000) + 1,
-  );
+  const rangeDays = rangeDaysOf(range.from, range.to);
+  const basisNote = <TrendBasisNote hourly={payload.hourly} range={range} definition={definition} />;
   // One provider over all three charts: hovering a mark in any of them dims
   // the marks in the others that don't share its day or weekday.
   return (
@@ -504,10 +562,14 @@ function TrendBlock({
         {/* Over one day the weekday bands and the daily line each hold a
             single point; the hourly heatmap still reads. */}
         {rangeDays < 2 ? (
-          <p className="trend-single-day">{t("reports.trend.single_day")}</p>
+          <>
+            <p className="trend-single-day">{t("reports.trend.single_day")}</p>
+            {basisNote}
+          </>
         ) : (
           <>
-            <HeatSurface hourly={payload.hourly} grid={payload.dow_band.grid} worst={payload.dow_band.worst} rangeDays={rangeDays} />
+            <HeatSurface hourly={payload.hourly} grid={payload.dow_band.grid} />
+            {basisNote}
             <DailyChart
               days={payload.days}
               annotations={annotations.data}

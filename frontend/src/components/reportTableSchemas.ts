@@ -101,7 +101,7 @@ export const SCHEMAS: Record<string, Schema[]> = {
     { index: 2, labelKey: "reports.col.avg", align: "right", bar: "delay", severeMarker: true, unit: "min", format: fmtMinutes },
     { index: 3, labelKey: "reports.col.p50", align: "right", unit: "min", stat: true, format: fmtMinutes },
     { index: 4, labelKey: "reports.col.p90", align: "right", unit: "min", stat: true, format: fmtMinutes },
-    { index: 5, labelKey: "reports.col.samples", align: "right", samples: true, stat: true, format: (v, t) => fmtNum(v, t) },
+    { index: 5, labelKey: "reports.col.samples", align: "right", samples: true, format: (v, t) => fmtNum(v, t) },
   ],
   // (agency_name, route_code, service_type, date, scheduled_time,
   // actual_time, dep_delay_sec, stop_name, stop_is_first) -- one row per

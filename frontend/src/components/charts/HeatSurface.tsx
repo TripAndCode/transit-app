@@ -1,9 +1,8 @@
 import { useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
-import type { ForecastOverviewGridCell, ForecastOverviewWorst, TrendPayload } from "../../api/types";
+import type { ForecastOverviewGridCell, TrendPayload } from "../../api/types";
 import { delayRampVar } from "../../styles/tokens";
 import { WEEK } from "../../utils/week";
-import { bandLabel } from "../../api/timeBands";
 import { formatMinutes } from "../../utils/format";
 import { avgDelayText } from "../../utils/delayPhrase";
 import { DOWS, SURFACE_DIM, THIN_OPACITY, bandSurface, bandThin, heatSurfaceDimRules, observedProfile, ringFor, surfaceHasData, surfaceHours, worstHour, type Profile } from "./heatSurfaceModel";
@@ -56,13 +55,9 @@ function step(key: string, dow: number, hour: number, hours: number): [number, n
 export function HeatSurface({
   hourly,
   grid,
-  worst,
-  rangeDays,
 }: {
   hourly: TrendPayload["hourly"];
   grid: ForecastOverviewGridCell[];
-  worst: ForecastOverviewWorst | null;
-  rangeDays: number;
 }) {
   const { t } = useTranslation();
   const { setFocus } = useTrendFocus();
@@ -188,23 +183,9 @@ export function HeatSurface({
         </div>
         <DelayScaleLegend noData />
       </div>
-      {(peak || worst) && (
-        <p className="heat-surface__worst" data-testid="heat-surface-worst">
-          {peak && (
-            <span className="heat-surface__worst-hour">
-              {t("reports.dow_band.worst_hour", { count: rangeDays, day: dayLabel(peak.dow), hour: peak.hour, avg: avgDelayText(t, peak.avg_min) })}
-            </span>
-          )}
-          {worst && (
-            <span className={peak ? "heat-surface__worst-band" : "heat-surface__worst-hour"}>
-              {t(peak ? "reports.dow_band.worst_band" : "reports.dow_band.worst_band_only", {
-                count: rangeDays,
-                day: dayLabel(worst.dow),
-                band: bandLabel(t, worst.band),
-                avg: avgDelayText(t, worst.expected_avg_min),
-              })}
-            </span>
-          )}
+      {peak && (
+        <p className="heat-surface__peak" data-testid="heat-surface-peak">
+          {t("reports.dow_band.peak_hour", { day: dayLabel(peak.dow), hour: peak.hour, avg: avgDelayText(t, peak.avg_min) })}
         </p>
       )}
       <div

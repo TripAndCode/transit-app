@@ -99,9 +99,32 @@ What the user sees/does:
   naming the active filters, with recovery actions from
   `frontend/src/components/emptyStateRecoveries.ts`, each shown only when it
   applies: clear the route filter, reset the service type to all, and jump
-  to the latest data. Admins also get a collapsed raw-rows `<details>` under
+  to the latest data. `route_delay` folds its rows with `RouteDelayGroups`
+  (`frontend/src/components/analysis/RouteDelayGroups.tsx`, grouping in
+  `routeDelayGrouping.ts`) into the delay ramp's steps, its two lightest
+  merged: 5 min or more, 3.5–5, 2.5–3.5 and under 2.5, each route judged on
+  its average as shown (one decimal). Each fold is a `<details>` whose
+  heading names the band, how many routes it holds, and its slowest route
+  with that route's average. An empty band is left out, and only the slowest
+  band opens. A closed fold mounts its rows only once opened, because a fold
+  draws its slice without `ReportTable`'s row cap. The folds are slices of one
+  sorted `ReportTable` list, so ranks run on from fold to fold. The list is
+  keyed by the report and the scope, so a timetable chip or any other scope
+  change folds it back. Same-name
+  routes are told apart by `useRouteNames`, which adds where each runs and
+  its route ID. Admins also get a collapsed raw-rows `<details>` under
   any report other than `trend` or `route_forecast` that has rows; it shows
-  the response's text summary. `trend` instead renders `TrendBlock` (defined inline in
+  the response's text summary. `trend` opens with its answer in place of the
+  report name: `TrendAnswerHeading`
+  (`frontend/src/components/analysis/TrendAnswerHeading.tsx`) names the
+  weekday and time band with the highest average delay (`dow_band.worst`,
+  which already leaves out low-confidence buckets), that average, and the
+  days and observations it pools (`frontend/src/components/charts/trendAnswer.ts`,
+  counting the same hourly cells the server pools). With no `worst`, or over
+  a single day, the heading stays the report name. The period line and the
+  definitions move from under the heading to under the heat surface, beside
+  the days and observations the charts rest on. `trend` then renders
+  `TrendBlock` (defined inline in
   `AnalysisTab.tsx`): a day-of-week x hour heat surface with "By hour" and
   "By band" profiles
   (`frontend/src/components/charts/HeatSurface.tsx`; its bands, like the
@@ -252,9 +275,11 @@ per route over the scope:
   "Show statistics" (`frontend/src/components/analysis/StatisticsToggle.tsx`).
   One per-browser setting (`frontend/src/api/statisticsPref.ts`, localStorage
   `transit.showStatistics`, off by default) drives these tables and no others:
-  - a `ReportTable` column marked `stat`: the Routes table's and the route
-    delay list's observations (`hasStatisticsColumns` decides where the
-    toggle shows);
+  - a `ReportTable` column marked `stat`: the Routes table's observations
+    and early share, and the route delay list's median and 90th percentile
+    (`hasStatisticsColumns` decides where the toggle shows). The route delay
+    list keeps its observations in view, because each average there is read
+    against how much data it rests on;
   - Why's dwell and running medians, 90th percentiles and counts, and rain
     against dry's counts;
   - headway quality's spacing CoV and gap count, on Routes, Why and the
@@ -666,10 +691,12 @@ without them.
 | `frontend/src/tabs/RouteTableScreen.tsx` | The Routes screen's one sortable table (`route_table`) |
 | `frontend/src/components/analysis/RouteReference.tsx`, `routeReferenceText.ts` | Each route's trailing reference: the table's legend and chips, and the route page's notes |
 | `frontend/src/components/ReportTable.tsx` | Generic report-row table renderer |
+| `frontend/src/components/analysis/RouteDelayGroups.tsx`, `routeDelayGrouping.ts` | `route_delay` report body: the route delay list folded into four delay bands, the slowest open, ranked as one list |
 | `frontend/src/components/charts/DailyChart.tsx` | Trend report's daily line chart |
 | `frontend/src/components/charts/HourlyHeatmap.tsx` | Trend report's hourly heatmap |
 | `frontend/src/components/charts/DowBandGrid.tsx` | `BandGrid`/`Legend` — dow x time-band grid used by `RouteForecastSection` |
 | `frontend/src/components/charts/HeatSurface.tsx`, `heatSurfaceModel.ts` | The trend report's dow x hour surface: the two profiles, the faint low-confidence cells, and the generated row/column dim rules |
+| `frontend/src/components/analysis/TrendAnswerHeading.tsx`, `frontend/src/components/charts/trendAnswer.ts` | The trend report's answer heading (the latest weekday and time band, its average and basis) and the basis note under the surface |
 | `frontend/src/components/charts/CompareBars.tsx`, `compareBarMath.ts` | `compare_ranking` report body: gap-ranked dumbbells on one axis, the top 15 with the rest folded, a gap figure per row and a table view |
 | `frontend/src/components/charts/delayAxis.ts` | The stepped delay axis (6/12/18/24 min) the compare bars and the Network screen's agency bars each pick from their own figures |
 | `frontend/src/components/RouteForecastSection.tsx` | `route_forecast` report body (agency-wide + per-route views) |
@@ -731,7 +758,9 @@ without them.
    first report (`trend`) to be selected.
 3. Click each report-type button in the report row on Time. Expect the
    URL's `report` param to update and the body to show either a table (with a working CSV download
-   link) or, for `trend`, the daily chart + hourly heatmap + day x hour surface.
+   link) or, for `trend`, a heading naming the latest weekday and time band
+  (or the report name when there is none) over the day x hour surface, the
+  period and definitions note, the daily chart and the hourly heatmap.
    Open Why and "Day types & agencies" (by periods) - expect one full-width
    report with no list, and the same report whatever `?report=` holds.
    Open `/agencies/:agencyId/routes?report=on_time` - expect the Routes table

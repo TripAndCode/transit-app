@@ -66,7 +66,7 @@ function renderLinked() {
           <DailyChart days={DAYS} />
         </div>
         <HourlyHeatmap cells={CELLS} />
-        <HeatSurface hourly={CELLS} grid={grid()} worst={null} rangeDays={14} />
+        <HeatSurface hourly={CELLS} grid={grid()} />
       </TrendFocusProvider>
     </MemoryRouter>,
   );
