@@ -74,7 +74,7 @@ describe("cardHome", () => {
     );
   });
 
-  it("opens a weekday-against-weekend card on Day types & agencies, narrowed to the card's route", () => {
+  it("opens a weekday-against-weekend card on Compare, narrowed to the card's route", () => {
     expect(cardHome(8, "cmp_service", { metric: "avg_delay", route_code: "R9" }, CONDITIONS)).toEqual({
       screen: "compare",
       href: `/agencies/8/compare?${SCOPE}&routes=R9&by=periods`,

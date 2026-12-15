@@ -13,10 +13,12 @@ every agency unranked until a basis built from observed passages exists.
 ## How a user reaches it
 
 - Route: Compare by agencies, `/agencies/:agencyId/compare?by=agencies`,
-  rendered by `frontend/src/tabs/CompareTab.tsx` (the rail's "Day types & agencies"
+  rendered by `frontend/src/tabs/CompareTab.tsx` (the rail's "Compare"
   entry, `nav.compare`). Its two-button switch (`compare.mode_periods` /
   `compare.mode_agencies`) sets `by`: `by=agencies` shows this board, and
   any other `by` (default `periods`) shows the `compare_ranking` report.
+  Under the page title, one line asks the question the chosen mode answers
+  (`compare.question_<mode>`).
   `/agencies/:agencyId/network` and `analysis/compare?mode=agencies`
   redirect here, keeping the rest of the query string (`mode=agencies`
   becomes `by=agencies`), and so does a bare `/network` bookmark, via
@@ -296,7 +298,7 @@ default order is still by delay among the comparable agencies.
    `make fetch-ingest` (or `make load_static` before `ingest_live`) then
    `make analyze` per agency — a single agency still renders (one card),
    just without a comparison.
-2. Click "Day types & agencies" in the rail, then its "Agencies" button → URL
+2. Click "Compare" in the rail, then its "Agencies" button → URL
    `/agencies/:agencyId/compare?by=agencies`.
 3. Expect the "Not ranked" divider first and every agency below it in name
    order, each with its reason, the current agency's card visually

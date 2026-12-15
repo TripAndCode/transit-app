@@ -6,7 +6,7 @@
 
 ## 画面への入り方
 
-- ルート：事業者どうしの比較、`/agencies/:agencyId/compare?by=agencies`。`frontend/src/tabs/CompareTab.tsx` が描画します（レールの「日種別・事業者の比較」項目、`nav.compare`）。二つのボタンの切り替え（`compare.mode_periods` / `compare.mode_agencies`）が `by` を決めます。`by=agencies` でこの一覧を、それ以外の `by`（初期値は `periods`）では `compare_ranking` の報告を表示します。`/agencies/:agencyId/network` と `analysis/compare?mode=agencies` は、残りのクエリ文字列を保ったままここへ転送します（`mode=agencies` は `by=agencies` になります）。ブックマークされた `/network` だけの URL も、`frontend/src/routes/legacyRedirects.tsx: RedirectNetworkToAgencyNetwork` が転送します（最後に使った事業者へ、記憶がなければ `/` へ）。
+- ルート：事業者どうしの比較、`/agencies/:agencyId/compare?by=agencies`。`frontend/src/tabs/CompareTab.tsx` が描画します（レールの「比較」項目、`nav.compare`）。二つのボタンの切り替え（`compare.mode_periods` / `compare.mode_agencies`）が `by` を決めます。`by=agencies` でこの一覧を、それ以外の `by`（初期値は `periods`）では `compare_ranking` の報告を表示します。ページの見出しの下の1行が、選んだ比べ方が答える問いを示します（`compare.question_<mode>`）。`/agencies/:agencyId/network` と `analysis/compare?mode=agencies` は、残りのクエリ文字列を保ったままここへ転送します（`mode=agencies` は `by=agencies` になります）。ブックマークされた `/network` だけの URL も、`frontend/src/routes/legacyRedirects.tsx: RedirectNetworkToAgencyNetwork` が転送します（最後に使った事業者へ、記憶がなければ `/` へ）。
 - 最上位のコンポーネント：`frontend/src/tabs/NetworkTab.tsx`。この一覧のエンドポイントは、範囲の `from`/`to` の日付だけを読みます（エンドポイント自身の docstring のとおり、事業者全体の比較）。`scope_applied` がそのことを示し、共通の曜日・サービス・時間帯・系統、停留所、方向、許容の絞り込みは値を変えません。その他の範囲のパラメータは URL に残ります。
 
 画面に見えるものと操作：
@@ -109,7 +109,7 @@
 **手作業の確認**（`make serve` + `make frontend-dev`）：
 
 1. `make bootstrap && make serve`（と `make frontend-dev`）。意味のある順位を見るには、少なくとも二つの事業者のデータを読み込んで分析します。`make fetch-ingest`（または `ingest_live` の前に `make load_static`）のあと、事業者ごとに `make analyze` を実行します。事業者が一つでもカードは一枚出ますが、比較はありません。
-2. レールの「日種別・事業者の比較」をクリックし、「事業者どうし」ボタンを押すと、URL は `/agencies/:agencyId/compare?by=agencies` になります。
+2. レールの「比較」をクリックし、「事業者どうし」ボタンを押すと、URL は `/agencies/:agencyId/compare?by=agencies` になります。
 3. 先頭に「順位を付けない事業者」の区切りが出て、その下にすべての事業者が名前順に、それぞれの理由とともに並び、現在の事業者のカードが強調されて「表示中」の札が付くことを確かめます。データがすべての確認を通る事業者は、その値がフィードの予測遅延であると読みます。期間が短い（数日）と、小さい事業者は、たいてい代わりに `ci_wide` になります。
 4. 別の事業者の名前をクリックします。その事業者のライブの画面へ移り、URL が明示するパラメータから `routes` と `stop` を除いたものを引き継ぐはずです。期間が初期値のままなら、リンクに `from`/`to` は付きません。
 5. 開始日・終了日の選択を変えます。URL の `from`/`to` が更新され、一覧全体が再取得されて順位が付け直されるはずです（注：値は、ほかの画面で使う曜日・サービス・時間帯・系統の絞り込みを、設計上、反映**しません**）。

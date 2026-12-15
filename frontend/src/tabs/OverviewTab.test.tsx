@@ -267,7 +267,7 @@ describe("OverviewTab", () => {
       );
     });
 
-    it("links the day-type split to Day types & agencies over the period and the screen's filters", () => {
+    it("links the day-type split to Compare over the period and the screen's filters", () => {
       renderOverview(figures(), SCOPED);
       expect(screen.getByRole("link", { name: "Compare weekdays and weekends/holidays route by route →" })).toHaveAttribute(
         "href",

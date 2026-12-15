@@ -15,7 +15,7 @@ import * as hooks from "../api/hooks";
 import { togglePinnedRoute } from "../api/pinnedRoutes";
 import { blockStorage } from "../test/blockStorage";
 
-const RAIL_ORDER = ["Pulse", "Routes", "Time", "Why", "Day types & agencies", "Live", "Reports"];
+const RAIL_ORDER = ["Pulse", "Routes", "Time", "Why", "Compare", "Live", "Reports"];
 
 const adminUsersCalls = vi.fn();
 
@@ -82,15 +82,15 @@ describe("Sidebar", () => {
   });
 
   it.each([
-    ["en", "Days & agencies", "Day types & agencies"],
-    ["ja", "日種別・事業者", "日種別・事業者の比較"],
-  ])("shows the short %s name on the rail and keeps the full one as the link's name", async (lang, shortName, fullName) => {
+    ["en", "Compare"],
+    ["ja", "比較"],
+  ])("names Compare on the %s rail exactly as the page heading does", async (lang, name) => {
     await i18n.changeLanguage(lang);
     try {
       renderSidebar();
-      const link = within(screen.getByRole("navigation", { name: i18n.t("nav.destinations_label") })).getByRole("link", { name: fullName });
-      expect(link.querySelector(".rail-name")).toHaveTextContent(new RegExp(`^${shortName}$`));
-      expect(link.querySelector(".rail-name")).toHaveAttribute("title", fullName);
+      const link = within(screen.getByRole("navigation", { name: i18n.t("nav.destinations_label") })).getByRole("link", { name });
+      expect(link.querySelector(".rail-name")).toHaveTextContent(new RegExp(`^${name}$`));
+      expect(link.querySelector(".rail-name")).not.toHaveAttribute("title");
     } finally {
       await i18n.changeLanguage("en");
     }
@@ -880,7 +880,7 @@ describe("Sidebar", () => {
       const nav = within(dialog).getByRole("navigation", { name: "Destinations" });
       expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
         "Why",
-        "Day types & agencies",
+        "Compare",
         "Live",
         "Notebook",
         "Bus Town",

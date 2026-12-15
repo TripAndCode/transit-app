@@ -178,7 +178,7 @@ What the user sees/does:
     period's day types (slowest against fastest), one bar per day type on a
     shared axis with its mean beside it (the `ov-pareto` pattern; "not enough
     data" or "no data" and no bar where it has none), and a
-    link to Day types & agencies (`compare?by=periods`) over the period's scope, the home of the
+    link to Compare (`compare?by=periods`) over the period's scope, the home of the
     weekday-against-weekend question, compared route by route. Each date is filed under the
     timetable class its agency's calendar runs that day
     (`pipeline/day_types.py`: `calendar.txt` weekly flags plus
@@ -207,12 +207,12 @@ What the user sees/does:
 
 | File | Role |
 |---|---|
-| `frontend/src/tabs/OverviewTab.tsx` | Overview tab shell: modal-open state, empty-state gating, the scoped links to Routes, Time and Day types & agencies |
+| `frontend/src/tabs/OverviewTab.tsx` | Overview tab shell: modal-open state, empty-state gating, the scoped links to Routes, Time and Compare |
 | `frontend/src/components/OverviewHeroRow.tsx` | Headline figure with its definition and basis, its comparison line, the trend card and the fact cards |
 | `frontend/src/components/overview/HeadlineReference.tsx` | The headline's trailing 90-day reference line, its judgement chip and hint |
 | `frontend/src/components/overview/RoutesPreview.tsx` | The Routes table's first five rows and the link to the table |
 | `frontend/src/components/ConcentrationBar.tsx` | Pareto bar (card/modal variants) + movers list |
-| `frontend/src/components/ServiceSplit.tsx` | The day-type sentence, one bar per day type, and the link to Day types & agencies |
+| `frontend/src/components/ServiceSplit.tsx` | The day-type sentence, one bar per day type, and the link to Compare |
 | `frontend/src/components/OverviewModal.tsx` | Modal chrome the concentration card opens into |
 | `frontend/src/components/overview/RevealSection.tsx` | Scroll-triggered entrance for the concentration card; content stays visible at rest |
 | `frontend/src/components/scope/ScopeBar.tsx` | The scope bar and its popovers |

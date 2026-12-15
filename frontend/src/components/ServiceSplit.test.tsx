@@ -39,7 +39,7 @@ describe("ServiceSplit card", () => {
     ).toBeInTheDocument();
   });
 
-  it("draws bars, not an svg chart: the route-by-route comparison is on Day types & agencies", () => {
+  it("draws bars, not an svg chart: the route-by-route comparison is on Compare", () => {
     const { container } = renderSplit(TYPICAL);
     expect(container.querySelector("svg")).toBeNull();
     expect(screen.getByRole("link", { name: "Compare weekdays and weekends/holidays route by route →" })).toHaveAttribute(

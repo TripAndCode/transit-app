@@ -34,7 +34,7 @@ scope and the same scope bar.
     be shown once in a closing 「表示できない分析」 list, with a status chip and
     the sentence giving its cause (`components/analysis/notShown.ts`), not
     as an empty card;
-  - Compare, labelled "Day types & agencies" (日種別・事業者の比較) in the
+  - Compare (比較) in the
     rail (`/agencies/:agencyId/compare`, `frontend/src/tabs/CompareTab.tsx`)
     for any `by` other than `agencies`, `supply` and `transfers` (default
     `periods`) — `compare_ranking`.
@@ -207,7 +207,7 @@ What the user sees/does:
   the five figures; the CSV keeps its five columns), and a row resting on fewer
   than `FEW_DATA_MIN_SAMPLES` observations on either side carries the few-data
   mark. The axis starts at 0 and reaches below it only for a route running
-  early. A chart/table switch shows the same routes as the `ReportTable`.
+  early.
   The two series colours are `--series-1` and `--series-2` in `global.css`, a
   fixed-order categorical pair kept apart from the delay ramp and the accent.
   The tab asks for the API's maximum length, so the whole compared list is
@@ -227,7 +227,7 @@ destination opens on the same figures.
 | Question | Home | Short forms that link to it |
 |---|---|---|
 | Which routes are worst? | Routes table (`route_table`) | Pulse's routes to check (the table's own first rows, `RoutesPreview`); the Reports period summary's list; the Notebook's ranking and on-time cards |
-| Weekday against weekend | Day types & agencies (`compare_ranking`) | Pulse's day-type figures; the Notebook's weekday/weekend card (`compare_segments` with `dimension=dow`) |
+| Weekday against weekend | Compare (`compare_ranking`) | Pulse's day-type figures; the Notebook's weekday/weekend card (`compare_segments` with `dimension=dow`) |
 | At which days and hours? | Time's `trend` (its day × hour surface and hourly heatmap) | Pulse's heaviest-hour card and fact row |
 | The trend | Time's `trend` (its daily chart) | Pulse's sparkline; the Reports period summary's chart; the Notebook's trend card |
 
@@ -515,7 +515,7 @@ response honoured that field.
 ### The scope bar
 
 The scope bar (`frontend/src/components/scope/ScopeBar.tsx`) is the app's
-one filter component. Pulse, Routes, Time, Why, Day types & agencies and
+one filter component. Pulse, Routes, Time, Why, Compare and
 the Reports summary show the scope above their content as a row of
 labelled conditions, each a small label and a button holding its value,
 for example `期間 [9/1〜9/28 28日] 曜日 [すべて] 時間帯 [全日] 系統 [すべて]`.
@@ -527,13 +527,13 @@ the same bar and controls:
 |---|---|---|---|
 | A route's page | The URL's; the page's route is its routes baseline, never marked changed and never reset | What any of its sections used (`mergeScopeApplied` over the stop delays, the summary card's on-time list and the performance standard) | Yes; the menu ends with "Pin to My routes" |
 | Live | The URL's; a routes change also drops the map selection | `LIVE_SCOPE_APPLIED` (`tabs/map/liveScope.ts`): routes and the on-time window | No |
-| Day types & agencies ▸ Agencies | The URL's | The endpoint's `scope_applied`, and `BOARD_SCOPE_APPLIED` (the period alone) until it answers | No |
+| Compare ▸ Agencies | The URL's | The endpoint's `scope_applied`, and `BOARD_SCOPE_APPLIED` (the period alone) until it answers | No |
 | Places, Corridors | The URL's, outside any agency | The period alone | No |
 | Notebook | The open thread's `filter_ctx` (`source`), seeded from the URL's for a new thread | `THREAD_SCOPE_APPLIED` (`tabs/ask/filterCtx.ts`): the period, days, time band, timetable and routes, the conditions a thread stores | No |
 | Why ▸ slow segments | Its own (`slowZoneScope` in `tabs/segments/slowZoneScope.ts`): the day type and departure band the URL's days and time read as, every route, and the latest complete weeks once they arrive | `SLOW_ZONE_APPLIED`: the days and time band | No |
 
-The route forecast, the delay record, Day types & agencies ▸ the
-planned-departures map and Day types & agencies ▸ Transfers have no bar. The forecast's own route picker reads and sets the
+The route forecast, the delay record, Compare ▸ the
+planned-departures map and Compare ▸ Transfers have no bar. The forecast's own route picker reads and sets the
 shared `routes` condition, and no other condition reaches it; the
 delay record picks its own route and departure; the Transfers board reads a
 defined pair (`pair`), one of its day types (`pair_day`) and the last 28
@@ -552,7 +552,9 @@ Its `scope` overrides the values the bar shows, `labels` replaces a value's
 wording, and `controls` swaps in the screen's own control for a condition.
 `locked` names the conditions it fixes whatever the scope holds: they show
 their values greyed, open nothing, are left alone by Reset, and one reason line
-under the row says why. Why fixes its time of day at the whole day this way.
+under the row says why. Why fixes its time of day at the whole day this way,
+and Compare's weekday-against-weekend view fixes the days at all days, since
+it sets the two day types beside each other itself.
 The slow segments lock the period and routes, and their own controls offer
 only weekdays or weekends and holidays, a departure band with no whole day,
 and the timetable.
@@ -708,7 +710,7 @@ and the timetable.
 | `frontend/src/components/charts/DowBandGrid.tsx` | `BandGrid`/`Legend` — dow x time-band grid used by `RouteForecastSection` |
 | `frontend/src/components/charts/HeatSurface.tsx`, `heatSurfaceModel.ts` | The trend report's dow x hour surface: the two profiles, the faint low-confidence cells, and the generated row/column dim rules |
 | `frontend/src/components/analysis/TrendAnswerHeading.tsx`, `frontend/src/components/charts/trendAnswer.ts` | The trend report's answer heading (the latest weekday and time band, its average and basis) and the basis note under the surface |
-| `frontend/src/components/charts/CompareBars.tsx`, `compareBarMath.ts` | `compare_ranking` report body: gap-ranked dumbbells on one axis, the top 15 with the rest folded, a gap figure per row and a table view |
+| `frontend/src/components/charts/CompareBars.tsx`, `compareBarMath.ts` | `compare_ranking` report body: gap-ranked dumbbells on one axis, the top 15 with the rest folded, and a gap figure per row |
 | `frontend/src/components/charts/delayAxis.ts` | The stepped delay axis (6/12/18/24 min) the compare bars and the Network screen's agency bars each pick from their own figures |
 | `frontend/src/components/RouteForecastSection.tsx` | `route_forecast` report body (agency-wide + per-route views) |
 | `frontend/src/components/InsightHint.tsx` | `?` hint popover explaining each report type |
@@ -772,7 +774,7 @@ and the timetable.
    link) or, for `trend`, a heading naming the latest weekday and time band
   (or the report name when there is none) over the day x hour surface, the
   period and definitions note, the daily chart and the hourly heatmap.
-   Open Why and "Day types & agencies" (by periods) - expect one full-width
+   Open Why and "Compare" (by periods) - expect one full-width
    report with no list, and the same report whatever `?report=` holds.
    Open `/agencies/:agencyId/routes?report=on_time` - expect the Routes table
    sorted by on-time rate, lowest first; pick another sort and expect `sort`

@@ -123,7 +123,7 @@ through `pipeline.reports.places.observed_at`, as this screen does.
 `GET /api/network/supply/monitoring?date=&day_type=&from_hour=&to_hour=&max_gap_min=&min_departures=&compare=&format=json|csv|xlsx&lang=`
 lists the places whose planned departures over a band of hours fall short
 (`pipeline/reports/monitoring.py`), the methodology's 要モニタリング地点一覧
-([Places to monitor](../methodology.en.md#places-to-monitor)). The supply map (Day types & agencies →
+([Places to monitor](../methodology.en.md#places-to-monitor)). The supply map (Compare →
 Planned departures) links its Excel and CSV downloads for the map's date,
 day type and band.
 

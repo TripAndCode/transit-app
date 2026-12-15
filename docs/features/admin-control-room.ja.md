@@ -139,7 +139,7 @@
 
 ペアは、両側それぞれについて、事業者、路線コード、任意の方向、その運行事業者自身の停留所の id を持ち、さらに両者の間の徒歩と、読み取る日種別を持ちます。両方の事業者が有効で、読み込み済みの時刻表に両方の路線とすべての停留所の id がなければ、書き込みは 422 で拒否します。事業者をまたいで場所を突き合わせることはしません。
 
-テーブル: `transfer_pairs` を読み書きします。書き込みはすべて、独自のトランザクションで `admin_audit` に記録します（`transfer_pair.create`、`.update`、`.delete`。変更の前後の行つき）。「日種別・事業者の比較」の「乗継ぎ」のボードは、有効なペアを `/api/{agency_id}/transfer-pairs` から読みます（`api/routers/transfers.py`、`pipeline/reports/transfers.py`）。
+テーブル: `transfer_pairs` を読み書きします。書き込みはすべて、独自のトランザクションで `admin_audit` に記録します（`transfer_pair.create`、`.update`、`.delete`。変更の前後の行つき）。「比較」の「乗継ぎ」のボードは、有効なペアを `/api/{agency_id}/transfer-pairs` から読みます（`api/routers/transfers.py`、`pipeline/reports/transfers.py`）。
 
 ## 路線軸
 

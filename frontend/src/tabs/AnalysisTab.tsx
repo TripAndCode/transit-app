@@ -40,7 +40,7 @@ import { MOBILE_BREAKPOINT_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 import { Segmented } from "../components/ui/Segmented";
 import { reportDescriptionKey, reportLabel } from "../components/analysis/reportGroups";
 import { WhyAnalyses } from "../components/analysis/WhyAnalyses";
-import { WHOLE_DAY, wholeDay } from "../components/analysis/wholeDay";
+import { WHOLE_DAY } from "../components/analysis/wholeDay";
 import { TrendAnswerHeading } from "../components/analysis/TrendAnswerHeading";
 import "./analysisTab.css";
 import { useIsAdmin } from "../api/useIsAdmin";
@@ -48,7 +48,7 @@ import { CouncilSummaryBlock } from "../components/analysis/CouncilSummaryBlock"
 import { StillWorking } from "../components/StillWorking";
 import { DelayCertificateLookup } from "../components/analysis/DelayCertificateLookup";
 import { certificateDayScope } from "../components/analysis/certificateDayScope";
-import { pickReport, WHY_REPORT } from "../routes/destinations";
+import { COMPARE_REPORT, pickReport, WHY_REPORT } from "../routes/destinations";
 import { LeftOutToggle, RowsShown } from "../components/analysis/RankingCoverage";
 import { CsvLink } from "../components/analysis/CsvLink";
 import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
@@ -202,8 +202,15 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
   const tier = useCapabilityTier(id);
   const routeNames = useRouteNames(id);
   const [scope, update] = useScope();
-  const isWhy = reportType === WHY_REPORT;
-  const ctx = isWhy ? wholeDay(scope) : scope;
+  // A screen that sets a condition itself queries with it fixed, and its scope
+  // bar shows the condition as fixed with the reason instead of offering it.
+  const fixed =
+    reportType === WHY_REPORT
+      ? { scope: WHOLE_DAY, locked: { keys: ["time"] as const, reason: t("reports.why.time_locked") } }
+      : reportType === COMPARE_REPORT
+        ? { scope: { dow: "all" } as const, locked: { keys: ["days"] as const, reason: t("compare.days_locked") } }
+        : undefined;
+  const ctx = fixed ? { ...scope, ...fixed.scope } : scope;
   const [showStatistics] = useShowStatistics();
   const jumpToLatestData = useJumpToLatestDataRange(id);
   function setFlag(param: string, on: boolean) {
@@ -260,7 +267,7 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
       {!ownsScope && (
         <ScopeBar
           applied={scopeApplied}
-          screen={isWhy ? { scope: WHOLE_DAY, locked: { keys: ["time"], reason: t("reports.why.time_locked") } } : undefined}
+          screen={fixed}
         />
       )}
       <div className="analysis-body" style={{ flex: 1, minHeight: 0 }}>

@@ -172,14 +172,14 @@ describe("AnalysisTab", () => {
 
   it("greys the scope conditions the open report did not use", () => {
     mockSupportHooks();
-    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("compare_ranking")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("route_delay")], isLoading: false, error: null, refetch: vi.fn() } as never);
     vi.spyOn(hooks, "useReport").mockReturnValue({
-      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      data: { ...reportResponse("route_delay"), scope_applied: { from: true, to: true, dow: false, service: false } },
       isFetching: false,
       error: null,
       refetch: vi.fn(),
     } as never);
-    renderAnalysis("/agencies/1/analysis/when?report=compare_ranking&dow=weekday&routes=R1", ["compare_ranking"]);
+    renderAnalysis("/agencies/1/analysis/when?report=route_delay&dow=weekday&routes=R1", ["route_delay"]);
     const bar = within(screen.getByRole("region", { name: "What you're viewing" }));
     expect(bar.getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
     expect(bar.getByRole("button", { name: /^Routes/ })).toBeInTheDocument();
@@ -226,14 +226,14 @@ describe("AnalysisTab", () => {
 
   it("keeps the previous report's unused conditions while a new report's response is still on screen, then follows the new report once it answers", async () => {
     mockSupportHooks();
-    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("compare_ranking")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("route_delay")], isLoading: false, error: null, refetch: vi.fn() } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({
-      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      data: { ...reportResponse("route_delay"), scope_applied: { from: true, to: true, dow: false, service: false } },
       isFetching: false,
       error: null,
       refetch: vi.fn(),
     } as never);
-    const { router } = renderAnalysis("/agencies/1/analysis/when?report=compare_ranking&dow=weekday", ["trend", "compare_ranking"]);
+    const { router } = renderAnalysis("/agencies/1/analysis/when?report=route_delay&dow=weekday", ["trend", "route_delay"]);
     const bar = () => within(screen.getByRole("region", { name: "What you're viewing" }));
     expect(bar().getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
 
@@ -243,7 +243,7 @@ describe("AnalysisTab", () => {
     // for this render. The bar is not told anything changed, so it keeps
     // showing what it last knew rather than flashing every condition back on.
     useReport.mockReturnValue({
-      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      data: { ...reportResponse("route_delay"), scope_applied: { from: true, to: true, dow: false, service: false } },
       isFetching: true,
       error: null,
       refetch: vi.fn(),
@@ -264,14 +264,14 @@ describe("AnalysisTab", () => {
 
   it("shows every condition once a new report fails, instead of the previous report's", async () => {
     mockSupportHooks();
-    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("compare_ranking")], isLoading: false, error: null, refetch: vi.fn() } as never);
+    vi.spyOn(hooks, "useReports").mockReturnValue({ data: [reportMeta("trend"), reportMeta("route_delay")], isLoading: false, error: null, refetch: vi.fn() } as never);
     const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({
-      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      data: { ...reportResponse("route_delay"), scope_applied: { from: true, to: true, dow: false, service: false } },
       isFetching: false,
       error: null,
       refetch: vi.fn(),
     } as never);
-    const { router } = renderAnalysis("/agencies/1/analysis/when?report=compare_ranking&dow=weekday", ["trend", "compare_ranking"]);
+    const { router } = renderAnalysis("/agencies/1/analysis/when?report=route_delay&dow=weekday", ["trend", "route_delay"]);
     const bar = () => within(screen.getByRole("region", { name: "What you're viewing" }));
     expect(bar().getByRole("button", { name: "Days weekdays Not used on this screen" })).toHaveClass("scope-bar__control--unused");
 
@@ -1082,6 +1082,31 @@ describe("Why screen under a time of day", () => {
     expect(time).toHaveAccessibleDescription("These analyses can't be split by time of day, so they cover the whole day.");
     await userEvent.click(time);
     expect(new URLSearchParams(router.state.location.search).get("time_band")).toBe("morning");
+  });
+});
+
+describe("Compare by day types", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("shows the days fixed at all days with the reason beneath, and asks for the report without a days filter", async () => {
+    mockSupportHooks();
+    const useReport = vi.spyOn(hooks, "useReport").mockReturnValue({
+      data: { ...reportResponse("compare_ranking"), scope_applied: { from: true, to: true, dow: false, service: false } },
+      isFetching: false,
+      error: null,
+      refetch: vi.fn(),
+    } as never);
+    const { router } = renderSingleReport("/agencies/1/analysis/compare?from=2026-09-01&to=2026-09-07&dow=weekday", "compare_ranking");
+    expect(useReport.mock.calls.at(-1)?.[2]).toMatchObject({ dow: "all", from: "2026-09-01" });
+    const csv = new URL(screen.getByRole("link", { name: /CSV/ }).getAttribute("href")!, "http://localhost");
+    expect(csv.searchParams.has("dow")).toBe(false);
+    const days = screen.getByRole("button", { name: "Days All" });
+    expect(days).toHaveAttribute("aria-disabled", "true");
+    expect(days).toHaveAccessibleDescription("This page sets weekdays beside weekends and holidays, so it does not use the days condition.");
+    await userEvent.click(days);
+    expect(new URLSearchParams(router.state.location.search).get("dow")).toBe("weekday");
   });
 });
 

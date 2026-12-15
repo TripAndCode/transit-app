@@ -54,7 +54,7 @@ colour it explains. `tokens.test.ts` fails if `tokens.ts` exports any other
 list of numbers or if another source module declares a cut-list literal.
 
 Every chart, table, map layer and canvas that colours delay reads this ramp:
-the Time page's grids, the forecast, Day types & agencies, Pulse, Live's vehicles,
+the Time page's grids, the forecast, Compare, Pulse, Live's vehicles,
 trip stops, route line, playback and relief, the route analysis map,
 the trip diagrams, Bus Town, and the Why tab's slow-zone map, which
 puts a segment's excess over the timetable on the same steps under its own
