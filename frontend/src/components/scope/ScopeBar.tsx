@@ -1,4 +1,4 @@
-import { use, useId, useRef, useState, type FocusEvent } from "react";
+import { use, useId, useRef, useState, type ComponentType, type FocusEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useAgencies, useScopeCoverage, useScopeSummary } from "../../api/hooks";
@@ -21,6 +21,7 @@ import { PresetMenu } from "../PresetMenu";
 import { barConditions } from "./barConditions";
 import { CONTROLS } from "./controlForToken";
 import { ScopePopover } from "./ScopePopover";
+import type { ControlProps } from "./scopeControls";
 import { EARLY_ANY } from "../../api/onTimeDefault";
 import { directionLetter } from "../../utils/directionLetter";
 import { serviceValueLabel, translationT, type LabelT } from "../../utils/filterValueLabels";
@@ -82,6 +83,7 @@ function Item({
   onToggle,
   onClose,
   disabled,
+  control: Control,
   scope,
   update,
   summary,
@@ -97,6 +99,7 @@ function Item({
   onToggle: () => void;
   onClose: () => void;
   disabled: boolean;
+  control: ComponentType<ControlProps>;
   scope: Scope;
   update: (patch: ScopePatch) => void;
   summary: ScopeSummary | undefined;
@@ -107,7 +110,6 @@ function Item({
   const itemRef = useRef<HTMLSpanElement>(null);
   const labelId = useId();
   const valueId = useId();
-  const Control = CONTROLS[token.key];
   // Tab walking off the popover's last control leaves it behind; close it so
   // it does not cover what focus moves on to.
   function onBlur(e: FocusEvent<HTMLSpanElement>) {
@@ -225,9 +227,13 @@ function LockedItem({ token, value, reasonId }: { token: Condition; value: strin
  *  counting the days the feed holds data on, on a screen that counts by
  *  neither (Live, the agencies board).
  *
- *  `locked` names the conditions a screen fixes whatever the scope holds, and
- *  the values it fixes them at: they show those values, open nothing, are
- *  left alone by Reset, and the reason shows under the row. */
+ *  `screen` carries what a screen decides for itself. Its `scope` holds the
+ *  values the screen reads in place of the scope's, which the bar shows;
+ *  `locked` names the conditions it fixes whatever the scope holds, which
+ *  open nothing, are left alone by Reset, and carry the reason shown under
+ *  the row; `labels` names a condition in the screen's own words, and
+ *  `controls` replaces a condition's shared control with the screen's own,
+ *  for a screen that offers fewer choices than the scope holds. */
 export function ScopeBar({
   applied: appliedNow,
   source,
@@ -235,7 +241,7 @@ export function ScopeBar({
   figures = true,
   disabled = false,
   tourAnchor,
-  locked,
+  screen: own,
 }: {
   applied?: ScopeApplied;
   source?: { scope: Scope; update: (patch: ScopePatch) => void };
@@ -243,7 +249,12 @@ export function ScopeBar({
   figures?: boolean;
   disabled?: boolean;
   tourAnchor?: string;
-  locked?: { keys: readonly ConditionKey[]; scope: Partial<Scope>; reason: string };
+  screen?: {
+    scope?: Partial<Scope>;
+    locked?: { keys: readonly ConditionKey[]; reason: string };
+    labels?: Partial<Record<ConditionKey, string>>;
+    controls?: Partial<Record<ConditionKey, ComponentType<ControlProps>>>;
+  };
 }) {
   const { t } = useTranslation();
   const [heldApplied, setHeldApplied] = useState<ScopeApplied>(undefined);
@@ -259,10 +270,11 @@ export function ScopeBar({
   // The data's last day, which ends the default period, arrives with the
   // agencies; until then the period is not judged against a guess.
   const resetPeriod = agencies ? defaultPeriod(dataEnd) : null;
+  const locked = own?.locked;
   const lockedKeys = new Set(locked?.keys);
   const layout = barConditions(scope, applied, resetPeriod, pageRoute, lockedKeys);
-  // What the bar names: the scope, with the locked conditions at the screen's values.
-  const view: Scope = locked ? { ...layout.shown, ...locked.scope } : layout.shown;
+  // What the bar names: the scope, with the screen's own values in place of its.
+  const view: Scope = { ...layout.shown, ...own?.scope };
   const reasonId = useId();
   const shows = (key: ConditionKey) => layout.conditions.some((c) => c.key === key);
   const unusedOf = (key: ConditionKey) => layout.conditions.some((c) => c.key === key && c.unused);
@@ -291,6 +303,10 @@ export function ScopeBar({
   // Saved-view names and statements name only a timetable that differs, so
   // `scopeTokens` leaves "all" out; the bar shows it anyway.
   if (!tokens.has("service")) tokens.set("service", { key: "service", label: translationT(t, "scope.bar.all"), field: "service" });
+  for (const [key, label] of Object.entries(own?.labels ?? {}) as [ConditionKey, string][]) {
+    const tok = tokens.get(key);
+    if (tok) tokens.set(key, { ...tok, label });
+  }
   const conditions = layout.conditions.flatMap((c) => {
     const token = tokens.get(c.key);
     return token ? [{ ...c, token }] : [];
@@ -364,12 +380,12 @@ export function ScopeBar({
         <div className="scope-bar">
           {conditions.map((c) =>
             c.locked ? (
-              <LockedItem key={c.key} token={c.token} value={barValue(c.token, view, t)} reasonId={reasonId} />
+              <LockedItem key={c.key} token={c.token} value={own?.labels?.[c.key] ?? barValue(c.token, view, t)} reasonId={reasonId} />
             ) : (
               <Item
                 key={c.key}
                 token={c.token}
-                value={barValue(c.token, view, t)}
+                value={own?.labels?.[c.key] ?? barValue(c.token, view, t)}
                 hint={c.key === "period" && !c.unused ? periodHint(scope, coverage, t) : null}
                 note={c.unused ? t("scope.unapplied") : c.key === "time" ? hourNote : null}
                 changed={c.changed}
@@ -378,6 +394,7 @@ export function ScopeBar({
                 onToggle={() => setOpenKey(open === c.key ? null : c.key)}
                 onClose={() => setOpenKey(null)}
                 disabled={disabled}
+                control={own?.controls?.[c.key] ?? CONTROLS[c.key]}
                 scope={view}
                 update={apply}
                 summary={c.unused ? undefined : summary}

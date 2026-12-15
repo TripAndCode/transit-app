@@ -329,7 +329,7 @@ When routes tend to run late, by day of week and time of day. “Day × time of 
 
 Choose **Slow segments** in the switch at the top to see, on a map, how far the running time between each pair of stops (a segment) exceeds the timetable. The routes through a segment are taken together.
 
-- Choose the **Days** (weekdays, or weekends and holidays) and the **Departure time band**. The period is the newest 8 complete weeks. This view does not follow the period or routes of the scope bar.
+- In the scope bar, choose weekdays or weekends under **Days**, and a departure time band under **Time**. Public holidays are counted with weekends. There is no “All day” time band. The **Timetable** can be chosen too. The period is fixed at the newest 8 complete weeks and the routes at all of them, with the reason shown below the bar. The bar’s **Period** gives those weeks’ dates.
 - A line is darker the more the newest week exceeds the timetable, and faint where there were too few runs. Segments that stayed slow are drawn wider. Click a line for its median, scheduled running time, speed and more.
 - “Segments that stayed slow” lists the segments whose median running time stayed over the timetable for several weeks in a row, up to the newest (the thresholds are in the methodology). They are listed longest-standing first, with the minutes lost per day and the weekly excess. **Download CSV** saves the same list.
 - Speed uses the straight line between the two stops, so it reads low on a winding road.

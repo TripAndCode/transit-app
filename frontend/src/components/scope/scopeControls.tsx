@@ -179,7 +179,6 @@ function ApplyFoot({
  *  pending, since the chips no longer match the committed days. */
 export function DaysControl({ scope, update, summary, close }: ControlProps) {
   const { t } = useTranslation();
-  const serviceId = useId();
   const committedDays = selectedDays(scope.dow);
   const [draft, setDraft] = useState<Set<Weekday>>(() => committedDays);
   const [committed, setCommitted] = useState(scope.dow);
@@ -188,7 +187,6 @@ export function DaysControl({ scope, update, summary, close }: ControlProps) {
     setDraft(committedDays);
   }
   const weekdayMeans = new Map(summary?.weekdays.map((w) => [w.dow, w.avg_min]) ?? []);
-  const timetable = timetableChoices(scope.service, summary?.day_types);
   function toggle(day: Weekday) {
     const next = new Set(draft);
     if (next.has(day)) next.delete(day);
@@ -240,6 +238,19 @@ export function DaysControl({ scope, update, summary, close }: ControlProps) {
         })}
       </div>
       {weekdayMeans.size > 0 && <p className="scope-note">{t("scope.control.weekday_colour")}</p>}
+      <TimetableField scope={scope} update={update} summary={summary} />
+      <WholeDayNote scope={scope} update={update} summary={summary} />
+      <ApplyFoot applyLabel={t("scope.control.days_apply", { count: draft.size })} disabled={unchanged} onApply={commit} onCancel={cancel} />
+    </div>
+  );
+}
+
+function TimetableField({ scope, update, summary }: Pick<ControlProps, "scope" | "update" | "summary">) {
+  const { t } = useTranslation();
+  const serviceId = useId();
+  const timetable = timetableChoices(scope.service, summary?.day_types);
+  return (
+    <>
       <label htmlFor={serviceId} className="scope-field">
         {t("scope.control.service")}
       </label>
@@ -251,8 +262,15 @@ export function DaysControl({ scope, update, summary, close }: ControlProps) {
           </option>
         ))}
       </select>
-      <WholeDayNote scope={scope} update={update} summary={summary} />
-      <ApplyFoot applyLabel={t("scope.control.days_apply", { count: draft.size })} disabled={unchanged} onApply={commit} onCancel={cancel} />
+    </>
+  );
+}
+
+/** The timetable alone, for a screen whose days are its own control. */
+export function TimetableControl({ scope, update, summary }: ControlProps) {
+  return (
+    <div className="scope-control">
+      <TimetableField scope={scope} update={update} summary={summary} />
     </div>
   );
 }

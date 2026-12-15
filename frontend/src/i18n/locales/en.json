@@ -3047,7 +3047,7 @@
     "band_label": "Departure time band",
     "estimate_note": "These are estimates from the delays the operator's feed predicted, not observed passages. Until the predictions are validated, segments are not ranked as bus-priority candidates.",
     "map_unavailable": "The map can't be shown in this browser. The list below still applies.",
-    "summary": "{{segments}} segments, {{zones}} slow zones, weeks of {{from}} to {{to}}.",
+    "summary": "{{period}}: {{segments}} segments, {{zones}} slow zones.",
     "list_title": "Segments that stayed slow",
     "rule": "A week is slow when the median running time is {{excess}} s or more over the timetable, on a segment the timetable gives at least {{scheduled}} s, with {{samples}} or more runs that week. Listed when the newest {{weeks}} or more weeks were all slow, longest-standing first.",
     "none": "No segment has stayed slow in these weeks.",
@@ -3071,7 +3071,10 @@
       "slow_zone": "Slow for weeks",
       "title": "Over the timetable, newest week"
     },
-    "basic_title": "{{agency}}'s feed can't show which segments run slower than the timetable"
+    "basic_title": "{{agency}}'s feed can't show which segments run slower than the timetable",
+    "period_latest": "Latest complete weeks",
+    "fixed_reason": "Slow segments are found from the latest complete weeks across every route, so the period and routes can't be changed here.",
+    "holiday_note": "Public holidays are counted with weekends."
   },
   "supply": {
     "map_label": "Map of planned departures at every operator's stops",
