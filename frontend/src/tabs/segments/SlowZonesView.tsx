@@ -9,6 +9,7 @@ import type { StopBounds } from "../../api/types";
 import { useAgencyId } from "../../api/useAgencyId";
 import { useCapabilityTier } from "../../api/useCapabilityTier";
 import { useIsAdmin } from "../../api/useIsAdmin";
+import { BasicFeedState } from "../../components/analysis/BasicFeedState";
 import { CsvLink } from "../../components/analysis/CsvLink";
 import { DelayScaleLegend } from "../../components/charts/DelayScaleLegend";
 import { segmentRuntimeNotShown } from "../../components/analysis/notShown";
@@ -112,6 +113,15 @@ export function SlowZonesView() {
   const stopBounds = useStopBounds(id);
 
   if (id == null) return null;
+  // A basic-data feed never has the matched running times this view rests
+  // on, so no choice of day or band could fill it.
+  if (tier === "basic") {
+    return (
+      <section aria-label={t("slow_zones.map_label")}>
+        <BasicFeedState aid={id} titleKey="slow_zones.basic_title" />
+      </section>
+    );
+  }
   const weeks = data?.weeks ?? [];
   const csv = new URLSearchParams({ time_band: band, day_type: dayType, format: "csv" });
 

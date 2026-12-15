@@ -26,6 +26,7 @@ import { RouteLabel } from "../RouteLabel";
 import { SHARED_TABLE, th, td } from "../tableStyles";
 import { Tooltip } from "../Tooltip";
 import { WeatherDelayPanel } from "../WeatherDelayPanel";
+import { BasicFeedState } from "./BasicFeedState";
 import { dwellNotShown, headwayNotShown, weatherNotShown, type NotShown } from "./notShown";
 import { dwellShare, orderByDwellShare } from "./dwellShare";
 import { reportLabel } from "./reportGroups";
@@ -56,11 +57,14 @@ export function WhyAnalyses({
   const dwellGap = dwellNotShown(t, payload, tier, isAdmin);
   const weatherGap = weatherOn && weather.data ? weatherNotShown(t, weather.data) : null;
   const headwayGap = headway.data ? headwayNotShown(t, headway.data, tier, isAdmin) : null;
+  // Once the split itself is missing for the tier, the tier is stated once
+  // in its place and no other gap repeats it.
+  const basicFeed = dwellGap?.basicFeed === true;
   const notShown = [
-    dwellGap && { key: "dwell_run", name: reportLabel(t, "dwell_run"), ...dwellGap },
+    !basicFeed && dwellGap && { key: "dwell_run", name: reportLabel(t, "dwell_run"), ...dwellGap },
     weatherGap && { key: "weather", name: t("reports.weather_delay.title"), ...weatherGap },
-    headwayGap && { key: "headway", name: t("reports.headway_quality.title"), ...headwayGap },
-  ].filter((item): item is NotShownItem => item != null);
+    !(basicFeed && headwayGap?.basicFeed) && headwayGap && { key: "headway", name: t("reports.headway_quality.title"), ...headwayGap },
+  ].filter((item): item is NotShownItem => !!item);
 
   // The toggle only where a table it changes is drawn.
   const dwellTable = !dwellGap && payload != null && payload.time_band_supported && payload.routes.length > 0;
@@ -70,10 +74,11 @@ export function WhyAnalyses({
   return (
     <>
       {(dwellTable || weatherTable || headwayTable) && <StatisticsToggle />}
+      {basicFeed && <BasicFeedState aid={aid} titleKey="reports.why.basic_title" />}
       {!dwellGap && <DwellRunBlock payload={payload} showStatistics={showStatistics} />}
       {weatherOn && !weatherGap && <WeatherDelayPanel aid={aid} ctx={ctx} showStatistics={showStatistics} />}
       {!headwayGap && <HeadwayQualityPanel aid={aid} ctx={ctx} showStatistics={showStatistics} />}
-      {notShown.length > 0 && <NotShownList items={notShown} aid={aid} offerElsewhere={dwellGap != null} />}
+      {notShown.length > 0 && <NotShownList items={notShown} aid={aid} offerElsewhere={dwellGap != null && !basicFeed} />}
     </>
   );
 }

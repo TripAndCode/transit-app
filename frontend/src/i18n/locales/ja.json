@@ -1492,7 +1492,8 @@
       "unavailable": "表示できません"
     },
     "why": {
-      "not_shown_title": "表示できない分析"
+      "not_shown_title": "表示できない分析",
+      "basic_title": "{{agency}}の配信では、滞留と走行を分けられません"
     },
     "desc": {
       "ranking": "遅れの大きい系統から順に並べます。",
@@ -3069,7 +3070,8 @@
       "few": "便が少ない",
       "slow_zone": "遅い状態が続く",
       "title": "時刻表からの超過（最新週）"
-    }
+    },
+    "basic_title": "{{agency}}の配信では、時刻表より遅い区間を判定できません"
   },
   "supply": {
     "map_label": "全事業者の停留所の運行本数の地図",

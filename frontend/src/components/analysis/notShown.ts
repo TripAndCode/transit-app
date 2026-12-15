@@ -9,8 +9,9 @@ import type {
 import { formatDate } from "../../utils/format";
 
 /** An analysis that can't be shown: the status it carries and the one
- *  sentence that gives the true cause. */
-export type NotShown = { status: string; text: string };
+ *  sentence that gives the true cause. `basicFeed` marks the cause as the
+ *  agency's basic-data tier, which a screen may state once for all of them. */
+export type NotShown = { status: string; text: string; basicFeed?: true };
 
 // A feed that can't carry the fields, or was found not to send them, is
 // unsupported; a lapsed check awaits a re-check; a check that never ran is
@@ -55,7 +56,7 @@ function coverageNotShown(
   isAdmin: boolean,
 ): NotShown {
   if (tier === "basic") {
-    return { status: t("capability.basic.status"), text: t("capability.basic.reason") };
+    return { status: t("capability.basic.status"), text: t("capability.basic.reason"), basicFeed: true };
   }
   if (tier === "loading") {
     return { status: t("capability.loading.status"), text: t("capability.loading.text") };
