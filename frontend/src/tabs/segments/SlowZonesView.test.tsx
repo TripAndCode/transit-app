@@ -227,10 +227,13 @@ describe("SlowZonesView", () => {
     vi.spyOn(hooks, "useAgencies").mockReturnValue({
       data: [{ agency_id: 9, agency_name: "Aomori", feed_url: "", static_url: null, latest_data_date: null, capability_tier: "basic" }],
     } as never);
-    stub({ ...response, available: false, unavailable_reason: "feed_unsupported", segments: [], slow_zones: [] });
+    const slowZones = stub(undefined);
+    const stopBounds = stubStopBounds();
     const { router } = open();
 
     expect(screen.getByText("Aomori's feed can't show which segments run slower than the timetable")).toBeInTheDocument();
+    expect(slowZones).not.toHaveBeenCalledWith(9, expect.anything(), expect.anything());
+    expect(stopBounds).not.toHaveBeenCalledWith(9);
     expect(
       screen.getByText(
         "This agency's feed carries basic data only, which covers on-time performance. This needs timetable-matched records its feed doesn't provide.",

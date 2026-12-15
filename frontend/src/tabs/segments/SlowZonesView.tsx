@@ -100,8 +100,11 @@ export function SlowZonesView() {
   const [band, setBand] = useState<Band>("morning");
   const [dayType, setDayType] = useState<SlowZoneDayType>("weekday");
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const query = useSlowZones(id, band, dayType);
   const tier = useCapabilityTier(id);
+  // A basic-data feed never has the matched running times this view rests
+  // on, so no choice of day or band could fill it, and nothing is fetched.
+  const queried = tier === "basic" ? null : id;
+  const query = useSlowZones(queried, band, dayType);
   const isAdmin = useIsAdmin();
   const data = query.data;
   const segments = data?.segments ?? [];
@@ -110,11 +113,9 @@ export function SlowZonesView() {
   const hasSegments = segments.length > 0;
   const gap = data ? segmentRuntimeNotShown(t, data, tier, isAdmin) : null;
 
-  const stopBounds = useStopBounds(id);
+  const stopBounds = useStopBounds(queried);
 
   if (id == null) return null;
-  // A basic-data feed never has the matched running times this view rests
-  // on, so no choice of day or band could fill it.
   if (tier === "basic") {
     return (
       <section aria-label={t("slow_zones.map_label")}>

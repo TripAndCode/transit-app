@@ -63,7 +63,7 @@ export function WhyAnalyses({
   const notShown = [
     !basicFeed && dwellGap && { key: "dwell_run", name: reportLabel(t, "dwell_run"), ...dwellGap },
     weatherGap && { key: "weather", name: t("reports.weather_delay.title"), ...weatherGap },
-    !(basicFeed && headwayGap?.basicFeed) && headwayGap && { key: "headway", name: t("reports.headway_quality.title"), ...headwayGap },
+    headwayGap && !(basicFeed && headwayGap.basicFeed) && { key: "headway", name: t("reports.headway_quality.title"), ...headwayGap },
   ].filter((item): item is NotShownItem => !!item);
 
   // The toggle only where a table it changes is drawn.
