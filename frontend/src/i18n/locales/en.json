@@ -872,7 +872,6 @@
       "days_other": "{{count}} days"
     },
     "no_update": "No update received",
-    "refresh": "Fetch the latest live observation",
     "refresh_now": "Refresh now",
     "refreshing": "Reloading…",
     "refresh_updated": "Live data loaded: {{count}} rows ({{when}})",
@@ -943,7 +942,6 @@
       "stale_title": "No new reports since {{time}} ({{duration}})",
       "stale_hint": "Either the operator's feed has stopped or our collection is behind.",
       "none_title": "No live reports received yet",
-      "none_hint": "Vehicles appear here once the operator's feed starts reporting.",
       "show_last_reported": "Show last reported positions"
     },
     "last_reported": {
@@ -968,7 +966,11 @@
       "toggle_off": "Back to current observations"
     },
     "refresh_busy": "Another data update is running; try again once it finishes",
-    "refresh_recent": "Live data was fetched moments ago; showing it now"
+    "refresh_recent": "Live data was fetched moments ago; showing it now",
+    "status": {
+      "hours": "Today's timetable: first departure {{first}}, last arrival {{last}}",
+      "arrives_hint": "Once trips report, this panel lists the late trips, the on-time share and each trip's progress."
+    }
   },
   "map": {
     "style": {

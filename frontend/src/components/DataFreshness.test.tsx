@@ -110,6 +110,29 @@ describe("DataFreshness, on the age of the newest reading", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  describe("on a screen that states the live reading itself", () => {
+    it("names only the analyzed day, unmarked, however old the reading", () => {
+      mockReading(hoursBeforeNow(48));
+      renderWithProviders(<DataFreshness agencyId={1} through="2026-09-28" live={false} />);
+      const chip = screen.getByRole("button", { name: "Analyzed through Mon, Sep 28" });
+      expect(chip.querySelector(".data-freshness__dot")).toBeNull();
+    });
+
+    it("still gives the live reading in full in its panel", async () => {
+      mockReading(hoursBeforeNow(48));
+      renderWithProviders(<DataFreshness agencyId={1} through="2026-09-28" live={false} />);
+      await userEvent.click(screen.getByRole("button"));
+      const panel = screen.getByRole("region", { name: "How fresh the data is" });
+      expect(panel).toHaveTextContent("No new data has arrived; the last reading came 2 days ago.");
+    });
+
+    it("states nothing before any day has been analyzed", () => {
+      mockReading(hoursBeforeNow(48));
+      const { container } = renderWithProviders(<DataFreshness agencyId={1} through={null} live={false} />);
+      expect(container).toBeEmptyDOMElement();
+    });
+  });
+
   it("is hidden from the user manual's screenshots, which show whatever state their capture data is in", () => {
     mockReading(hoursBeforeNow(48));
     renderWithProviders(<DataFreshness agencyId={1} through="2026-09-28" />);

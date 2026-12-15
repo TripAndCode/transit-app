@@ -252,9 +252,8 @@ def capture(base: str, locale: str) -> None:
         page.goto(f"{agency}/live")
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(1000)
-        empty_state = page.locator(".ops-map__empty")
-        if empty_state.count() > 0:
-            empty_state.get_by_text(L["playback_toggle"], exact=False).first.click()
+        if page.locator(".feed-status--quiet").count() > 0:
+            page.get_by_role("button", name=L["playback_toggle"]).first.click()
             page.wait_for_timeout(1500)
             # Jump the scrubber past the service day's start (where there is
             # rarely any service yet) to a mid-afternoon frame, instead of

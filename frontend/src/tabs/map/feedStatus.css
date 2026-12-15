@@ -1,0 +1,52 @@
+.feed-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.45;
+}
+
+.feed-status--quiet {
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  background: var(--bg-surface);
+}
+
+.feed-status__title { margin: 0; color: var(--text-primary); font-size: 18px; line-height: 1.3; }
+.feed-status__hint { margin: 0; font-size: var(--text-sm); }
+.feed-status__hours,
+.feed-status__basis { margin: 0; }
+.feed-status__basis { color: var(--text-tertiary); }
+
+.feed-status__row { display: flex; align-items: center; gap: var(--space-3); }
+.feed-status__row > .feed-status__line { flex: 1; min-width: 0; }
+.feed-status__actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: var(--space-1); }
+
+.feed-status__line { display: flex; align-items: center; gap: 7px; margin: 0; }
+/* One rule per state `freshnessFor` can return, so no named state depends on
+   inheriting the base. */
+.feed-status__line > span { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-warning); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-warning) 12%, transparent); }
+.feed-status__line--normal > span { background: var(--delay-ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--delay-ok) 12%, transparent); }
+/* A quiet feed (`stale`) is amber like a lagging one, not alarm red: it is
+   often just the night, and the line says how long it has been quiet. */
+.feed-status__line--delayed > span,
+.feed-status__line--stale > span { background: var(--color-warning); box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-warning) 12%, transparent); }
+/* Neutral, not amber: "unknown" means there is no reading to judge, which is
+   a different fact from a feed that is lagging. */
+.feed-status__line--unknown > span { background: var(--text-tertiary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--text-tertiary) 12%, transparent); }
+/* A slow breath on the one state that means "live", the same calm idiom as
+   the overview hero's feed dot. Opacity only, never scale or colour, since
+   this is a feed read continuously, not a one-shot alert. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes feed-status-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+  .feed-status__line--normal > span { animation: feed-status-breathe calc(var(--dur-4) * 3) var(--ease-in-out) infinite; }
+  .feed-status__refresh[aria-busy="true"] svg { animation: feed-status-spin calc(var(--dur-4) * 0.75) linear infinite; }
+}
+@keyframes feed-status-spin { to { transform: rotate(360deg); } }
+
+.feed-status__result { color: var(--text-tertiary); }
+.feed-status__result:empty { display: none; }

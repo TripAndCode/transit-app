@@ -20,8 +20,17 @@ const AGE_RECHECK_MS = 60_000;
  *  day the reports and charts cover, and the newest live reading. The chip
  *  opens a panel that says the same in full, with the feed's recent volume.
  *  A reading a day old or more marks the chip and heads the panel with a line
- *  saying so. */
-export function DataFreshness({ agencyId, through }: { agencyId: number; through: string | null }) {
+ *  saying so. With `live` false the chip names the analyzed day alone, for a
+ *  screen that states the live reading itself, so the page says it once. */
+export function DataFreshness({
+  agencyId,
+  through,
+  live: withLive = true,
+}: {
+  agencyId: number;
+  through: string | null;
+  live?: boolean;
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -36,7 +45,7 @@ export function DataFreshness({ agencyId, through }: { agencyId: number; through
     if (reason === "escape") chip.current?.focus();
   });
 
-  if (through == null && lastReading == null) return null;
+  if (through == null && (lastReading == null || !withLive)) return null;
 
   const age = lastReading ? relativeTime(lastReading, now.getTime()) : null;
   const stale = lastReading != null && now.getTime() - new Date(lastReading).getTime() >= STALE_AFTER_MS;
@@ -57,8 +66,8 @@ export function DataFreshness({ agencyId, through }: { agencyId: number; through
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen(!open)}
       >
-        {stale && <span className="data-freshness__dot" aria-hidden="true" />}
-        {[analyzed, live].filter(Boolean).join(FILTER_SEPARATOR)}
+        {withLive && stale && <span className="data-freshness__dot" aria-hidden="true" />}
+        {[analyzed, withLive && live].filter(Boolean).join(FILTER_SEPARATOR)}
       </button>
       {open && (
         <div id={panelId} role="region" aria-label={t("topbar.freshness.title")} className="data-freshness__panel">

@@ -93,8 +93,16 @@ but are not plotted.
   newly persisted data. Manual refresh works signed out, under a per-caller
   rate limit (per address, or per account when signed in). Within 30 seconds of an agency's last successful poll, it reads
   the stored data instead of polling again.
-- An empty map says why it is empty (`frontend/src/tabs/map/emptyMapReason.ts`).
-  Its reason comes from today's hours by the loaded timetable
+- The side panel opens with the feed's status (`frontend/src/tabs/map/FeedStatus.tsx`),
+  the screen's one statement of it: when the feed last reported, today's
+  first departure and last arrival when the timetable has trips that day, and
+  **Refresh now**, whose outcome a polite live region announces. The shell's
+  freshness chip drops its live reading on this screen, and nothing is laid
+  over the map, so the map and its playback stay usable while it is empty.
+- With no trip reporting, that status heads the panel and says why
+  (`frontend/src/tabs/map/emptyMapReason.ts`), what the panel will show once
+  trips report, and, for a stalled feed, offers the last reported positions.
+  The reason comes from today's hours by the loaded timetable
   (`GET /api/{agency_id}/today/service-hours`): the first departure and the
   last arrival among the trips the calendar runs that service day.
   - After the last arrival it says the day's service has ended and when the
@@ -114,8 +122,9 @@ but are not plotted.
     in for them.
   - The "Observed", "More than N late" and "On-time rate" tiles show only
     while at least one trip is reporting. With none, the tiles are hidden and
-    the empty map's message is the one statement, so neither a dash nor a zero
-    stands for it.
+    the feed status is the one statement, so neither a dash nor a zero stands
+    for it. The "Trips to check" heading and the observed-trip inspector are
+    hidden with them.
 - The tiles count each reporting trip's latest report against the scope's
   on-time window, so "late" follows the `late` condition rather than a fixed
   five minutes; a trip more than the window's early edge early counts as
@@ -161,7 +170,7 @@ observations to a replay of one whole service day, one hour at a time
 | `useLiveTrips` | `GET /api/{agency_id}/delays/live` | One latest report per trip from the feed's rolling five-minute window, enriched with static stop coordinates and headsign |
 | `useLiveTripProgress` | `GET /api/{agency_id}/delays/live-progress?trip_id=...` | Nearest reported stop per source snapshot for one trip, compacted to one report per sequence |
 | `useTodayRouteSummary` | `GET /api/{agency_id}/today/route-summary` | Today's figures, one row per route, computed live from `updates_live` against a same-day-type baseline from `agg_route_daily_dist` |
-| `useServiceHours` | `GET /api/{agency_id}/today/service-hours` | Today's first departure and last arrival by the loaded timetable, which the empty map is judged by |
+| `useServiceHours` | `GET /api/{agency_id}/today/service-hours` | Today's first departure and last arrival by the loaded timetable, which the feed status names and an empty map is judged by |
 | `useRouteShape` | `GET /api/{agency_id}/route-shape` | Static GTFS geometry for the selected route |
 | `useTimeline` | `GET /api/{agency_id}/delays/timeline` | One service day's worth of per-stop delay frames, backing day playback |
 
@@ -221,7 +230,8 @@ whole day, so endpoints that can be asked about either today or a past day
 
 | File | Role |
 |---|---|
-| `frontend/src/tabs/MapTab.tsx` | Operations workspace, MapLibre lifecycle, marker interactions, freshness, and route selection |
+| `frontend/src/tabs/MapTab.tsx` | Operations workspace, MapLibre lifecycle, marker interactions, and route selection |
+| `frontend/src/tabs/map/FeedStatus.tsx` | The feed's one status statement: last report, today's hours, refresh, and why nothing is reporting |
 | `frontend/src/tabs/map/useOperationsMapLayers.ts` | Trip markers (stacked by exact reported stop), selected-route shape, selected-trip report trail, and the once-per-agency reveal of its stop extent |
 | `frontend/src/tabs/map/emptyMapReason.ts` | Why an empty map is empty: the timetable's hours, the overnight fallback, a stalled feed, or nothing yet received |
 | `pipeline/service_hours.py` | A service day's first departure and last arrival by the loaded timetable |
@@ -253,6 +263,9 @@ Automated coverage:
   compaction, schedule-time normalization, and static stop enrichment.
 - `frontend/src/tabs/map/useOperationsMapLayers.test.ts` verifies marker
   filtering, delay labels, route coloring, and overlay removal.
+- `frontend/src/tabs/map/FeedStatus.test.tsx` verifies the last-report line,
+  the reason a quiet feed gives, which line each reason leaves out, and the
+  refresh's busy state and announced outcome.
 - `frontend/src/tabs/map/selectedRouteDelay.test.ts` verifies the selected
   route's mean delay, including the no-route and no-rows cases.
 - `frontend/src/tabs/map/OperationsTripPanel.test.tsx` verifies direction,
@@ -272,7 +285,8 @@ Manual checks:
 
 1. For an agency with a recent TripUpdate feed, click "Live" in the rail →
    URL `/agencies/:agencyId/live`.
-2. Confirm the freshness timestamp advances after collection and refresh.
+2. Confirm the side panel's last-report line advances after collection and
+   **Refresh now**, and that the shell chip shows only the analyzed day.
 3. Compare marker stop names with the latest TripUpdate and static GTFS stop
    coordinates; do not compare them as GPS positions.
 4. Select a route, direction, and trip; verify the report trail and chart.
