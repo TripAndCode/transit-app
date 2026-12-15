@@ -30,13 +30,15 @@ from pipeline.reports.rankings import (
     MIN_GROUP_SAMPLES,
     ON_TIME_PRESETS,
     RANKING_MIN_SAMPLES,
+    compare_rows,
+    compare_sides,
     compute_compare_ranking,
-    compute_compare_summary,
     compute_hourly_heatmap,
     compute_on_time,
     compute_ranking,
     compute_trend_series,
     compute_worst_5min,
+    summarize_compare,
 )
 from pipeline.reports.route_table import (
     DEFAULT_ROUTE_TABLE_SORT,
@@ -54,8 +56,9 @@ __all__ = [
     "RANKING_MIN_SAMPLES",
     "ROUTE_TABLE_SORTS",
     "DefinitionMeta",
+    "compare_rows",
+    "compare_sides",
     "compute_compare_ranking",
-    "compute_compare_summary",
     "compute_council_summary",
     "compute_delay_certificate",
     "compute_dwell_run_decomposition",
@@ -79,4 +82,5 @@ __all__ = [
     "simulation_disclaimer",
     "sort_route_table",
     "stamp_build",
+    "summarize_compare",
 ]

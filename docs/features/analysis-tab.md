@@ -195,12 +195,14 @@ What the user sees/does:
   route is selected in the shared filter - see its own file-header comment).
   `compare_ranking` opens with its answer in place of the report name:
   `CompareAnswerHeading` (`frontend/src/components/analysis/CompareAnswer.tsx`)
-  names the day type with the higher average delay over every compared route
-  taken together and by how much (「平均遅延に差はありません」 when the two print the
-  same), both means, and the days and observations each side rests on. Those
-  figures are the response's `compare_summary`, which pools every departure of
-  the routes the list keeps (`pipeline.reports.rankings.summarize_compare`); a
-  CSV carries none, and with none the heading stays the report name. Above the
+  names the day type with the higher average delay over the listed routes and
+  by how much (「平均遅延に差はありません」 when the two print the same), both
+  means, and the days and observations each side rests on. Those figures are the
+  response's `compare_summary`. Each side's mean averages the means of the
+  routes the list keeps, every route weighted by its observations on both day
+  types together, so a route weighs the same on each side and the overall gap
+  is a weighted mean of the routes' own gaps
+  (`pipeline.reports.rankings.summarize_compare`); a CSV carries none, and with none the heading stays the report name. Above the
   list, `CompareBreakdown` counts, as plain text, the routes running later on
   each day type and those with no gap, as their printed figures read, and adds
   a line leading into the list when some route's printed gap is wider than the

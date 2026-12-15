@@ -1,4 +1,4 @@
-"""The 平日-vs-土日祝 compare's per-route rows and its pooled answer, from
+"""The 平日-vs-土日祝 compare's per-route rows and its overall answer, from
 each route's raw sums."""
 
 from decimal import Decimal
@@ -37,7 +37,7 @@ def test_a_mean_on_an_exact_half_rounds_away_from_zero_as_postgres_does():
     assert row[1:5] == (Decimal("1.01"), Decimal("-1.01"), Decimal("2.01"), Decimal("-2.01"))
 
 
-def test_the_summary_pools_every_listed_routes_departures():
+def test_the_summary_averages_every_listed_route_with_its_observations_as_weight():
     assert summarize_compare(SIDES, {"R1", "R2"}) == {
         "weekday_avg_min": 1.43,
         "weekend_avg_min": 3.14,
@@ -56,6 +56,35 @@ def test_the_summary_reads_only_the_routes_it_is_given():
     summary = summarize_compare(SIDES, {"R2"})
     assert summary is not None
     assert (summary["routes"], summary["weekday_avg_min"], summary["weekday_days"], summary["even"]) == (1, 1.0, 2, 1)
+
+
+# Both routes run 0.2 min later on weekdays. BUSY is seen far more on weekdays,
+# so pooling every departure would print weekday 4.64 against weekend 3.80, a
+# 0.8 gap no route has; weighting each route by its observations on both sides
+# together, the same on each side, keeps the gap to the routes' own 0.2:
+# weekday (1300 x 5.0 + 200 x 1.0) / 1500 = 4.4667, weekend
+# (1300 x 4.8 + 200 x 0.8) / 1500 = 4.2667.
+BUSY = CompareSides(wd_sum_sec=300_000, wd_n=1000, wd_days=1, we_sum_sec=86_400, we_n=300, we_days=1)
+QUIET = CompareSides(wd_sum_sec=6000, wd_n=100, wd_days=1, we_sum_sec=4800, we_n=100, we_days=1)
+
+
+def test_a_route_seen_more_on_one_side_does_not_widen_the_overall_gap():
+    summary = summarize_compare({"BUSY": BUSY, "QUIET": QUIET}, {"BUSY", "QUIET"})
+    assert summary is not None
+    assert (summary["weekday_avg_min"], summary["weekend_avg_min"]) == (4.47, 4.27)
+    assert (summary["weekday_samples"], summary["weekend_samples"]) == (1100, 400)
+
+
+def test_a_route_seen_more_on_one_side_does_not_flip_the_overall_gap():
+    # Pooled, weekday 3.00 against weekend 4.44 would read weekend later while
+    # both routes run later on weekdays. Weighted: weekday
+    # (200 x 1.0 + 1100 x 5.0) / 1300 = 4.3846, weekend
+    # (200 x 0.8 + 1100 x 4.8) / 1300 = 4.1846.
+    late_weekend_mix = CompareSides(wd_sum_sec=30_000, wd_n=100, wd_days=1, we_sum_sec=288_000, we_n=1000, we_days=1)
+    summary = summarize_compare({"A": QUIET, "B": late_weekend_mix}, {"A", "B"})
+    assert summary is not None
+    assert (summary["weekday_avg_min"], summary["weekend_avg_min"]) == (4.38, 4.18)
+    assert (summary["weekday_later"], summary["weekend_later"]) == (2, 0)
 
 
 @pytest.mark.parametrize("routes", [set(), {"GONE"}])

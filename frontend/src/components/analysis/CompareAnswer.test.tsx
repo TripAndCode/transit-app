@@ -20,14 +20,14 @@ const SUMMARY: CompareSummary = {
 const ROWS = [["3", 3.4, 2.7, 0.7, 0.7, 120, 80], ["2", 2.2, 3.5, 1.3, 1.3, 90, 400]];
 
 describe("CompareAnswerHeading", () => {
-  it("answers with the later day type over every compared route, both means and what they rest on", () => {
+  it("answers with the later day type over the listed routes, both means and what they rest on", () => {
     renderWithProviders(<CompareAnswerHeading summary={SUMMARY} />);
     const answer = screen.getByTestId("compare-answer");
     expect(within(answer).getByRole("heading", { level: 2, name: "Average delay, weekday vs weekend/holiday" })).toBeInTheDocument();
     expect(answer).toHaveTextContent("Weekend/Holiday: 0.4 min later on average");
     expect(answer).toHaveTextContent("Weekday 2.0 min / Weekend/Holiday 2.4 min");
     expect(answer).toHaveTextContent(
-      "Average over the 12 routes observed enough on both day types, taken together (Weekday: 20 days, 12,400 observations; Weekend/Holiday: one day, 3,100 observations).",
+      "Average over the 12 listed routes observed enough on both day types, each weighted by its observations on both, the same on each side (Weekday: 20 days, 12,400 observations; Weekend/Holiday: one day, 3,100 observations).",
     );
   });
 
@@ -40,7 +40,7 @@ describe("CompareAnswerHeading", () => {
     renderWithProviders(<CompareAnswerHeading summary={{ ...SUMMARY, weekday_avg_min: 1.12, weekend_avg_min: 1.08, routes: 1 }} />);
     const answer = screen.getByTestId("compare-answer");
     expect(answer).toHaveTextContent("No gap in average delay");
-    expect(answer).toHaveTextContent("Average over the one route observed enough on both day types");
+    expect(answer).toHaveTextContent("Average over the one listed route observed enough on both day types (");
   });
 });
 

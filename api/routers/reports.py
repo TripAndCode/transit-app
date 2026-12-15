@@ -59,8 +59,8 @@ from pipeline.reports import (
     RANKING_MIN_SAMPLES,
     ROUTE_TABLE_SORTS,
     DefinitionMeta,
-    compute_compare_ranking,
-    compute_compare_summary,
+    compare_rows,
+    compare_sides,
     compute_council_summary,
     compute_delay_certificate,
     compute_dwell_run_decomposition,
@@ -81,6 +81,7 @@ from pipeline.reports import (
     simulation_disclaimer,
     sort_route_table,
     stamp_build,
+    summarize_compare,
 )
 from pipeline.reports.annotations import read_annotations
 from pipeline.reports.comparability import ComparableReason
@@ -498,8 +499,9 @@ class RouteReferences(BaseModel):
 
 class CompareSummary(BaseModel):
     """The weekday and weekend means over every route the compare list keeps,
-    not only the rows it shows, and how many of those routes run later on
-    each day type or print no gap (pipeline.reports.rankings.summarize_compare)."""
+    not only the rows it shows, each route weighted the same on both sides,
+    and how many of those routes run later on each day type or print no gap
+    (pipeline.reports.rankings.summarize_compare)."""
 
     weekday_avg_min: float
     weekend_avg_min: float
@@ -579,9 +581,9 @@ class ReportResponse(BaseModel):
     # figures over the 90 days before the period, under the same scope and
     # on-time window, so a screen can say whether its figure is usual for it.
     reference: RouteReferences | None = None
-    # compare_ranking only (None elsewhere, and when no route has enough
-    # observations on both day types): the answer over every route the list
-    # keeps, whatever `limit` shows.
+    # compare_ranking only (None elsewhere, and when the list keeps no route
+    # observed enough on both day types): the answer over every route the
+    # list keeps, whatever `limit` shows.
     compare_summary: CompareSummary | None = None
 
 
@@ -1918,12 +1920,12 @@ async def render_report(
         rows = listed(rows)
         intent = {"query_type": "worst_5min", "service": _service_label(ctx)}
     elif report_type == "compare_ranking":
-        compared = await compute_compare_ranking(agency_id, ctx, conn, limit=None, ch=ch)
-        rows_total = listed_total(compared)
+        sides = await compare_sides(agency_id, ctx, conn, ch=ch)
+        compared = compare_rows(sides, None)
+        kept_compared = kept_rows(compared, left_out, kept)
+        rows_total = len(kept_compared)
         if format != "csv":
-            compare_summary = await compute_compare_summary(
-                agency_id, ctx, conn, {r[0] for r in kept_rows(compared, left_out, kept)}, ch=ch
-            )
+            compare_summary = summarize_compare(sides, {r[0] for r in kept_compared})
         rows = listed(compared)
         intent = {"query_type": "compare_ranking"}
     elif report_type == "route_delay":

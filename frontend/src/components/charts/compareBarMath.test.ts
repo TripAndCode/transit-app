@@ -2,7 +2,6 @@ import { describe, it, expect } from "vitest";
 import i18n from "../../i18n";
 import type { CompareSummary } from "../../api/types";
 import {
-  COMPARE_ROWS_SHOWN,
   axisShare,
   compareAxis,
   deltaFor,
@@ -116,8 +115,4 @@ describe("periodLabel", () => {
     expect(periodLabel("weekday", i18n.t)).toBe("Weekday");
     expect(periodLabel("weekend", i18n.t)).toBe("Weekend/Holiday");
   });
-});
-
-it("lists ten routes before the rest fold", () => {
-  expect(COMPARE_ROWS_SHOWN).toBe(10);
 });

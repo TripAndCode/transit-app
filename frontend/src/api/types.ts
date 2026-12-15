@@ -676,9 +676,9 @@ type ReportEnvelope<T extends ReportType, Row> = {
    *  figures over the 90 days before the period, under the same scope and
    *  on-time window. */
   reference?: RouteReferences | null;
-  /** compare_ranking only (null elsewhere, and when no route has enough
-   *  observations on both day types): the answer over every route the list
-   *  keeps, whatever `limit` shows. */
+  /** compare_ranking only (null elsewhere, and when the list keeps no route
+   *  observed enough on both day types): the answer over every route the
+   *  list keeps, whatever `limit` shows. */
   compare_summary?: CompareSummary | null;
 };
 

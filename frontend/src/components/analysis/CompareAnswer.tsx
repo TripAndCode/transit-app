@@ -5,9 +5,8 @@ import { fixedTenth, formatNumber } from "../../utils/format";
 import "./AnswerHeading.css";
 import "./CompareAnswer.css";
 
-/** The compare report's heading: which day type runs later over every
- *  compared route taken together, both means, and the days and observations
- *  each side rests on. */
+/** The compare report's heading: which day type runs later over the listed
+ *  routes, both means, and the days and observations each side rests on. */
 export function CompareAnswerHeading({ summary }: { summary: CompareSummary }) {
   const { t } = useTranslation();
   const verdict = summaryVerdict(summary);

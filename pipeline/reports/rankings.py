@@ -740,7 +740,7 @@ async def _day_type_ctx(agency_id: int, ctx: RangeCtx, conn, service: ServiceTyp
 
 class CompareSides(NamedTuple):
     """One route's 平日 and 土日祝 departures as raw sums, so per-route means
-    and the pooled mean over any set of routes come from the same figures.
+    and the overall means over any set of routes come from the same figures.
 
     ``*_days`` holds a bit per date of that side's window
     (:func:`_day_type_dates`), set where the route has an observation then."""
@@ -778,21 +778,24 @@ def _printed_tenths(v: Decimal) -> int:
 
 
 def compare_rows(sides: Mapping[str, CompareSides], limit: int | None) -> list[tuple]:
-    """The ranking rows :func:`compute_compare_ranking` documents, largest
-    unrounded gap first; ties break on route_code ascending, as nothing else
-    orders them."""
+    """Per-route 平日-vs-土日祝 rows, largest unrounded gap first; ties break on
+    route_code ascending, as nothing else orders them.
+
+    Each row is ``(route_code, weekday_avg_min, weekend_avg_min, abs_delta,
+    signed_delta, weekday_samples, weekend_samples)``: the counts are what each
+    side's mean rests on. Consumers that name columns slice to the first five.
+    """
     ranked = sorted(sides.items(), key=lambda kv: (-abs(_exact_gap(kv[1])), kv[0]))
     rows = []
     for route_code, s in ranked[:limit]:
-        wd = _exact_min(s.wd_sum_sec, s.wd_n)
-        we = _exact_min(s.we_sum_sec, s.we_n)
+        gap = _exact_gap(s)
         rows.append(
             (
                 route_code,
-                wd.quantize(_MIN, rounding=ROUND_HALF_UP),
-                we.quantize(_MIN, rounding=ROUND_HALF_UP),
-                abs(wd - we).quantize(_MIN, rounding=ROUND_HALF_UP),
-                (we - wd).quantize(_MIN, rounding=ROUND_HALF_UP),
+                _avg_min(s.wd_sum_sec, s.wd_n),
+                _avg_min(s.we_sum_sec, s.we_n),
+                abs(gap).quantize(_MIN, rounding=ROUND_HALF_UP),
+                gap.quantize(_MIN, rounding=ROUND_HALF_UP),
                 s.wd_n,
                 s.we_n,
             )
@@ -801,16 +804,22 @@ def compare_rows(sides: Mapping[str, CompareSides], limit: int | None) -> list[t
 
 
 def summarize_compare(sides: Mapping[str, CompareSides], routes: Collection[str]) -> dict | None:
-    """The compare's answer over ``routes``: each side's mean over every one of
-    their departures pooled, what it rests on, and how many routes run later
-    on each side as their printed figures read. None when no route is compared."""
+    """The compare's answer over ``routes``: each side's mean over the routes'
+    own means, what it rests on, and how many routes run later on each side as
+    their printed figures read. None when no route is compared.
+
+    A route weighs its observations on both sides together, the same weight on
+    each side, so the gap between the two means is a weighted mean of the
+    routes' own gaps. Pooling every departure instead lets a route seen more on
+    one side pull only that side, which can open a gap no route has or reverse
+    the one every route shows.
+    """
     compared = [sides[r] for r in routes if r in sides]
     if not compared:
         return None
-    wd_sum = sum(s.wd_sum_sec for s in compared)
-    wd_n = sum(s.wd_n for s in compared)
-    we_sum = sum(s.we_sum_sec for s in compared)
-    we_n = sum(s.we_n for s in compared)
+    weight = sum(s.wd_n + s.we_n for s in compared)
+    wd_mean = sum(((s.wd_n + s.we_n) * _exact_min(s.wd_sum_sec, s.wd_n) for s in compared), Decimal(0)) / weight
+    we_mean = sum(((s.wd_n + s.we_n) * _exact_min(s.we_sum_sec, s.we_n) for s in compared), Decimal(0)) / weight
     wd_days = we_days = 0
     leans = {"weekday_later": 0, "weekend_later": 0, "even": 0}
     for s in compared:
@@ -819,10 +828,10 @@ def summarize_compare(sides: Mapping[str, CompareSides], routes: Collection[str]
         gap = _printed_tenths(_avg_min(s.wd_sum_sec, s.wd_n)) - _printed_tenths(_avg_min(s.we_sum_sec, s.we_n))
         leans["weekday_later" if gap > 0 else "weekend_later" if gap < 0 else "even"] += 1
     return {
-        "weekday_avg_min": float(_avg_min(wd_sum, wd_n)),
-        "weekend_avg_min": float(_avg_min(we_sum, we_n)),
-        "weekday_samples": wd_n,
-        "weekend_samples": we_n,
+        "weekday_avg_min": float(wd_mean.quantize(_MIN, rounding=ROUND_HALF_UP)),
+        "weekend_avg_min": float(we_mean.quantize(_MIN, rounding=ROUND_HALF_UP)),
+        "weekday_samples": sum(s.wd_n for s in compared),
+        "weekend_samples": sum(s.we_n for s in compared),
         "weekday_days": wd_days.bit_count(),
         "weekend_days": we_days.bit_count(),
         "routes": len(compared),
@@ -830,8 +839,9 @@ def summarize_compare(sides: Mapping[str, CompareSides], routes: Collection[str]
     }
 
 
+@perf.timed("reports.compare_ranking")
 @async_lru_cache(maxsize=64, ttl_seconds=300, agency_arg="agency_id")
-async def _compare_sides(agency_id: int, ctx: RangeCtx, conn, ch=None) -> dict[str, CompareSides]:
+async def compare_sides(agency_id: int, ctx: RangeCtx, conn, ch=None) -> dict[str, CompareSides]:
     """Every route observed more than 10 times on both sides, by route code.
 
     The two sides are the agency's 平日 and 土日祝 days (:func:`_day_type_ctx`),
@@ -841,14 +851,13 @@ async def _compare_sides(agency_id: int, ctx: RangeCtx, conn, ch=None) -> dict[s
     route-restricted comparisons work.
     """
     if not aggregates_serve(ctx) and ch is None:
-        raise RuntimeError("compute_compare_ranking's time_band-filtered live fallback requires a ClickHouse client")
+        raise RuntimeError("compare_sides' time_band-filtered live fallback requires a ClickHouse client")
     weekday_dates, weekend_dates = await _day_type_dates(agency_id, ctx, conn)
     if not aggregates_serve(ctx):
         return await _compare_sides_ch(agency_id, ctx, conn, ch, weekday_dates, weekend_dates)
     return await _compare_sides_agg(agency_id, ctx, conn, weekday_dates, weekend_dates)
 
 
-@perf.timed("reports.compare_ranking")
 async def compute_compare_ranking(
     agency_id: int,
     ctx: RangeCtx,
@@ -856,21 +865,9 @@ async def compute_compare_ranking(
     limit: int | None = 100,
     ch=None,
 ) -> list[tuple]:
-    """Per-route 平日-vs-土日祝 delay difference, sorted by absolute delta.
-
-    Each row is ``(route_code, weekday_avg_min, weekend_avg_min, abs_delta,
-    signed_delta, weekday_samples, weekend_samples)``: the counts are what each
-    side's mean rests on. Consumers that name columns slice to the first five.
-    The sides are :func:`_compare_sides`'. ``limit=None`` returns every
-    compared route, for a caller that reports the total.
-    """
-    return compare_rows(await _compare_sides(agency_id, ctx, conn, ch=ch), limit)
-
-
-async def compute_compare_summary(agency_id: int, ctx: RangeCtx, conn, routes: Collection[str], ch=None) -> dict | None:
-    """:func:`summarize_compare` over the ``routes`` a compare lists, from the
-    same sides as its ranking."""
-    return summarize_compare(await _compare_sides(agency_id, ctx, conn, ch=ch), routes)
+    """:func:`compare_rows` over :func:`compare_sides`; ``limit=None`` returns
+    every compared route, for a caller that reports the total."""
+    return compare_rows(await compare_sides(agency_id, ctx, conn, ch=ch), limit)
 
 
 async def _compare_sides_agg(
@@ -900,10 +897,10 @@ async def _compare_sides_agg(
         "SELECT route_code,\n"
         f"       SUM(sum_delay_sec) FILTER (WHERE {wd_pop})::bigint AS wd_sum,\n"
         f"       SUM(samples) FILTER (WHERE {wd_pop})::bigint AS wd_n,\n"
-        f"       array_agg(DISTINCT date) FILTER (WHERE {wd_pop} AND samples > 0) AS wd_days,\n"
+        f"       array_agg(date) FILTER (WHERE {wd_pop} AND samples > 0) AS wd_days,\n"
         f"       SUM(sum_delay_sec) FILTER (WHERE {we_pop})::bigint AS we_sum,\n"
         f"       SUM(samples) FILTER (WHERE {we_pop})::bigint AS we_n,\n"
-        f"       array_agg(DISTINCT date) FILTER (WHERE {we_pop} AND samples > 0) AS we_days\n"
+        f"       array_agg(date) FILTER (WHERE {we_pop} AND samples > 0) AS we_days\n"
         "FROM agg_daily_trend\n"
         f"WHERE agency_id = $1 AND {where}\n"
         "GROUP BY route_code\n"
