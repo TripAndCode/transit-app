@@ -1371,7 +1371,6 @@
       "worst_day_label": "Worst day"
     },
     "dwell_run": {
-      "time_band_unsupported": "This decomposition doesn't support a time-band filter yet.",
       "no_paired_samples": "There are no observations in this period from which dwell or running time can be calculated.",
       "col": {
         "dwell_avg": "Dwell avg",
@@ -1493,7 +1492,8 @@
     },
     "why": {
       "not_shown_title": "Analyses not shown",
-      "basic_title": "{{agency}}'s feed can't separate dwell from running time"
+      "basic_title": "{{agency}}'s feed can't separate dwell from running time",
+      "time_locked": "These analyses can't be split by time of day, so they cover the whole day."
     },
     "desc": {
       "ranking": "Which routes run latest, worst first.",

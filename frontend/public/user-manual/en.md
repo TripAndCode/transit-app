@@ -323,7 +323,7 @@ When routes tend to run late, by day of week and time of day. “Day × time of 
   - “Not set up”: no weather station is set up for the agency.
   - “Not applicable”: the timetable has no high-frequency route (section 13-3).
 - When dwell/running time can’t be shown, **See when delay happens** (the Time screen) and **Compare weekdays with weekends and holidays** (the comparison in section 8-1) are offered.
-- The split cannot be narrowed to one time band. With a time band chosen, the report says so; choose “All hours” under **Time** in the scope bar to see it.
+- These analyses can’t be split by time of day, so they always cover the whole day. **Time** in the scope bar is fixed at “All day”, with the reason shown below the bar. A time band chosen on another screen stays as it is.
 
 ### 7-1. Slow segments
 

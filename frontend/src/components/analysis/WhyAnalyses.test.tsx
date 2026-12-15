@@ -79,7 +79,8 @@ function show(
     admin = true,
     weatherOn = true,
     showStatistics = false,
-  }: { admin?: boolean; weatherOn?: boolean; showStatistics?: boolean } = {},
+    entry = "/agencies/1/why?from=2026-09-01&to=2026-09-07",
+  }: { admin?: boolean; weatherOn?: boolean; showStatistics?: boolean; entry?: string } = {},
 ) {
   vi.spyOn(config, "useFeatureOn").mockReturnValue(weatherOn);
   vi.spyOn(isAdmin, "useIsAdmin").mockReturnValue(admin);
@@ -90,7 +91,7 @@ function show(
   vi.spyOn(hooks, "useHeadwayQuality").mockReturnValue({ data: headway, isLoading: false, error: null, refetch: vi.fn() } as never);
   const router = createMemoryRouter(
     [{ path: "/agencies/:agencyId/why", element: <WhyAnalyses aid={1} payload={payload} showStatistics={showStatistics} /> }],
-    { initialEntries: ["/agencies/1/why?from=2026-09-01&to=2026-09-07"] },
+    { initialEntries: [entry] },
   );
   renderWithProviders(<RouterProvider router={router} />);
   return { router };
@@ -321,6 +322,23 @@ describe("WhyAnalyses", () => {
         ),
       ).toBeInTheDocument();
       expect(screen.queryByText(/Sep 11, 2026/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("under a time of day the scope narrows to", () => {
+    it.each(["time_band=morning", "hour=7-9"])("asks for weather and headway over the whole day under %s", (query) => {
+      show(DWELL, WEATHER, HEADWAY, { entry: `/agencies/1/why?from=2026-09-01&to=2026-09-07&${query}` });
+      const wholeDay = expect.objectContaining({ time_band: "all", hour: null, from: "2026-09-01" });
+      expect(vi.mocked(hooks.useWeatherDelay)).toHaveBeenLastCalledWith(1, wholeDay, true);
+      expect(vi.mocked(hooks.useHeadwayQuality)).toHaveBeenLastCalledWith(1, wholeDay, true);
+    });
+
+    it("keeps the reader's time of day on the way to the Time screen", async () => {
+      const { router } = show(unavailableDwell("probe_expired", "2026-09-11"), WEATHER, HEADWAY, {
+        entry: "/agencies/1/why?from=2026-09-01&to=2026-09-07&time_band=morning",
+      });
+      await userEvent.click(screen.getByRole("button", { name: "See when delay happens" }));
+      expect(new URLSearchParams(router.state.location.search).get("time_band")).toBe("morning");
     });
   });
 

@@ -734,3 +734,41 @@ describe("ScopeBar on a phone", () => {
     expect(summary()).toHaveAccessibleName(/1 condition not used here$/);
   });
 });
+
+describe("ScopeBar with a condition the screen fixes", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  const REASON = "These figures cover the whole day.";
+  const WHOLE_DAY = <ScopeBar applied={{ from: true, to: true, dow: true, time_band: false, hour: false }} locked={{ keys: ["time"], scope: { time_band: "all", hour: null }, reason: REASON }} />;
+
+  it("shows the screen's own value, described by the reason, and opens nothing", async () => {
+    mount("?from=2026-09-01&to=2026-09-30&time_band=morning", undefined, WHOLE_DAY);
+    const time = screen.getByRole("button", { name: "Time All day" });
+    expect(time).toHaveAttribute("aria-disabled", "true");
+    expect(time).toHaveClass("scope-bar__control--locked");
+    expect(time).toHaveAccessibleDescription(REASON);
+    expect(within(region()).getByText(REASON)).toBeInTheDocument();
+    await userEvent.click(time);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("offers no reset and notes no unused hour for the fixed condition alone", () => {
+    mount("?from=2026-09-01&to=2026-09-30&hour=7-9", undefined, WHOLE_DAY);
+    expect(screen.getByRole("button", { name: "Time All day" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reset conditions" })).toBeNull();
+  });
+
+  it("leaves the fixed condition's own value in the address through a reset", async () => {
+    mount("?from=2026-09-01&to=2026-09-30&dow=weekday&time_band=morning", undefined, WHOLE_DAY);
+    await userEvent.click(screen.getByRole("button", { name: "Reset conditions" }));
+    expect(params().has("dow")).toBe(false);
+    expect(params().get("time_band")).toBe("morning");
+  });
+
+  it("names the screen's own value on a phone's folded line", () => {
+    phoneWidth(true);
+    mount("?from=2026-09-01&to=2026-09-30&time_band=morning", undefined, WHOLE_DAY);
+    expect(screen.getByRole("button", { expanded: false, name: /9\/1/ })).toHaveTextContent("9/1 – 9/30, every day, all hours, all routes");
+  });
+});

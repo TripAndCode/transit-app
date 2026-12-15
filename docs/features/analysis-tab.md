@@ -166,9 +166,11 @@ What the user sees/does:
   ingest strategy cannot carry the fields), `probe_refuted` (the live
   verdict found one missing), `probe_expired` (the verdict lapsed or is
   partial and awaits the daily re-probe) or `never_probed`, with the JST day
-  of the last probe in `last_checked`. A time-band filter this decomposition
-  can't serve (`time_band_supported: false`) gets its own `EmptyState`;
-  neither state is ever drawn as a misleading zero. Only an admin is shown the
+  of the last probe in `last_checked`; it is never drawn as a misleading
+  zero. The split keeps no hour, so the Why screen asks for the whole day
+  (`wholeDay` in `components/analysis/wholeDay.ts`), and its scope bar
+  shows the time of day fixed there with the reason under the row, whatever
+  the scope holds for other screens. Only an admin is shown the
   probe state itself (its status chip and check date); a reader gets
   "Not available" and one neutral line, and `feed_unsupported` /
   `probe_refuted` read as the feed fact without the date.
@@ -545,6 +547,10 @@ scope summary and the period's coverage: both are one agency's over the
 scope's period, which the board (every agency), Places and Corridors (outside
 any agency) and Live (no period) do not count by, so their controls show
 without them.
+`locked` names the conditions a screen fixes whatever the scope holds, and the
+values it fixes them at: they show those values greyed, open nothing, are left
+alone by Reset, and one reason line under the row says why. Why fixes its time
+of day at the whole day this way.
 
 - **Words.** `scopeTokens` in `components/scope/scopePhrases.ts` turns a
   scope into one labelled token per condition and names the `scope_applied`

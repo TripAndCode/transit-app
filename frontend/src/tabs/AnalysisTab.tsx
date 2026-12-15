@@ -40,6 +40,7 @@ import { MOBILE_BREAKPOINT_QUERY, useMediaQuery } from "../hooks/useMediaQuery";
 import { Segmented } from "../components/ui/Segmented";
 import { reportDescriptionKey, reportLabel } from "../components/analysis/reportGroups";
 import { WhyAnalyses } from "../components/analysis/WhyAnalyses";
+import { WHOLE_DAY, wholeDay } from "../components/analysis/wholeDay";
 import { TrendAnswerHeading } from "../components/analysis/TrendAnswerHeading";
 import "./analysisTab.css";
 import { useIsAdmin } from "../api/useIsAdmin";
@@ -47,7 +48,7 @@ import { CouncilSummaryBlock } from "../components/analysis/CouncilSummaryBlock"
 import { StillWorking } from "../components/StillWorking";
 import { DelayCertificateLookup } from "../components/analysis/DelayCertificateLookup";
 import { certificateDayScope } from "../components/analysis/certificateDayScope";
-import { pickReport } from "../routes/destinations";
+import { pickReport, WHY_REPORT } from "../routes/destinations";
 import { LeftOutToggle, RowsShown } from "../components/analysis/RankingCoverage";
 import { CsvLink } from "../components/analysis/CsvLink";
 import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
@@ -85,13 +86,10 @@ function TimetableChips({ service, onChange }: { service: ServiceFilter; onChang
 }
 
 /** Whether a report has rows to export: the trend is a chart, and a dwell
- *  and running-time split this feed or filter can't make has none. */
+ *  and running-time split this feed can't make has none. */
 function hasCsv(data: ReportResponse): boolean {
   if (data.report_type === "trend") return false;
-  if (data.report_type === "dwell_run") {
-    const payload = data.rows[0];
-    return !!payload?.available && payload.time_band_supported !== false;
-  }
+  if (data.report_type === "dwell_run") return !!data.rows[0]?.available;
   return true;
 }
 
@@ -203,7 +201,9 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
   const id = useAgencyId();
   const tier = useCapabilityTier(id);
   const routeNames = useRouteNames(id);
-  const [ctx, update] = useScope();
+  const [scope, update] = useScope();
+  const isWhy = reportType === WHY_REPORT;
+  const ctx = isWhy ? wholeDay(scope) : scope;
   const [showStatistics] = useShowStatistics();
   const jumpToLatestData = useJumpToLatestDataRange(id);
   function setFlag(param: string, on: boolean) {
@@ -257,7 +257,12 @@ function ReportScreen({ reportType, switcher }: { reportType: string | null; swi
 
   return (
     <div className="analysis-tab" style={{ display: "flex", flexDirection: "column", height: "100%" }}>
-      {!ownsScope && <ScopeBar applied={scopeApplied} />}
+      {!ownsScope && (
+        <ScopeBar
+          applied={scopeApplied}
+          locked={isWhy ? { keys: ["time"], scope: WHOLE_DAY, reason: t("reports.why.time_locked") } : undefined}
+        />
+      )}
       <div className="analysis-body" style={{ flex: 1, minHeight: 0 }}>
       {switcher}
 

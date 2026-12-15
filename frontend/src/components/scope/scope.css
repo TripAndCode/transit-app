@@ -137,6 +137,25 @@
   border-style: dashed;
 }
 
+/* Fixed by the screen: a value, not a control, so no chevron and no hover. */
+.scope-bar__control--locked,
+.scope-bar__control--locked:hover {
+  color: var(--text-secondary);
+  background: var(--bg-soft);
+  border-color: var(--border-soft);
+  cursor: default;
+}
+
+.scope-bar__control--locked::after {
+  content: none;
+}
+
+.scope-bar__locked-reason {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+}
+
 .scope-bar__unused {
   font-size: var(--text-xs);
   font-weight: 400;

@@ -180,6 +180,32 @@ function Item({
   );
 }
 
+/** A condition the screen fixes itself: its value, with no control, the
+ *  reason under the row naming why. */
+function LockedItem({ token, value, reasonId }: { token: Condition; value: string; reasonId: string }) {
+  const { t } = useTranslation();
+  const labelId = useId();
+  const valueId = useId();
+  return (
+    <span className="scope-bar__item">
+      <span id={labelId} className="scope-bar__label">
+        {t(`scope.bar.${token.key}`)}
+      </span>
+      <button
+        type="button"
+        className="scope-bar__control scope-bar__control--locked"
+        aria-labelledby={`${labelId} ${valueId}`}
+        aria-describedby={reasonId}
+        aria-disabled="true"
+      >
+        <span id={valueId} className="scope-bar__text">
+          <span className="scope-bar__value">{value}</span>
+        </span>
+      </button>
+    </span>
+  );
+}
+
 /** The scope as a row of labelled conditions, each opening its own control.
  *  A single-choice control applies each change at once; the routes control
  *  stages its picks and commits them only on Apply. A condition changed from
@@ -197,7 +223,11 @@ function Item({
  *  leaves out the saved views, which hold the URL's scope. `figures={false}` keeps the controls from drawing the scope
  *  summary, one agency's daily figures over the period, and the period from
  *  counting the days the feed holds data on, on a screen that counts by
- *  neither (Live, the agencies board). */
+ *  neither (Live, the agencies board).
+ *
+ *  `locked` names the conditions a screen fixes whatever the scope holds, and
+ *  the values it fixes them at: they show those values, open nothing, are
+ *  left alone by Reset, and the reason shows under the row. */
 export function ScopeBar({
   applied: appliedNow,
   source,
@@ -205,6 +235,7 @@ export function ScopeBar({
   figures = true,
   disabled = false,
   tourAnchor,
+  locked,
 }: {
   applied?: ScopeApplied;
   source?: { scope: Scope; update: (patch: ScopePatch) => void };
@@ -212,6 +243,7 @@ export function ScopeBar({
   figures?: boolean;
   disabled?: boolean;
   tourAnchor?: string;
+  locked?: { keys: readonly ConditionKey[]; scope: Partial<Scope>; reason: string };
 }) {
   const { t } = useTranslation();
   const [heldApplied, setHeldApplied] = useState<ScopeApplied>(undefined);
@@ -227,7 +259,11 @@ export function ScopeBar({
   // The data's last day, which ends the default period, arrives with the
   // agencies; until then the period is not judged against a guess.
   const resetPeriod = agencies ? defaultPeriod(dataEnd) : null;
-  const layout = barConditions(scope, applied, resetPeriod, pageRoute);
+  const lockedKeys = new Set(locked?.keys);
+  const layout = barConditions(scope, applied, resetPeriod, pageRoute, lockedKeys);
+  // What the bar names: the scope, with the locked conditions at the screen's values.
+  const view: Scope = locked ? { ...layout.shown, ...locked.scope } : layout.shown;
+  const reasonId = useId();
   const shows = (key: ConditionKey) => layout.conditions.some((c) => c.key === key);
   const unusedOf = (key: ConditionKey) => layout.conditions.some((c) => c.key === key && c.unused);
   // Route and stop names are for their conditions and the saved views'
@@ -248,7 +284,7 @@ export function ScopeBar({
     ...place,
   };
   const tokens = new Map(
-    scopeTokens(layout.shown, phrases)
+    scopeTokens(view, phrases)
       .filter((tok): tok is Condition => tok.key !== "agency")
       .map((tok) => [tok.key, tok]),
   );
@@ -263,7 +299,7 @@ export function ScopeBar({
   const open = openKey != null && shows(openKey) ? openKey : null;
   // A greyed condition's figures would describe data the screen does not cut.
   const wantsSummary = figures && open != null && DATA_KEYS.has(open) && !unusedOf(open);
-  const { data: summary } = useScopeSummary(id, scope, wantsSummary);
+  const { data: summary } = useScopeSummary(id, view, wantsSummary);
   const { data: coverage } = useScopeCoverage(id, scope.from, scope.to, figures && shows("period") && !unusedOf("period"));
   const changed = layout.conditions.some((c) => c.changed);
   // The band is in use, so the time chip stays live and only the hour is marked unused.
@@ -275,18 +311,18 @@ export function ScopeBar({
     update(patch);
     if (open == null) return;
     const next = scopeAfterPatch(scope, patch, defaultPeriod(dataEnd));
-    if (!barConditions(next, applied, resetPeriod, pageRoute).conditions.some((c) => c.key === open)) {
+    if (!barConditions(next, applied, resetPeriod, pageRoute, lockedKeys).conditions.some((c) => c.key === open)) {
       setOpenKey(null);
       sectionRef.current?.focus();
     }
   }
 
   // Reset clears every condition the row names, greyed ones too, since the
-  // reader sees them there; a route's own page keeps the route it is about.
+  // reader sees them there; a route's own page keeps the route it is about,
+  // and a locked condition keeps whatever the scope holds for other screens.
   function reset() {
-    update(
-      Object.assign({}, ...layout.conditions.filter((c) => !(c.key === "routes" && layout.onPageRoute)).map((c) => RESET[c.key])),
-    );
+    const cleared = layout.conditions.filter((c) => !c.locked && !(c.key === "routes" && layout.onPageRoute));
+    update(Object.assign({}, ...cleared.map((c) => RESET[c.key])));
     setOpenKey(null);
     sectionRef.current?.focus();
   }
@@ -322,36 +358,47 @@ export function ScopeBar({
 
   const folded = phone && !expanded;
   const body = (
-    <div className="scope-row">
-      {/* A div, not a <p>: each item's popover holds block content. */}
-      <div className="scope-bar">
-        {conditions.map((c) => (
-          <Item
-            key={c.key}
-            token={c.token}
-            value={barValue(c.token, layout.shown, t)}
-            hint={c.key === "period" && !c.unused ? periodHint(scope, coverage, t) : null}
-            note={c.unused ? t("scope.unapplied") : c.key === "time" ? hourNote : null}
-            changed={c.changed}
-            unused={c.unused}
-            open={open === c.key}
-            onToggle={() => setOpenKey(open === c.key ? null : c.key)}
-            onClose={() => setOpenKey(null)}
-            disabled={disabled}
-            scope={layout.shown}
-            update={apply}
-            summary={c.unused ? undefined : summary}
-            coverage={c.unused ? undefined : coverage}
-          />
-        ))}
-        {(changed || layout.unusedHour) && (
-          <button type="button" className="scope-reset" aria-label={t("scope.reset")} disabled={disabled} onClick={reset}>
-            {t("scope.reset_short")}
-          </button>
-        )}
+    <>
+      <div className="scope-row">
+        {/* A div, not a <p>: each item's popover holds block content. */}
+        <div className="scope-bar">
+          {conditions.map((c) =>
+            c.locked ? (
+              <LockedItem key={c.key} token={c.token} value={barValue(c.token, view, t)} reasonId={reasonId} />
+            ) : (
+              <Item
+                key={c.key}
+                token={c.token}
+                value={barValue(c.token, view, t)}
+                hint={c.key === "period" && !c.unused ? periodHint(scope, coverage, t) : null}
+                note={c.unused ? t("scope.unapplied") : c.key === "time" ? hourNote : null}
+                changed={c.changed}
+                unused={c.unused}
+                open={open === c.key}
+                onToggle={() => setOpenKey(open === c.key ? null : c.key)}
+                onClose={() => setOpenKey(null)}
+                disabled={disabled}
+                scope={view}
+                update={apply}
+                summary={c.unused ? undefined : summary}
+                coverage={c.unused ? undefined : coverage}
+              />
+            ),
+          )}
+          {(changed || layout.unusedHour) && (
+            <button type="button" className="scope-reset" aria-label={t("scope.reset")} disabled={disabled} onClick={reset}>
+              {t("scope.reset_short")}
+            </button>
+          )}
+        </div>
+        {showActions && actions && <div className="scope-actions">{actions}</div>}
       </div>
-      {showActions && actions && <div className="scope-actions">{actions}</div>}
-    </div>
+      {locked && (
+        <p id={reasonId} className="scope-bar__locked-reason">
+          {locked.reason}
+        </p>
+      )}
+    </>
   );
 
   const section = (

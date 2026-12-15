@@ -11,6 +11,7 @@ import { useHeadwayQuality, useWeatherDelay } from "../../api/hooks";
 import { useFeatureOn } from "../../api/config";
 import { useIsAdmin } from "../../api/useIsAdmin";
 import { scopeToQueryString, useScope } from "../../api/scope";
+import { wholeDay } from "./wholeDay";
 import type { DwellRunPayload } from "../../api/types";
 import { useAgencyId } from "../../api/useAgencyId";
 import { useCapabilityTier } from "../../api/useCapabilityTier";
@@ -48,7 +49,8 @@ export function WhyAnalyses({
   showStatistics: boolean;
 }) {
   const { t } = useTranslation();
-  const [ctx] = useScope();
+  const [scope] = useScope();
+  const ctx = wholeDay(scope);
   const isAdmin = useIsAdmin();
   const weatherOn = useFeatureOn("weather_enabled");
   const weather = useWeatherDelay(aid, ctx, weatherOn);
@@ -67,7 +69,7 @@ export function WhyAnalyses({
   ].filter((item): item is NotShownItem => !!item);
 
   // The toggle only where a table it changes is drawn.
-  const dwellTable = !dwellGap && payload != null && payload.time_band_supported && payload.routes.length > 0;
+  const dwellTable = !dwellGap && payload != null && payload.routes.length > 0;
   const weatherTable = weatherOn && !weatherGap && weather.data?.available === true;
   const headwayTable = !headwayGap && (headway.data?.rows.length ?? 0) > 0;
 
@@ -212,7 +214,8 @@ function DwellRunBlock({ payload, showStatistics }: { payload: DwellRunPayload |
   const { t } = useTranslation();
   const id = useAgencyId();
   const routeNames = useRouteNames(id);
-  const [ctx, update] = useScope();
+  const [scope, update] = useScope();
+  const ctx = wholeDay(scope);
   const [view, setView] = useState<View>("chart");
   const ordered = orderByDwellShare(payload?.routes ?? []);
   // The agency and filters the report was fetched for identify the list: a
@@ -220,9 +223,6 @@ function DwellRunBlock({ payload, showStatistics }: { payload: DwellRunPayload |
   const cappedRoutes = useCappedList(ordered, 200, `${id ?? "none"}:${scopeToQueryString(ctx)}`);
   const jumpToLatestData = useJumpToLatestDataRange(id);
 
-  if (payload && !payload.time_band_supported) {
-    return <EmptyState title={t("reports.dwell_run.time_band_unsupported")} />;
-  }
   if (!payload || payload.routes.length === 0) {
     return (
       <EmptyState
