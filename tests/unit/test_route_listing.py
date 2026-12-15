@@ -8,7 +8,7 @@ import pytest
 from api.range import RangeCtx
 from pipeline import route_catalog
 from pipeline.histogram import bucketize
-from pipeline.route_catalog import RETIRED, ZERO_DELAY, left_out_counts, listed_count, route_list, rows_to_fetch
+from pipeline.route_catalog import RETIRED, ZERO_DELAY, kept_rows, left_out_counts, route_list, rows_to_fetch
 
 # Ranked order as a report returns it; only the first element, the route code, matters.
 ROWS = [("C1", 1), ("R1", 2), ("Z1", 3), ("C2", 4), ("Z2", 5), ("C3", 6)]
@@ -65,14 +65,14 @@ def test_nothing_left_out_lists_the_first_n_rows():
 @pytest.mark.parametrize(
     ("kept", "expected"),
     [
-        (frozenset(), 3),
-        (frozenset({RETIRED}), 4),
-        (frozenset({ZERO_DELAY}), 5),
-        (frozenset({RETIRED, ZERO_DELAY}), 6),
+        (frozenset(), ["C1", "C2", "C3"]),
+        (frozenset({RETIRED}), ["C1", "R1", "C2", "C3"]),
+        (frozenset({ZERO_DELAY}), ["C1", "Z1", "C2", "Z2", "C3"]),
+        (frozenset({RETIRED, ZERO_DELAY}), ["C1", "R1", "Z1", "C2", "Z2", "C3"]),
     ],
 )
-def test_the_listed_count_takes_the_kept_reasons_rows(kept, expected):
-    assert listed_count(ROWS, LEFT_OUT, kept) == expected
+def test_the_kept_rows_are_every_row_but_the_dropped_reasons(kept, expected):
+    assert _codes(kept_rows(ROWS, LEFT_OUT, kept)) == expected
 
 
 def test_zero_opens_its_histogram_bucket():

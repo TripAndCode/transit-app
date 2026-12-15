@@ -4,7 +4,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useAgencyId } from "../../api/useAgencyId";
 import { useRouteNames } from "../../api/useRouteNames";
 import { routeHref } from "../../routes/destinations";
-import { serviceValueLabel, type LabelT } from "../../utils/filterValueLabels";
+import type { LabelT } from "../../utils/filterValueLabels";
 import { fixedTenth, formatNumber } from "../../utils/format";
 import { FEW_DATA_MIN_SAMPLES, isFewData } from "../fewData";
 import { FewDataMark } from "../FewDataMark";
@@ -18,6 +18,7 @@ import {
   gapVerdict,
   orderRows,
   parseCompareRows,
+  periodLabel,
   type CompareRow,
   type Period,
 } from "./compareBarMath";
@@ -29,12 +30,6 @@ function pct(share: number | null): number | null {
 }
 
 type Axis = ReturnType<typeof compareAxis>;
-
-/** The compare report splits days by the agency's day types, so each side
- *  reads as the service value naming it. */
-function periodLabel(period: Period, t: LabelT): string {
-  return serviceValueLabel(period === "weekday" ? "平日" : "土日祝", t); // i18n-ignore: query contract
-}
 
 /** One side's mark: a filled circle for the weekday, a diamond for the
  *  weekend/holiday, so the two read apart without their colours. */
@@ -156,6 +151,10 @@ export function CompareBars({ rows, resetKey }: { rows: readonly unknown[][]; re
 
   return (
     <div className="compare-bars">
+      <div className="compare-bars__head">
+        <h3 className="compare-bars__title">{t("compare.bars.title")}</h3>
+        <p className="compare-bars__order">{t("compare.bars.order")}</p>
+      </div>
       <div className="compare-bars__legend" data-testid="compare-bars-legend">
         {PERIODS.map((p) => (
           <span key={p} className="compare-bars__legend-item">
