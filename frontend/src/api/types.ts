@@ -973,9 +973,10 @@ export type CoverageGapReason = "feed_unsupported" | "probe_refuted" | "probe_ex
  *  pipeline/reports/dwell_run.py's compute_dwell_run_decomposition, the
  *  single source of truth for this shape. `available=false` means the
  *  agency's arrival data isn't trusted, for the reason `unavailable_reason`
- *  names; `time_band_supported=false` means the current time-band filter
- *  isn't servable by this decomposition yet -- both are explicit states the
- *  UI must render, never a silently empty/zero table. */
+ *  names, an explicit state the UI must render, never a silently empty/zero
+ *  table. `time_band_supported=false` answers a request that names a time
+ *  band, which this decomposition can't split by; the Why screen always asks
+ *  for the whole day, so it never sees that state. */
 export type DwellRunPayload = {
   available: boolean;
   time_band_supported: boolean;
