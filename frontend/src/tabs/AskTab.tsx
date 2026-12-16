@@ -242,9 +242,6 @@ export function AskTab() {
     setValues({});
   }
 
-  // Executes an evidence card's next-step chip (see RichResult/
-  // nextStepChips). `export_png` is handled locally inside RichResult
-  // (it needs the rendered chart node) and never reaches here.
   function handleNextStep(action: NextStepAction) {
     if (action.kind === "filter") {
       handleFilterChange({ ...filterCtx, ...action.patch });

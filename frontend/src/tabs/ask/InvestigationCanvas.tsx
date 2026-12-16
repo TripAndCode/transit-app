@@ -12,6 +12,7 @@ import { downloadSnapshot, resultTableCsv } from "./resultSnapshot";
 import { stopEvidence, type StopFocus } from "./stopEvidence";
 import { StopEvidenceChart } from "./StopEvidenceChart";
 import { StopPatternResult } from "./StopPatternResult";
+import { ResultProvenance } from "./ResultProvenance";
 import { Tooltip } from "../../components/Tooltip";
 import "./investigation.css";
 
@@ -36,8 +37,6 @@ export function InvestigationCanvas({ agencyId, agencyName = "", routeGroup, mes
   const steps = investigationSteps(messages);
   const latest = steps.at(-1);
   const [selection, setSelection] = useState<{ id: number; latestId: number } | null>(null);
-  const [logOpen, setLogOpen] = useState(false);
-  const [recordedOpen, setRecordedOpen] = useState(false);
   const [focusEdit, setFocusEdit] = useState<{ stepId: number; focus: StopFocus | null } | null>(null);
   function selectStep(next: { id: number; latestId: number } | null) {
     setSelection(next);
@@ -96,24 +95,6 @@ export function InvestigationCanvas({ agencyId, agencyName = "", routeGroup, mes
           />
         )}
       </header>
-      <details className="investigation-history">
-        <summary>{t("ask.workspace.steps")} · {t("ask.workspace.step_count", { count: steps.length })}</summary>
-      <nav className="investigation-steps" aria-label={t("ask.workspace.steps")}>
-        {steps.map((step, index) => (
-          <Tooltip key={step.id} label={step.question || t("ask.workspace.retained_result")}>
-            <button
-              type="button"
-              aria-current={step.id === selected.id ? "step" : undefined}
-              onClick={() => selectStep({ id: step.id, latestId: latest.id })}
-            >
-              <span className="clamp-2">
-                {index + 1}. {step.question.split("\n")[0] || t("ask.workspace.retained_result")}
-              </span>
-            </button>
-          </Tooltip>
-        ))}
-      </nav>
-      </details>
       {!isLatest && (
         <div className="investigation-history-notice">
           <span>{t("ask.workspace.historical")}</span>
@@ -125,30 +106,16 @@ export function InvestigationCanvas({ agencyId, agencyName = "", routeGroup, mes
         const points = stopEvidence(message);
         if (points && message.tool === "route_stop_patterns") return <StopPatternResult
           key={`${selected.id}:${message.message_id}`} messageId={message.message_id} points={points}
-          message={message} onFocus={(next) => setFocusEdit({ stepId: selected.id, focus: next })} />;
+          onFocus={(next) => setFocusEdit({ stepId: selected.id, focus: next })} />;
         return points ? <StopEvidenceChart key={`${selected.id}:${message.message_id}`} messageId={message.message_id} points={points}
-          message={message} onFocus={(next) => setFocusEdit({ stepId: selected.id, focus: next })} />
+          onFocus={(next) => setFocusEdit({ stepId: selected.id, focus: next })} />
           : <div key={message.message_id} ref={message.message_id === chart?.message_id ? chartRef : undefined}>
             <MessageList messages={[message]} formatRoute={formatRoute} t={t} onChip={onChip} agencyId={agencyId} />
           </div>;
       })}
-      <details
-        className="investigation-log"
-        open={recordedOpen}
-        onToggle={(event) => setRecordedOpen(event.currentTarget.open)}
-      >
-        <summary>{t("ask.evidence.recorded")}</summary>
-        {recordedOpen && <MessageList messages={selected.messages.filter((message) => message.role !== "user")} formatRoute={formatRoute} t={t} onChip={onChip} agencyId={agencyId} />}
-      </details>
+      <ResultProvenance steps={steps} selectedId={selected.id} answers={visibleAnswers} t={t}
+        onSelect={(id) => selectStep({ id, latestId: latest.id })} />
       {isLatest && (typeof children === "function" ? children({ messages, focus }) : children)}
-      <details
-        className="investigation-log"
-        open={logOpen}
-        onToggle={(event) => setLogOpen(event.currentTarget.open)}
-      >
-        <summary>{t("ask.workspace.full_log")}</summary>
-        {logOpen && <MessageList messages={messages} formatRoute={formatRoute} t={t} onChip={onChip} agencyId={agencyId} />}
-      </details>
     </section>
   );
 }

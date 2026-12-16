@@ -671,7 +671,6 @@
   "common": {
     "cancel": "Cancel",
     "close": "Close",
-    "details": "Details",
     "expand": "Expand",
     "hint_aria": "Hint",
     "loading": "Loading...",
@@ -1048,21 +1047,16 @@
         "segment_hotspots": "Stop delay hotspots",
         "on_time_rate": "On-time rate ranking"
       },
-      "window_range": "{{from}} – {{to}}",
-      "conditions_all": "No conditions (all)",
       "chip": {
         "morning_peak": "View morning peak only",
         "view_map": "View on the map",
-        "compare_previous": "Compare with two weeks ago",
-        "export_png": "Save as PNG"
+        "compare_previous": "Compare with two weeks ago"
       },
       "badge": {
         "sql": "SQL only",
         "llm": "LLM"
       },
       "disclosure_title": "Where this result comes from",
-      "disclosure_route": "Route",
-      "disclosure_conditions": "Conditions",
       "disclosure_aggregation": "Aggregation",
       "disclosure_confidence": "Confidence",
       "confidence": {
@@ -1075,7 +1069,11 @@
       "open_home": "Open on {{screen}} →",
       "open_daily_trend": "See the daily trend on Time →",
       "open_route_page": "Open this route's page →",
-      "open_route_stops": "See it stop by stop on this route's page →"
+      "open_route_stops": "See it stop by stop on this route's page →",
+      "scope_samples_one": "Based on {{count, number}} observation.",
+      "scope_samples_other": "Based on {{count, number}} observations.",
+      "next_heading": "Next to look at",
+      "disclosure_subtitle": "Investigation steps, returned data, and how it was aggregated"
     },
     "workspace": {
       "investigations": "Your investigations",
@@ -1092,7 +1090,6 @@
       "historical": "Viewing an earlier result. Follow-up questions use the latest result.",
       "return_latest": "Return to latest",
       "saved_result_notice": "Previously returned results — opening a step does not fetch new data. Changing the conditions at the top of the screen does not change this result.",
-      "full_log": "Full conversation",
       "no_questions": "This investigation has no steps yet. Pick an analysis to start.",
       "conditions_label": "This result's conditions"
     },

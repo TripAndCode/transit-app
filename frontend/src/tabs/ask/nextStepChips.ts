@@ -4,8 +4,7 @@ import type { FilterCtx } from "../../api/types";
 export type NextStepAction =
   | { kind: "filter"; patch: Partial<FilterCtx> }
   | { kind: "map"; route: string }
-  | { kind: "compare_previous"; tool: string; args: Record<string, unknown> }
-  | { kind: "export_png" };
+  | { kind: "compare_previous"; tool: string; args: Record<string, unknown> };
 
 type NextStepChip = { id: string; label: string; action: NextStepAction };
 
@@ -24,13 +23,11 @@ export function buildNextStepChips({
   tool,
   args,
   conditions,
-  resultKind,
   t,
 }: {
   tool: string | null;
   args: Record<string, unknown> | null;
   conditions: { dow?: string; time_band?: string; service?: string } | null;
-  resultKind: string | undefined;
   t: TFunction;
 }): NextStepChip[] {
   if (!tool) return [];
@@ -55,10 +52,6 @@ export function buildNextStepChips({
       label: t("ask.evidence.chip.compare_previous"),
       action: { kind: "compare_previous", tool, args },
     });
-  }
-
-  if (resultKind === "series") {
-    chips.push({ id: "export_png", label: t("ask.evidence.chip.export_png"), action: { kind: "export_png" } });
   }
 
   return chips;

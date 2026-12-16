@@ -7,7 +7,7 @@ const t = i18n.getFixedT("en");
 describe("buildNextStepChips", () => {
   it("returns no chips for a dispatch-free (LLM follow-up) message", () => {
     expect(
-      buildNextStepChips({ tool: null, args: null, conditions: null, resultKind: "text", t }),
+      buildNextStepChips({ tool: null, args: null, conditions: null, t }),
     ).toEqual([]);
   });
 
@@ -16,7 +16,7 @@ describe("buildNextStepChips", () => {
       tool: "top_n",
       args: {},
       conditions: { dow: "all", time_band: "all", service: "all" },
-      resultKind: "table",
+     
       t,
     });
     const chip = chips.find((c) => c.action.kind === "filter");
@@ -28,7 +28,7 @@ describe("buildNextStepChips", () => {
       tool: "top_n",
       args: {},
       conditions: { dow: "all", time_band: "morning", service: "all" },
-      resultKind: "table",
+     
       t,
     });
     expect(chips.some((c) => c.action.kind === "filter")).toBe(false);
@@ -39,7 +39,7 @@ describe("buildNextStepChips", () => {
       tool: "segment_hotspots",
       args: { route: "A05" },
       conditions: null,
-      resultKind: "table",
+     
       t,
     });
     expect(withRoute.find((c) => c.action.kind === "map")?.action).toEqual({ kind: "map", route: "A05" });
@@ -48,14 +48,14 @@ describe("buildNextStepChips", () => {
       tool: "route_stats",
       args: { route_code: "K12" },
       conditions: null,
-      resultKind: "kv",
+     
       t,
     });
     expect(withRouteCode.find((c) => c.action.kind === "map")?.action).toEqual({ kind: "map", route: "K12" });
   });
 
   it("omits the map chip when args has no route", () => {
-    const chips = buildNextStepChips({ tool: "top_n", args: {}, conditions: null, resultKind: "table", t });
+    const chips = buildNextStepChips({ tool: "top_n", args: {}, conditions: null, t });
     expect(chips.some((c) => c.action.kind === "map")).toBe(false);
   });
 
@@ -64,7 +64,7 @@ describe("buildNextStepChips", () => {
       tool: "time_series",
       args: { from_date: "2026-08-15", to_date: "2026-08-28" },
       conditions: null,
-      resultKind: "series",
+     
       t,
     });
     expect(chips.find((c) => c.action.kind === "compare_previous")?.action).toEqual({
@@ -75,27 +75,19 @@ describe("buildNextStepChips", () => {
   });
 
   it("omits the compare-previous chip without an explicit date window", () => {
-    const chips = buildNextStepChips({ tool: "top_n", args: {}, conditions: null, resultKind: "table", t });
+    const chips = buildNextStepChips({ tool: "top_n", args: {}, conditions: null, t });
     expect(chips.some((c) => c.action.kind === "compare_previous")).toBe(false);
   });
 
-  it("offers the PNG export chip only for a series (chart) result", () => {
-    const series = buildNextStepChips({ tool: "time_series", args: {}, conditions: null, resultKind: "series", t });
-    expect(series.some((c) => c.action.kind === "export_png")).toBe(true);
-
-    const table = buildNextStepChips({ tool: "top_n", args: {}, conditions: null, resultKind: "table", t });
-    expect(table.some((c) => c.action.kind === "export_png")).toBe(false);
-  });
-
-  it("orders chips: filter, map, compare, export", () => {
+  it("orders chips: filter, map, compare", () => {
     const chips = buildNextStepChips({
       tool: "time_series",
       args: { route: "A05", from_date: "2026-08-15", to_date: "2026-08-28" },
       conditions: { dow: "all", time_band: "all", service: "all" },
-      resultKind: "series",
+     
       t,
     });
-    expect(chips.map((c) => c.action.kind)).toEqual(["filter", "map", "compare_previous", "export_png"]);
+    expect(chips.map((c) => c.action.kind)).toEqual(["filter", "map", "compare_previous"]);
   });
 
   it("gives every chip a non-empty, verb-phrased label", () => {
@@ -103,7 +95,7 @@ describe("buildNextStepChips", () => {
       tool: "time_series",
       args: { route: "A05", from_date: "2026-08-15", to_date: "2026-08-28" },
       conditions: null,
-      resultKind: "series",
+     
       t,
     });
     for (const chip of chips) expect(chip.label.length).toBeGreaterThan(0);

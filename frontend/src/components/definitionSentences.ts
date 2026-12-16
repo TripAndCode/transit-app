@@ -1,6 +1,12 @@
 import type { TFunction } from "i18next";
 import type { DefinitionMeta } from "../api/types";
-import { formatDuration } from "../utils/format";
+import { toJstISO } from "../api/scope";
+import { formatDate, formatDuration } from "../utils/format";
+
+/** What the figures are: the feed's prediction, not a measured departure. */
+export function valueBasisSentence(definition: Pick<DefinitionMeta, "value_basis">, t: TFunction): string {
+  return t(`definitionMeta.valueBasis.${definition.value_basis}`, { defaultValue: definition.value_basis });
+}
 
 /** How a stop event reported by several polls is counted once. A rule this
  *  build has no words for is shown as the API sent it. */
@@ -17,4 +23,22 @@ export function exclusionSentence(
   return exclusion % 3600 === 0
     ? t("definitionMeta.exclusion_hours", { count: exclusion / 3600 })
     : t("definitionMeta.exclusion_limit", { limit: formatDuration(exclusion) });
+}
+
+/** The method version and the day its aggregates were last built: the JST
+ *  day, the one every date in the app is, never the viewer's own. A live scan
+ *  has no build day, which the stamp says rather than leaving it out, as it
+ *  says when an aggregate view has no build recorded. */
+export function methodSentence(
+  definition: Pick<DefinitionMeta, "method_version" | "source" | "built_at">,
+  t: TFunction,
+): string {
+  return t("definitionMeta.method_version", { version: definition.method_version, day: builtDay(definition, t) });
+}
+
+function builtDay(definition: Pick<DefinitionMeta, "source" | "built_at">, t: TFunction): string {
+  if (definition.source === "live") return t("definitionMeta.built_day_live");
+  const built = definition.built_at == null ? null : new Date(definition.built_at);
+  if (built == null || isNaN(built.getTime())) return t("definitionMeta.built_day_unknown");
+  return formatDate(toJstISO(built));
 }

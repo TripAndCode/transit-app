@@ -1,28 +1,27 @@
-import { useRef, type CSSProperties, type ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link } from "react-router-dom";
 import type { TFunction } from "i18next";
 import type { CardConditions, DefinitionMeta, ToolResult, TrendDay } from "../../api/types";
-import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
 import { DailyChart, type TrendGranularity } from "../../components/charts/DailyChart";
 import { formatNumber } from "../../utils/format";
 import { serviceValueLabel } from "../../utils/filterValueLabels";
-import { exportSvgAsPng } from "./chartPng";
 import { cardHome, type CardHome } from "./cardHome";
 import { buildNextStepChips, type NextStepAction } from "./nextStepChips";
-import { conditionsLabel, formatWindow, provenancePath, resultRowCount, toolLabel } from "./provenance";
 import { MAX_STAGGER, rankedBarColor, rankedBarColumn, rankedBarShares } from "./rankedBars";
+import { resultScopeSentence } from "./resultScope";
 import { SHARED_TABLE } from "../../components/tableStyles";
 import "./rankedBars.css";
+import "./evidenceCard.css";
 
 type Conditions = CardConditions | null;
 
 /** Render a tool result as a table / key-value list / chart, falling back to
  *  plain text for empty or text-kind results. Table/kv/series results are
- *  wrapped in the Ask evidence card: a provenance badge, the chart/table
- *  first, a one-sentence summary, next-step chips, and a "where this comes
- *  from" disclosure — all derived from fields the Ask API already returns
- *  (`tool`, `args`, the message's persisted `conditions`), then the method
- *  stamp the card was answered with, when it carries one. */
+ *  wrapped in the Ask evidence card: the chart/table first, a one-sentence
+ *  summary, the scope sentence that says how much data it rests on and under
+ *  which definition, then what to look at next. Where the figure came from
+ *  (path, aggregation, recorded arguments) is the investigation's provenance
+ *  disclosure, not the card's. */
 export function RichResult({
   result,
   fallbackText,
@@ -214,116 +213,37 @@ function EvidenceCard({
   t: TFunction;
   children: ReactNode;
 }) {
-  const path = provenancePath({ tool });
-  const label = toolLabel(tool, t);
-  const window_ = formatWindow(args ?? null, t);
-  const count = resultRowCount(result);
-  const chips = buildNextStepChips({ tool, args: args ?? null, conditions: conditions ?? null, resultKind: result.kind, t });
+  const chips = buildNextStepChips({ tool, args: args ?? null, conditions: conditions ?? null, t });
   const home = agencyId != null ? cardHome(agencyId, tool, args, conditions) : null;
-  const cardRef = useRef<HTMLDivElement | null>(null);
-
-  function handleChip(action: NextStepAction) {
-    if (action.kind === "export_png") {
-      const svg = cardRef.current?.querySelector("svg");
-      // A fixed name, not a timestamp: Date.now() is an impure call the
-      // React Compiler rejects here, and the browser already disambiguates
-      // repeat downloads of the same filename on its own (chart (1).png, …).
-      if (svg) exportSvgAsPng(svg, "ask-chart.png");
-      return;
-    }
-    onChip?.(action);
-  }
+  const scope = resultScopeSentence({ result, definition }, t);
 
   return (
-    <div ref={cardRef} className="ask-evidence-card">
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          gap: 8,
-          marginBottom: 8,
-          fontSize: 12,
-          color: "var(--text-tertiary)",
-        }}
-      >
-        <span
-          style={{
-            fontWeight: 600,
-            color: path === "sql" ? "var(--accent)" : "var(--text-secondary)",
-            background: "var(--bg-soft)",
-            border: "1px solid var(--border-soft)",
-            borderRadius: 20,
-            padding: "2px 9px",
-          }}
-        >
-          {t(path === "sql" ? "ask.evidence.badge.sql" : "ask.evidence.badge.llm")}
-        </span>
-        {label && <span>{label}</span>}
-        {window_ && <span>{window_}</span>}
-        {count != null && <span>{t("ask.evidence.row_count", { count })}</span>}
-      </div>
-
+    <div className="ask-evidence-card">
       {children}
 
       <div style={{ marginTop: 8, fontFamily: "var(--font-display)", fontSize: "var(--text-base)" }}>
         {result.summary}
       </div>
 
-      {chips.length > 0 && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 10 }}>
-          {chips.map((chip) => (
-            <button
-              key={chip.id}
-              type="button"
-              onClick={() => handleChip(chip.action)}
-              style={{
-                padding: "5px 12px",
-                background: "var(--bg-soft)",
-                border: "1px solid var(--border-soft)",
-                borderRadius: 20,
-                fontSize: 12,
-                color: "var(--accent)",
-                cursor: "pointer",
-              }}
-            >
-              {chip.label}
-            </button>
-          ))}
-        </div>
-      )}
+      {scope && <p className="ask-evidence-scope">{scope}</p>}
 
-      {home && (
-        <Link className="ask-evidence-home" to={home.href} style={{ display: "inline-block", marginTop: 10, fontSize: 12, color: "var(--accent-strong)" }}>
-          {homeLabel(home, t)}
-        </Link>
-      )}
-
-      <details className="ask-evidence-disclosure" style={{ marginTop: 10, fontSize: 12, color: "var(--text-tertiary)" }}>
-        <summary style={{ cursor: "pointer" }}>{t("ask.evidence.disclosure_title")}</summary>
-        <dl style={{ margin: "6px 0 0", display: "grid", gridTemplateColumns: "auto 1fr", gap: "2px 10px" }}>
-          {typeof (args?.route ?? args?.route_code) === "string" && (
-            <>
-              <dt>{t("ask.evidence.disclosure_route")}</dt>
-              <dd>{formatRouteFallback(args)}</dd>
-            </>
+      {(chips.length > 0 || home) && (
+        <div className="ask-evidence-next">
+          <h3>{t("ask.evidence.next_heading")}</h3>
+          {chips.length > 0 && (
+            <div className="ask-evidence-chips">
+              {chips.map((chip) => (
+                <button key={chip.id} type="button" className="ask-evidence-chip" onClick={() => onChip?.(chip.action)}>
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           )}
-          <dt>{t("ask.evidence.disclosure_conditions")}</dt>
-          <dd>{conditionsLabel(conditions, t)}</dd>
-          {label && (
-            <>
-              <dt>{t("ask.evidence.disclosure_aggregation")}</dt>
-              <dd>{label}</dd>
-            </>
+          {home && (
+            <Link className="ask-evidence-home" to={home.href}>
+              {homeLabel(home, t)}
+            </Link>
           )}
-          <dt>{t("ask.evidence.disclosure_confidence")}</dt>
-          <dd>{t(path === "sql" ? "ask.evidence.confidence.sql" : "ask.evidence.confidence.llm")}</dd>
-        </dl>
-      </details>
-
-      {definition != null && (
-        <div style={{ marginTop: 10 }}>
-          <DefinitionMetaBlock definition={definition} />
         </div>
       )}
     </div>
@@ -341,12 +261,4 @@ function homeLabel(home: CardHome, t: TFunction): string {
     default:
       return t("ask.evidence.open_home", { screen: t(`nav.${home.screen}`) });
   }
-}
-
-// The disclosure shows the raw route code (not the caller's route-name
-// formatter): it's a compact "how this was scoped" record, and the table
-// above already renders the friendly name via `formatRoute` where relevant.
-function formatRouteFallback(args: Record<string, unknown> | null): string {
-  const raw = args?.route ?? args?.route_code;
-  return typeof raw === "string" ? raw : "";
 }

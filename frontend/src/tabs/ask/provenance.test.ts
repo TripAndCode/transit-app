@@ -1,15 +1,12 @@
 import { describe, it, expect } from "vitest";
 import i18n from "../../i18n";
 import {
-  conditionsLabel,
-  formatWindow,
   provenancePath,
   resultRowCount,
   toolLabel,
 } from "./provenance";
 
 const t = i18n.getFixedT("en");
-const tJa = i18n.getFixedT("ja");
 
 describe("provenancePath", () => {
   it("is 'sql' for a message with a tool (deterministic dispatch)", () => {
@@ -46,19 +43,6 @@ describe("toolLabel", () => {
   });
 });
 
-describe("formatWindow", () => {
-  it("returns null when args has no from_date/to_date", () => {
-    expect(formatWindow(null, t)).toBeNull();
-    expect(formatWindow({}, t)).toBeNull();
-  });
-
-  it("formats an explicit from_date/to_date range", () => {
-    expect(formatWindow({ from_date: "2026-08-01", to_date: "2026-08-31" }, t)).toBe(
-      t("ask.evidence.window_range", { from: "2026-08-01", to: "2026-08-31" }),
-    );
-  });
-});
-
 describe("resultRowCount", () => {
   it("returns null for a null result", () => {
     expect(resultRowCount(null)).toBeNull();
@@ -74,22 +58,5 @@ describe("resultRowCount", () => {
 
   it("returns null for a kv/text result with neither", () => {
     expect(resultRowCount({})).toBeNull();
-  });
-});
-
-describe("conditionsLabel", () => {
-  it("says 'all conditions' when there are no conditions or every dim is 'all'", () => {
-    expect(conditionsLabel(null, t)).toBe(t("ask.evidence.conditions_all"));
-    expect(conditionsLabel({ dow: "all", time_band: "all", service: "all" }, t)).toBe(t("ask.evidence.conditions_all"));
-  });
-
-  it("joins the non-default dims", () => {
-    expect(conditionsLabel({ dow: "weekend", time_band: "morning", service: "all" }, t)).toBe(
-      `${t("common.service_value.土日")} · ${t("filters.time_band.morning")}`,
-    );
-  });
-
-  it("renders in the active locale", () => {
-    expect(conditionsLabel({ dow: "weekday", time_band: "all", service: "all" }, tJa)).toBe(tJa("common.service_value.平日"));
   });
 });

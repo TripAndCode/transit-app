@@ -671,7 +671,6 @@
   "common": {
     "cancel": "キャンセル",
     "close": "閉じる",
-    "details": "詳細",
     "expand": "展開",
     "hint_aria": "ヒント",
     "loading": "読み込み中...",
@@ -1048,21 +1047,16 @@
         "segment_hotspots": "停留所別の遅延ホットスポット",
         "on_time_rate": "定時率ランキング"
       },
-      "window_range": "{{from}} 〜 {{to}}",
-      "conditions_all": "条件なし（すべて）",
       "chip": {
         "morning_peak": "朝ピークだけで見る",
         "view_map": "地図で見る",
-        "compare_previous": "先々週と比べる",
-        "export_png": "PNGで保存"
+        "compare_previous": "先々週と比べる"
       },
       "badge": {
         "sql": "集計のみ",
         "llm": "AI 回答"
       },
       "disclosure_title": "この結果の出どころ",
-      "disclosure_route": "系統",
-      "disclosure_conditions": "条件",
       "disclosure_aggregation": "集計",
       "disclosure_confidence": "確からしさ",
       "confidence": {
@@ -1075,7 +1069,11 @@
       "open_home": "「{{screen}}」で開く →",
       "open_daily_trend": "日ごとの推移を「時間」で見る →",
       "open_route_page": "この系統のページを開く →",
-      "open_route_stops": "この系統のページで停留所順に見る →"
+      "open_route_stops": "この系統のページで停留所順に見る →",
+      "scope_samples_one": "{{count, number}}件の観測に基づきます。",
+      "scope_samples_other": "{{count, number}}件の観測に基づきます。",
+      "next_heading": "次に見る",
+      "disclosure_subtitle": "調査の経緯、取得したデータ、集計のしかた"
     },
     "workspace": {
       "investigations": "これまでの調査",
@@ -1092,7 +1090,6 @@
       "historical": "過去の結果を表示中です。追質問は最新の結果をもとに回答します。",
       "return_latest": "最新の結果に戻る",
       "saved_result_notice": "取得済みの結果です。開くだけでは再取得しません。画面上部の条件を変えても、この結果は変わりません。",
-      "full_log": "会話全文を開く",
       "no_questions": "この調査にはまだステップがありません。分析を選んで始めましょう。",
       "conditions_label": "この結果の条件"
     },
