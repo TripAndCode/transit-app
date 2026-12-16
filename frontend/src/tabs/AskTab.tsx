@@ -4,9 +4,9 @@
  * Manages thread selection, filter context, message dispatch, and scroll
  * behaviour for the Ask feature. Until the open thread (if any) has a step,
  * it shows the landing: the analyses to start, beside the
- * {@link ThreadSidebar} history. Once it has, its messages, with a sticky
- * {@link QuestionDock} at the bottom. Handles anonymous-to-authenticated
- * conversation migration on first login.
+ * {@link ThreadSidebar} history. Once it has, its messages, ending in a way
+ * back to that landing under the same conditions. Handles
+ * anonymous-to-authenticated conversation migration on first login.
  *
  * Message rendering lives in ./ask/ (MessageList, RichResult, FollowupChipsRow).
  */
@@ -25,15 +25,14 @@ import {
   useFollowupEnabled,
 } from "../api/hooks";
 import { useFeatureOn } from "../api/config";
-import { DataEndContext, isoDaysBefore, useScope } from "../api/scope";
+import { DataEndContext, useScope } from "../api/scope";
 import { useRouteNames } from "../api/useRouteNames";
 import { useAgencyId } from "../api/useAgencyId";
 import { conversationsAnon } from "../api/conversationsAnon";
 import type { FilterCtx } from "../api/types";
 import { ThreadSidebar } from "../components/ThreadSidebar";
 import { ScopeBar } from "../components/scope/ScopeBar";
-import { QuestionDock } from "../components/QuestionDock";
-import { buildCardTemplates, defaultsFor, type CardSubmission, type CardTemplate } from "../components/askCardTemplates";
+import { buildCardTemplates, type CardSubmission } from "../components/askCardTemplates";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Skeleton } from "../components/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -41,6 +40,7 @@ import {
   notebookScope,
   patchThreadFilter,
   rangeCtxToFilterCtx,
+  rerunFilter,
   resolvedFilterCtx,
   splitNotebookPatch,
   THREAD_SCOPE_APPLIED,
@@ -76,9 +76,6 @@ export function AskTab() {
   const [activeId, setActiveId] = useInvestigationLocation();
   const historyId = useId();
 
-  // The dock's composing state, lifted so a thread switch can clear it.
-  const [composingId, setComposingId] = useState<string | null>(null);
-  const [values, setValues] = useState<Record<string, unknown>>({});
   // Free-text follow-up draft, lifted so it survives FollowupChipsRow's
   // unmount while a follow-up request is in flight (row is hidden during
   // followup.isPending below).
@@ -163,27 +160,35 @@ export function AskTab() {
     setFollowupDraft("");
     followup.reset();
     setDispatchFailure(null);
-    // A template left composing must not open the next thread's dock with
-    // the last thread's choices in it.
-    setComposingId(null);
-    setValues({});
   }
 
   const handleNewThread = () => handleSelectThread(null);
 
+  function handleAnotherAnalysis() {
+    const conditions = filterCtx;
+    handleSelectThread(null);
+    setNewThreadFilter(conditions);
+  }
+
   // `createdConvId` is set only by a retry after the thread was created and
   // adding the question to it failed: the retry must append to that thread,
   // not create a second one.
-  async function handleCardSubmit(submission: CardSubmission, createdConvId: string | null = null) {
+  // `filter` is set only by a re-run that saved new conditions this same
+  // event, which the render's `filterCtx` does not hold yet.
+  async function handleCardSubmit(
+    submission: CardSubmission,
+    createdConvId: string | null = null,
+    filter: FilterCtx | null = null,
+  ) {
     if (id == null || dispatching.current) return;
     dispatching.current = true;
     // dispatchCard reports its own failures through `settle` and never throws.
-    await dispatchCard(submission, createdConvId);
+    await dispatchCard(submission, createdConvId, filter ?? filterCtx);
     dispatching.current = false;
     setFlushing(false);
   }
 
-  async function dispatchCard(submission: CardSubmission, createdConvId: string | null) {
+  async function dispatchCard(submission: CardSubmission, createdConvId: string | null, filter: FilterCtx) {
     if (id == null) return;
     const { tool, args, user_summary } = submission;
     setDispatchFailure(null);
@@ -204,7 +209,7 @@ export function AskTab() {
       if (convId === null) {
         const created = await createConv.mutateAsync({
           title: user_summary.slice(0, 60),
-          filter_ctx: filterCtx,
+          filter_ctx: filter,
         });
         convId = created.conversation_id;
         setActiveId(convId);
@@ -214,7 +219,7 @@ export function AskTab() {
       }
 
       appendMsg.mutate(
-        { conversationId: convId, tool, args, user_summary, filter_ctx: filterCtx },
+        { conversationId: convId, tool, args, user_summary, filter_ctx: filter },
         { onError: failWith(convId) },
       );
     }, failWith(createdConvId));
@@ -222,50 +227,16 @@ export function AskTab() {
 
   const busy = appendMsg.isPending || createConv.isPending || flushing;
 
-  function handleChipTap(tpl: CardTemplate) {
-    if (busy) return;
-    if (composingId === tpl.id) {
-      setComposingId(null);
-      setValues({});
-      return;
-    }
-    setComposingId(tpl.id);
-    setValues(defaultsFor(tpl));
-  }
-
-  function handleValueChange(name: string, next: unknown) {
-    setValues((prev) => ({ ...prev, [name]: next }));
-  }
-
-  function handleRunComplete() {
-    setComposingId(null);
-    setValues({});
-  }
-
-  // Executes an evidence card's next-step chip (see RichResult/
-  // nextStepChips). `export_png` is handled locally inside RichResult
-  // (it needs the rendered chart node) and never reaches here.
   function handleNextStep(action: NextStepAction) {
-    if (action.kind === "filter") {
-      handleFilterChange({ ...filterCtx, ...action.patch });
+    if (action.kind === "rerun") {
+      if (busy || dispatching.current) return;
+      const next = rerunFilter(filterCtx, action.conditions, action.patch, dataEnd);
+      handleFilterChange(next);
+      void handleCardSubmit({ tool: action.tool, args: action.args, user_summary: action.summary }, null, next);
       return;
     }
     if (action.kind === "map") {
       if (id != null) navigate(`/agencies/${id}/live?routes=${encodeURIComponent(action.route)}`);
-      return;
-    }
-    if (action.kind === "compare_previous") {
-      // "先々週と比べる" -- re-run the same tool with the window shifted back
-      // two weeks, as its own new step in the thread (never mutates the
-      // original answer, so both remain in the history).
-      const fromDate = action.args.from_date;
-      const toDate = action.args.to_date;
-      if (typeof fromDate !== "string" || typeof toDate !== "string") return;
-      handleCardSubmit({
-        tool: action.tool,
-        args: { ...action.args, from_date: isoDaysBefore(fromDate, 14), to_date: isoDaysBefore(toDate, 14) },
-        user_summary: t("ask.evidence.chip.compare_previous"),
-      });
     }
   }
 
@@ -371,6 +342,8 @@ export function AskTab() {
             <InvestigationCanvas
               key={`${id}:${activeId}`}
               agencyId={id ?? 0}
+              agencyName={routeNames.agencyName ?? ""}
+              routeGroup={(code) => routeNames.data.get(code)}
               messages={messages}
               formatRoute={routeNames.format}
               onStepChange={() => scrollRef.current?.scrollTo({ top: 0 })}
@@ -455,20 +428,11 @@ export function AskTab() {
         </div>
 
         {hasMessages && id != null && !unavailable && (
-          <details className="ask-tool-menu" open={composingId !== null}>
-            <summary>{t("ask.workspace.new_analysis")}</summary>
-            <QuestionDock
-              agencyId={id}
-              busy={busy}
-              onSubmit={handleCardSubmit}
-              composingId={composingId}
-              values={values}
-              onChipTap={handleChipTap}
-              onValueChange={handleValueChange}
-              onRunComplete={handleRunComplete}
-              scopeRoutes={scope.routes}
-            />
-          </details>
+          <div className="ask-another">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={handleAnotherAnalysis}>
+              {t("ask.workspace.new_analysis")}
+            </button>
+          </div>
         )}
       </div>
     </div>

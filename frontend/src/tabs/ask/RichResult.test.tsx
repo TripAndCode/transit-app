@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { useTranslation } from "react-i18next";
@@ -165,7 +165,7 @@ describe("RichResult ranked bars", () => {
     }
   });
 
-  it("colours a delay-minutes bar from the delay ramp, never a fixed accent", () => {
+  it("colours a delay-minutes bar with the delay series colour", () => {
     const { container } = renderWithProviders(
       <Wrapper
         result={{
@@ -177,10 +177,10 @@ describe("RichResult ranked bars", () => {
       />,
     );
     const fill = container.querySelector<HTMLElement>(".ask-rank-bar-fill")!;
-    expect(fill.style.background).toBe("var(--d4)");
+    expect(fill.style.background).toBe("var(--series-1)");
   });
 
-  it("colours an on-time-rate bar with the product accent, not the delay ramp", () => {
+  it("colours an on-time-rate bar with the product accent, not the delay series colour", () => {
     const { container } = renderWithProviders(
       <Wrapper
         result={{
@@ -231,27 +231,18 @@ describe("RichResult ranked bars", () => {
 });
 
 describe("RichResult evidence card", () => {
-  it("shows the SQL-only badge for a dispatched (tool-bearing) message", () => {
+  it("carries no source badge, row count or provenance disclosure: those live beside the investigation", () => {
+    const { container } = renderWithProviders(<Wrapper result={tableResult} tool="top_n" />);
+    expect(screen.queryByText(t("ask.evidence.badge.sql"))).not.toBeInTheDocument();
+    expect(screen.queryByText("1 row")).not.toBeInTheDocument();
+    expect(container.querySelector(".ask-evidence-disclosure")).toBeNull();
+  });
+
+  it("says under the summary how many observations the figures rest on", () => {
     renderWithProviders(<Wrapper result={tableResult} tool="top_n" />);
-    expect(screen.getByText(t("ask.evidence.badge.sql"))).toBeInTheDocument();
-    expect(screen.queryByText(t("ask.evidence.badge.llm"))).not.toBeInTheDocument();
-  });
-
-  it("labels the evidence header's count as result rows, not observations", () => {
-    renderWithProviders(<Wrapper result={tableResult} tool="top_n" />);
-    expect(screen.getByText("1 row")).toBeInTheDocument();
-    expect(screen.queryByText(/observations/)).not.toBeInTheDocument();
-  });
-
-  it("pluralises the result row count", () => {
-    const rows = [...tableResult.rows!, ["39062", 4.0, 2.5, 7.1, 90]];
-    renderWithProviders(<Wrapper result={{ ...tableResult, rows }} tool="top_n" />);
-    expect(screen.getByText("2 rows")).toBeInTheDocument();
-  });
-
-  it("shows the LLM badge for a dispatch-free message", () => {
-    renderWithProviders(<Wrapper result={tableResult} tool={null} />);
-    expect(screen.getByText(t("ask.evidence.badge.llm"))).toBeInTheDocument();
+    const scope = screen.getByText("Based on 120 observations.");
+    expect(scope).toHaveClass("ask-evidence-scope");
+    expect(screen.getByText(tableResult.summary).compareDocumentPosition(scope)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("renders the chart/table before the one-sentence summary", () => {
@@ -284,47 +275,25 @@ describe("RichResult evidence card", () => {
     expect(screen.queryByText(t("ask.evidence.chip.morning_peak"))).not.toBeInTheDocument();
   });
 
-  it("renders the provenance disclosure with route, conditions, aggregation and confidence", () => {
-    renderWithProviders(
-      <Wrapper
-        result={tableResult}
-        tool="segment_hotspots"
-        args={{ route: "A05" }}
-        conditions={{ dow: "weekend", time_band: "all", service: "all" }}
-      />,
-    );
-    expect(screen.getByText(t("ask.evidence.disclosure_title"))).toBeInTheDocument();
-    expect(screen.getByText("A05")).toBeInTheDocument();
-    expect(screen.getByText(t("common.service_value.土日"))).toBeInTheDocument();
-    expect(screen.getAllByText(t("ask.evidence.tool_label.segment_hotspots")).length).toBeGreaterThan(0);
-    expect(screen.getByText(t("ask.evidence.confidence.sql"))).toBeInTheDocument();
-  });
-
-  it("shows the LLM confidence copy for a dispatch-free message", () => {
+  it("shows no next-steps heading when there is nothing to go to", () => {
     renderWithProviders(<Wrapper result={tableResult} tool={null} />);
-    expect(screen.getByText(t("ask.evidence.confidence.llm"))).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: t("ask.evidence.next_heading") })).not.toBeInTheDocument();
   });
 
   it("does not wrap a plain-text fallback result in evidence-card chrome", () => {
-    renderWithProviders(<Wrapper result={{ kind: "empty", summary: "" }} />);
+    const { container } = renderWithProviders(<Wrapper result={{ kind: "empty", summary: "" }} />);
     expect(screen.getByText("fallback")).toBeInTheDocument();
-    expect(screen.queryByText(t("ask.evidence.disclosure_title"))).not.toBeInTheDocument();
-    expect(screen.queryByText(t("ask.evidence.badge.sql"))).not.toBeInTheDocument();
+    expect(container.querySelector(".ask-evidence-scope")).toBeNull();
+    expect(screen.queryByRole("heading", { name: t("ask.evidence.next_heading") })).not.toBeInTheDocument();
   });
 
-  it("exports the chart as PNG locally for the export_png chip, without requiring onChip", async () => {
-    const chartPng = await import("./chartPng");
-    const spy = vi.spyOn(chartPng, "exportSvgAsPng").mockImplementation(() => {});
-    // DailyChart reads the shared range context, which needs a router.
+  it("offers no PNG chip on a chart: the result's export menu saves the chart", () => {
     renderWithProviders(
       <MemoryRouter>
         <Wrapper result={seriesResult} tool="time_series" />
       </MemoryRouter>,
     );
-    const chip = screen.getByRole("button", { name: t("ask.evidence.chip.export_png") });
-    await userEvent.click(chip);
-    expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy.mock.calls[0][0]).toBeInstanceOf(SVGElement);
+    expect(screen.queryByRole("button", { name: /PNG/ })).not.toBeInTheDocument();
   });
 
   it("passes the answer's granularity to the series chart, so weekly buckets are not called days", () => {
@@ -421,5 +390,17 @@ describe("RichResult's link to the screen answering the card's question", () => 
   it("shows no link without an agency to link into", () => {
     renderWithProviders(<Wrapper result={tableResult} tool="top_n" args={{ metric: "avg_delay" }} conditions={answered} />);
     expect(screen.queryByRole("link", { name: /^Open on / })).toBeNull();
+  });
+
+  it("groups the next steps under one heading, the screen link with the chips", () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <Wrapper result={tableResult} tool="segment_hotspots" args={{ route: "A05" }} conditions={answered} agencyId={1} />
+      </MemoryRouter>,
+    );
+    const heading = screen.getByRole("heading", { level: 3, name: t("ask.evidence.next_heading") });
+    const group = heading.closest(".ask-evidence-next") as HTMLElement;
+    expect(within(group).getByRole("button", { name: t("ask.evidence.chip.view_map") })).toBeInTheDocument();
+    expect(within(group).getByRole("link")).toBeInTheDocument();
   });
 });

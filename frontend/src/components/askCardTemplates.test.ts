@@ -20,8 +20,7 @@ describe("ranking card summaries, which also become the question in the conversa
   it("reads as a request", () => {
     expect(summary("top_delay", { k: 5 })).toBe("5 most delayed routes");
     expect(summary("top_delay", { k: 8 })).toBe("8 most delayed routes");
-    expect(summary("ontime_rank", { k: 5, best_first: "false" })).toBe("5 least on-time routes");
-    expect(summary("ontime_rank", { k: 5, best_first: "true" })).toBe("5 most on-time routes");
+    expect(summary("ontime_rank", { k: 5, best_first: false })).toBe("5 least on-time routes");
   });
 
   it("reads as a request in Japanese too", async () => {
@@ -67,8 +66,8 @@ describe("cardArgs, what a card sends to its tool", () => {
     for (const tpl of buildCardTemplates()) expect(cardArgs(tpl, defaultsFor(tpl))).not.toHaveProperty("service_type");
   });
 
-  it("sends the on-time ranking's order as a boolean", () => {
-    expect(cardArgs(card("ontime_rank"), { k: 5, best_first: "true" })).toEqual({ k: 5, best_first: true });
+  it("runs the rankings on five routes, the on-time one worst first", () => {
+    expect(cardArgs(card("top_delay"), defaultsFor(card("top_delay")))).toEqual({ metric: "avg_delay", k: 5 });
     expect(cardArgs(card("ontime_rank"), defaultsFor(card("ontime_rank")))).toEqual({ k: 5, best_first: false });
   });
 });
@@ -107,6 +106,20 @@ describe("cardSubmission, one run of a card", () => {
       tool: "top_n",
       args: { metric: "avg_delay", k: 8 },
       user_summary: "8 most delayed routes",
+    });
+  });
+
+  it("names the question by the arguments it sends", () => {
+    const card = (id: string) => buildCardTemplates().find((tpl) => tpl.id === id)!;
+    expect(cardSubmission(card("top_delay"), {}, i18n.t.bind(i18n), routeName)).toEqual({
+      tool: "top_n",
+      args: { metric: "avg_delay", k: 5 },
+      user_summary: "5 most delayed routes",
+    });
+    expect(cardSubmission(card("ontime_rank"), {}, i18n.t.bind(i18n), routeName)).toEqual({
+      tool: "on_time",
+      args: { k: 5, best_first: false },
+      user_summary: "5 least on-time routes",
     });
   });
 });

@@ -49,16 +49,26 @@ type ExportMenuProps<T> = {
    *  spec, and `xlsx` wins over `officeHref`'s Excel. Omitted or `null` ->
    *  neither item from here. */
   fileLinks?: { csv?: string; xlsx?: string } | null;
+  /** Downloads a screen builds itself, listed after the built-in ones. An
+   *  item that throws or rejects leaves the menu open and says the file
+   *  could not be made. */
+  items?: ExportMenuItem[];
+  /** Default `true`. A screen whose URL does not reopen what it shows has no
+   *  link to share. */
+  showShareLink?: boolean;
 };
 
-type Status = "idle" | "copied" | "fallback" | "pngFailed" | "snapshotPending" | "snapshotCopied" | "snapshotFallback" | "snapshotFailed";
+export type ExportMenuItem = { id: string; label: string; onSelect: () => void | Promise<void> };
+
+type Status = "idle" | "copied" | "fallback" | "pngFailed" | "downloadFailed" | "snapshotPending" | "snapshotCopied" | "snapshotFallback" | "snapshotFailed";
 
 /**
  * A screen's export menu, in the same three groups on every screen:
  * downloads (PNG rasterized from the screen's primary SVG, CSV, the server's
- * Excel workbook and PowerPoint deck), then a link to the exact current view
- * and print, then for an admin a frozen snapshot -- a link to the figures the
- * screen shows now, which a later re-analyze does not change. The view link
+ * Excel workbook and PowerPoint deck, then the screen's own `items`), then a
+ * link to the exact current view and print unless the screen turns them off,
+ * then for an admin a frozen snapshot -- a link to the figures the screen
+ * shows now, which a later re-analyze does not change. The view link
  * is just the current location: every `useUrlState`/`useScope` key is
  * already in the URL.
  */
@@ -70,6 +80,8 @@ export function ExportMenu<T>({
   snapshot,
   officeHref,
   fileLinks,
+  items = [],
+  showShareLink = true,
 }: ExportMenuProps<T>) {
   const { t } = useTranslation("design");
   // A plain link sends the browser's Accept-Language, so the file names the
@@ -96,7 +108,7 @@ export function ExportMenu<T>({
     : officeHref
       ? withParams(officeHref, `format=xlsx&lang=${lang}`)
       : null;
-  const hasDownloads = svgContainerRef !== undefined || Boolean(csv || csvHref || xlsxHref);
+  const hasDownloads = svgContainerRef !== undefined || items.length > 0 || Boolean(csv || csvHref || xlsxHref);
 
   usePopoverDismiss(open, rootRef, (reason) => {
     setOpen(false);
@@ -193,6 +205,17 @@ export function ExportMenu<T>({
     }
   }
 
+  async function handleItem(item: ExportMenuItem) {
+    try {
+      await item.onSelect();
+    } catch {
+      setStatus("downloadFailed");
+      return;
+    }
+    setStatus("idle");
+    closeMenu();
+  }
+
   function handlePrint() {
     closeMenu();
     window.print();
@@ -271,14 +294,22 @@ export function ExportMenu<T>({
                     {tApp("reports.export.pptx")}
                   </a>
                 )}
+                {items.map((item) => (
+                  <button key={item.id} type="button" role="menuitem" onClick={() => void handleItem(item)}>
+                    <Download size={13} aria-hidden="true" />
+                    {item.label}
+                  </button>
+                ))}
               </div>
-              <div role="separator" className="export-menu__sep" />
+              {(showShareLink || showPrint) && <div role="separator" className="export-menu__sep" />}
             </>
           )}
-          <button type="button" role="menuitem" onClick={() => void handleCopyLink()}>
-            <Link2 size={13} aria-hidden="true" />
-            {t("shareLink")}
-          </button>
+          {showShareLink && (
+            <button type="button" role="menuitem" onClick={() => void handleCopyLink()}>
+              <Link2 size={13} aria-hidden="true" />
+              {t("shareLink")}
+            </button>
+          )}
           {showPrint && (
             <button type="button" role="menuitem" onClick={handlePrint}>
               <Printer size={13} aria-hidden="true" />
@@ -290,6 +321,7 @@ export function ExportMenu<T>({
       )}
       {status === "copied" && <span role="status" className="export-menu__status">{t("copied")}</span>}
       {status === "pngFailed" && <span role="status" className="export-menu__status">{t("pngFailed")}</span>}
+      {status === "downloadFailed" && <span role="status" className="export-menu__status">{t("downloadFailed")}</span>}
       {status === "snapshotPending" && <span role="status" className="export-menu__status">{t("snapshotPending")}</span>}
       {status === "snapshotFailed" && <span role="status" className="export-menu__status">{t("snapshotFailed")}</span>}
       {status === "snapshotCopied" && (

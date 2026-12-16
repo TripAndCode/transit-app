@@ -9,11 +9,9 @@ import type {
   SourceMix,
   TimetableVersion,
 } from "../api/types";
-import { PRESET_NAMES } from "../api/onTimeDefault";
 import { useCapabilityTierOf, type TierState } from "../api/useCapabilityTier";
-import { toJstISO } from "../api/scope";
 import { fixedTenth, formatDate, formatDateRange, formatDuration, formatNumber } from "../utils/format";
-import { dedupSentence, exclusionSentence } from "./definitionSentences";
+import { dedupSentence, exclusionSentence, methodSentence, onTimeSentence, valueBasisSentence } from "./definitionSentences";
 
 type Props = {
   definition: DefinitionMeta;
@@ -49,7 +47,7 @@ type BlockProps = Props & {
 export function DefinitionMetaBlock({ definition, agencyNames, tiers, children }: BlockProps) {
   const { t } = useTranslation();
   const sentences = [
-    t(`definitionMeta.valueBasis.${definition.value_basis}`, { defaultValue: definition.value_basis }),
+    valueBasisSentence(definition, t),
     t(`definitionMeta.measurementPoint.${definition.measurement_point}`, { defaultValue: definition.measurement_point }),
     dedupSentence(definition, t),
     exclusionSentence(definition, t),
@@ -390,28 +388,3 @@ export function OnTimeDefinition({ definition }: Props) {
  *  preset is called by its reader's name, in the words the printed footnotes
  *  use (pipeline/reports/definition.py), so a figure compared with a
  *  published one says which convention it follows. */
-function onTimeSentence(definition: DefinitionMeta, t: TFunction): string | null {
-  if (definition.late_tolerance_sec == null) return null;
-  const late = formatDuration(definition.late_tolerance_sec);
-  const preset = definition.preset != null && PRESET_NAMES.has(definition.preset) ? definition.preset : null;
-  const named = preset == null ? "" : "_named";
-  const values = { late, preset: preset == null ? "" : t(`definitionMeta.preset.${preset}`) };
-  return definition.early_tolerance_sec == null
-    ? t(`definitionMeta.on_time_late${named}`, values)
-    : t(`definitionMeta.on_time_late_early${named}`, { ...values, early: formatDuration(definition.early_tolerance_sec) });
-}
-
-/** The method version and the day its aggregates were last built: the JST
- *  day, the one every date in the app is, never the viewer's own. A live scan
- *  has no build day, which the stamp says rather than leaving it out, as it
- *  says when an aggregate view has no build recorded. */
-function methodSentence(definition: DefinitionMeta, t: TFunction): string {
-  return t("definitionMeta.method_version", { version: definition.method_version, day: builtDay(definition, t) });
-}
-
-function builtDay(definition: DefinitionMeta, t: TFunction): string {
-  if (definition.source === "live") return t("definitionMeta.built_day_live");
-  const built = definition.built_at == null ? null : new Date(definition.built_at);
-  if (built == null || isNaN(built.getTime())) return t("definitionMeta.built_day_unknown");
-  return formatDate(toJstISO(built));
-}

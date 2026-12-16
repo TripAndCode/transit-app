@@ -9,9 +9,8 @@
  * are capped at 50. Closes on outside click, Escape, or selection.
  *
  * Opens downward by default, but flips upward when there isn't enough room
- * below the trigger (e.g. this component also renders inside QuestionDock,
- * which is docked at the bottom of the viewport) — otherwise the popover
- * renders mostly or entirely off-screen with no way to scroll to it.
+ * below the trigger — otherwise the popover renders mostly or entirely
+ * off-screen with no way to scroll to it.
  */
 import { useState, useRef, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";

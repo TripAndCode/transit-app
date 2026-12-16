@@ -82,13 +82,35 @@ What the user sees/does:
 - **Open investigation** — a "← Your investigations" button above the
   header returns to the landing. The list is not shown beside an
   investigation's results, so they have the page's width.
-- **Bottom dock** — `frontend/src/components/QuestionDock.tsx`: persistent
-  chip toolbar (visible once a thread has messages) to start a new
-  templated question; renders `ParamStrip` when a chip is "composing".
-- **Message thread** — `frontend/src/tabs/ask/MessageList.tsx` renders
-  bubbles; assistant bubbles render `frontend/src/tabs/ask/RichResult.tsx`
-  (table / kv / chart depending on `result.kind`), with a collapsible
-  "details" JSON dump of tool/args/result.
+- **Start another analysis** — a button after an open investigation's
+  result returns to the landing and carries the investigation's conditions
+  into the next new thread, so an analysis started from there is a new
+  investigation under the same scope.
+- **Result** — `frontend/src/tabs/ask/InvestigationCanvas.tsx`: the
+  selected step's question as the heading, the conditions it was answered
+  under as tags beside it (`resultConditions.ts`), and one Export menu.
+  Assistant messages render through `frontend/src/tabs/ask/MessageList.tsx`
+  and `frontend/src/tabs/ask/RichResult.tsx` (table / kv / chart depending
+  on `result.kind`). Under the summary, one line states the result's basis
+  (`resultScope.ts`): the observations it rests on, what the values are,
+  what counts as on time when the figures are on-time rates, which
+  readings were dropped, how a stop event seen by several polls counts,
+  and the method stamp. Ranked bars use the delay series' colour.
+- **Next steps** — `frontend/src/tabs/ask/nextStepChips.ts`: chips under
+  a card's answer. A route's answer opens on the map. "View morning peak
+  only", for a trend "View by week" / "View by month", and "Compare with
+  the period before" ask the same analysis again under the conditions the
+  result was answered under (its message's `conditions`), not the thread's
+  current ones, so the new answer differs only by that change. The
+  comparison moves the answered period back by its length rounded up to
+  whole weeks, so the two periods never overlap and cover the same
+  weekdays. Daily buckets have no chip: the trend's home on the Time screen
+  draws them.
+- **Provenance** — `frontend/src/tabs/ask/ResultProvenance.tsx`: one
+  folded disclosure after the result holds the investigation's steps (the
+  way back to an earlier one), and for each answer shown its path (SQL or
+  AI), row count, aggregation, confidence, its `DefinitionMeta` and the
+  recorded tool, arguments and result as JSON.
 - **Link to the question's home** — every card's answer is a figure a screen
   also shows, so each ends with a link to that screen
   (`frontend/src/tabs/ask/cardHome.ts`). A ranking, on-time or
@@ -124,9 +146,10 @@ What the user sees/does:
     "daily" rather than promising its own granularity.
   - The per-day-type split of one route (`compare_segments`,
     `dimension="service_type"`) has no home and no link.
-- **Result exports** — `frontend/src/tabs/ask/ResultExports.tsx`: the
-  selected step as JSON, and a CSV for each table answer (`resultTableCsv`
-  in `resultSnapshot.ts`). Both record the filters the answer ran under
+- **Result exports** — the heading's Export menu (`ExportMenu`): a PNG
+  of the result's chart when it has a series, a CSV for each table answer
+  (`resultTableCsv` in `resultSnapshot.ts`), and the selected step as
+  JSON. Both record the filters the answer ran under
   (`historical_filter_ctx`) when its message kept them with its period, and
   say they were not recorded for an older message. The CSV opens with key/value rows recording what
   produced it, the last being `data_source`: the agency's open-data credit
@@ -170,8 +193,8 @@ What the user sees/does:
   signed-out reader's edit is a localStorage write, made at once. A dispatch
   awaits `flush`, which resolves once the thread's saves have landed; if the
   last one failed it is sent again, and a second failure stops the dispatch
-  with a retry of the whole submission. While a dispatch waits, the dock and
-  the bar count as busy, so a second press sends nothing. Deleting a
+  with a retry of the whole submission. While a dispatch waits, the bar
+  counts as busy, so a second press sends nothing. Deleting a
   thread drops its queued save and ignores its running one, with no error.
   A reload or a closed tab loses at most the save still in flight. A thread stores no on-time tolerance,
   so its bar has no tolerance token, and it carries no saved views or
@@ -181,7 +204,7 @@ What the user sees/does:
 ## Request path
 
 **Primary (deterministic, no LLM) path — authenticated user:**
-`AskLandingCards` / `QuestionDock` → `AskTab` dispatch handlers →
+`AskLandingCards` / next-step chips → `AskTab` dispatch handlers →
 `useCreateConversation` / `useAppendMessage`
 (`frontend/src/api/hooks.ts`) → `POST /api/{agency_id}/conversations` then
 `POST /api/{agency_id}/conversations/{cid}/messages`
@@ -215,8 +238,9 @@ Every other tool computes figures no report does and carries no stamp. A
 signed-in card stores it in `ask_conversation_messages.definition`; a
 signed-out card keeps the copy `/ask/card` returned, which the sign-in
 migration validates as a `DefinitionMeta` and stores, or drops. A card with
-no stored stamp (the column is `NULL`) shows none. The evidence card
-renders it with the reports' `DefinitionMetaBlock`.
+no stored stamp (the column is `NULL`) shows none. The result's scope line
+states it in one sentence, and its provenance disclosure renders it with
+the reports' `DefinitionMetaBlock`.
 
 **Free-text / natural-language path (rules, then the LLM)** — reached via
 `POST /api/{agency_id}/ask`:
@@ -356,9 +380,7 @@ so it is a separate mechanism to build, not a knob to turn on.
 | `frontend/src/tabs/ask/RichResult.tsx` | Renders table/kv/series tool results |
 | `frontend/src/tabs/ask/FollowupChipsRow.tsx` | Follow-up free-text box |
 | `frontend/src/tabs/ask/filterCtx.ts` | `FilterCtx` <-> `RangeCtx` helpers |
-| `frontend/src/components/QuestionDock.tsx` | Bottom dock state machine (idle/composing/busy) |
-| `frontend/src/components/ParamStrip.tsx` | Inline parameter composer for a chip template |
-| `frontend/src/components/paramPills/*.tsx` | Individual param controls (segmented/limit/route picker) |
+| `frontend/src/components/paramPills/RoutePickerPill.tsx` | The landing's route picker |
 | `frontend/src/components/askCardTemplates.ts` | Declarative chip templates (tool + args + i18n keys) |
 | `frontend/src/components/ThreadSidebar.tsx` | Conversation list (anon localStorage ↔ server) |
 | `frontend/src/tabs/ask/filterCtx.ts` | A thread's `filter_ctx` as the scope the scope bar reads and writes |

@@ -1,15 +1,8 @@
 import { Bus, Clock, MapPin, Rows3, Scale, Target, TrendingUp, type LucideIcon } from "lucide-react";
 import type { TFunction } from "i18next";
 
-export type ParamSpec =
+type ParamSpec =
   | { kind: "route"; name: string; required?: boolean }
-  | {
-      kind: "metric";
-      name: string;
-      options: Array<{ value: string; label_key: string }>;
-      default?: string;
-    }
-  | { kind: "limit"; name: string; min?: number; max?: number; default?: number }
   | { kind: "granularity"; name: string; default?: "day" | "week" | "month" };
 
 export type CardTemplate = {
@@ -21,15 +14,16 @@ export type CardTemplate = {
   icon: LucideIcon;
   /** Tool slug to dispatch (e.g. "top_n", "trend"). */
   tool: string;
-  /** Static args merged into the final args (e.g. {"metric": "avg_delay"} when not user-selectable). */
+  /** Arguments the card always sends; the chosen values go over them. */
   fixed_args?: Record<string, unknown>;
-  /** Parameter inputs to render. */
+  /** The values a run fills in: the route the landing's picker chooses, and
+   *  defaults for the rest. */
   params: ParamSpec[];
-  /** Renders the user_summary from current values. It becomes the user's
-   *  question in the thread and a new thread's title, so a route reads by
-   *  `routeName` (the caller's `useRouteNames().format`); the args keep the
+  /** Renders the user_summary from the arguments a run sends. It becomes the
+   *  user's question in the thread and a new thread's title, so a route reads
+   *  by `routeName` (the caller's `useRouteNames().format`); the args keep the
    *  route_code. */
-  buildSummary: (values: Record<string, unknown>, t: TFunction, routeName: (code: string) => string) => string;
+  buildSummary: (args: Record<string, unknown>, t: TFunction, routeName: (code: string) => string) => string;
   /** i18n key for the one line under an instant-run card on the landing,
    *  saying what the analysis lists. It describes the analysis, never a
    *  result, so it names no route and no figure. */
@@ -42,8 +36,8 @@ export type CardTemplate = {
  * route, most general first.
  * Each `buildSummary` closure receives `t` at call-site (from the card
  * component), so the template list itself is locale-independent — safe to
- * call directly on every render (see `QuestionDock.tsx`/`AskTab.tsx`);
- * translation happens later via `t()`, not here.
+ * call directly on every render; translation happens later via `t()`, not
+ * here.
  */
 export function buildCardTemplates(): CardTemplate[] {
   return [
@@ -52,9 +46,9 @@ export function buildCardTemplates(): CardTemplate[] {
       title_key: "ask.card.top_delay.title",
       icon: Clock,
       tool: "top_n",
-      fixed_args: { metric: "avg_delay" },
-      params: [{ kind: "limit", name: "k", min: 3, max: 20, default: 5 }],
-      buildSummary: (v, t) => t("ask.card.top_delay.summary", { k: v.k ?? 5 }),
+      fixed_args: { metric: "avg_delay", k: 5 },
+      params: [],
+      buildSummary: (v, t) => t("ask.card.top_delay.summary", { k: v.k }),
       description_key: "ask.card.top_delay.description",
     },
     {
@@ -62,23 +56,9 @@ export function buildCardTemplates(): CardTemplate[] {
       title_key: "ask.card.ontime_rank.title",
       icon: Target,
       tool: "on_time",
-      fixed_args: {},
-      params: [
-        { kind: "limit", name: "k", min: 3, max: 20, default: 5 },
-        {
-          kind: "metric",
-          name: "best_first",
-          options: [
-            { value: "true", label_key: "ask.card.ontime_rank.best" },
-            { value: "false", label_key: "ask.card.ontime_rank.worst" },
-          ],
-          default: "false",
-        },
-      ],
-      buildSummary: (v, t) =>
-        t(v.best_first === "true" ? "ask.card.ontime_rank.summary_best" : "ask.card.ontime_rank.summary_worst", {
-          k: v.k ?? 5,
-        }),
+      fixed_args: { k: 5, best_first: false },
+      params: [],
+      buildSummary: (v, t) => t("ask.card.ontime_rank.summary", { k: v.k }),
       description_key: "ask.card.ontime_rank.description",
     },
     {
@@ -150,10 +130,7 @@ export function buildCardTemplates(): CardTemplate[] {
 export function defaultsFor(tpl: CardTemplate): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const p of tpl.params) {
-    if (p.kind === "limit") out[p.name] = p.default ?? 5;
-    else if (p.kind === "granularity") out[p.name] = p.default ?? "week";
-    else if (p.kind === "metric") out[p.name] = p.default ?? p.options[0].value;
-    // route stays unset (null) — required check will surface it
+    if (p.kind === "granularity") out[p.name] = p.default ?? "week";
   }
   return out;
 }
@@ -170,12 +147,9 @@ export function needsRoute(tpl: CardTemplate): boolean {
 export type CardSubmission = { tool: string; args: Record<string, unknown>; user_summary: string };
 
 /** The arguments a card sends to its tool: its fixed arguments under the
- *  chosen values. A metric picker holds its choice as a string, and the
- *  on-time ranking's tool takes its order as a boolean. */
+ *  chosen values. */
 export function cardArgs(tpl: CardTemplate, values: Record<string, unknown>): Record<string, unknown> {
-  const args = { ...tpl.fixed_args, ...values };
-  if (typeof args.best_first === "string") args.best_first = args.best_first === "true";
-  return args;
+  return { ...tpl.fixed_args, ...values };
 }
 
 /** One run of a card with the chosen values. */
@@ -185,7 +159,8 @@ export function cardSubmission(
   t: TFunction,
   routeName: (code: string) => string,
 ): CardSubmission {
-  return { tool: tpl.tool, args: cardArgs(tpl, values), user_summary: tpl.buildSummary(values, t, routeName) };
+  const args = cardArgs(tpl, values);
+  return { tool: tpl.tool, args, user_summary: tpl.buildSummary(args, t, routeName) };
 }
 
 /** The route a route analysis runs on. The scope bar's routes bound every

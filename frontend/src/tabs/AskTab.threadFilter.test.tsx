@@ -15,6 +15,7 @@ const client = vi.hoisted(() => ({
   autoResolve: false,
   /** The thread's filter as the server holds it: the last PATCH that landed. */
   stored: {} as unknown,
+  messages: [] as unknown[],
 }));
 
 vi.mock("../api/auth", async (importOriginal) => ({
@@ -39,7 +40,7 @@ vi.mock("../api/client", async (importOriginal) => {
     ...actual,
     apiGet: vi.fn((path: string) => {
       if (path === "/api/5/conversations/t1") return Promise.resolve({ ...THREAD, filter_ctx: client.stored });
-      if (path === "/api/5/conversations/t1/messages") return Promise.resolve([]);
+      if (path === "/api/5/conversations/t1/messages") return Promise.resolve(client.messages);
       if (path.startsWith("/api/5/conversations")) return Promise.resolve([THREAD]);
       return new Promise(() => {});
     }),
@@ -69,6 +70,7 @@ beforeEach(() => {
   client.patches = [];
   client.autoResolve = false;
   client.stored = {};
+  client.messages = [];
   localStorage.clear();
   Element.prototype.scrollTo = vi.fn();
   appendMutate = vi.fn();
@@ -202,5 +204,116 @@ describe("AskTab thread filter saves", () => {
     await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
     await act(async () => {});
     expect(appendMutate).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("AskTab next-step re-run", () => {
+  const ANSWERED = {
+    dow: "weekday",
+    time_band: "all",
+    service: "all",
+    from_date: "2026-08-01",
+    to_date: "2026-08-14",
+    routes: [],
+  };
+
+  beforeEach(() => {
+    client.stored = { dow: "weekend" };
+    client.messages = [
+      {
+        message_id: 2,
+        conversation_id: "t1",
+        role: "assistant",
+        chip_id: null,
+        tool: "top_n",
+        args: { n: 5 },
+        signature_hash: null,
+        result: { kind: "table", summary: "s", rows: [["A"]], columns: ["route"], series: null, pairs: null },
+        rendered_summary: null,
+        conditions: ANSWERED,
+        created_at: "2026-11-16T00:00:00Z",
+      },
+    ];
+  });
+
+  it("asks the same analysis again at the morning peak, under the result's own conditions, once they are saved", async () => {
+    renderWithProviders(tree());
+    await userEvent.click(await screen.findByRole("button", { name: "View morning peak only" }));
+
+    expect(appendMutate).not.toHaveBeenCalled();
+    expect(patchedFilters()).toEqual([
+      expect.objectContaining({ dow: "weekday", time_band: "morning", from_date: "2026-08-01", to_date: "2026-08-14" }),
+    ]);
+    await act(async () => client.patches[0].resolve());
+    await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
+    expect(appendMutate.mock.calls[0][0]).toMatchObject({
+      tool: "top_n",
+      args: { n: 5 },
+      user_summary: "View morning peak only",
+      filter_ctx: { dow: "weekday", time_band: "morning", from_date: "2026-08-01", to_date: "2026-08-14" },
+    });
+  });
+
+  it("saves and asks once for a double press", async () => {
+    renderWithProviders(tree());
+    const chip = await screen.findByRole("button", { name: "View morning peak only" });
+    fireEvent.click(chip);
+    fireEvent.click(chip);
+    await act(async () => client.patches[0].resolve());
+    await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(appendMutate).toHaveBeenCalledTimes(1);
+    expect(client.patches).toHaveLength(1);
+  });
+
+  it("does not ask again while the first question is still being answered", async () => {
+    let pending = false;
+    appendMutate.mockImplementation(() => { pending = true; });
+    vi.mocked(hooks.useAppendMessage).mockImplementation(() => stub({ mutate: appendMutate, isPending: pending }));
+    renderWithProviders(tree());
+    fireEvent.click(await screen.findByRole("button", { name: "View morning peak only" }));
+    await act(async () => client.patches[0].resolve());
+    await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "View morning peak only" }));
+    await act(async () => {});
+    expect(appendMutate).toHaveBeenCalledTimes(1);
+    expect(client.patches).toHaveLength(1);
+  });
+
+  it("asks the same question over the period before, under the result's own conditions, named by the question and the change", async () => {
+    const answer = client.messages[0] as Record<string, unknown>;
+    client.messages = [
+      { ...answer, message_id: 1, role: "user", tool: null, args: null, result: null,
+        rendered_summary: "Which routes ran late?", conditions: null },
+      answer,
+    ];
+    renderWithProviders(tree());
+    await userEvent.click(await screen.findByRole("button", { name: "Compare with the period before" }));
+
+    expect(patchedFilters()).toEqual([
+      expect.objectContaining({ dow: "weekday", from_date: "2026-07-18", to_date: "2026-07-31" }),
+    ]);
+    await act(async () => client.patches[0].resolve());
+    await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
+    expect(appendMutate.mock.calls[0][0]).toMatchObject({
+      tool: "top_n",
+      args: { n: 5 },
+      user_summary: "Which routes ran late? · Compare with the period before",
+      filter_ctx: { dow: "weekday", from_date: "2026-07-18", to_date: "2026-07-31" },
+    });
+  });
+
+  it("shifts the answer's own dates and keeps its recorded conditions", async () => {
+    const answer = client.messages[0] as Record<string, unknown>;
+    client.messages = [{ ...answer, args: { n: 5, from_date: "2026-08-15", to_date: "2026-08-28" } }];
+    renderWithProviders(tree());
+    await userEvent.click(await screen.findByRole("button", { name: "Compare with the period before" }));
+    await act(async () => client.patches[0].resolve());
+    await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
+    expect(appendMutate.mock.calls[0][0]).toMatchObject({
+      tool: "top_n",
+      args: { n: 5, from_date: "2026-08-01", to_date: "2026-08-14" },
+      filter_ctx: { dow: "weekday" },
+    });
   });
 });

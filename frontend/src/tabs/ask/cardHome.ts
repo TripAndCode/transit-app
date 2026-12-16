@@ -28,23 +28,21 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
-/** The card's scope as it was answered, or null when the record does not say
- *  which days it covered: a card saved before its conditions kept the
- *  period, which a link to the screen's default days would misstate.
+/** The card's scope as it was answered, as far as its record says. A card
+ *  saved before its conditions kept the period has no `from`/`to`.
  *
  *  The thread's period and routes come from `conditions`. A card's own dates
  *  win over them, as they do at dispatch; its own route narrows to that one
  *  route, and a ranking card's `service_type` replaces the service filter. */
-function answeredScope(
+export function answeredParams(
   args: Record<string, unknown>,
   conditions: CardConditions | null | undefined,
   extra: Record<string, string> = {},
-): URLSearchParams | null {
+): URLSearchParams {
   const ownDates = text(args.from_date) != null || text(args.to_date) != null;
   const from = ownDates ? text(args.from_date) : text(conditions?.from_date);
   const to = ownDates ? text(args.to_date) : text(conditions?.to_date);
-  if (from == null || to == null) return null;
-  const raw = new URLSearchParams({ from, to });
+  const raw = from != null && to != null ? new URLSearchParams({ from, to }) : new URLSearchParams();
   const set = (key: string, value: string | null) => {
     if (value != null) raw.set(key, value);
   };
@@ -55,7 +53,17 @@ function answeredScope(
   const route = text(args.route) ?? text(args.route_code);
   set("routes", route ?? (conditions?.routes ?? []).join(","));
   for (const [key, value] of Object.entries(extra)) raw.set(key, value);
-  const scope = new URLSearchParams(explicitScopeQuery(raw.toString()));
+  return new URLSearchParams(explicitScopeQuery(raw.toString()));
+}
+
+/** The card's answered scope, or null when the record does not say which
+ *  days it covered, which a link to the screen's default days would misstate. */
+function answeredScope(
+  args: Record<string, unknown>,
+  conditions: CardConditions | null | undefined,
+  extra: Record<string, string> = {},
+): URLSearchParams | null {
+  const scope = answeredParams(args, conditions, extra);
   return scope.has("from") && scope.has("to") ? scope : null;
 }
 

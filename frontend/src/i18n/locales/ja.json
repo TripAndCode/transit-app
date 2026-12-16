@@ -671,7 +671,6 @@
   "common": {
     "cancel": "キャンセル",
     "close": "閉じる",
-    "details": "詳細",
     "expand": "展開",
     "hint_aria": "ヒント",
     "loading": "読み込み中...",
@@ -698,8 +697,6 @@
     "theme_dark": "ダーク",
     "theme_light": "ライト",
     "theme_system": "システム",
-    "decrement_aria": "減らす",
-    "increment_aria": "増やす",
     "service_value": {
       "平日": "平日",
       "土日祝": "土日祝",
@@ -1048,21 +1045,18 @@
         "segment_hotspots": "停留所別の遅延ホットスポット",
         "on_time_rate": "定時率ランキング"
       },
-      "window_range": "{{from}} 〜 {{to}}",
-      "conditions_all": "条件なし（すべて）",
       "chip": {
         "morning_peak": "朝ピークだけで見る",
         "view_map": "地図で見る",
-        "compare_previous": "先々週と比べる",
-        "export_png": "PNGで保存"
+        "compare_previous": "前の期間と比べる",
+        "by_week": "週ごとで見る",
+        "by_month": "月ごとで見る"
       },
       "badge": {
         "sql": "集計のみ",
         "llm": "AI 回答"
       },
       "disclosure_title": "この結果の出どころ",
-      "disclosure_route": "系統",
-      "disclosure_conditions": "条件",
       "disclosure_aggregation": "集計",
       "disclosure_confidence": "確からしさ",
       "confidence": {
@@ -1075,17 +1069,20 @@
       "open_home": "「{{screen}}」で開く →",
       "open_daily_trend": "日ごとの推移を「時間」で見る →",
       "open_route_page": "この系統のページを開く →",
-      "open_route_stops": "この系統のページで停留所順に見る →"
+      "open_route_stops": "この系統のページで停留所順に見る →",
+      "scope_samples_one": "{{count, number}}件の観測に基づきます。",
+      "scope_samples_other": "{{count, number}}件の観測に基づきます。",
+      "next_heading": "次に見る",
+      "disclosure_subtitle": "調査の経緯、取得したデータ、集計のしかた",
+      "asked_from": "{{question}} · {{change}}"
     },
     "workspace": {
       "investigations": "これまでの調査",
       "new_analysis": "別の分析を始める",
       "unavailable": "調査を開けませんでした。接続を確認してください。ログインせずに保存した調査は、保存したブラウザでのみ開けます。",
       "retry": "再試行",
-      "export_snapshot": "結果を保存（JSON）",
+      "export_snapshot": "結果と会話（JSON）",
       "export_csv": "表{{index}}のCSV",
-      "export_notice": "選択したステップと取得済みの結果を保存します。再計算はしません。会話の内容を含むため共有前に確認してください。JSONのアプリ内再読み込みは未対応です。",
-      "export_failed": "ダウンロードを作成できませんでした。もう一度お試しください。",
       "title": "調査",
       "step_count_one": "{{count}}ステップ",
       "step_count_other": "{{count}}ステップ",
@@ -1093,17 +1090,13 @@
       "retained_result": "保存されている結果",
       "historical": "過去の結果を表示中です。追質問は最新の結果をもとに回答します。",
       "return_latest": "最新の結果に戻る",
-      "saved_result_notice": "取得済みの結果です。開くだけでは再取得しません。上のフィルターは次の分析用で、この結果の条件とは異なる場合があります。",
-      "full_log": "会話全文を開く",
-      "no_questions": "この調査にはまだステップがありません。分析を選んで始めましょう。"
+      "saved_result_notice": "取得済みの結果です。開くだけでは再取得しません。画面上部の条件を変えても、この結果は変わりません。",
+      "no_questions": "この調査にはまだステップがありません。分析を選んで始めましょう。",
+      "conditions_label": "この結果の条件"
     },
     "thinking": "考え中...",
     "dock": {
-      "run": "実行",
-      "chip_strip_aria": "分析の選択",
-      "chip_strip_idle_hint": "クリックで分析を選ぶ",
-      "required_marker": "*",
-      "running": "実行中..."
+      "run": "実行"
     },
     "followup_placeholder": "この結果について質問...",
     "followup_send": "送信",
@@ -1218,10 +1211,6 @@
       },
       "param": {
         "route_label": "系統",
-        "route_placeholder": "選択してください",
-        "metric_label": "指標",
-        "limit_label": "件数",
-        "granularity_label": "粒度",
         "granularity": {
           "day": "日",
           "week": "週",
@@ -1235,11 +1224,8 @@
       },
       "ontime_rank": {
         "title": "定時率ランキング",
-        "best": "良い順",
-        "worst": "悪い順",
-        "summary_worst": "定時率の低い系統：{{k}}件",
-        "summary_best": "定時率の高い系統：{{k}}件",
-        "description": "定時率の低い順に、系統と割合を一覧表示します。"
+        "description": "定時率の低い順に、系統と割合を一覧表示します。",
+        "summary": "定時率の低い系統：{{k}}件"
       },
       "route_trend": {
         "title": "系統の遅延推移",

@@ -16,23 +16,25 @@
   - 「すぐに実行できる分析」: 系統が不要なテンプレート（「遅延の大きい系統 Top-N」／`top_delay`、「定時率ランキング」／`ontime_rank`）。それぞれに、既定の設定で何が返るかの1行の説明（定時率のほうは、最も定時でない系統を先頭に並べます）と、送出する「実行」ボタンが付きます。
   - 「系統を選んで実行する分析」: 系統が必要な5つのテンプレート（「経路ごとの全停留所を見る」／`stop_patterns`、「どの停留所で遅れが大きい？」／`stop_hotspots`、「系統の遅延推移」／`route_trend`、「平日 vs 土日祝」／`weekday_vs_weekend`、「系統の概況」／`route_overview`）が、1つの系統ピッカーを共有します。ボタンは系統を選ぶまで無効で、選んだ後は、その系統について既定の設定で分析を実行します。スコープバーが系統を挙げているときは、ピッカーはその系統だけを示し、1系統だけのときは選ばなくてもその系統で実行します（`effectiveRoute`）。系統のツールには、選んだ系統をスコープの系統と重ねるものと、置き換えるものがあるので、スコープの外の系統では分析どうしの数値が食い違うためです。曜日とダイヤはスコープバーに従い、カードは日種別を選びません。ただし「平日 vs 土日祝」は平日と土日祝を自分で分けるので（`_day_type_ctx`、`pipeline/reports/rankings.py`）、バーの曜日とダイヤを使いません。
 - **開いた調査** — 見出しの上の「← これまでの調査」ボタンで着地に戻ります。調査の結果の横には一覧を表示しないので、結果はページの幅を使えます。
-- **下部のドック** — `frontend/src/components/QuestionDock.tsx`。スレッドにメッセージができると表示される、常設のチップのツールバーで、テンプレート化した新しい質問を始めます。チップが「作成中」のとき `ParamStrip` を描画します。
-- **メッセージのスレッド** — `frontend/src/tabs/ask/MessageList.tsx` が吹き出しを描画します。アシスタントの吹き出しは `frontend/src/tabs/ask/RichResult.tsx` を描画し（`result.kind` に応じて table／kv／chart）、ツール・引数・結果の JSON ダンプを開閉できる「詳細」として付けます。
+- **別の分析を始める** — 開いた調査の結果の後にあるボタンで、着地に戻り、調査の条件を次の新しいスレッドに引き継ぎます。そこから始めた分析は、同じスコープの新しい調査になります。
+- **結果** — `frontend/src/tabs/ask/InvestigationCanvas.tsx`。選択したステップの質問を見出しにし、その横に、答えたときの条件をタグで示し（`resultConditions.ts`）、書き出しのメニューを1つ置きます。アシスタントのメッセージは `frontend/src/tabs/ask/MessageList.tsx` と `frontend/src/tabs/ask/RichResult.tsx` を通して描画します（`result.kind` に応じて table／kv／chart）。要約の下の1行が、結果の根拠を述べます（`resultScope.ts`）。もとになる観測の数、値が何か、数値が定時率のときは何を定時とするか、どの読み取りを除いたか、複数のポーリングで見えた停留所のイベントをどう数えるか、手法のスタンプです。順位の棒は、遅延の系列の色を使います。
+- **次に見る** — `frontend/src/tabs/ask/nextStepChips.ts`。カードの回答の下のチップです。系統の回答は地図で開きます。「朝ピークだけで見る」、推移なら「週ごとで見る」「月ごとで見る」、そして「前の期間と比べる」は、同じ分析を、結果が答えたときの条件（メッセージの `conditions`）で、スレッドの現在の条件ではなく、もう一度実行します。新しい回答は、その変更だけが異なります。比べるときは、答えた期間を、その長さを週単位に切り上げた分だけ前へずらします。2つの期間は重ならず、同じ曜日を含みます。日ごとのチップはありません。推移の置き場である「時間」の画面が日ごとに描くためです。
+- **出どころ** — `frontend/src/tabs/ask/ResultProvenance.tsx`。結果の後の、畳んだ開閉1つに、調査のステップ（前のステップに戻る道）と、表示した回答ごとの経路（SQL か AI か）、行数、集計、確からしさ、`DefinitionMeta`、記録したツール・引数・結果の JSON をまとめます。
 - **質問の置き場へのリンク** — どのカードの回答も、別の画面にも表示される数値なので、末尾にその画面へのリンクを付けます（`frontend/src/tabs/ask/cardHome.ts`）。ランキング、定時、平日・休日のカードの末尾には「「路線」で開く →」または「「比較」で開く →」、推移カードには「日ごとの推移を「時間」で見る」を付けます。問いに全面的に答える画面です（`analysis-tab.md` ▸ One home per question）。系統の概況カードはその系統のページを、停留所パターンまたはホットスポットのカードはそのページの停留所の横棒（`sub_tab=stops`）を開きます。同じスコープでの各停留所の平均遅延を、停留所パターン 1 つずつ示すものです。カードの引数には系統ピッカーが選んだ系統コードが入るので、そのコードがページのパスになります。
   - リンクが持つスコープは、カードが答えたときのスコープで、スレッドの現在の絞り込みではありません。カードのテンプレートは日付を送らないので、期間、系統、曜日、時間帯、サービスは、メッセージの `conditions` から来ます。`conditions` は `_run_card`（`api/routers/conversations.py`）が、送出した絞り込みから記録します。カード自身の `from_date`/`to_date` は、送出時と同じく、それらに優先します。カード自身の系統は、リンクをその系統に絞ります。`service_type` を持つ保存済みの Top-N カードでは、それが`_SERVICE_TYPE_MAP`（`pipeline/query/tools.py`）が対応づけるとおり、サービスの絞り込みを置き換えます。
   - 保存済みのカードで、メッセージに期間の記録がないものにはリンクがありません。画面の既定の日数へのリンクでは、別の数値が表示されてしまうためです。
   - ランキングのリンクは `sparse=1` を設定するので、路線テーブルは既定の 100 ではなく、すべてのランキングカード（5 分超のカードを含む）が適用する下限 `MIN_GROUP_SAMPLES`（21）で順位を付けます。名前を挙げた系統のランキングカードは、挙げられた廃止済みコードや遅延ゼロの系統を一覧に出す（`left_out_unless_named`）ので、そのリンクも `retired=1` と `zero_delay=1` を設定します。比較のボードにはそのような切り替えがないので、廃止済みの系統を挙げた平日・休日のカードは、その系統のないボードへリンクします。ランキングカードは順序を保ち（`best_first`）、定時のカードの `threshold_min` は、スコープの遅れの許容幅になり、早発はすべて定時に数えます。ツールがそう数えるためです。
   - 「時間」の推移は日ごとなので、週ごとや月ごとの推移カードのリンクは、自分の粒度を約束せず「日ごと」と述べます。
   - 1 つの系統の日種別ごとの内訳（`compare_segments`、`dimension="service_type"`）には置き場がなく、リンクもありません。
-- **結果のエクスポート** — `frontend/src/tabs/ask/ResultExports.tsx`。選択したステップを JSON で、表の回答ごとに CSV（`resultSnapshot.ts` の `resultTableCsv`）で出力します。どちらも、メッセージが期間とともに保持していれば、回答が実行された絞り込み（`historical_filter_ctx`）を記録し、古いメッセージには記録がないと述べます。CSV は、何が作ったかを記録するキーと値の行で始まり、最後が `data_source` です。UI の言語での事業者のオープンデータのクレジット（`useAgencyCredit`）で、フィードをカバーする出典がなければ省かれます。空行と表が続きます。
+- **結果のエクスポート** — 見出しの書き出しのメニュー（`ExportMenu`）。結果に系列があればそのグラフの PNG、表の回答ごとの CSV（`resultSnapshot.ts` の `resultTableCsv`）、選択したステップの JSON を出力します。どちらも、メッセージが期間とともに保持していれば、回答が実行された絞り込み（`historical_filter_ctx`）を記録し、古いメッセージには記録がないと述べます。CSV は、何が作ったかを記録するキーと値の行で始まり、最後が `data_source` です。UI の言語での事業者のオープンデータのクレジット（`useAgencyCredit`）で、フィードをカバーする出典がなければ省かれます。空行と表が続きます。
 - **フォローアップの欄** — `frontend/src/tabs/ask/FollowupChipsRow.tsx`。自由文の入力欄と送信ボタンで、停留所が選ばれていればその停留所に、そうでなければツールの結果を持つ最新のアシスタントのメッセージに根拠を置きます。未選択の `route_stop_patterns` の結果では、代わりに停留所を選ぶよう促すメッセージ（`ask.evidence.select_to_ask`）を表示します。フォローアップが有効で（`useFollowupEnabled` フック。`GET /ask/followup-enabled` が enabled を返し、`/api/config` の `llm_enabled` が on）、ログイン中の呼び出し元が `llm_approved` のときだけ表示します（下の「LLM を使える人」を参照）。
 - 現在の UI には**主となる自由文の入力はありません**。主な経路は、すべてパラメータ化したカード／チップのテンプレートです（`frontend/src/components/askCardTemplates.ts`）。自由文が現れるのは、フォローアップの欄だけです。
-- 条件: 共有のスコープバー（`ScopeBar`、`frontend/src/components/scope/ScopeBar.tsx`。`analysis-tab.md` の「The scope bar」節を参照）は、開いているスレッドの `filter_ctx`、つまり期間、曜日、ダイヤ、時間帯、系統を表示・編集します。`frontend/src/tabs/ask/filterCtx.ts` の `threadScope`/`patchThreadFilter` を通し、保存された絞り込みは URL のスコープ自身のパーサーで読みます。スレッドが保存しない条件（停留所、方向、許容幅、早発の条件）は、スレッドが開いているかどうかにかかわらず使われず、既定値と異なれば灰色で表示されます。時刻は時間帯に譲り、時間帯がそれを使われないものとして示します。「リセット」で解除するまで続くのは、一日を帯に分けるどの画面とも同じです。スレッドが開いていないときは、バーが画面の URL のスコープをそのまま示し（`notebookScope`）、そうした条件の値も保ち、次の新しいスレッドの種にします（`rangeCtxToFilterCtx`）。条件の解除は URL に書き込み（`splitNotebookPatch`）、スレッドを開いていないときの編集は、スレッドの種になるまで画面にとどまります。開いているスレッドでは、編集のたびに保存し（`frontend/src/api/hooks.ts` の `useThreadFilter`）、会話のキャッシュのコピーを通して即座に表示します。保存の保留中は、再取得してもそのコピーが保たれます。保存は、スレッドごとに 1 つの統合セーバー（`frontend/src/api/threadFilterSaver.ts`）を通ります。再マウントを越えて残るよう、モジュールの状態です。保存が進行中のあいだは、より新しい編集がスレッドの次の保存を 1 件だけ待ち、それ以前の編集は置き換えられるので、編集が続いても PATCH は多くて 2 回、順序どおりで、最新で終わります。ログインしていない読者の編集は、localStorage への書き込みで、すぐに行われます。送出は `flush` を待ち、`flush` はスレッドの保存が済むと解決します。最後の保存が失敗していれば再送し、2 回目も失敗すれば、送出を止めて、提出全体の再試行を促します。送出を待つあいだは、ドックとバーが処理中とみなされ、2 度目の押下は何も送りません。スレッドを削除すると、待機中の保存を捨て、実行中の保存は無視し、エラーは出しません。再読み込みやタブを閉じると、進行中の保存が 1 件失われることがあります。スレッドは定時の許容幅を保存しないので、そのバーには許容幅のトークンがなく、保存したビューやピンもありません。質問を送っているあいだ、またはスレッドの保存を待つあいだは、トークン、リセット、開いているポップオーバーの操作が無効になります。
+- 条件: 共有のスコープバー（`ScopeBar`、`frontend/src/components/scope/ScopeBar.tsx`。`analysis-tab.md` の「The scope bar」節を参照）は、開いているスレッドの `filter_ctx`、つまり期間、曜日、ダイヤ、時間帯、系統を表示・編集します。`frontend/src/tabs/ask/filterCtx.ts` の `threadScope`/`patchThreadFilter` を通し、保存された絞り込みは URL のスコープ自身のパーサーで読みます。スレッドが保存しない条件（停留所、方向、許容幅、早発の条件）は、スレッドが開いているかどうかにかかわらず使われず、既定値と異なれば灰色で表示されます。時刻は時間帯に譲り、時間帯がそれを使われないものとして示します。「リセット」で解除するまで続くのは、一日を帯に分けるどの画面とも同じです。スレッドが開いていないときは、バーが画面の URL のスコープをそのまま示し（`notebookScope`）、そうした条件の値も保ち、次の新しいスレッドの種にします（`rangeCtxToFilterCtx`）。条件の解除は URL に書き込み（`splitNotebookPatch`）、スレッドを開いていないときの編集は、スレッドの種になるまで画面にとどまります。開いているスレッドでは、編集のたびに保存し（`frontend/src/api/hooks.ts` の `useThreadFilter`）、会話のキャッシュのコピーを通して即座に表示します。保存の保留中は、再取得してもそのコピーが保たれます。保存は、スレッドごとに 1 つの統合セーバー（`frontend/src/api/threadFilterSaver.ts`）を通ります。再マウントを越えて残るよう、モジュールの状態です。保存が進行中のあいだは、より新しい編集がスレッドの次の保存を 1 件だけ待ち、それ以前の編集は置き換えられるので、編集が続いても PATCH は多くて 2 回、順序どおりで、最新で終わります。ログインしていない読者の編集は、localStorage への書き込みで、すぐに行われます。送出は `flush` を待ち、`flush` はスレッドの保存が済むと解決します。最後の保存が失敗していれば再送し、2 回目も失敗すれば、送出を止めて、提出全体の再試行を促します。送出を待つあいだは、バーが処理中とみなされ、2 度目の押下は何も送りません。スレッドを削除すると、待機中の保存を捨て、実行中の保存は無視し、エラーは出しません。再読み込みやタブを閉じると、進行中の保存が 1 件失われることがあります。スレッドは定時の許容幅を保存しないので、そのバーには許容幅のトークンがなく、保存したビューやピンもありません。質問を送っているあいだ、またはスレッドの保存を待つあいだは、トークン、リセット、開いているポップオーバーの操作が無効になります。
 
 ## リクエストの経路
 
 **主となる（決定的、LLM なしの）経路 — ログインしたユーザー:**
-`AskLandingCards` / `QuestionDock` → `AskTab` の送出ハンドラー →
+`AskLandingCards` / 次に見るチップ → `AskTab` の送出ハンドラー →
 `useCreateConversation` / `useAppendMessage`
 （`frontend/src/api/hooks.ts`）→ `POST /api/{agency_id}/conversations`、続いて
 `POST /api/{agency_id}/conversations/{cid}/messages`
@@ -50,7 +52,7 @@
 | `trend`（`time_series`） | エクスポート時（`format=csv`）の `trend`: 日ごとの系列だけ |
 | `cmp_service`（`compare_segments`、`dimension="dow"`） | `compare_ranking` |
 
-それ以外のツールは、どのレポートにもない数値を計算するので、スタンプを持ちません。ログインした読者のカードは `ask_conversation_messages.definition` に保存し、ログインしていない読者のカードは `/ask/card` が返したコピーを保持します。ログイン時の移行は、それを `DefinitionMeta` として検証して保存するか、捨てます。保存されたスタンプがないカード（列が `NULL`）には、スタンプが表示されません。根拠のカードは、レポートの `DefinitionMetaBlock` でそれを描画します。
+それ以外のツールは、どのレポートにもない数値を計算するので、スタンプを持ちません。ログインした読者のカードは `ask_conversation_messages.definition` に保存し、ログインしていない読者のカードは `/ask/card` が返したコピーを保持します。ログイン時の移行は、それを `DefinitionMeta` として検証して保存するか、捨てます。保存されたスタンプがないカード（列が `NULL`）には、スタンプが表示されません。結果の根拠の1行がそれを1文で述べ、出どころの開閉が、レポートの `DefinitionMetaBlock` でそれを描画します。
 
 **自由文／自然言語の経路（ルール、次に LLM）** — `POST /api/{agency_id}/ask` から入ります。
 
@@ -101,9 +103,7 @@ LLM を使うには、管理者が `users.llm_approved` フラグを設定した
 | `frontend/src/tabs/ask/RichResult.tsx` | table／kv／series のツール結果を描画 |
 | `frontend/src/tabs/ask/FollowupChipsRow.tsx` | フォローアップの自由文の欄 |
 | `frontend/src/tabs/ask/filterCtx.ts` | `FilterCtx` と `RangeCtx` の相互変換の補助 |
-| `frontend/src/components/QuestionDock.tsx` | 下部のドックの状態機械（idle/composing/busy） |
-| `frontend/src/components/ParamStrip.tsx` | チップのテンプレート用の、その場のパラメータ作成 |
-| `frontend/src/components/paramPills/*.tsx` | 個々のパラメータの操作（セグメント／件数／系統ピッカー） |
+| `frontend/src/components/paramPills/RoutePickerPill.tsx` | 着地の系統ピッカー |
 | `frontend/src/components/askCardTemplates.ts` | 宣言的なチップのテンプレート（ツール、引数、i18n キー） |
 | `frontend/src/components/ThreadSidebar.tsx` | 会話の一覧（匿名の localStorage とサーバーの両方） |
 | `frontend/src/tabs/ask/filterCtx.ts` | スコープバーが読み書くスコープとしての、スレッドの `filter_ctx` |

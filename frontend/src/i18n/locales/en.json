@@ -671,7 +671,6 @@
   "common": {
     "cancel": "Cancel",
     "close": "Close",
-    "details": "Details",
     "expand": "Expand",
     "hint_aria": "Hint",
     "loading": "Loading...",
@@ -698,8 +697,6 @@
     "theme_dark": "Dark",
     "theme_light": "Light",
     "theme_system": "System",
-    "decrement_aria": "Decrement",
-    "increment_aria": "Increment",
     "service_value": {
       "平日": "Weekday",
       "土日祝": "Weekend/Holiday",
@@ -1048,21 +1045,18 @@
         "segment_hotspots": "Stop delay hotspots",
         "on_time_rate": "On-time rate ranking"
       },
-      "window_range": "{{from}} – {{to}}",
-      "conditions_all": "No conditions (all)",
       "chip": {
         "morning_peak": "View morning peak only",
         "view_map": "View on the map",
-        "compare_previous": "Compare with two weeks ago",
-        "export_png": "Save as PNG"
+        "compare_previous": "Compare with the period before",
+        "by_week": "View by week",
+        "by_month": "View by month"
       },
       "badge": {
         "sql": "SQL only",
         "llm": "LLM"
       },
       "disclosure_title": "Where this result comes from",
-      "disclosure_route": "Route",
-      "disclosure_conditions": "Conditions",
       "disclosure_aggregation": "Aggregation",
       "disclosure_confidence": "Confidence",
       "confidence": {
@@ -1075,17 +1069,20 @@
       "open_home": "Open on {{screen}} →",
       "open_daily_trend": "See the daily trend on Time →",
       "open_route_page": "Open this route's page →",
-      "open_route_stops": "See it stop by stop on this route's page →"
+      "open_route_stops": "See it stop by stop on this route's page →",
+      "scope_samples_one": "Based on {{count, number}} observation.",
+      "scope_samples_other": "Based on {{count, number}} observations.",
+      "next_heading": "Next to look at",
+      "disclosure_subtitle": "Investigation steps, returned data, and how it was aggregated",
+      "asked_from": "{{question}} · {{change}}"
     },
     "workspace": {
       "investigations": "Your investigations",
       "new_analysis": "Start another analysis",
       "unavailable": "This investigation could not be opened. Check your connection. An investigation saved without signing in opens only in the browser where it was saved.",
       "retry": "Try again",
-      "export_snapshot": "Download result (JSON)",
+      "export_snapshot": "Result and conversation (JSON)",
       "export_csv": "Table {{index}} CSV",
-      "export_notice": "Exports the selected step and its stored result, without recalculating. Files may contain conversation text; check before sharing. JSON cannot yet be reopened in the app.",
-      "export_failed": "Could not create the download. Please try again.",
       "title": "Investigation",
       "step_count_one": "{{count}} step",
       "step_count_other": "{{count}} steps",
@@ -1093,17 +1090,13 @@
       "retained_result": "Retained result",
       "historical": "Viewing an earlier result. Follow-up questions use the latest result.",
       "return_latest": "Return to latest",
-      "saved_result_notice": "Previously returned results — opening a step does not fetch new data. The filters above apply to your next analysis, not necessarily this result.",
-      "full_log": "Full conversation",
-      "no_questions": "This investigation has no steps yet. Pick an analysis to start."
+      "saved_result_notice": "Previously returned results — opening a step does not fetch new data. Changing the conditions at the top of the screen does not change this result.",
+      "no_questions": "This investigation has no steps yet. Pick an analysis to start.",
+      "conditions_label": "This result's conditions"
     },
     "thinking": "Thinking...",
     "dock": {
-      "run": "Run",
-      "chip_strip_aria": "Analysis picker",
-      "chip_strip_idle_hint": "Click to pick an analysis",
-      "required_marker": "*",
-      "running": "Running..."
+      "run": "Run"
     },
     "followup_placeholder": "Ask about this result...",
     "followup_send": "Send",
@@ -1218,10 +1211,6 @@
       },
       "param": {
         "route_label": "Route",
-        "route_placeholder": "Select…",
-        "metric_label": "Metric",
-        "limit_label": "Top",
-        "granularity_label": "Bucket",
         "granularity": {
           "day": "Day",
           "week": "Week",
@@ -1235,11 +1224,8 @@
       },
       "ontime_rank": {
         "title": "On-time rate ranking",
-        "best": "Best first",
-        "worst": "Worst first",
-        "summary_worst": "{{k}} least on-time routes",
-        "summary_best": "{{k}} most on-time routes",
-        "description": "Lists the least on-time routes first, with each route's on-time rate."
+        "description": "Lists the least on-time routes first, with each route's on-time rate.",
+        "summary": "{{k}} least on-time routes"
       },
       "route_trend": {
         "title": "Route delay trend",

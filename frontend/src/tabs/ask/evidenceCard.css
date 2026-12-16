@@ -1,0 +1,15 @@
+.ask-evidence-scope { margin: var(--space-2) 0 0; font-size: var(--text-xs); color: var(--text-secondary); }
+
+.ask-evidence-next { margin-top: var(--space-3); }
+.ask-evidence-next h3 { margin: 0 0 var(--space-2); font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
+.ask-evidence-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ask-evidence-chip {
+  padding: 5px 12px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border-soft);
+  border-radius: 20px;
+  font-size: var(--text-xs);
+  color: var(--accent);
+  cursor: pointer;
+}
+.ask-evidence-home { display: inline-block; margin-top: var(--space-2); font-size: var(--text-xs); color: var(--accent-strong); }

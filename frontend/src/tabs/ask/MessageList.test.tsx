@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { screen, within } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { useTranslation } from "react-i18next";
 import { renderWithProviders } from "../../test/renderWithProviders";
 import { MessageList } from "./MessageList";
@@ -52,19 +52,25 @@ function List({ messages }: { messages: ConvMessage[] }) {
 }
 
 describe("a saved card's method stamp", () => {
-  it("shows the stamp the card was saved with, in the reports' own block", () => {
-    renderWithProviders(<List messages={[card({ definition: STAMP })]} />);
-    const block = screen.getByTestId("definition-meta");
-    expect(within(block).getByText(/content hash 01234567/)).toBeInTheDocument();
-    expect(block.closest(".ask-evidence-card")).not.toBeNull();
+  it("says the stamp the card was saved with in the card's scope line, not in a second disclosure", () => {
+    const { container } = renderWithProviders(<List messages={[card({ definition: STAMP })]} />);
+    const scope = container.querySelector(".ask-evidence-card .ask-evidence-scope")!;
+    expect(scope.textContent).toMatch(/Method version 2026\.11\.0/);
+    expect(screen.queryByTestId("definition-meta")).toBeNull();
+  });
+
+  it("leaves the recorded JSON to the result's provenance", () => {
+    const { container } = renderWithProviders(<List messages={[card({ definition: STAMP })]} />);
+    expect(container.querySelector("details")).toBeNull();
+    expect(container.querySelector("pre")).toBeNull();
   });
 
   it.each([
     ["saved before cards carried one", {}],
     ["with none, as a card no report computes is saved", { definition: null }],
   ])("shows no stamp for a card %s", (_label, extra) => {
-    renderWithProviders(<List messages={[card(extra)]} />);
+    const { container } = renderWithProviders(<List messages={[card(extra)]} />);
     expect(screen.getByText("On-time rate, worst 5 routes")).toBeInTheDocument();
-    expect(screen.queryByTestId("definition-meta")).toBeNull();
+    expect(container.querySelector(".ask-evidence-scope")!.textContent).not.toMatch(/Method version/);
   });
 });

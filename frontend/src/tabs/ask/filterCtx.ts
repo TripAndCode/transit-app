@@ -1,6 +1,6 @@
 import { applyScopePatch, defaultPeriod, parseScope, type Scope, type ScopePatch } from "../../api/scope";
 import type { ScopeApplied } from "../../components/scope/scopePhrases";
-import type { FilterCtx } from "../../api/types";
+import type { CardConditions, FilterCtx } from "../../api/types";
 
 /** Convert URL-based Scope to FilterCtx for new thread seeding. */
 export function rangeCtxToFilterCtx(ctx: Scope): FilterCtx {
@@ -49,6 +49,18 @@ export function threadScope(fc: FilterCtx, dataEnd: string | null): Scope {
 /** A thread's conditions after a scope bar change. */
 export function patchThreadFilter(fc: FilterCtx, patch: ScopePatch, dataEnd: string | null): FilterCtx {
   return rangeCtxToFilterCtx(parseScope(applyScopePatch(filterCtxParams(fc), patch), defaultPeriod(dataEnd)));
+}
+
+/** The conditions a re-run of a result asks under: those its message recorded,
+ *  over the thread's for any it did not record, narrowed by `patch`. The
+ *  thread's current conditions can have moved since the result was answered. */
+export function rerunFilter(
+  fc: FilterCtx,
+  recorded: CardConditions | null,
+  patch: Partial<FilterCtx>,
+  dataEnd: string | null,
+): FilterCtx {
+  return rangeCtxToFilterCtx(threadScope({ ...fc, ...recorded, ...patch } as FilterCtx, dataEnd));
 }
 
 /** A thread stores the period, days, time band, timetable and routes, and

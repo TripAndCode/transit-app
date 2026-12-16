@@ -14,9 +14,8 @@ export function MessageList({
   messages: ConvMessage[];
   formatRoute: (rc: string | null | undefined) => string;
   t: TFunction;
-  /** Forwarded to each message's evidence card next-step chips (see
-   *  RichResult/nextStepChips). When omitted the chips still render, but
-   *  every action except the PNG export is a no-op. */
+  /** Forwarded to each message's evidence card next-step chips. When
+   *  omitted the chips still render, but every action is a no-op. */
   onChip?: (action: NextStepAction) => void;
   /** Forwarded to each evidence card, which links to its question's screen. */
   agencyId?: number | null;
@@ -72,14 +71,6 @@ function Bubble({
           />
         ) : (
           <span style={{ whiteSpace: "pre-wrap" }}>{msg.rendered_summary ?? msg.tool}</span>
-        )}
-        {!isUser && (msg.tool || msg.result) && (
-          <details style={{ marginTop: 8, color: "var(--text-tertiary)", fontSize: 12 }}>
-            <summary style={{ cursor: "pointer" }}>{t("common.details")}</summary>
-            <pre style={{ overflowX: "auto", marginTop: 6, whiteSpace: "pre" }}>
-              {JSON.stringify({ tool: msg.tool, args: msg.args, result: msg.result }, null, 2)}
-            </pre>
-          </details>
         )}
       </div>
     </div>

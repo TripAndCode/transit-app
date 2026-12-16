@@ -115,7 +115,7 @@ describe("AskTab layout", () => {
     expect(within(screen.getByRole("region", { name: "Your investigations" })).getByRole("searchbox")).toBeInTheDocument();
   });
 
-  it("keeps the composer pinned at the bottom, after the conversation, once there are messages", () => {
+  it("offers another analysis after the conversation, once there are messages", () => {
     const messages: ConvMessage[] = [
       {
         message_id: 1,
@@ -149,12 +149,11 @@ describe("AskTab layout", () => {
       refetch: vi.fn(),
     } as never);
 
-    const { container } = renderAskTab("/agencies/5/ask?conversation=t1");
-    const dock = container.querySelector(".ask-tool-menu");
+    renderAskTab("/agencies/5/ask?conversation=t1");
+    const another = screen.getByRole("button", { name: "Start another analysis" });
     const conversation = screen.getByText("Hi");
-    expect(dock).toBeInTheDocument();
-    // Now the dock comes AFTER the conversation area.
-    expect(dock!.compareDocumentPosition(conversation) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(another.compareDocumentPosition(conversation) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Run at once" })).toBeNull();
   });
 });
 
@@ -281,7 +280,35 @@ describe("AskTab investigations", () => {
         created_at: "2026-09-01T00:00:00Z",
       },
     ]);
-    expect(container.querySelector(".ask-tool-menu summary")).toHaveTextContent(/^Start another analysis$/);
+    expect(container.querySelector(".ask-tool-menu")).toBeNull();
+    expect(screen.getByRole("button", { name: "Start another analysis" })).toBeInTheDocument();
+  });
+
+  it("starts another analysis from the landing under the investigation's own conditions", async () => {
+    const none = { data: undefined, isPending: false, isError: false, refetch: vi.fn() };
+    vi.spyOn(hooks, "useConversation").mockImplementation((_agencyId, conversationId) => (conversationId !== "t1" ? none : {
+      data: {
+        conversation: {
+          conversation_id: "t1", user_id: null, agency_id: 5, title: "T",
+          filter_ctx: { from_date: "2026-08-01", to_date: "2026-08-14", dow: "weekday" },
+          pinned: false, created_at: "", updated_at: "",
+        },
+        messages: [
+          {
+            message_id: 1, conversation_id: "t1", role: "user", chip_id: null, tool: null, args: null,
+            signature_hash: null, result: null, rendered_summary: "Hi", created_at: "2026-09-01T00:00:00Z",
+          },
+        ],
+      },
+      isPending: false, isError: false, refetch: vi.fn(),
+    }) as never);
+    const { container } = renderAskTab("/agencies/5/ask?conversation=t1&dow=weekend");
+    await userEvent.click(screen.getByRole("button", { name: "Start another analysis" }));
+    expect(screen.getByRole("region", { name: "Run at once" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Your investigations/ })).toBeNull();
+    const conditions = container.querySelector(".ask-conditions")!;
+    expect(conditions.textContent).toMatch(/weekdays/i);
+    expect(conditions.textContent).not.toMatch(/weekends/i);
   });
 });
 
