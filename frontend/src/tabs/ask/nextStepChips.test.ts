@@ -58,7 +58,7 @@ describe("buildNextStepChips", () => {
     expect(chips.some((c) => c.action.kind === "map")).toBe(false);
   });
 
-  it("offers to ask a card's analysis again over the period two weeks earlier, under its other conditions", () => {
+  it("offers to ask a card's analysis again over the period before, under its other conditions", () => {
     const conditions = { dow: "weekday", time_band: "all", service: "all", from_date: "2026-08-15", to_date: "2026-08-28" };
     const chips = buildNextStepChips({ tool: "top_n", args: { k: 5 }, conditions, t });
     expect(chips.find((c) => c.id === "compare_previous")?.action).toEqual({
@@ -67,7 +67,7 @@ describe("buildNextStepChips", () => {
       args: { k: 5 },
       conditions,
       patch: { from_date: "2026-08-01", to_date: "2026-08-14" },
-      summary: "Compare with two weeks ago",
+      summary: "Compare with the period before",
     });
   });
 
@@ -85,7 +85,21 @@ describe("buildNextStepChips", () => {
       args: { route: "A05", from_date: "2026-08-01", to_date: "2026-08-14" },
       conditions,
       patch: {},
-      summary: "Compare with two weeks ago",
+      summary: "Compare with the period before",
+    });
+  });
+
+  it("moves a longer period back by whole weeks, so the earlier one ends before it starts and keeps its weekdays", () => {
+    const conditions = { dow: "all", from_date: "2026-07-01", to_date: "2026-07-30" };
+    const chips = buildNextStepChips({ tool: "top_n", args: {}, conditions, t });
+    const action = chips.find((c) => c.id === "compare_previous")?.action;
+    expect(action).toMatchObject({ patch: { from_date: "2026-05-27", to_date: "2026-06-25" } });
+  });
+
+  it("compares a single day with the same weekday a week before", () => {
+    const chips = buildNextStepChips({ tool: "top_n", args: {}, conditions: { from_date: "2026-07-01", to_date: "2026-07-01" }, t });
+    expect(chips.find((c) => c.id === "compare_previous")?.action).toMatchObject({
+      patch: { from_date: "2026-06-24", to_date: "2026-06-24" },
     });
   });
 
@@ -156,12 +170,12 @@ describe("askedFrom", () => {
     kind: "rerun", tool: "top_n", args: {}, conditions: null, patch: { time_band: "morning" }, summary: "View morning peak only",
   };
   const compare: NextStepAction = {
-    kind: "rerun", tool: "top_n", args: {}, conditions: null, patch: { from_date: "2026-08-01", to_date: "2026-08-14" }, summary: "Compare with two weeks ago",
+    kind: "rerun", tool: "top_n", args: {}, conditions: null, patch: { from_date: "2026-08-01", to_date: "2026-08-14" }, summary: "Compare with the period before",
   };
 
   it("names a new step by the question it came from and the change", () => {
     expect(askedFrom(rerun, "Which routes ran late?", t)).toMatchObject({ summary: "Which routes ran late? · View morning peak only" });
-    expect(askedFrom(compare, "Which routes ran late?", t)).toMatchObject({ summary: "Which routes ran late? · Compare with two weeks ago" });
+    expect(askedFrom(compare, "Which routes ran late?", t)).toMatchObject({ summary: "Which routes ran late? · Compare with the period before" });
   });
 
   it("takes the question's first line, and the change alone when there is no question", () => {

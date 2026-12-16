@@ -1048,7 +1048,7 @@
       "chip": {
         "morning_peak": "View morning peak only",
         "view_map": "View on the map",
-        "compare_previous": "Compare with two weeks ago",
+        "compare_previous": "Compare with the period before",
         "by_week": "View by week",
         "by_month": "View by month"
       },

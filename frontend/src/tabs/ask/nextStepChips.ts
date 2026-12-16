@@ -1,6 +1,7 @@
 import type { TFunction } from "i18next";
 import { isoDaysBefore } from "../../api/scope";
 import type { CardConditions, FilterCtx } from "../../api/types";
+import { windowDays } from "../../components/analysis/routeDossier";
 
 export type NextStepAction =
   | {
@@ -25,8 +26,10 @@ type NextStepChip = { id: string; label: string; action: NextStepAction };
  * The re-run chips ask the same analysis again under the conditions this
  * result was answered under rather than the thread's current ones, so the new
  * answer differs from this one only by the change. The comparison moves the
- * answered period back two weeks: the answer's own dates when it has them,
- * which win over the thread's period at dispatch, otherwise its conditions'.
+ * answered period back by its length rounded up to whole weeks, so the two
+ * periods never overlap and cover the same weekdays: the answer's own dates
+ * when it has them, which win over the thread's period at dispatch, otherwise
+ * its conditions'.
  * Daily buckets have no chip: the series' home on the Time screen draws them.
  *
  * Returns nothing for a dispatch-free message (`tool` is null — the
@@ -78,7 +81,8 @@ export function buildNextStepChips({
   const from = ownDates ? (args.from_date as string) : conditions?.from_date;
   const to = ownDates ? (args.to_date as string) : conditions?.to_date;
   if (from && to) {
-    const earlier = { from_date: isoDaysBefore(from, 14), to_date: isoDaysBefore(to, 14) };
+    const shift = Math.ceil(windowDays(from, to) / 7) * 7;
+    const earlier = { from_date: isoDaysBefore(from, shift), to_date: isoDaysBefore(to, shift) };
     const label = t("ask.evidence.chip.compare_previous");
     chips.push({
       id: "compare_previous",

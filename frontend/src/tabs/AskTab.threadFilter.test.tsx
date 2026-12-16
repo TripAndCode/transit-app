@@ -280,7 +280,7 @@ describe("AskTab next-step re-run", () => {
     expect(client.patches).toHaveLength(1);
   });
 
-  it("asks the same question two weeks earlier, under the result's own conditions, named by the question and the change", async () => {
+  it("asks the same question over the period before, under the result's own conditions, named by the question and the change", async () => {
     const answer = client.messages[0] as Record<string, unknown>;
     client.messages = [
       { ...answer, message_id: 1, role: "user", tool: null, args: null, result: null,
@@ -288,7 +288,7 @@ describe("AskTab next-step re-run", () => {
       answer,
     ];
     renderWithProviders(tree());
-    await userEvent.click(await screen.findByRole("button", { name: "Compare with two weeks ago" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Compare with the period before" }));
 
     expect(patchedFilters()).toEqual([
       expect.objectContaining({ dow: "weekday", from_date: "2026-07-18", to_date: "2026-07-31" }),
@@ -298,7 +298,7 @@ describe("AskTab next-step re-run", () => {
     expect(appendMutate.mock.calls[0][0]).toMatchObject({
       tool: "top_n",
       args: { n: 5 },
-      user_summary: "Which routes ran late? · Compare with two weeks ago",
+      user_summary: "Which routes ran late? · Compare with the period before",
       filter_ctx: { dow: "weekday", from_date: "2026-07-18", to_date: "2026-07-31" },
     });
   });
@@ -307,7 +307,7 @@ describe("AskTab next-step re-run", () => {
     const answer = client.messages[0] as Record<string, unknown>;
     client.messages = [{ ...answer, args: { n: 5, from_date: "2026-08-15", to_date: "2026-08-28" } }];
     renderWithProviders(tree());
-    await userEvent.click(await screen.findByRole("button", { name: "Compare with two weeks ago" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Compare with the period before" }));
     await act(async () => client.patches[0].resolve());
     await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
     expect(appendMutate.mock.calls[0][0]).toMatchObject({

@@ -1048,7 +1048,7 @@
       "chip": {
         "morning_peak": "朝ピークだけで見る",
         "view_map": "地図で見る",
-        "compare_previous": "先々週と比べる",
+        "compare_previous": "前の期間と比べる",
         "by_week": "週ごとで見る",
         "by_month": "月ごとで見る"
       },
