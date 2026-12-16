@@ -1,6 +1,6 @@
 import type { TFunction } from "i18next";
 import type { DefinitionMeta, ToolResult } from "../../api/types";
-import { dedupSentence, exclusionSentence, methodSentence, valueBasisSentence } from "../../components/definitionSentences";
+import { dedupSentence, exclusionSentence, methodSentence, onTimeSentence, valueBasisSentence } from "../../components/definitionSentences";
 
 /** How many observations a result's figures rest on: its `samples` column,
  *  or its series points' `samples`, summed. Zero when it carries neither. */
@@ -16,9 +16,14 @@ function observationCount(result: ToolResult): number {
   return 0;
 }
 
+function showsOnTimeRates(result: ToolResult): boolean {
+  return result.kind === "table" && (result.columns ?? []).includes("on_time_pct");
+}
+
 /** The result's basis in one line under its summary: how much data it rests
- *  on, what the values are, which readings were dropped, how a stop event
- *  seen by several polls counts, and the method stamp. The period and the
+ *  on, what the values are, what counts as on time when the figures are
+ *  on-time rates, which readings were dropped, how a stop event seen by
+ *  several polls counts, and the method stamp. The period and the
  *  conditions are the heading's tags, so the line does not repeat them.
  *  `null` when there is nothing to say. */
 export function resultScopeSentence(
@@ -29,12 +34,10 @@ export function resultScopeSentence(
   const count = observationCount(result);
   if (count > 0) sentences.push(t("ask.evidence.scope_samples", { count }));
   if (definition != null) {
-    sentences.push(
-      valueBasisSentence(definition, t),
-      exclusionSentence(definition, t),
-      dedupSentence(definition, t),
-      methodSentence(definition, t),
-    );
+    sentences.push(valueBasisSentence(definition, t));
+    const onTime = showsOnTimeRates(result) ? onTimeSentence(definition, t) : null;
+    if (onTime) sentences.push(onTime);
+    sentences.push(exclusionSentence(definition, t), dedupSentence(definition, t), methodSentence(definition, t));
   }
   return sentences.length > 0 ? sentences.join(t("definitionMeta.sentence_separator")) : null;
 }

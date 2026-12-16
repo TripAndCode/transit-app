@@ -3,6 +3,7 @@ import type { TFunction } from "i18next";
 import i18n from "../../i18n";
 import type { DefinitionMeta, ToolResult } from "../../api/types";
 import { resultScopeSentence } from "./resultScope";
+import { formatDuration } from "../../utils/format";
 
 const t: TFunction = i18n.getFixedT("en");
 
@@ -43,6 +44,15 @@ const series = {
 } as unknown as ToolResult;
 
 describe("resultScopeSentence", () => {
+  it("states the on-time rule only for a result whose figures are on-time rates", () => {
+    const rule = t("definitionMeta.on_time_late_early_named", {
+      preset: t("definitionMeta.preset.standard_m1_p5"), late: formatDuration(300), early: formatDuration(60) });
+    const rates: ToolResult = { ...table, columns: ["route_code", "on_time_pct", "avg_min", "samples"],
+      rows: [["A", 91.2, 1.2, 1200]] };
+    expect(resultScopeSentence({ result: rates, definition: STAMP }, t)).toContain(rule);
+    expect(resultScopeSentence({ result: table, definition: STAMP }, t)).not.toContain("On time");
+  });
+
   it("says how many observations a table's rows rest on", () => {
     expect(resultScopeSentence({ result: table, definition: null }, t)).toBe("Based on 1,234 observations.");
   });

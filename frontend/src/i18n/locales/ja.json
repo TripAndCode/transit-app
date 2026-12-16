@@ -1073,7 +1073,8 @@
       "scope_samples_one": "{{count, number}}件の観測に基づきます。",
       "scope_samples_other": "{{count, number}}件の観測に基づきます。",
       "next_heading": "次に見る",
-      "disclosure_subtitle": "調査の経緯、取得したデータ、集計のしかた"
+      "disclosure_subtitle": "調査の経緯、取得したデータ、集計のしかた",
+      "asked_from": "{{question}} · {{change}}"
     },
     "workspace": {
       "investigations": "これまでの調査",
@@ -1210,7 +1211,6 @@
       },
       "param": {
         "route_label": "系統",
-        "route_placeholder": "選択してください",
         "granularity": {
           "day": "日",
           "week": "週",
@@ -1224,11 +1224,8 @@
       },
       "ontime_rank": {
         "title": "定時率ランキング",
-        "best": "良い順",
-        "worst": "悪い順",
-        "summary_worst": "定時率の低い系統：{{k}}件",
-        "summary_best": "定時率の高い系統：{{k}}件",
-        "description": "定時率の低い順に、系統と割合を一覧表示します。"
+        "description": "定時率の低い順に、系統と割合を一覧表示します。",
+        "summary": "定時率の低い系統：{{k}}件"
       },
       "route_trend": {
         "title": "系統の遅延推移",

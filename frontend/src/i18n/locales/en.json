@@ -1073,7 +1073,8 @@
       "scope_samples_one": "Based on {{count, number}} observation.",
       "scope_samples_other": "Based on {{count, number}} observations.",
       "next_heading": "Next to look at",
-      "disclosure_subtitle": "Investigation steps, returned data, and how it was aggregated"
+      "disclosure_subtitle": "Investigation steps, returned data, and how it was aggregated",
+      "asked_from": "{{question}} · {{change}}"
     },
     "workspace": {
       "investigations": "Your investigations",
@@ -1210,7 +1211,6 @@
       },
       "param": {
         "route_label": "Route",
-        "route_placeholder": "Select…",
         "granularity": {
           "day": "Day",
           "week": "Week",
@@ -1224,11 +1224,8 @@
       },
       "ontime_rank": {
         "title": "On-time rate ranking",
-        "best": "Best first",
-        "worst": "Worst first",
-        "summary_worst": "{{k}} least on-time routes",
-        "summary_best": "{{k}} most on-time routes",
-        "description": "Lists the least on-time routes first, with each route's on-time rate."
+        "description": "Lists the least on-time routes first, with each route's on-time rate.",
+        "summary": "{{k}} least on-time routes"
       },
       "route_trend": {
         "title": "Route delay trend",

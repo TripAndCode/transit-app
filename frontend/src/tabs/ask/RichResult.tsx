@@ -192,7 +192,7 @@ function ResultTable({
   );
 }
 
-function EvidenceCard({
+export function EvidenceCard({
   result,
   tool,
   args,

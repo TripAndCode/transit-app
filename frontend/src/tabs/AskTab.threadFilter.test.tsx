@@ -265,4 +265,35 @@ describe("AskTab next-step re-run", () => {
     expect(appendMutate).toHaveBeenCalledTimes(1);
     expect(client.patches).toHaveLength(1);
   });
+
+  it("does not ask again while the first question is still being answered", async () => {
+    let pending = false;
+    appendMutate.mockImplementation(() => { pending = true; });
+    vi.mocked(hooks.useAppendMessage).mockImplementation(() => stub({ mutate: appendMutate, isPending: pending }));
+    renderWithProviders(tree());
+    fireEvent.click(await screen.findByRole("button", { name: "View morning peak only" }));
+    await act(async () => client.patches[0].resolve());
+    await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "View morning peak only" }));
+    await act(async () => {});
+    expect(appendMutate).toHaveBeenCalledTimes(1);
+    expect(client.patches).toHaveLength(1);
+  });
+
+  it("asks the same question two weeks earlier, named by the question and the change", async () => {
+    const answer = client.messages[0] as Record<string, unknown>;
+    client.messages = [
+      { ...answer, message_id: 1, role: "user", tool: null, args: null, result: null,
+        rendered_summary: "Which routes ran late?", conditions: null },
+      { ...answer, args: { n: 5, from_date: "2026-08-15", to_date: "2026-08-28" } },
+    ];
+    renderWithProviders(tree());
+    await userEvent.click(await screen.findByRole("button", { name: "Compare with two weeks ago" }));
+    await waitFor(() => expect(appendMutate).toHaveBeenCalledTimes(1));
+    expect(appendMutate.mock.calls[0][0]).toMatchObject({
+      tool: "top_n",
+      args: { n: 5, from_date: "2026-08-01", to_date: "2026-08-14" },
+      user_summary: "Which routes ran late? · Compare with two weeks ago",
+    });
+  });
 });

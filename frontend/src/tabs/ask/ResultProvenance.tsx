@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { TFunction } from "i18next";
 import type { ConvMessage } from "../../api/types";
 import { DefinitionMetaBlock } from "../../components/DefinitionMetaBlock";
@@ -41,16 +42,23 @@ export function ResultProvenance({ steps, selectedId, onSelect, answers, t }: {
         ))}
       </nav>
       {answers.map((message) => <AnswerProvenance key={message.message_id} message={message} t={t} />)}
-      {recorded.length > 0 && (
-        <details className="result-provenance-recorded">
-          <summary>{t("ask.evidence.recorded")}</summary>
-          {recorded.map((message) => (
-            <pre key={message.message_id}>
-              {JSON.stringify({ tool: message.tool, args: message.args, result: message.result }, null, 2)}
-            </pre>
-          ))}
-        </details>
-      )}
+      {recorded.length > 0 && <RecordedData recorded={recorded} t={t} />}
+    </details>
+  );
+}
+
+/** The raw arguments and result each answer recorded. A result can hold many
+ *  rows, so it is serialized only once the reader opens it. */
+function RecordedData({ recorded, t }: { recorded: ConvMessage[]; t: TFunction }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="result-provenance-recorded" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary>{t("ask.evidence.recorded")}</summary>
+      {open && recorded.map((message) => (
+        <pre key={message.message_id}>
+          {JSON.stringify({ tool: message.tool, args: message.args, result: message.result }, null, 2)}
+        </pre>
+      ))}
     </details>
   );
 }

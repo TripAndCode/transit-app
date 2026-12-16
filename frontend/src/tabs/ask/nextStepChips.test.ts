@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import i18n from "../../i18n";
-import { buildNextStepChips } from "./nextStepChips";
+import { askedFrom, buildNextStepChips, type NextStepAction } from "./nextStepChips";
 
 const t = i18n.getFixedT("en");
 
@@ -69,6 +69,7 @@ describe("buildNextStepChips", () => {
       kind: "compare_previous",
       tool: "time_series",
       args: { from_date: "2026-08-15", to_date: "2026-08-28" },
+      summary: "Compare with two weeks ago",
     });
   });
 
@@ -131,5 +132,29 @@ describe("buildNextStepChips", () => {
       t,
     });
     for (const chip of chips) expect(chip.label.length).toBeGreaterThan(0);
+  });
+});
+
+describe("askedFrom", () => {
+  const rerun: NextStepAction = {
+    kind: "rerun", tool: "top_n", args: {}, conditions: null, patch: { time_band: "morning" }, summary: "View morning peak only",
+  };
+  const compare: NextStepAction = {
+    kind: "compare_previous", tool: "top_n", args: { from_date: "2026-08-15", to_date: "2026-08-28" }, summary: "Compare with two weeks ago",
+  };
+
+  it("names a new step by the question it came from and the change", () => {
+    expect(askedFrom(rerun, "Which routes ran late?", t)).toMatchObject({ summary: "Which routes ran late? · View morning peak only" });
+    expect(askedFrom(compare, "Which routes ran late?", t)).toMatchObject({ summary: "Which routes ran late? · Compare with two weeks ago" });
+  });
+
+  it("takes the question's first line, and the change alone when there is no question", () => {
+    expect(askedFrom(rerun, "Which routes ran late?\nBy stop", t)).toMatchObject({ summary: "Which routes ran late? · View morning peak only" });
+    expect(askedFrom(rerun, "", t)).toEqual(rerun);
+  });
+
+  it("leaves an action that starts no step as it is", () => {
+    const map: NextStepAction = { kind: "map", route: "A05" };
+    expect(askedFrom(map, "Which routes ran late?", t)).toEqual(map);
   });
 });

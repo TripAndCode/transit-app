@@ -55,6 +55,32 @@ describe("investigation canvas", () => {
     const answer = { ...messages[3], args: { context_message_id: source.message_id } };
     render(<InvestigationCanvas agencyId={9} messages={[messages[0], source, messages[2], answer]} formatRoute={formatRoute} />);
     expect(screen.getByRole("button", { name: /Central, sequence 7/ })).toBeInTheDocument();
+    expect(screen.queryByText("Next to look at")).not.toBeInTheDocument();
+  });
+  it.each([
+    ["segment_hotspots", ["stop_sequence", "stop_name", "avg_min", "samples"], [[7, "Central", 4.2, 128]]],
+    ["route_stop_patterns", ["pattern_id", "pattern_name", "stop_id", "stop_sequence", "stop_name", "avg_min", "samples"],
+      [["p1", "Outbound", "s7", 7, "Central", 4.2, 128]]],
+  ])("ends a %s step's stop chart with its summary, next steps and the route's stops page", (tool, columns, rows) => {
+    const stops: ConvMessage = { ...messages[3], tool, args: { route: "C10" },
+      conditions: { from_date: "2026-11-01", to_date: "2026-11-30" },
+      result: { kind: "table", columns, rows, summary: "Central is the most delayed stop", series: null, pairs: null } };
+    render(<InvestigationCanvas agencyId={9} messages={[messages[2], stops]} formatRoute={formatRoute} />);
+    expect(screen.getByRole("button", { name: /Central, sequence 7/ })).toBeInTheDocument();
+    expect(screen.getByText("Central is the most delayed stop")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Next to look at" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View morning peak only" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View on the map" })).toBeInTheDocument();
+    const home = screen.getByRole("link", { name: "See it stop by stop on this route's page →" });
+    expect(home.getAttribute("href")).toContain("sub_tab=stops");
+  });
+  it("names a next step by the step's question and the change", () => {
+    const onChip = vi.fn();
+    const answer: ConvMessage = { ...messages[3], tool: "top_n", args: { n: 5 },
+      result: { kind: "table", columns: ["route"], rows: [["A"]], summary: "s", series: null, pairs: null } };
+    render(<InvestigationCanvas agencyId={9} messages={[messages[2], answer]} formatRoute={formatRoute} onChip={onChip} />);
+    fireEvent.click(screen.getByRole("button", { name: "View morning peak only" }));
+    expect(onChip).toHaveBeenCalledWith(expect.objectContaining({ kind: "rerun", summary: "Evening? · View morning peak only" }));
   });
   it("defaults to latest and hides follow-ups on older steps", () => {
     render(<InvestigationCanvas agencyId={9} messages={messages} formatRoute={formatRoute}>
@@ -188,6 +214,9 @@ describe("where the result comes from", () => {
     expect(within(provenance).getByText("Exact (computed directly from the aggregate)")).toBeInTheDocument();
     expect(within(provenance).getByTestId("definition-meta")).toBeInTheDocument();
     const recorded = within(provenance).getByText("View returned data and recorded arguments").closest("details")!;
+    expect(recorded.querySelector("pre")).toBeNull();
+    recorded.open = true;
+    fireEvent(recorded, new Event("toggle"));
     expect(recorded.querySelector("pre")?.textContent).toContain('"metric": "avg_delay"');
     expect(container.querySelector(".ask-evidence-card")!.compareDocumentPosition(provenance)
       & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

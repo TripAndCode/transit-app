@@ -229,7 +229,7 @@ export function AskTab() {
 
   function handleNextStep(action: NextStepAction) {
     if (action.kind === "rerun") {
-      if (dispatching.current) return;
+      if (busy || dispatching.current) return;
       const next = rerunFilter(filterCtx, action.conditions, action.patch, dataEnd);
       handleFilterChange(next);
       void handleCardSubmit({ tool: action.tool, args: action.args, user_summary: action.summary }, null, next);
@@ -245,11 +245,11 @@ export function AskTab() {
       // original answer, so both remain in the history).
       const fromDate = action.args.from_date;
       const toDate = action.args.to_date;
-      if (typeof fromDate !== "string" || typeof toDate !== "string") return;
+      if (busy || typeof fromDate !== "string" || typeof toDate !== "string") return;
       handleCardSubmit({
         tool: action.tool,
         args: { ...action.args, from_date: isoDaysBefore(fromDate, 14), to_date: isoDaysBefore(toDate, 14) },
-        user_summary: t("ask.evidence.chip.compare_previous"),
+        user_summary: action.summary,
       });
     }
   }

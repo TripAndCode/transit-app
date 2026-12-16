@@ -58,7 +58,7 @@ export function AskLandingCards({ templates, agencyId, onSubmit, routeName, busy
                 <li key={tpl.id}>
                   <div className="ask-landing-instant-text">
                     <p id={titleId} className="ask-landing-instant-title">
-                      <CardTemplateIcon icon={tpl.icon} /> {tpl.buildSummary(defaultsFor(tpl), t, routeName)}
+                      <CardTemplateIcon icon={tpl.icon} /> {cardSubmission(tpl, defaultsFor(tpl), t, routeName).user_summary}
                     </p>
                     {tpl.description_key && <p className="ask-landing-instant-desc">{t(tpl.description_key)}</p>}
                   </div>

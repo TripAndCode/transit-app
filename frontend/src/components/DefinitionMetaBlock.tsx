@@ -9,10 +9,9 @@ import type {
   SourceMix,
   TimetableVersion,
 } from "../api/types";
-import { PRESET_NAMES } from "../api/onTimeDefault";
 import { useCapabilityTierOf, type TierState } from "../api/useCapabilityTier";
 import { fixedTenth, formatDate, formatDateRange, formatDuration, formatNumber } from "../utils/format";
-import { dedupSentence, exclusionSentence, methodSentence, valueBasisSentence } from "./definitionSentences";
+import { dedupSentence, exclusionSentence, methodSentence, onTimeSentence, valueBasisSentence } from "./definitionSentences";
 
 type Props = {
   definition: DefinitionMeta;
@@ -389,13 +388,3 @@ export function OnTimeDefinition({ definition }: Props) {
  *  preset is called by its reader's name, in the words the printed footnotes
  *  use (pipeline/reports/definition.py), so a figure compared with a
  *  published one says which convention it follows. */
-function onTimeSentence(definition: DefinitionMeta, t: TFunction): string | null {
-  if (definition.late_tolerance_sec == null) return null;
-  const late = formatDuration(definition.late_tolerance_sec);
-  const preset = definition.preset != null && PRESET_NAMES.has(definition.preset) ? definition.preset : null;
-  const named = preset == null ? "" : "_named";
-  const values = { late, preset: preset == null ? "" : t(`definitionMeta.preset.${preset}`) };
-  return definition.early_tolerance_sec == null
-    ? t(`definitionMeta.on_time_late${named}`, values)
-    : t(`definitionMeta.on_time_late_early${named}`, { ...values, early: formatDuration(definition.early_tolerance_sec) });
-}

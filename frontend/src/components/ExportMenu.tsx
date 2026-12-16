@@ -65,9 +65,10 @@ type Status = "idle" | "copied" | "fallback" | "pngFailed" | "downloadFailed" | 
 /**
  * A screen's export menu, in the same three groups on every screen:
  * downloads (PNG rasterized from the screen's primary SVG, CSV, the server's
- * Excel workbook and PowerPoint deck), then a link to the exact current view
- * and print, then for an admin a frozen snapshot -- a link to the figures the
- * screen shows now, which a later re-analyze does not change. The view link
+ * Excel workbook and PowerPoint deck, then the screen's own `items`), then a
+ * link to the exact current view and print unless the screen turns them off,
+ * then for an admin a frozen snapshot -- a link to the figures the screen
+ * shows now, which a later re-analyze does not change. The view link
  * is just the current location: every `useUrlState`/`useScope` key is
  * already in the URL.
  */

@@ -93,8 +93,9 @@ What the user sees/does:
   and `frontend/src/tabs/ask/RichResult.tsx` (table / kv / chart depending
   on `result.kind`). Under the summary, one line states the result's basis
   (`resultScope.ts`): the observations it rests on, what the values are,
-  which readings were dropped, how a stop event seen by several polls
-  counts, and the method stamp. Ranked bars use the delay series' colour.
+  what counts as on time when the figures are on-time rates, which
+  readings were dropped, how a stop event seen by several polls counts,
+  and the method stamp. Ranked bars use the delay series' colour.
 - **Next steps** — `frontend/src/tabs/ask/nextStepChips.ts`: chips under
   a card's answer. A route's answer opens on the map, and a dated one
   compares with two weeks before. "View morning peak only" and, for a

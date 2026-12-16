@@ -11,7 +11,7 @@ export type NextStepAction =
       summary: string;
     }
   | { kind: "map"; route: string }
-  | { kind: "compare_previous"; tool: string; args: Record<string, unknown> };
+  | { kind: "compare_previous"; tool: string; args: Record<string, unknown>; summary: string };
 
 type NextStepChip = { id: string; label: string; action: NextStepAction };
 
@@ -73,12 +73,20 @@ export function buildNextStepChips({
   }
 
   if (typeof args?.from_date === "string" && typeof args?.to_date === "string") {
-    chips.push({
-      id: "compare_previous",
-      label: t("ask.evidence.chip.compare_previous"),
-      action: { kind: "compare_previous", tool, args },
-    });
+    const label = t("ask.evidence.chip.compare_previous");
+    chips.push({ id: "compare_previous", label, action: { kind: "compare_previous", tool, args, summary: label } });
   }
 
   return chips;
+}
+
+/**
+ * A chip that asks again starts a new step, and the step is named by the
+ * question it came from plus the change, so the thread reads as a path
+ * rather than a list of bare changes.
+ */
+export function askedFrom(action: NextStepAction, question: string, t: TFunction): NextStepAction {
+  const asked = question.split("\n")[0];
+  if (action.kind === "map" || !asked) return action;
+  return { ...action, summary: t("ask.evidence.asked_from", { question: asked, change: action.summary }) };
 }

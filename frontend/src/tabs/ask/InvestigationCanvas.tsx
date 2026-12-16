@@ -1,12 +1,13 @@
 import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { ConvMessage } from "../../api/types";
+import type { ConvMessage, ToolResult } from "../../api/types";
 import { downloadCsv } from "../../components/analysis/csv";
 import { ExportMenu, type ExportMenuItem } from "../../components/ExportMenu";
 import { useAgencyCredit } from "../../components/useAgencyCredit";
 import { MessageList } from "./MessageList";
+import { EvidenceCard } from "./RichResult";
 import { investigationSteps } from "./investigationSteps";
-import type { NextStepAction } from "./nextStepChips";
+import { askedFrom, type NextStepAction } from "./nextStepChips";
 import { resultConditionTags } from "./resultConditions";
 import { downloadSnapshot, resultTableCsv } from "./resultSnapshot";
 import { stopEvidence, type StopFocus } from "./stopEvidence";
@@ -24,10 +25,6 @@ export function InvestigationCanvas({ agencyId, agencyName = "", routeGroup, mes
   messages: ConvMessage[];
   formatRoute: (code: string | null | undefined) => string;
   onStepChange?: () => void;
-  /** Forwarded to every rendered evidence card's next-step chips — see
-   *  RichResult/nextStepChips. The owning AskTab implements the actual
-   *  filter/map/compare-previous behavior; this component only threads it
-   *  through to whichever message list is on screen. */
   onChip?: (action: NextStepAction) => void;
   children?: ReactNode | ((context: { messages: ConvMessage[]; focus: StopFocus | null }) => ReactNode);
 }) {
@@ -46,6 +43,7 @@ export function InvestigationCanvas({ agencyId, agencyName = "", routeGroup, mes
   const selected = followsLatest ? steps.find((step) => step.id === selection?.id) ?? latest : latest;
   if (!selected || !latest) return null;
   const isLatest = selected.id === latest.id;
+  const onStepChip = onChip && ((action: NextStepAction) => onChip(askedFrom(action, selected.question, t)));
   const focus = focusEdit?.stepId === selected.id ? focusEdit.focus : null;
   const answers = selected.messages.filter((message) => message.role === "assistant");
   const sourceId = answers.find((message) => typeof message.args?.context_message_id === "number")?.args?.context_message_id;
@@ -104,14 +102,21 @@ export function InvestigationCanvas({ agencyId, agencyName = "", routeGroup, mes
       <p className="investigation-caption">{t("ask.workspace.saved_result_notice")}</p>
       {visibleAnswers.map((message) => {
         const points = stopEvidence(message);
-        if (points && message.tool === "route_stop_patterns") return <StopPatternResult
-          key={`${selected.id}:${message.message_id}`} messageId={message.message_id} points={points}
-          onFocus={(next) => setFocusEdit({ stepId: selected.id, focus: next })} />;
-        return points ? <StopEvidenceChart key={`${selected.id}:${message.message_id}`} messageId={message.message_id} points={points}
-          onFocus={(next) => setFocusEdit({ stepId: selected.id, focus: next })} />
-          : <div key={message.message_id} ref={message.message_id === chart?.message_id ? chartRef : undefined}>
-            <MessageList messages={[message]} formatRoute={formatRoute} t={t} onChip={onChip} agencyId={agencyId} />
-          </div>;
+        if (!points) return <div key={message.message_id} ref={message.message_id === chart?.message_id ? chartRef : undefined}>
+          <MessageList messages={[message]} formatRoute={formatRoute} t={t} onChip={onStepChip} agencyId={agencyId} />
+        </div>;
+        const onFocus = (next: StopFocus | null) => setFocusEdit({ stepId: selected.id, focus: next });
+        const stops = message.tool === "route_stop_patterns"
+          ? <StopPatternResult key={`${selected.id}:${message.message_id}`} messageId={message.message_id} points={points} onFocus={onFocus} />
+          : <StopEvidenceChart key={`${selected.id}:${message.message_id}`} messageId={message.message_id} points={points} onFocus={onFocus} />;
+        // A source carried over from an earlier step is context for this step's
+        // answer; its own next steps belong to the step that asked for it.
+        if (message === source || !message.result) return stops;
+        return <EvidenceCard key={`${selected.id}:${message.message_id}`} result={message.result as ToolResult} tool={message.tool}
+          args={message.args} conditions={message.conditions} definition={message.definition}
+          onChip={onStepChip} agencyId={agencyId} t={t}>
+          {stops}
+        </EvidenceCard>;
       })}
       <ResultProvenance steps={steps} selectedId={selected.id} answers={visibleAnswers} t={t}
         onSelect={(id) => selectStep({ id, latestId: latest.id })} />
