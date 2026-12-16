@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { Suspense, addTransitionType, lazy } from "react";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
+import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { NavPendingProvider, PendingNavLink } from "./navPending";
 
@@ -122,5 +122,38 @@ describe("PendingNavLink current", () => {
     const link = screen.getByRole("link", { name: "Live" });
     expect(link).not.toHaveAttribute("aria-current");
     expect(link).not.toHaveClass("active");
+  });
+
+  it.each([
+    ["/live", true],
+    ["/live/", true],
+    ["/live/map", true],
+    ["/lively", false],
+    ["/LIVE", true],
+  ])("matches its own route on %s as a NavLink would: %s", (path, active) => {
+    renderAt(path, false);
+    const link = screen.getByRole("link", { name: "Live" });
+    expect(link.getAttribute("aria-current")).toBe(active ? "page" : null);
+    expect(link.classList.contains("active")).toBe(active);
+  });
+
+  it("keeps the same, focused anchor when following it ends the screen it was current for", async () => {
+    function Station() {
+      const { pathname } = useLocation();
+      return (
+        <PendingNavLink to="/live" className="station" current={pathname === "/bus-town"}>
+          Live
+        </PendingNavLink>
+      );
+    }
+    const router = createMemoryRouter([{ path: "*", element: <Station /> }], { initialEntries: ["/bus-town"] });
+    renderWithProviders(<RouterProvider router={router} />);
+    const link = screen.getByRole("link", { name: "Live" });
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(router.state.location.pathname).toBe("/live");
+    expect(screen.getByRole("link", { name: "Live" })).toBe(link);
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute("aria-current", "page");
   });
 });

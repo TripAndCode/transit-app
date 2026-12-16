@@ -27,7 +27,9 @@ export function BusTownObservedHours({ hours, dayLabel, agencyName }: Props) {
   const first = slots[0].hour;
   const last = slots[slots.length - 1].hour;
   const total = slots.reduce((sum, slot) => sum + slot.departures, 0);
-  const gridlines = niceAxis(0, peak.departures, 3).ticks.filter((value) => value <= peak.departures);
+  const gridlines = niceAxis(0, peak.departures, 3).ticks.filter(
+    (value) => Number.isInteger(value) && value <= peak.departures,
+  );
   const heightOf = (value: number) => `${(value / peak.departures) * 100}%`;
   const centreOf = (hour: number) => `${((hour - first + 0.5) / slots.length) * 100}%`;
   const scope = agencyName

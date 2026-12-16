@@ -96,7 +96,9 @@ class ReplayTrip(BaseModel):
 
 class ReplayHour(BaseModel):
     hour: int = Field(description="Service-day hour: one past midnight runs on as 24, 25, ...")
-    departures: int = Field(description="Departures observed with a delay reading, over every route.")
+    departures: int = Field(
+        description="Observations over every route: one per trip and stop, its latest delay reading, not one per poll."
+    )
 
 
 class ReplayResponse(BaseModel):
@@ -116,8 +118,8 @@ class ReplayResponse(BaseModel):
     )
     departures_by_hour: list[ReplayHour] = Field(
         description=(
-            "The whole service day's departures per hour, not just the window's;"
-            " ascending, hours with departures only. Empty until the day is analyzed."
+            "The whole service day's observations per hour, not just the window's;"
+            " ascending, hours with observations only. Empty until the day is analyzed."
         )
     )
     stops: ReplayStops
@@ -186,7 +188,7 @@ async def _available_dates(conn: asyncpg.Connection, ch: AsyncClient, agency_id:
 
 
 async def _departures_by_hour(conn: asyncpg.Connection, agency_id: int, day: CalendarDate) -> list[ReplayHour]:
-    """The day's departures per service-day hour, read from `agg_hour_daily`
+    """The day's observations per service-day hour, read from `agg_hour_daily`
     rather than by scanning the whole day on every window request.
 
     The aggregate keeps the hour of the clock the feed wrote, so ``00:10`` is

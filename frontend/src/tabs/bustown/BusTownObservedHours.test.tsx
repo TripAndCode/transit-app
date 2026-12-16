@@ -47,12 +47,18 @@ describe("BusTownObservedHours", () => {
     expect(ticks).toEqual(["5:00", "8:00"]);
   });
 
+  it("labels only whole observations on a day too thin for fractional steps", () => {
+    const { container } = renderHours([{ hour: 7, departures: 1 }]);
+    const grid = [...container.querySelectorAll(".bus-town-observed-grid i")].map((el) => el.textContent);
+    expect(grid).toEqual(["0", "1"]);
+  });
+
   it("says what was counted, over which day and how much, with the agency", () => {
     renderHours(HOURS, "Aomori City Bus");
     expect(
       screen.getByText(
         "Aomori City Bus, the Dec 7 (Mon) service day. Observations from the hourly aggregate table, 3,138 in all. "
-          + "This counts each time a stop's delay was recorded, not buses.",
+          + "Each observation is one trip's last predicted delay at one stop, so this counts stop visits, not buses.",
       ),
     ).toBeInTheDocument();
   });
@@ -62,7 +68,7 @@ describe("BusTownObservedHours", () => {
     expect(
       screen.getByText(
         "The Dec 7 (Mon) service day. Observations from the hourly aggregate table, 3,138 in all. "
-          + "This counts each time a stop's delay was recorded, not buses.",
+          + "Each observation is one trip's last predicted delay at one stop, so this counts stop visits, not buses.",
       ),
     ).toBeInTheDocument();
   });
@@ -74,7 +80,7 @@ describe("BusTownObservedHours", () => {
     expect(
       screen.getByText(
         "青森市バス、Dec 7 (Mon)の運行日。時間別の集計表にある観測数で、合計3,138件です。"
-          + "便の数ではなく、停留所ごとに遅れを記録した回数です。",
+          + "観測1件は、1便が1つの停留所で最後に予測された遅れです。便の数ではなく、停留所を通った回数です。",
       ),
     ).toBeInTheDocument();
   });

@@ -2949,8 +2949,8 @@
     "busiest_hour": "Most observations: {{time}}",
     "scope_locked": "Bus Town replays one day you pick, so it uses no period, day, time or route condition.",
     "day_heading": "Day to replay",
-    "day_hint_one": "You can pick the most recent day with records.",
-    "day_hint_other": "You can pick from the {{count}} most recent days with records.",
+    "day_hint_one": "You can pick the most recent day with observations.",
+    "day_hint_other": "You can pick from the {{count}} most recent days with observations.",
     "unreplayable_title": "There is no record to replay for {{day}}",
     "unreplayable_body": "This day's observations per hour are still in the aggregates, but the original records that move each bus stop by stop could not be found.",
     "unreplayable_body_no_hours": "The original records that move each bus stop by stop could not be found for this day.",
@@ -2962,7 +2962,7 @@
     "observed_hours_tick": "{{hour}}:00",
     "observed_hours_scope": "{{agency}}, the {{day}} service day. Observations from the hourly aggregate table, {{total}} in all.",
     "observed_hours_scope_no_agency": "The {{day}} service day. Observations from the hourly aggregate table, {{total}} in all.",
-    "observed_hours_unit": "This counts each time a stop's delay was recorded, not buses."
+    "observed_hours_unit": "Each observation is one trip's last predicted delay at one stop, so this counts stop visits, not buses."
   },
   "capability": {
     "basic": {

@@ -59,7 +59,7 @@ function emptyReplay(overrides: Partial<BusTownReplay> = {}): BusTownReplay {
     date: "2026-01-05",
     availableDates: ["2026-01-05"],
     departuresByHour: [],
-    originHour: 4,
+    originHour: null,
     minSec: 4 * 3600,
     maxSec: 28 * 3600,
     playhead: 4 * 3600,
@@ -184,7 +184,7 @@ describe("BusTownPage", () => {
     expect(days.map((b) => b.textContent)).toEqual([dayLabel("2026-01-05"), dayLabel("2026-01-04")]);
     expect(dayButton("2026-01-05")).toHaveAttribute("aria-pressed", "true");
     expect(dayButton("2026-01-04")).toHaveAttribute("aria-pressed", "false");
-    expect(screen.getByText("You can pick from the 2 most recent days with records.")).toBeInTheDocument();
+    expect(screen.getByText("You can pick from the 2 most recent days with observations.")).toBeInTheDocument();
   });
 
   it("presses the picked day once another is chosen", () => {
@@ -193,6 +193,28 @@ describe("BusTownPage", () => {
     fireEvent.click(dayButton("2026-01-04"));
     expect(dayButton("2026-01-04")).toHaveAttribute("aria-pressed", "true");
     expect(dayButton("2026-01-05")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("keeps the picked day in the period while that day is still loading", () => {
+    vi.spyOn(replayModule, "useBusTownReplay").mockImplementation((_agencyId, selectedDate) =>
+      selectedDate === "2026-01-04" ? nonEmptyReplay({ date: null, loading: true, loaded: false }) : nonEmptyReplay(),
+    );
+    vi.spyOn(playbackModule, "useBusTownPlayback").mockReturnValue(mockPlayback());
+    vi.spyOn(hooks, "useStopBounds").mockReturnValue({ data: [139.0, 35.0, 139.2, 35.2] } as never);
+    vi.spyOn(mediaQuery, "useMediaQuery").mockReturnValue(false);
+    renderBusTown();
+    const before = screen.getByRole("button", { name: /^Period / }).textContent;
+    fireEvent.click(dayButton("2026-01-04"));
+    const during = screen.getByRole("button", { name: /^Period / }).textContent;
+    expect(during).not.toBe(before);
+    expect(during).toMatch(/1\/4|Jan 4/);
+  });
+
+  it("calls a day with stop events but nothing to draw empty, not unrecorded", () => {
+    setup(emptyReplay({ originHour: 4, departuresByHour: [{ hour: 7, departures: 30 }] }));
+    renderBusTown();
+    expect(screen.getByText("No buses ran that we can replay")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /There is no record to replay/ })).not.toBeInTheDocument();
   });
 
   it("locks the period, day, time and route conditions, saying why once", () => {
@@ -273,6 +295,7 @@ describe("BusTownPage", () => {
       screen.getByText("The original records that move each bus stop by stop could not be found for this day."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Observations per hour/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "See this day's delay by hour" })).not.toBeInTheDocument();
   });
 
   it("shows an error banner when the day fails to load", () => {

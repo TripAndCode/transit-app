@@ -2,7 +2,7 @@ import { useId } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useTodayRouteSummary } from "../api/hooks";
-import { withQuery } from "../api/screenScope";
+import { screenOf, withQuery } from "../api/screenScope";
 import { todayMeanMinutes, unusualRouteCount } from "../api/todayRouteFigures";
 import type { Destination } from "../routes/destinations";
 import { prefetchRouteChunk } from "../routes/lazyTabs";
@@ -15,9 +15,6 @@ import "./sidebarLineMap.css";
 import { fixedTenth } from "../utils/format";
 
 const chordFor = (to: string) => GO_TO_TARGETS.find((target) => target.to === to)?.chordKey;
-
-/** Bus Town has no stop of its own; it is filed under Live. */
-const BUS_TOWN_PATH = /^\/agencies\/[^/]+\/bus-town(\/|$)/;
 
 function Chord({ to }: { to: string }) {
   const key = chordFor(to);
@@ -78,7 +75,7 @@ export function SidebarLineMap({
               <PendingNavLink
                 to={withQuery(`/agencies/${agencyId}/${item.to}`, screenQuery(agencyId, item.to))}
                 className="rail-station"
-                current={item.to === "live" && BUS_TOWN_PATH.test(pathname)}
+                current={item.to === "live" && screenOf(pathname)?.screen === "bus-town"}
                 aria-label={collapsed || figure ? label : undefined}
                 aria-describedby={figure ? `${figureId}-${item.to}` : undefined}
                 onMouseEnter={() => prefetchRouteChunk(item.to)}

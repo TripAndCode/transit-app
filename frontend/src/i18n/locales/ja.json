@@ -2949,8 +2949,8 @@
     "busiest_hour": "観測がいちばん多い時間: {{time}}",
     "scope_locked": "バスタウンは1日を選んで再生するため、期間、曜日、時間帯、系統の条件を使いません。",
     "day_heading": "再生する日",
-    "day_hint_one": "選べるのは、記録が残っている直近{{count}}日です。",
-    "day_hint_other": "選べるのは、記録が残っている直近{{count}}日です。",
+    "day_hint_one": "選べるのは、観測のある直近{{count}}日です。",
+    "day_hint_other": "選べるのは、観測のある直近{{count}}日です。",
     "unreplayable_title": "{{day}}は再生できる記録がありません",
     "unreplayable_body": "この日の時間別の観測数は集計に残っていますが、バスを停留所ごとに動かすための元の記録が見つかりませんでした。",
     "unreplayable_body_no_hours": "この日は、バスを停留所ごとに動かすための元の記録が見つかりませんでした。",
@@ -2962,7 +2962,7 @@
     "observed_hours_tick": "{{hour}}時",
     "observed_hours_scope": "{{agency}}、{{day}}の運行日。時間別の集計表にある観測数で、合計{{total}}件です。",
     "observed_hours_scope_no_agency": "{{day}}の運行日。時間別の集計表にある観測数で、合計{{total}}件です。",
-    "observed_hours_unit": "便の数ではなく、停留所ごとに遅れを記録した回数です。"
+    "observed_hours_unit": "観測1件は、1便が1つの停留所で最後に予測された遅れです。便の数ではなく、停留所を通った回数です。"
   },
   "capability": {
     "basic": {

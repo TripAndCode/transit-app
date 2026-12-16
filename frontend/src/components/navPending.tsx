@@ -1,5 +1,5 @@
 import { addTransitionType, use, useState, useTransition, type MouseEvent, type ReactNode } from "react";
-import { Link, NavLink, useNavigate, type NavLinkProps } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useResolvedPath, type NavLinkProps } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { isPlainLeftClick } from "../utils/clicks";
 import { Spinner } from "./Spinner";
@@ -37,23 +37,36 @@ export function NavPendingProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const ACTIVE = { isActive: true, isPending: false, isTransitioning: false };
+/** NavLink's own rule for when a link is active: the location is its path,
+ *  or, unless `end`, a path below it. */
+function pathIsActive(location: string, target: string, end: boolean, caseSensitive: boolean): boolean {
+  const here = caseSensitive ? location : location.toLowerCase();
+  const path = caseSensitive ? target : target.toLowerCase();
+  const slashAt = path !== "/" && path.endsWith("/") ? path.length - 1 : path.length;
+  return here === path || (!end && here.startsWith(path) && here.charAt(slashAt) === "/");
+}
 
 /** A NavLink that navigates through the nearest NavPendingProvider, marking
  *  itself busy until its screen arrives; `spinner={false}` leaves the mark
  *  to the progress bar where the link's layout has no room for one. A
- *  modified click (new tab, new window) stays the browser's. `current`
- *  marks the link active on a screen filed under it that its own route does
- *  not match. */
+ *  modified click (new tab, new window) stays the browser's.
+ *
+ *  `current` marks the link active on a screen filed under it that its own
+ *  route does not match. A caller that passes it gets a plain Link that
+ *  works out its own active state, so following the link off that screen
+ *  keeps the same anchor, and keyboard focus with it, where swapping to a
+ *  NavLink would mount a new one. */
 export function PendingNavLink({
   to,
   onClick,
   children,
   spinner = true,
-  current = false,
+  current,
   ...rest
 }: Omit<NavLinkProps, "to" | "children"> & { to: string; children: ReactNode; spinner?: boolean; current?: boolean }) {
   const nav = use(NavPendingContext);
+  const { pathname } = useLocation();
+  const target = useResolvedPath(to).pathname;
   const pending = nav?.pendingTo === to;
   const body = (
     <>
@@ -71,24 +84,29 @@ export function PendingNavLink({
       nav.go(to);
     },
   };
-  if (current) {
-    const { className, style, end: _end, caseSensitive: _caseSensitive, ...linkRest } = rest;
-    const ownClass = typeof className === "function" ? className(ACTIVE) : className;
+  if (current === undefined) {
     return (
-      <Link
-        {...linkRest}
-        {...shared}
-        aria-current="page"
-        className={ownClass ? `${ownClass} active` : "active"}
-        style={typeof style === "function" ? style(ACTIVE) : style}
-      >
+      <NavLink {...rest} {...shared}>
         {body}
-      </Link>
+      </NavLink>
     );
   }
+  const { className, style, end = false, caseSensitive = false, ...linkRest } = rest;
+  const isActive = current || pathIsActive(pathname, target, end, caseSensitive);
+  const state = { isActive, isPending: false, isTransitioning: false };
+  const ownClass =
+    typeof className === "function"
+      ? className(state)
+      : [className, isActive ? "active" : null].filter(Boolean).join(" ") || undefined;
   return (
-    <NavLink {...rest} {...shared}>
+    <Link
+      {...linkRest}
+      {...shared}
+      aria-current={isActive ? "page" : undefined}
+      className={ownClass}
+      style={typeof style === "function" ? style(state) : style}
+    >
       {body}
-    </NavLink>
+    </Link>
   );
 }

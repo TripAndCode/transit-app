@@ -75,15 +75,14 @@ function SpeedPills({ speed, onChange, t }: { speed: number; onChange: (speed: n
   );
 }
 
-function DayPicker({ replay, selectedDate, onChange, t }: {
+function DayPicker({ replay, current, onChange, t }: {
   replay: BusTownReplay;
-  selectedDate: string | null;
+  current: string | null;
   onChange: (date: string) => void;
   t: ReturnType<typeof useTranslation>["t"];
 }) {
   const headingId = useId();
   if (replay.availableDates.length === 0) return null;
-  const current = selectedDate ?? replay.date;
   return (
     <section className="bus-town-days" aria-labelledby={headingId}>
       <h2 id={headingId}>{t("busTown.day_heading")}</h2>
@@ -121,7 +120,7 @@ function Unreplayable({ date, hours, agencyId, t }: {
     <section className="bus-town-unreplayable">
       <h2>{t("busTown.unreplayable_title", { day: dayLabel })}</h2>
       <p>{t(hasHours ? "busTown.unreplayable_body" : "busTown.unreplayable_body_no_hours")}</p>
-      {agencyId != null && (
+      {hasHours && agencyId != null && (
         <Link className="btn btn--secondary btn--sm" to={destHref(agencyId, "time", "", { from: date, to: date })}>
           {t("busTown.unreplayable_link")}
         </Link>
@@ -180,7 +179,7 @@ function BusTownPageForAgency({ agencyId }: { agencyId: number | null }) {
   const slowest = slowestRoute(replay.trips, replay.routeNames);
 
   const data = replay.loaded ? replay : undefined;
-  const replayDate = replay.date;
+  const shownDay = selectedDate ?? replay.date;
 
   return (
     <div className="bus-town-page">
@@ -190,7 +189,7 @@ function BusTownPageForAgency({ agencyId }: { agencyId: number | null }) {
         figures={false}
         screen={{
           scope: {
-            ...(replayDate != null ? { from: replayDate, to: replayDate } : {}),
+            ...(shownDay != null ? { from: shownDay, to: shownDay } : {}),
             dow: "all",
             time_band: "all",
             hour: null,
@@ -211,7 +210,7 @@ function BusTownPageForAgency({ agencyId }: { agencyId: number | null }) {
         title={t("nav.bus-town")}
         subtitle={t("busTown.subtitle")}
       />
-      <DayPicker replay={replay} selectedDate={selectedDate} onChange={handleDayChange} t={t} />
+      <DayPicker replay={replay} current={shownDay} onChange={handleDayChange} t={t} />
 
       <AsyncSection
         loading={replay.loading}
@@ -219,8 +218,8 @@ function BusTownPageForAgency({ agencyId }: { agencyId: number | null }) {
         data={data}
         hasContent={(d) => d.model.size > 0}
         empty={
-          replayDate != null ? (
-            <Unreplayable date={replayDate} hours={replay.departuresByHour} agencyId={agencyId} t={t} />
+          replay.date != null && replay.originHour == null ? (
+            <Unreplayable date={replay.date} hours={replay.departuresByHour} agencyId={agencyId} t={t} />
           ) : (
             <EmptyState title={t("busTown.empty_title")} hint={t("busTown.empty_hint")} />
           )
