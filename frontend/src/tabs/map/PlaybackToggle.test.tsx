@@ -17,10 +17,9 @@ describe("PlaybackToggle", () => {
     expect(onToggle).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps its name in an element a narrow map can hide, leaving the icon", () => {
+  it("names itself in visible text, not only an icon", () => {
     renderWithProviders(<PlaybackToggle active={false} onToggle={vi.fn()} />);
-    const toggle = screen.getByRole("button", { name: PLAYBACK_ON });
-    expect(toggle.querySelector(".ops-dock__playback-label")?.textContent).toMatch(PLAYBACK_ON);
+    expect(screen.getByRole("button", { name: PLAYBACK_ON }).textContent).toMatch(PLAYBACK_ON);
   });
 
   it("offers the way back out once playback is on", () => {

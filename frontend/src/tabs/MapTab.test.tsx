@@ -94,6 +94,9 @@ describe("MapTab", () => {
     renderMap();
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(document.querySelector(".ops-map__empty")).toBeNull();
+    const bar = document.querySelector<HTMLElement>(".ops-map-bar")!;
+    expect(within(bar).queryByText("No trips to draw on the map right now")).toBeNull();
+    expect(within(bar).getByTestId("delay-scale-legend")).toBeInTheDocument();
   });
 
   it("explains calmly, with no retry, a route overlay refused for a period before the retention floor", () => {
@@ -147,6 +150,47 @@ describe("MapTab", () => {
     expect(screen.getByRole("button", { name: /Download CSV/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Fit all trips in view/ })).toBeInTheDocument();
     expect(screen.queryByTestId("live-truncated")).not.toBeInTheDocument();
+  });
+
+  it("reads the markers in a bar under the map, beside the actions that act on the map", () => {
+    mockCommonHooks();
+    const capturedAt = new Date().toISOString();
+    vi.spyOn(hooks, "useLiveTrips").mockReturnValue({
+      dataUpdatedAt: 0,
+      data: liveTrips([
+        {
+          trip_id: "t1",
+          route_code: "R1",
+          service_type: null,
+          scheduled_time: "08:00:00",
+          dep_delay: 30,
+          captured_at: capturedAt,
+          stop_id: "s1",
+          stop_sequence: 1,
+          stop_name: "Stop 1",
+          stop_lat: 40.8,
+          stop_lon: 140.7,
+          headsign: "Downtown",
+        },
+      ]),
+      error: null,
+      isLoading: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    } as never);
+    renderMap();
+    const bar = document.querySelector<HTMLElement>(".ops-map-bar")!;
+    // Under the map, not over it: the stage holds the canvas and the bar is its sibling.
+    expect(bar.parentElement).toBe(document.querySelector(".ops-map"));
+    expect(document.querySelector(".ops-map__stage")!.contains(bar)).toBe(false);
+    expect(within(bar).getByTestId("delay-scale-legend")).toHaveTextContent("Each trip's delay");
+    expect(within(bar).getByText(/^On time:/)).toBeInTheDocument();
+    expect(within(bar).getByText(/^1 of 1 trips/)).toBeInTheDocument();
+    expect(within(bar).queryByText("No trips to draw on the map right now")).toBeNull();
+    for (const name of [/Fit all trips in view/, "Play the day", "Map style"]) {
+      expect(within(bar).getByRole("button", { name })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("button", { name: /map legend/i })).toBeNull();
   });
 
   it("says the counts cover only the trips shown when more were reporting, counting what the tiles count", () => {
@@ -384,6 +428,24 @@ describe("MapTab day playback scope", () => {
     renderMap("1", "?routes=R1,R2");
     expect(timeline).toHaveBeenLastCalledWith(1, false, ["R1", "R2"]);
   });
+
+  it("drops the live count from the bar while the day's replay is on the map", async () => {
+    vi.spyOn(hooks, "useTimeline").mockReturnValue({ data: undefined, isLoading: true } as never);
+    vi.spyOn(hooks, "useLiveTrips").mockReturnValue({
+      dataUpdatedAt: 0,
+      data: liveTrips(liveRowsWithDelays([30, 400])),
+      error: null,
+      isLoading: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    } as never);
+    renderMap();
+    const bar = document.querySelector<HTMLElement>(".ops-map-bar")!;
+    expect(within(bar).getByText(/^2 of 2 trips/)).toBeInTheDocument();
+    await userEvent.click(within(bar).getByRole("button", { name: "Play the day" }));
+    expect(within(bar).queryByText(/ of \d+ trips/)).toBeNull();
+    expect(within(bar).getByTestId("delay-scale-legend")).toBeInTheDocument();
+  });
 });
 
 describe("MapTab when no trip is reporting", () => {
@@ -496,6 +558,53 @@ describe("MapTab when no trip is reporting", () => {
     expect(empty).not.toHaveTextContent("late at night");
     expect(empty).not.toHaveTextContent("our collection is behind");
     expect(screen.queryByText("Observed")).toBeNull();
+  });
+
+  function mapBar(): HTMLElement {
+    return document.querySelector<HTMLElement>(".ops-map-bar")!;
+  }
+
+  it("says in the bar under the map only that it has nothing to draw, leaving why to the feed's statement", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(DAYTIME));
+    mockLive(LAST_REPORT, [reported("t1", LAST_REPORT)]);
+    renderMap();
+    expect(screen.getAllByText("No trips to draw on the map right now")).toHaveLength(1);
+    expect(within(mapBar()).getByText("No trips to draw on the map right now")).toBeInTheDocument();
+    expect(screen.getAllByText(/^No new reports since/)).toHaveLength(1);
+    expect(mapBar()).not.toHaveTextContent("No new reports since");
+    expect(within(mapBar()).queryByTestId("delay-scale-legend")).toBeNull();
+    expect(within(mapBar()).queryByText(/ of \d+ trips/)).toBeNull();
+    expect(within(mapBar()).getByRole("button", { name: "Play the day" })).toBeInTheDocument();
+  });
+
+  it("says the same of a fresh feed with nothing on the filtered routes", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-25T05:00:00Z"));
+    mockLive("2026-10-25T04:59:00Z", [reported("t1", "2026-10-25T04:59:00Z", "R1")]);
+    renderMap("1", "?routes=R2");
+    expect(within(mapBar()).getByText("No trips to draw on the map right now")).toBeInTheDocument();
+    expect(within(mapBar()).queryByTestId("delay-scale-legend")).toBeNull();
+  });
+
+  it("reads the stalled feed's last positions by the legend once they are drawn, counting none of them", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(DAYTIME));
+    mockLive(LAST_REPORT, [reported("t1", LAST_REPORT)]);
+    renderMap();
+    fireEvent.click(within(quietPanel()!).getByRole("button", { name: "Show last reported positions" }));
+    expect(within(mapBar()).getByTestId("delay-scale-legend")).toBeInTheDocument();
+    expect(within(mapBar()).queryByText("No trips to draw on the map right now")).toBeNull();
+    expect(within(mapBar()).queryByText(/ of \d+ trips/)).toBeNull();
+  });
+
+  it("reads the day's replay by the legend while nothing is reporting, counting no live trip", async () => {
+    mockLive(null);
+    renderMap();
+    await userEvent.click(within(mapBar()).getByRole("button", { name: "Play the day" }));
+    expect(within(mapBar()).getByTestId("delay-scale-legend")).toBeInTheDocument();
+    expect(within(mapBar()).queryByText("No trips to draw on the map right now")).toBeNull();
+    expect(within(mapBar()).queryByText(/ of \d+ trips/)).toBeNull();
   });
 
   function mockHours(data: ServiceHoursResponse | undefined, state: { isLoading?: boolean; error?: Error } = {}) {

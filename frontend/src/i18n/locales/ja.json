@@ -903,14 +903,13 @@
       "aria_label": "最新報告停留所と遅延の地図",
       "disclosure": "{{located}}/{{total}}便 · 最新報告停留所の位置（GPSではありません）",
       "legend_label": "地図の凡例",
-      "legend_current": "最新報告",
       "legend_trail": "報告履歴",
-      "legend_delay": "遅延",
       "legend_cluster": "数字＝重複便",
       "fit_all": "全便を画面に収める",
-      "reference_show": "凡例と注記を表示",
-      "reference_hide": "凡例と注記を隠す",
-      "fit_all_hint": "絞り込み中の便すべてが入る範囲に地図を動かします。表示する便は変わりません。"
+      "fit_all_hint": "絞り込み中の便すべてが入る範囲に地図を動かします。表示する便は変わりません。",
+      "no_trips_line": "いま地図に描く便はありません",
+      "legend_title": "各便の遅れ",
+      "on_time_window": "定時の幅：{{late}}・{{early}}"
     },
     "inspect": {
       "label": "選択中の便の詳細",

@@ -1002,9 +1002,9 @@ describe("mobile tab bar height", () => {
 });
 
 // The sheet's peek height drives its own inline height from TS, while the
-// map's playback transport has to clear that height from CSS. Nothing links
-// them at runtime, so raising one alone silently hides the transport behind
-// the sheet at its resting height.
+// map has to end at that height from CSS. Nothing links them at runtime, so
+// raising one alone silently hides the map's bar behind the sheet at its
+// resting height.
 describe("bottom sheet peek height", () => {
   it("is the same value in bottomSheetSnap.ts and operationsMap.css", () => {
     const ts = readFileSync(resolve(process.cwd(), "src/components/bottomSheetSnap.ts"), "utf8");
@@ -1012,8 +1012,8 @@ describe("bottom sheet peek height", () => {
     expect(fromTs, "SNAP_HEIGHT_VH.peek not found in bottomSheetSnap.ts").toBeDefined();
 
     const css = readFileSync(resolve(process.cwd(), "src/tabs/map/operationsMap.css"), "utf8");
-    const fromCss = css.match(/\.ops-playback \{ bottom: calc\((\d+)vh \+ \d+px\); \}/)?.[1];
-    expect(fromCss, "the .ops-playback mobile offset rule was not found").toBeDefined();
+    const fromCss = css.match(/\.focused-overview \.ops-map \{[^}]*padding-bottom: (\d+)vh;/)?.[1];
+    expect(fromCss, "the phone .ops-map bottom padding rule was not found").toBeDefined();
 
     expect(fromCss).toBe(fromTs);
   });
