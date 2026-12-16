@@ -45,8 +45,8 @@ const ITEMS: readonly SidebarNavItem[] = SIDEBAR_NAV_ITEMS;
  *  order, then More; every other destination is reached from the More sheet,
  *  which keeps each tab's label on one line at phone widths. Reports is the
  *  deliverable, so it is never behind More. The sheet also lists Ask, which
- *  has no tab, and Bus Town, which has no rail stop: the command palette finds
- *  it only by a typed query, so the sheet is its one browse path on a phone. */
+ *  has no tab, and Bus Town, which is filed under Live rather than given a
+ *  stop, so a phone reaches it without going through the Live map. */
 const TAB_BAR_ORDER = ["pulse", "routes", "time", "reports"] as const;
 const TAB_BAR_ITEMS = TAB_BAR_ORDER.map((to) => ITEMS.find((item) => item.to === to)!);
 const MORE_SHEET_ITEMS = [

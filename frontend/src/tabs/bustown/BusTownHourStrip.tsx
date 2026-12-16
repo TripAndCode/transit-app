@@ -1,26 +1,6 @@
 import type { TFunction } from "i18next";
 import type { ReplayHour } from "../../api/types";
-import { formatServiceClock } from "./busTownModel";
-
-type HourSlot = { hour: number; departures: number };
-
-function hourSlots(hours: readonly ReplayHour[], startHour: number, endHour: number): HourSlot[] {
-  const byHour = new Map(hours.map((h) => [h.hour, h.departures]));
-  const slots: HourSlot[] = [];
-  for (let hour = startHour; hour < endHour; hour++) {
-    slots.push({ hour, departures: byHour.get(hour) ?? 0 });
-  }
-  return slots;
-}
-
-/** The busiest slot; a tie goes to the earliest hour. */
-function busiestSlot(slots: readonly HourSlot[]): HourSlot | undefined {
-  let best: HourSlot | undefined;
-  for (const slot of slots) {
-    if (!best || slot.departures > best.departures) best = slot;
-  }
-  return best;
-}
+import { busiestSlot, formatServiceClock, hourSlots } from "./busTownModel";
 
 type Props = {
   hours: readonly ReplayHour[];

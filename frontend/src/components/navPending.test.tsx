@@ -99,3 +99,28 @@ describe("PendingNavLink", () => {
     expect(router.state.location.pathname).toBe("/");
   });
 });
+
+describe("PendingNavLink current", () => {
+  function renderAt(path: string, current: boolean) {
+    const router = createMemoryRouter(
+      [{ path: "*", element: <PendingNavLink to="/live" className="station" current={current}>Live</PendingNavLink> }],
+      { initialEntries: [path] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+  }
+
+  it("marks a link current on a screen that sits under it", () => {
+    renderAt("/bus-town", true);
+    const link = screen.getByRole("link", { name: "Live" });
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(link).toHaveClass("station", "active");
+    expect(link).toHaveAttribute("href", "/live");
+  });
+
+  it("leaves the link to its own route match otherwise", () => {
+    renderAt("/bus-town", false);
+    const link = screen.getByRole("link", { name: "Live" });
+    expect(link).not.toHaveAttribute("aria-current");
+    expect(link).not.toHaveClass("active");
+  });
+});

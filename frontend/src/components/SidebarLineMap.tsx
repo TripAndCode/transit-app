@@ -16,6 +16,9 @@ import { fixedTenth } from "../utils/format";
 
 const chordFor = (to: string) => GO_TO_TARGETS.find((target) => target.to === to)?.chordKey;
 
+/** Bus Town has no stop of its own; it is filed under Live. */
+const BUS_TOWN_PATH = /^\/agencies\/[^/]+\/bus-town(\/|$)/;
+
 function Chord({ to }: { to: string }) {
   const key = chordFor(to);
   if (!key) return null;
@@ -75,6 +78,7 @@ export function SidebarLineMap({
               <PendingNavLink
                 to={withQuery(`/agencies/${agencyId}/${item.to}`, screenQuery(agencyId, item.to))}
                 className="rail-station"
+                current={item.to === "live" && BUS_TOWN_PATH.test(pathname)}
                 aria-label={collapsed || figure ? label : undefined}
                 aria-describedby={figure ? `${figureId}-${item.to}` : undefined}
                 onMouseEnter={() => prefetchRouteChunk(item.to)}

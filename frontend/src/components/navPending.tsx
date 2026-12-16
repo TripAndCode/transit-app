@@ -1,5 +1,5 @@
-import { addTransitionType, use, useState, useTransition, type ReactNode } from "react";
-import { NavLink, useNavigate, type NavLinkProps } from "react-router-dom";
+import { addTransitionType, use, useState, useTransition, type MouseEvent, type ReactNode } from "react";
+import { Link, NavLink, useNavigate, type NavLinkProps } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { isPlainLeftClick } from "../utils/clicks";
 import { Spinner } from "./Spinner";
@@ -37,33 +37,58 @@ export function NavPendingProvider({ children }: { children: ReactNode }) {
   );
 }
 
+const ACTIVE = { isActive: true, isPending: false, isTransitioning: false };
+
 /** A NavLink that navigates through the nearest NavPendingProvider, marking
  *  itself busy until its screen arrives; `spinner={false}` leaves the mark
  *  to the progress bar where the link's layout has no room for one. A
- *  modified click (new tab, new window) stays the browser's. */
+ *  modified click (new tab, new window) stays the browser's. `current`
+ *  marks the link active on a screen filed under it that its own route does
+ *  not match. */
 export function PendingNavLink({
   to,
   onClick,
   children,
   spinner = true,
+  current = false,
   ...rest
-}: Omit<NavLinkProps, "to" | "children"> & { to: string; children: ReactNode; spinner?: boolean }) {
+}: Omit<NavLinkProps, "to" | "children"> & { to: string; children: ReactNode; spinner?: boolean; current?: boolean }) {
   const nav = use(NavPendingContext);
   const pending = nav?.pendingTo === to;
-  return (
-    <NavLink
-      {...rest}
-      to={to}
-      aria-busy={pending || undefined}
-      onClick={(e) => {
-        onClick?.(e);
-        if (!nav || e.defaultPrevented || !isPlainLeftClick(e)) return;
-        e.preventDefault();
-        nav.go(to);
-      }}
-    >
+  const body = (
+    <>
       {children}
       {pending && spinner && <Spinner size={12} style={{ marginLeft: "auto" }} />}
+    </>
+  );
+  const shared = {
+    to,
+    "aria-busy": pending || undefined,
+    onClick: (e: MouseEvent<HTMLAnchorElement>) => {
+      onClick?.(e);
+      if (!nav || e.defaultPrevented || !isPlainLeftClick(e)) return;
+      e.preventDefault();
+      nav.go(to);
+    },
+  };
+  if (current) {
+    const { className, style, end: _end, caseSensitive: _caseSensitive, ...linkRest } = rest;
+    const ownClass = typeof className === "function" ? className(ACTIVE) : className;
+    return (
+      <Link
+        {...linkRest}
+        {...shared}
+        aria-current="page"
+        className={ownClass ? `${ownClass} active` : "active"}
+        style={typeof style === "function" ? style(ACTIVE) : style}
+      >
+        {body}
+      </Link>
+    );
+  }
+  return (
+    <NavLink {...rest} {...shared}>
+      {body}
     </NavLink>
   );
 }

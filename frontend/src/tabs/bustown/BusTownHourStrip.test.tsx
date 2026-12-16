@@ -100,7 +100,7 @@ describe("BusTownHourStrip", () => {
     const { getByText } = render(
       <BusTownHourStrip hours={hours} startHour={4} endHour={28} playheadSec={4 * 3600} t={t} />,
     );
-    expect(getByText("Busiest hour: 08:00")).toBeInTheDocument();
+    expect(getByText("Most observations: 08:00")).toBeInTheDocument();
   });
 
   it("breaks a tie for busiest hour toward the earliest hour", () => {
@@ -111,7 +111,7 @@ describe("BusTownHourStrip", () => {
     const { getByText } = render(
       <BusTownHourStrip hours={hours} startHour={4} endHour={28} playheadSec={4 * 3600} t={t} />,
     );
-    expect(getByText("Busiest hour: 04:00")).toBeInTheDocument();
+    expect(getByText("Most observations: 04:00")).toBeInTheDocument();
   });
 
   it("hides the bar row from the accessibility tree, leaving the caption as the text equivalent", () => {

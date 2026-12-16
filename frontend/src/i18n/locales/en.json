@@ -903,7 +903,8 @@
       "fit_all_hint": "Moves the map to frame every trip in the current filter. Which trips are shown does not change.",
       "no_trips_line": "No trips to draw on the map right now",
       "legend_title": "Each trip's delay",
-      "on_time_window": "On time: {{late}}, {{early}}"
+      "on_time_window": "On time: {{late}}, {{early}}",
+      "bus_town_link": "Replay a past day in Bus Town"
     },
     "inspect": {
       "label": "Selected trip detail",
@@ -2926,9 +2927,7 @@
     "no_data": "No data"
   },
   "busTown": {
-    "subtitle": "A past service day, replayed stop by stop.",
-    "back_to_pulse": "Back to Pulse",
-    "day_label": "Day",
+    "subtitle": "One past day: where the buses ran late, and by how much.",
     "play": "Play",
     "pause": "Pause",
     "speed_group_aria": "Play speed",
@@ -2947,7 +2946,23 @@
     "empty_title": "No buses ran that we can replay",
     "empty_hint": "Try a different day.",
     "estimate_note": "Positions between stops are estimated.",
-    "busiest_hour": "Busiest hour: {{time}}"
+    "busiest_hour": "Most observations: {{time}}",
+    "scope_locked": "Bus Town replays one day you pick, so it uses no period, day, time or route condition.",
+    "day_heading": "Day to replay",
+    "day_hint_one": "You can pick the most recent day with records.",
+    "day_hint_other": "You can pick from the {{count}} most recent days with records.",
+    "unreplayable_title": "There is no record to replay for {{day}}",
+    "unreplayable_body": "This day's observations per hour are still in the aggregates, but the original records that move each bus stop by stop could not be found.",
+    "unreplayable_body_no_hours": "The original records that move each bus stop by stop could not be found for this day.",
+    "unreplayable_link": "See this day's delay by hour",
+    "observed_hours_title": "Observations per hour on {{day}}",
+    "observed_hours_peak": "Most observations fall in the {{hour}}:00 hour ({{observations}}).",
+    "observed_hours_aria": "Bar chart of observations per hour, {{first}}:00 to {{last}}:00",
+    "observed_hours_bar": "{{hour}}:00 hour: {{observations}}",
+    "observed_hours_tick": "{{hour}}:00",
+    "observed_hours_scope": "{{agency}}, the {{day}} service day. Observations from the hourly aggregate table, {{total}} in all.",
+    "observed_hours_scope_no_agency": "The {{day}} service day. Observations from the hourly aggregate table, {{total}} in all.",
+    "observed_hours_unit": "This counts each time a stop's delay was recorded, not buses."
   },
   "capability": {
     "basic": {

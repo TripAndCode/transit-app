@@ -109,7 +109,7 @@ The default screen after choosing an agency is **Pulse**.
 | **Live** (ライブ) | What is running today, and how did delay move across a day? A look, not a dispatch console. |
 | **Reports** (レポート) | The period summary, saved analyses and timetable revisions. Its "Council report & delay record" view holds the frozen council report beside the delay record. |
 | **Notebook** (調査ノート) | Ready-made analyses run as tables and charts, kept as saved threads with exports and per-stop evidence. Its figures are the screens' own, kept as a record with their conditions, and each result links to the screen it comes from. Not a free-text Q&A; an optional AI follow-up on a result exists where enabled. |
-| **Bus Town** (バスタウン) | A past service day, replayed stop by stop. |
+| **Bus Town** (バスタウン) | A past service day, replayed stop by stop. Filed under Live; a day too old to replay still shows its observations per hour. |
 | **Places** (停留所（全事業者）) | One stop as a rider sees it, across every operator that serves it. |
 | **Corridors** (路線軸（全事業者）) | A run of places in order, read across every operator along it. |
 | **Snapshot** (`/s/…`) | The figures a screen showed, frozen with their method stamp, so a citation stays reproducible. |

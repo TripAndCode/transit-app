@@ -1,5 +1,5 @@
 import { delayStep } from "../../styles/tokens";
-import type { ReplayResponse, ReplayTrip, StopBounds } from "../../api/types";
+import type { ReplayHour, ReplayResponse, ReplayTrip, StopBounds } from "../../api/types";
 
 /** Mirrors `api.routers.replay.MAX_REPLAY_WINDOW_HOURS`: the width of one
  *  fetched window, and the step the window grid advances by. Not exported:
@@ -366,4 +366,46 @@ export function formatServiceClock(sec: number): string {
   const hours = Math.floor(sec / 3600);
   const minutes = Math.floor((sec % 3600) / 60);
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}`;
+}
+
+export type HourSlot = { hour: number; departures: number };
+
+/** One slot per service-day hour in `[startHour, endHour)`, a missing hour at zero. */
+export function hourSlots(hours: readonly ReplayHour[], startHour: number, endHour: number): HourSlot[] {
+  const byHour = new Map(hours.map((h) => [h.hour, h.departures]));
+  const slots: HourSlot[] = [];
+  for (let hour = startHour; hour < endHour; hour++) {
+    slots.push({ hour, departures: byHour.get(hour) ?? 0 });
+  }
+  return slots;
+}
+
+/** The busiest slot; a tie goes to the earliest hour. */
+export function busiestSlot(slots: readonly HourSlot[]): HourSlot | undefined {
+  let best: HourSlot | undefined;
+  for (const slot of slots) {
+    if (!best || slot.departures > best.departures) best = slot;
+  }
+  return best;
+}
+
+/** The hours from the first with an observation to the last, so a chart of
+ *  them neither opens nor closes on empty hours but keeps a silent hour
+ *  between them visible as a gap. */
+export function observedHourSlots(hours: readonly ReplayHour[]): HourSlot[] {
+  const observed = hours.filter((h) => h.departures > 0).map((h) => h.hour);
+  if (observed.length === 0) return [];
+  return hourSlots(hours, Math.min(...observed), Math.max(...observed) + 1);
+}
+
+/** Axis labels for an hour range: both ends, plus every third hour that sits
+ *  at least two hours clear of either end so no two labels crowd. */
+export function hourTicks(first: number, last: number): number[] {
+  if (first === last) return [first];
+  const ticks = [first];
+  for (let hour = Math.ceil(first / 3) * 3; hour < last; hour += 3) {
+    if (hour - first >= 2 && last - hour >= 2) ticks.push(hour);
+  }
+  ticks.push(last);
+  return ticks;
 }
