@@ -6,6 +6,8 @@ import { renderWithProviders } from "../test/renderWithProviders";
 import { AskTab } from "./AskTab";
 import * as hooks from "../api/hooks";
 import * as config from "../api/config";
+import * as auth from "../api/auth";
+import * as placeLabels from "../api/usePlaceLabels";
 import { conversationsAnon } from "../api/conversationsAnon";
 import type { ConvMessage } from "../api/types";
 import { ShellSlotContext } from "../components/shellSlot";
@@ -41,6 +43,15 @@ function mockAllHooks() {
   vi.spyOn(hooks, "useConversations").mockReturnValue({ data: [], isLoading: false } as never);
   vi.spyOn(hooks, "useDeleteConversation").mockReturnValue(mutationStub());
   vi.spyOn(conversationsAnon, "exportAll").mockReturnValue([]);
+  // The scope bar and the shell read these; a real fetch still in flight at teardown
+  // settles into a React update after jsdom has gone.
+  vi.spyOn(hooks, "useAgencies").mockReturnValue({ data: [], isLoading: false } as never);
+  vi.spyOn(hooks, "useScopeCoverage").mockReturnValue({ data: undefined } as never);
+  vi.spyOn(hooks, "useScopeSummary").mockReturnValue({ data: undefined } as never);
+  vi.spyOn(auth, "useSession").mockReturnValue({ data: null, isLoading: false } as never);
+  vi.spyOn(config, "useConfig").mockReturnValue({ data: undefined } as never);
+  vi.spyOn(config, "useFeatureOn").mockReturnValue(false);
+  vi.spyOn(placeLabels, "usePlaceLabels").mockReturnValue({ stopName: () => undefined, settled: true, showIds: false });
 }
 
 function renderAskTab(initialPath = "/agencies/5/ask") {
