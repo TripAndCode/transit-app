@@ -58,24 +58,40 @@ describe("buildNextStepChips", () => {
     expect(chips.some((c) => c.action.kind === "map")).toBe(false);
   });
 
-  it("offers the compare-previous chip when args has an explicit from_date/to_date window", () => {
-    const chips = buildNextStepChips({
-      tool: "time_series",
-      args: { from_date: "2026-08-15", to_date: "2026-08-28" },
-      conditions: null,
-      t,
-    });
-    expect(chips.find((c) => c.action.kind === "compare_previous")?.action).toEqual({
-      kind: "compare_previous",
-      tool: "time_series",
-      args: { from_date: "2026-08-15", to_date: "2026-08-28" },
+  it("offers to ask a card's analysis again over the period two weeks earlier, under its other conditions", () => {
+    const conditions = { dow: "weekday", time_band: "all", service: "all", from_date: "2026-08-15", to_date: "2026-08-28" };
+    const chips = buildNextStepChips({ tool: "top_n", args: { k: 5 }, conditions, t });
+    expect(chips.find((c) => c.id === "compare_previous")?.action).toEqual({
+      kind: "rerun",
+      tool: "top_n",
+      args: { k: 5 },
+      conditions,
+      patch: { from_date: "2026-08-01", to_date: "2026-08-14" },
       summary: "Compare with two weeks ago",
     });
   });
 
-  it("omits the compare-previous chip without an explicit date window", () => {
-    const chips = buildNextStepChips({ tool: "top_n", args: {}, conditions: null, t });
-    expect(chips.some((c) => c.action.kind === "compare_previous")).toBe(false);
+  it("shifts an answer's own dates, which win over its conditions' period", () => {
+    const conditions = { dow: "all", from_date: "2026-09-01", to_date: "2026-09-30" };
+    const chips = buildNextStepChips({
+      tool: "time_series",
+      args: { route: "A05", from_date: "2026-08-15", to_date: "2026-08-28" },
+      conditions,
+      t,
+    });
+    expect(chips.find((c) => c.id === "compare_previous")?.action).toEqual({
+      kind: "rerun",
+      tool: "time_series",
+      args: { route: "A05", from_date: "2026-08-01", to_date: "2026-08-14" },
+      conditions,
+      patch: {},
+      summary: "Compare with two weeks ago",
+    });
+  });
+
+  it("omits the compare-previous chip when the answer records no period", () => {
+    const chips = buildNextStepChips({ tool: "top_n", args: {}, conditions: { dow: "weekday" }, t });
+    expect(chips.some((c) => c.id === "compare_previous")).toBe(false);
   });
 
   it("offers a weekly trend again by month, under the conditions it was answered under", () => {
@@ -140,7 +156,7 @@ describe("askedFrom", () => {
     kind: "rerun", tool: "top_n", args: {}, conditions: null, patch: { time_band: "morning" }, summary: "View morning peak only",
   };
   const compare: NextStepAction = {
-    kind: "compare_previous", tool: "top_n", args: { from_date: "2026-08-15", to_date: "2026-08-28" }, summary: "Compare with two weeks ago",
+    kind: "rerun", tool: "top_n", args: {}, conditions: null, patch: { from_date: "2026-08-01", to_date: "2026-08-14" }, summary: "Compare with two weeks ago",
   };
 
   it("names a new step by the question it came from and the change", () => {

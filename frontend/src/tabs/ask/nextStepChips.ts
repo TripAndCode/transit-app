@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { isoDaysBefore } from "../../api/scope";
 import type { CardConditions, FilterCtx } from "../../api/types";
 
 export type NextStepAction =
@@ -10,8 +11,7 @@ export type NextStepAction =
       patch: Partial<FilterCtx>;
       summary: string;
     }
-  | { kind: "map"; route: string }
-  | { kind: "compare_previous"; tool: string; args: Record<string, unknown>; summary: string };
+  | { kind: "map"; route: string };
 
 type NextStepChip = { id: string; label: string; action: NextStepAction };
 
@@ -22,9 +22,11 @@ type NextStepChip = { id: string; label: string; action: NextStepAction };
  * anything: no morning-peak chip when already scoped to morning, no map
  * chip without a route in the result's own args, etc.
  *
- * The morning-peak and bucket-width chips ask the same analysis again under
- * the conditions this result was answered under rather than the thread's
- * current ones, so the new answer differs from this one only by the change.
+ * The re-run chips ask the same analysis again under the conditions this
+ * result was answered under rather than the thread's current ones, so the new
+ * answer differs from this one only by the change. The comparison moves the
+ * answered period back two weeks: the answer's own dates when it has them,
+ * which win over the thread's period at dispatch, otherwise its conditions'.
  * Daily buckets have no chip: the series' home on the Time screen draws them.
  *
  * Returns nothing for a dispatch-free message (`tool` is null — the
@@ -72,9 +74,19 @@ export function buildNextStepChips({
     chips.push({ id: "view_map", label: t("ask.evidence.chip.view_map"), action: { kind: "map", route } });
   }
 
-  if (typeof args?.from_date === "string" && typeof args?.to_date === "string") {
+  const ownDates = typeof args?.from_date === "string" && typeof args?.to_date === "string";
+  const from = ownDates ? (args.from_date as string) : conditions?.from_date;
+  const to = ownDates ? (args.to_date as string) : conditions?.to_date;
+  if (from && to) {
+    const earlier = { from_date: isoDaysBefore(from, 14), to_date: isoDaysBefore(to, 14) };
     const label = t("ask.evidence.chip.compare_previous");
-    chips.push({ id: "compare_previous", label, action: { kind: "compare_previous", tool, args, summary: label } });
+    chips.push({
+      id: "compare_previous",
+      label,
+      action: ownDates
+        ? { kind: "rerun", tool, args: { ...args, ...earlier }, conditions, patch: {}, summary: label }
+        : { kind: "rerun", tool, args: args ?? {}, conditions, patch: earlier, summary: label },
+    });
   }
 
   return chips;

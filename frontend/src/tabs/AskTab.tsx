@@ -25,7 +25,7 @@ import {
   useFollowupEnabled,
 } from "../api/hooks";
 import { useFeatureOn } from "../api/config";
-import { DataEndContext, isoDaysBefore, useScope } from "../api/scope";
+import { DataEndContext, useScope } from "../api/scope";
 import { useRouteNames } from "../api/useRouteNames";
 import { useAgencyId } from "../api/useAgencyId";
 import { conversationsAnon } from "../api/conversationsAnon";
@@ -237,20 +237,6 @@ export function AskTab() {
     }
     if (action.kind === "map") {
       if (id != null) navigate(`/agencies/${id}/live?routes=${encodeURIComponent(action.route)}`);
-      return;
-    }
-    if (action.kind === "compare_previous") {
-      // "先々週と比べる" -- re-run the same tool with the window shifted back
-      // two weeks, as its own new step in the thread (never mutates the
-      // original answer, so both remain in the history).
-      const fromDate = action.args.from_date;
-      const toDate = action.args.to_date;
-      if (busy || typeof fromDate !== "string" || typeof toDate !== "string") return;
-      handleCardSubmit({
-        tool: action.tool,
-        args: { ...action.args, from_date: isoDaysBefore(fromDate, 14), to_date: isoDaysBefore(toDate, 14) },
-        user_summary: action.summary,
-      });
     }
   }
 

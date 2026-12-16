@@ -97,13 +97,13 @@ What the user sees/does:
   readings were dropped, how a stop event seen by several polls counts,
   and the method stamp. Ranked bars use the delay series' colour.
 - **Next steps** — `frontend/src/tabs/ask/nextStepChips.ts`: chips under
-  a card's answer. A route's answer opens on the map, and a dated one
-  compares with two weeks before. "View morning peak only" and, for a
-  trend, "View by week" / "View by month" ask the same analysis again under
-  the conditions the result was answered under (its message's
-  `conditions`), not the thread's current ones, so the new answer differs
-  only by that change. Daily buckets have no chip: the trend's home
-  on the Time screen draws them.
+  a card's answer. A route's answer opens on the map. "View morning peak
+  only", for a trend "View by week" / "View by month", and "Compare with
+  two weeks ago" ask the same analysis again under the conditions the
+  result was answered under (its message's `conditions`), not the thread's
+  current ones, so the new answer differs only by that change. The
+  comparison moves the answered period back two weeks. Daily buckets have
+  no chip: the trend's home on the Time screen draws them.
 - **Provenance** — `frontend/src/tabs/ask/ResultProvenance.tsx`: one
   folded disclosure after the result holds the investigation's steps (the
   way back to an earlier one), and for each answer shown its path (SQL or
