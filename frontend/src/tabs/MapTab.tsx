@@ -293,7 +293,7 @@ export function MapTab() {
     || hoursQuery.isLoading;
   // A failed fetch also leaves no rows; the error banner speaks for it instead.
   const quietReason = !liveQuery.isLoading && !liveQuery.error && !emptyReasonPending && liveRows.length === 0 ? emptyReason : null;
-  const noTripsToDraw = !liveQuery.isLoading && liveRows.length === 0 && !playbackOn && !showingLastReported;
+  const noTripsToDraw = !liveQuery.isLoading && !liveQuery.error && liveRows.length === 0 && !playbackOn && !showingLastReported;
   const todayHours = hoursQuery.data?.date === serviceDateOf(clock) ? hoursQuery.data.hours : null;
 
   const onTripClick = useEffectEvent((event: maplibregl.MapLayerMouseEvent) => {
@@ -331,8 +331,6 @@ export function MapTab() {
     );
     if (!created.map) return created.cleanup;
     const map: MLMap = created.map;
-    // Top-right, clear of the inspect card and the playback rail, which
-    // take the other corners.
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     const onEnter = () => { map.getCanvas().style.cursor = "pointer"; };
     const onLeave = () => { map.getCanvas().style.cursor = ""; };

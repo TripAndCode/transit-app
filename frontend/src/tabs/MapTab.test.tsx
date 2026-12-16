@@ -94,6 +94,9 @@ describe("MapTab", () => {
     renderMap();
     expect(screen.getByRole("alert")).toBeInTheDocument();
     expect(document.querySelector(".ops-map__empty")).toBeNull();
+    const bar = document.querySelector<HTMLElement>(".ops-map-bar")!;
+    expect(within(bar).queryByText("No trips to draw on the map right now")).toBeNull();
+    expect(within(bar).getByTestId("delay-scale-legend")).toBeInTheDocument();
   });
 
   it("explains calmly, with no retry, a route overlay refused for a period before the retention floor", () => {
