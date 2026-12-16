@@ -697,8 +697,6 @@
     "theme_dark": "ダーク",
     "theme_light": "ライト",
     "theme_system": "システム",
-    "decrement_aria": "減らす",
-    "increment_aria": "増やす",
     "service_value": {
       "平日": "平日",
       "土日祝": "土日祝",
@@ -1050,7 +1048,9 @@
       "chip": {
         "morning_peak": "朝ピークだけで見る",
         "view_map": "地図で見る",
-        "compare_previous": "先々週と比べる"
+        "compare_previous": "先々週と比べる",
+        "by_week": "週ごとで見る",
+        "by_month": "月ごとで見る"
       },
       "badge": {
         "sql": "集計のみ",
@@ -1095,11 +1095,7 @@
     },
     "thinking": "考え中...",
     "dock": {
-      "run": "実行",
-      "chip_strip_aria": "分析の選択",
-      "chip_strip_idle_hint": "クリックで分析を選ぶ",
-      "required_marker": "*",
-      "running": "実行中..."
+      "run": "実行"
     },
     "followup_placeholder": "この結果について質問...",
     "followup_send": "送信",
@@ -1215,9 +1211,6 @@
       "param": {
         "route_label": "系統",
         "route_placeholder": "選択してください",
-        "metric_label": "指標",
-        "limit_label": "件数",
-        "granularity_label": "粒度",
         "granularity": {
           "day": "日",
           "week": "週",

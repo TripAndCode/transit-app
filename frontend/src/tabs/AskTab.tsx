@@ -4,9 +4,9 @@
  * Manages thread selection, filter context, message dispatch, and scroll
  * behaviour for the Ask feature. Until the open thread (if any) has a step,
  * it shows the landing: the analyses to start, beside the
- * {@link ThreadSidebar} history. Once it has, its messages, with a sticky
- * {@link QuestionDock} at the bottom. Handles anonymous-to-authenticated
- * conversation migration on first login.
+ * {@link ThreadSidebar} history. Once it has, its messages, ending in a way
+ * back to that landing under the same conditions. Handles
+ * anonymous-to-authenticated conversation migration on first login.
  *
  * Message rendering lives in ./ask/ (MessageList, RichResult, FollowupChipsRow).
  */
@@ -32,8 +32,7 @@ import { conversationsAnon } from "../api/conversationsAnon";
 import type { FilterCtx } from "../api/types";
 import { ThreadSidebar } from "../components/ThreadSidebar";
 import { ScopeBar } from "../components/scope/ScopeBar";
-import { QuestionDock } from "../components/QuestionDock";
-import { buildCardTemplates, defaultsFor, type CardSubmission, type CardTemplate } from "../components/askCardTemplates";
+import { buildCardTemplates, type CardSubmission } from "../components/askCardTemplates";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Skeleton } from "../components/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -77,9 +76,6 @@ export function AskTab() {
   const [activeId, setActiveId] = useInvestigationLocation();
   const historyId = useId();
 
-  // The dock's composing state, lifted so a thread switch can clear it.
-  const [composingId, setComposingId] = useState<string | null>(null);
-  const [values, setValues] = useState<Record<string, unknown>>({});
   // Free-text follow-up draft, lifted so it survives FollowupChipsRow's
   // unmount while a follow-up request is in flight (row is hidden during
   // followup.isPending below).
@@ -164,13 +160,15 @@ export function AskTab() {
     setFollowupDraft("");
     followup.reset();
     setDispatchFailure(null);
-    // A template left composing must not open the next thread's dock with
-    // the last thread's choices in it.
-    setComposingId(null);
-    setValues({});
   }
 
   const handleNewThread = () => handleSelectThread(null);
+
+  function handleAnotherAnalysis() {
+    const conditions = filterCtx;
+    handleSelectThread(null);
+    setNewThreadFilter(conditions);
+  }
 
   // `createdConvId` is set only by a retry after the thread was created and
   // adding the question to it failed: the retry must append to that thread,
@@ -228,26 +226,6 @@ export function AskTab() {
   }
 
   const busy = appendMsg.isPending || createConv.isPending || flushing;
-
-  function handleChipTap(tpl: CardTemplate) {
-    if (busy) return;
-    if (composingId === tpl.id) {
-      setComposingId(null);
-      setValues({});
-      return;
-    }
-    setComposingId(tpl.id);
-    setValues(defaultsFor(tpl));
-  }
-
-  function handleValueChange(name: string, next: unknown) {
-    setValues((prev) => ({ ...prev, [name]: next }));
-  }
-
-  function handleRunComplete() {
-    setComposingId(null);
-    setValues({});
-  }
 
   function handleNextStep(action: NextStepAction) {
     if (action.kind === "rerun") {
@@ -464,20 +442,11 @@ export function AskTab() {
         </div>
 
         {hasMessages && id != null && !unavailable && (
-          <details className="ask-tool-menu" open={composingId !== null}>
-            <summary>{t("ask.workspace.new_analysis")}</summary>
-            <QuestionDock
-              agencyId={id}
-              busy={busy}
-              onSubmit={handleCardSubmit}
-              composingId={composingId}
-              values={values}
-              onChipTap={handleChipTap}
-              onValueChange={handleValueChange}
-              onRunComplete={handleRunComplete}
-              scopeRoutes={scope.routes}
-            />
-          </details>
+          <div className="ask-another">
+            <button type="button" className="btn btn--ghost btn--sm" onClick={handleAnotherAnalysis}>
+              {t("ask.workspace.new_analysis")}
+            </button>
+          </div>
         )}
       </div>
     </div>

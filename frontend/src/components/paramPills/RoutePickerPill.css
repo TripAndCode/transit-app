@@ -1,6 +1,6 @@
 /* RoutePickerPill — searchable route selector.
- * Co-located so the component stays styled wherever it loads first
- * (e.g. ParamStrip) regardless of chunk order. */
+ * Co-located so the component stays styled wherever it loads first,
+ * regardless of chunk order. */
 
 .rp {
   position: relative;
@@ -76,8 +76,7 @@
   z-index: var(--z-dropdown);
 }
 
-/* Flipped upward when there isn't enough room below the trigger (e.g. this
- * component docked at the bottom of the viewport, inside QuestionDock). */
+/* Flipped upward when there isn't enough room below the trigger. */
 .rp-pop-up {
   top: auto;
   bottom: calc(100% + 6px);

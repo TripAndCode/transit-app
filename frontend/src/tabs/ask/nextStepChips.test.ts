@@ -77,14 +77,50 @@ describe("buildNextStepChips", () => {
     expect(chips.some((c) => c.action.kind === "compare_previous")).toBe(false);
   });
 
-  it("orders chips: re-run, map, compare", () => {
+  it("offers a weekly trend again by month, under the conditions it was answered under", () => {
+    const conditions = { dow: "weekday", time_band: "all", service: "all" };
+    const args = { route_code: "A05", metric: "avg_delay", granularity: "week" };
+    const chips = buildNextStepChips({ tool: "trend", args, conditions, t });
+    expect(chips.find((c) => c.id === "by_month")?.action).toEqual({
+      kind: "rerun",
+      tool: "trend",
+      args: { ...args, granularity: "month" },
+      conditions,
+      patch: {},
+      summary: "View by month",
+    });
+    expect(chips.some((c) => c.id === "by_week")).toBe(false);
+  });
+
+  it("offers a monthly trend again by week", () => {
+    const args = { route_code: "A05", granularity: "month" };
+    const chips = buildNextStepChips({ tool: "trend", args, conditions: null, t });
+    expect(chips.find((c) => c.id === "by_week")?.action).toMatchObject({
+      kind: "rerun",
+      args: { route_code: "A05", granularity: "week" },
+      summary: "View by week",
+    });
+    expect(chips.some((c) => c.id === "by_month")).toBe(false);
+  });
+
+  it("offers a day-bucketed series by week and by month", () => {
+    const chips = buildNextStepChips({ tool: "time_series", args: { route: "A05" }, conditions: null, t });
+    expect(chips.filter((c) => c.id.startsWith("by_")).map((c) => c.id)).toEqual(["by_week", "by_month"]);
+  });
+
+  it("offers no bucket width for an analysis that is not a series", () => {
+    const chips = buildNextStepChips({ tool: "top_n", args: { granularity: "week" }, conditions: null, t });
+    expect(chips.some((c) => c.id.startsWith("by_"))).toBe(false);
+  });
+
+  it("orders chips: re-runs, map, compare", () => {
     const chips = buildNextStepChips({
       tool: "time_series",
       args: { route: "A05", from_date: "2026-08-15", to_date: "2026-08-28" },
       conditions: { dow: "all", time_band: "all", service: "all" },
       t,
     });
-    expect(chips.map((c) => c.action.kind)).toEqual(["rerun", "map", "compare_previous"]);
+    expect(chips.map((c) => c.id)).toEqual(["morning_peak", "by_week", "by_month", "view_map", "compare_previous"]);
   });
 
   it("gives every chip a non-empty, verb-phrased label", () => {

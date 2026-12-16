@@ -55,8 +55,8 @@ describe("RoutePickerPill popover direction", () => {
   it("flips upward (rp-pop-up class) when the trigger sits near the bottom of the viewport", async () => {
     mockRoutes();
     Object.defineProperty(window, "innerHeight", { value: 800, configurable: true });
-    // Trigger near the bottom (e.g. docked in QuestionDock) — well under
-    // 300px of space below, but plenty of room above.
+    // Trigger near the bottom: well under 300px of space below, but plenty
+    // of room above.
     vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
       top: 750,
       bottom: 780,

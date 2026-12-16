@@ -22,9 +22,10 @@ type NextStepChip = { id: string; label: string; action: NextStepAction };
  * anything: no morning-peak chip when already scoped to morning, no map
  * chip without a route in the result's own args, etc.
  *
- * The morning-peak chip asks the same analysis again, narrowed, under the
- * conditions this result was answered under rather than the thread's current
- * ones, so the new answer differs from this one only by the narrowing.
+ * The morning-peak and bucket-width chips ask the same analysis again under
+ * the conditions this result was answered under rather than the thread's
+ * current ones, so the new answer differs from this one only by the change.
+ * Daily buckets have no chip: the series' home on the Time screen draws them.
  *
  * Returns nothing for a dispatch-free message (`tool` is null — the
  * LLM-grounded follow-up path): there is no tool/args to re-run with a
@@ -51,6 +52,19 @@ export function buildNextStepChips({
       label,
       action: { kind: "rerun", tool, args: args ?? {}, conditions, patch: { time_band: "morning" }, summary: label },
     });
+  }
+
+  if (tool === "trend" || tool === "time_series") {
+    const current = args?.granularity === "week" || args?.granularity === "month" ? args.granularity : "day";
+    for (const granularity of ["week", "month"] as const) {
+      if (granularity === current) continue;
+      const label = t(`ask.evidence.chip.by_${granularity}`);
+      chips.push({
+        id: `by_${granularity}`,
+        label,
+        action: { kind: "rerun", tool, args: { ...args, granularity }, conditions, patch: {}, summary: label },
+      });
+    }
   }
 
   const route = args?.route ?? args?.route_code;

@@ -697,8 +697,6 @@
     "theme_dark": "Dark",
     "theme_light": "Light",
     "theme_system": "System",
-    "decrement_aria": "Decrement",
-    "increment_aria": "Increment",
     "service_value": {
       "平日": "Weekday",
       "土日祝": "Weekend/Holiday",
@@ -1050,7 +1048,9 @@
       "chip": {
         "morning_peak": "View morning peak only",
         "view_map": "View on the map",
-        "compare_previous": "Compare with two weeks ago"
+        "compare_previous": "Compare with two weeks ago",
+        "by_week": "View by week",
+        "by_month": "View by month"
       },
       "badge": {
         "sql": "SQL only",
@@ -1095,11 +1095,7 @@
     },
     "thinking": "Thinking...",
     "dock": {
-      "run": "Run",
-      "chip_strip_aria": "Analysis picker",
-      "chip_strip_idle_hint": "Click to pick an analysis",
-      "required_marker": "*",
-      "running": "Running..."
+      "run": "Run"
     },
     "followup_placeholder": "Ask about this result...",
     "followup_send": "Send",
@@ -1215,9 +1211,6 @@
       "param": {
         "route_label": "Route",
         "route_placeholder": "Select…",
-        "metric_label": "Metric",
-        "limit_label": "Top",
-        "granularity_label": "Bucket",
         "granularity": {
           "day": "Day",
           "week": "Week",

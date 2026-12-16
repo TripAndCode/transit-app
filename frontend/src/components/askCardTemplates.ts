@@ -42,8 +42,8 @@ export type CardTemplate = {
  * route, most general first.
  * Each `buildSummary` closure receives `t` at call-site (from the card
  * component), so the template list itself is locale-independent — safe to
- * call directly on every render (see `QuestionDock.tsx`/`AskTab.tsx`);
- * translation happens later via `t()`, not here.
+ * call directly on every render; translation happens later via `t()`, not
+ * here.
  */
 export function buildCardTemplates(): CardTemplate[] {
   return [

@@ -504,20 +504,21 @@ The investigation notebook holds ready-made analyses of delay. Each one runs a f
 
 - The scope bar at the top shows the conditions your analyses will cover: period, days of the week and timetable, time of day, and routes (chapter 3). Click one to change it. A new investigation starts from the conditions of the screen you came from; once an investigation is open, each change is saved to it as you make it.
 - A line under the heading states the current conditions in words. Analyses run under them.
-- Under “Run at once”, press **Run** and the result comes straight away: “5 most delayed routes” or “5 least on-time routes”.
-- “Analyses for one route” each need one route first: “Explore all stops by pattern”, “Which stops have larger delays?”, “Route delay trend”, “Weekday vs Weekend/Holiday” and “Route overview”. Pick the route, then press an analysis. When the scope bar narrows the routes, only those are offered; when it names one route, the analyses run on it without a pick. The route delay trend’s “Bucket” (day, week or month) can be changed after the first result from **Start another analysis** at the bottom.
-- After the first result, open **Start another analysis** at the bottom to see every analysis. Choosing one opens its settings, such as “Top” for the most-delayed-routes analysis. Analyses take their days of the week and timetable from the scope bar, except “Weekday vs Weekend/Holiday”, which splits the days itself and leaves the bar’s days and timetable aside.
+- Under “Run at once”, press **Run** and the result comes straight away: “5 most delayed routes” or “5 least on-time routes”. The ranks past the fifth are on **Routes**, through the link at the end of the result.
+- “Analyses for one route” each need one route first: “Explore all stops by pattern”, “Which stops have larger delays?”, “Route delay trend”, “Weekday vs Weekend/Holiday” and “Route overview”. Pick the route, then press an analysis. When the scope bar narrows the routes, only those are offered; when it names one route, the analyses run on it without a pick. The route delay trend is counted by week.
+- **Start another analysis**, after a result, returns to the first screen. The scope bar keeps that investigation’s conditions, and an analysis chosen there becomes a new investigation. Analyses take their days of the week and timetable from the scope bar, except “Weekday vs Weekend/Holiday”, which splits the days itself and leaves the bar’s days and timetable aside.
 
 ### 11-2. Reading the result
 
 ![Notebook result](./13-ask-answer.en.png)
 
-- The analysis name heads the result, with the table or chart under it.
-- “Where this result comes from” names the route, the conditions and how the figures were made. A “SQL only” badge means they were computed directly from the data; “LLM” marks a summary written by a language model from a result already fetched.
-- Buttons under the result suggest next steps, such as “View morning peak only”, “View on the map”, “Compare with two weeks ago” and “Save as PNG”.
+- The analysis name heads the result, with the conditions it was answered under (period, routes and so on) beside it and the table or chart under it. It is a result already fetched: opening it fetches nothing new, and changing the scope bar does not change it.
+- A line under the summary gives the figures’ basis: how many observations they rest on, which value they are, which readings were left out, and the method.
+- Buttons under the result suggest next steps: “View morning peak only”, “View on the map”, “Compare with two weeks ago”, and for a trend “View by week” or “View by month”. The morning peak and the week or month buckets run the analysis again under this result’s own conditions, changing only that one thing.
 - Each result ends with a link that opens the screen its figures come from, for the result’s own period and conditions: “Open on …” after a ranking or weekday-against-weekend result (**Routes** or **Compare**), “See the daily trend on Time” after a trend, “Open this route's page” after a route overview, and “See it stop by stop on this route's page” after a stop analysis. A result kept from before these links were added has none.
-- “Download result (JSON)”, and a CSV for each table, save the result.
-- Each analysis you run becomes a step of the investigation. “Investigation steps” lists them so you can look back; “Return to latest” brings you back to the newest.
+- **Export**, beside the heading, saves a PNG image of the chart, a CSV for each table, and “Result and conversation (JSON)”.
+- “Where this result comes from”, after the result, opens on the investigation steps, the returned data, and how it was aggregated. A “SQL only” badge means the figures were computed directly from the data; “LLM” marks a summary written by a language model from a result already fetched.
+- Each analysis you run becomes a step of the investigation. “Investigation steps”, inside “Where this result comes from”, lists them so you can look back; “Return to latest” brings you back to the newest.
 
 ### 11-3. Optional: a follow-up question in your own words
 
