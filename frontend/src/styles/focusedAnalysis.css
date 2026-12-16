@@ -123,15 +123,22 @@
 .stop-bars__row--selected { background: var(--accent-soft); }
 .stop-bars__row--selected .stop-bars__stop { font-weight: 600; }
 
-.reports-kpi__tiles {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
-  gap: var(--space-2);
-}
-.reports-kpi__cell {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-}
-.reports-kpi__cell > .stat-tile { align-self: stretch; }
+/* The period summary's lead: the mean delay large, its three companions and
+   their basis under it, and the day-by-day chart beside them. The chart
+   column wraps under the figures where the two no longer fit side by side. */
+.reports-hero { display: flex; flex-wrap: wrap; gap: var(--space-4) 24px; padding: 16px 20px; border: 1px solid var(--card-border); border-radius: var(--radius); background: var(--bg-surface); }
+.reports-hero h2 { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
+.reports-hero__figures { flex: 1 1 18rem; display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.reports-hero__value { margin: 0; font-size: var(--text-2xl); font-weight: 600; line-height: 1.1; color: var(--text-primary); }
+.reports-hero__dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); align-self: stretch; max-width: 36rem; margin: var(--space-2) 0 0; }
+.reports-hero__figures > p { max-width: 60ch; }
+.reports-hero__dl dt { font-size: var(--text-sm); color: var(--text-secondary); }
+.reports-hero__dl dd { margin: 2px 0 0; font-size: var(--text-lg); font-weight: 600; color: var(--text-primary); }
+/* The flex-basis equals .focus-chart's min-width (700px), so a card too narrow
+   for both columns wraps the chart under the figures instead of scrolling it. */
+.reports-hero__trend { flex: 2 1 700px; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.reports-hero__trend p { margin: 0; }
+.reports-hero__spike { margin: var(--space-2) 0 0; font-size: var(--text-base); font-weight: 600; line-height: 1.5; }
+.reports-hero__routes { margin: 0; padding: 0; list-style: none; }
+.reports-hero__routes li { display: flex; justify-content: space-between; gap: var(--space-4); padding: 6px 0; border-top: 1px solid var(--border-soft); }
+.reports-hero__routes li:last-child { border-bottom: 1px solid var(--border-soft); }

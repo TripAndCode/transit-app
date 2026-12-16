@@ -8,6 +8,7 @@ import * as csv from "../components/analysis/csv";
 import { ReportsHomeTab } from "./ReportsHomeTab";
 import type { Agency, DefinitionMeta, OverviewSummary, RankingRow, ReportResponse, TrendDay } from "../api/types";
 import { resetShowStatisticsForTests } from "../api/statisticsPref";
+import { ReportsActionsHost } from "../test/ReportsActionsHost";
 
 // The statistics setting is per browser; each test starts from its default.
 afterEach(() => {
@@ -72,13 +73,18 @@ function mockReports(trend: ReportResponse, ranking: ReportResponse, table: Repo
 function renderTab(path = "/agencies/1/reports") {
   renderWithProviders(
     <MemoryRouter initialEntries={[path]}>
-      <Routes>
-        <Route path="/agencies/:agencyId/reports" element={<ReportsHomeTab />} />
-        <Route path="/agencies/:agencyId/routes" element={<p>routes-page</p>} />
-      </Routes>
+      <ReportsActionsHost>
+        <Routes>
+          <Route path="/agencies/:agencyId/reports" element={<ReportsHomeTab />} />
+          <Route path="/agencies/:agencyId/routes" element={<p>routes-page</p>} />
+        </Routes>
+      </ReportsActionsHost>
     </MemoryRouter>,
   );
 }
+
+const hero = () => within(screen.getByRole("region", { name: "Mean delay over the period, and day by day" }));
+const figure = (label: string) => hero().getByText(label, { selector: "dt" }).nextElementSibling;
 
 describe("ReportsHomeTab", () => {
   afterEach(() => {
@@ -96,12 +102,14 @@ describe("ReportsHomeTab", () => {
     expect(bar.getByRole("button", { name: /^Period/ })).toBeInTheDocument();
   });
 
-  it("writes its period the way the rest of the page writes dates", () => {
-    mockReports(trendResponse(), rankingResponse());
+  it("says under its figures whose they are and over which period, written the way the rest of the page writes dates", () => {
+    mockReports(trendResponse(), rankingResponse(), tableResponse([tableRow("101", 3, 80, 10, 10, 100)]));
     renderTab("/agencies/1/reports?from=2026-08-12&to=2026-09-10");
-    const title = screen.getByRole("heading", { level: 2, name: /Hiroden/ });
-    expect(title).toHaveTextContent("Aug 12 – Sep 10, 2026");
-    expect(title).not.toHaveTextContent("2026-08-12");
+    const basis = hero().getByText(/^Hiroden, Aug 12 – Sep 10, 2026\. /);
+    expect(basis).toHaveTextContent("Hiroden, Aug 12 – Sep 10, 2026. Mean delay and observations count every route;");
+    expect(basis).not.toHaveTextContent("2026-08-12");
+    // The agency and period are said once, in that line, not again above the figures.
+    expect(screen.queryByRole("heading", { level: 2, name: /Hiroden/ })).toBeNull();
   });
 
   it("has one disclosure for how the figures are made, not a second one for the filters", () => {
@@ -120,7 +128,7 @@ describe("ReportsHomeTab", () => {
       rankingResponse(),
     );
     renderTab("/agencies/1/reports?from=2026-10-16&to=2026-11-14");
-    expect(screen.getByText("Of the period you chose, data covers Oct 24 – Nov 14")).toBeInTheDocument();
+    expect(hero().getByText(/^Hiroden, Oct 16 – Nov 14, 2026\. Observed on 2 days, Oct 24 – Nov 14\. /)).toBeInTheDocument();
   });
 
   it.each(["dow=mon,tue,wed,thu,fri", "service=平日"])("says nothing of coverage under %s, which leaves out whole days itself", (filter) => {
@@ -132,7 +140,7 @@ describe("ReportsHomeTab", () => {
       rankingResponse(),
     );
     renderTab(`/agencies/1/reports?from=2026-10-16&to=2026-11-14&${filter}`);
-    expect(screen.queryByText(/Of the period you chose/)).toBeNull();
+    expect(hero().getByText(/ Observed on 2 days\. /)).toBeInTheDocument();
   });
 
   it("says nothing of coverage when the data fills the selected period", () => {
@@ -144,7 +152,7 @@ describe("ReportsHomeTab", () => {
       rankingResponse(),
     );
     renderTab("/agencies/1/reports?from=2026-10-16&to=2026-11-14");
-    expect(screen.queryByText(/Of the period you chose/)).toBeNull();
+    expect(hero().getByText(/ Observed on 2 days\. /)).toBeInTheDocument();
   });
 
   it("leaves the page heading to the Reports shell", () => {
@@ -171,30 +179,29 @@ describe("ReportsHomeTab", () => {
     expect(screen.getByRole("cell", { name: "12,345" })).toBeInTheDocument();
   });
 
-  it("opens with four figures: the mean and observations over the period, the shares pooled over the listed routes", () => {
+  it("leads with the mean delay, the shares pooled over the listed routes and the observations beside it, their basis in the same block", () => {
     mockReports(
       trendResponse(),
       rankingResponse(),
       tableResponse([tableRow("101", 3, 80, 10, 10, 100), tableRow("102", 1, 90, 5, 15, 300)]),
     );
     renderTab();
-    const tile = (label: string) => screen.getAllByText(label).find((el) => el.classList.contains("stat-tile__label"))!.closest(".stat-tile") as HTMLElement;
-    expect(tile("Mean delay")).toHaveTextContent("2.4 min");
-    expect(tile("On time")).toHaveTextContent("87.5%");
-    expect(tile("Over 5 min late")).toHaveTextContent("6.3%");
-    expect(tile("Observations")).toHaveTextContent("12,345");
-    expect(screen.getByText(/the 2 routes observed 20 or more times/)).toBeInTheDocument();
+    const lead = hero().getByRole("heading", { level: 2, name: "Mean delay" });
+    expect(lead.nextElementSibling).toHaveTextContent("2.4 min");
+    expect(figure("On time")).toHaveTextContent("87.5%");
+    expect(figure("Over 5 min late")).toHaveTextContent("6.3%");
+    expect(figure("Observations")).toHaveTextContent("12,345");
+    expect(hero().getByText(/the 2 routes observed 20 or more times/)).toBeInTheDocument();
   });
 
   it("keeps the mean and observations when no route reaches the floor, and says why the shares are missing", () => {
     mockReports(trendResponse(), rankingResponse(), tableResponse([]));
     renderTab();
-    const tile = (label: string) => screen.getAllByText(label).find((el) => el.classList.contains("stat-tile__label"))!.closest(".stat-tile") as HTMLElement;
-    expect(tile("Mean delay")).toHaveTextContent("2.4 min");
-    expect(tile("Observations")).toHaveTextContent("12,345");
-    expect(tile("On time")).toHaveTextContent("—");
-    expect(tile("Over 5 min late")).toHaveTextContent("—");
-    expect(screen.getByText(/no route was observed 20 or more times/)).toBeInTheDocument();
+    expect(hero().getByRole("heading", { level: 2, name: "Mean delay" }).nextElementSibling).toHaveTextContent("2.4 min");
+    expect(figure("Observations")).toHaveTextContent("12,345");
+    expect(figure("On time")).toHaveTextContent("—");
+    expect(figure("Over 5 min late")).toHaveTextContent("—");
+    expect(hero().getByText(/no route was observed 20 or more times/)).toBeInTheDocument();
   });
 
   it("compares the mean delay with the past 90 days where the overview carries a reference", () => {
@@ -259,7 +266,7 @@ describe("ReportsHomeTab", () => {
     mockReports(trendResponse(), ranking, tableResponse([tableRow("101", 2, 90, 5, 6, 400)], { rows_total: 600 }));
     renderTab();
     expect(screen.getByText("Showing the 1 slowest of 600 routes.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    await userEvent.click(within(screen.getByTestId("reports-actions")).getByRole("button", { name: "Export" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "CSV (.csv)" }));
     expect(download).toHaveBeenCalledOnce();
     expect(download.mock.calls[0][1]).toContainEqual(["rows_shown", "1", "rows_total", "600"]);
@@ -278,7 +285,7 @@ describe("ReportsHomeTab", () => {
     renderTab();
     expect(document.querySelectorAll("tr.report-row--link")).toHaveLength(10);
     expect(screen.getByText("Showing the 10 slowest of 15 routes.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Every route on the Routes table →" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Every route on the Routes table" })).toHaveAttribute(
       "href",
       expect.stringMatching(/^\/agencies\/1\/routes/),
     );
@@ -288,7 +295,7 @@ describe("ReportsHomeTab", () => {
     mockReports(trendResponse(), rankingResponse(), tableResponse([tableRow("101", 2, 90, 5, 6, 400)]));
     renderTab("/agencies/1/reports?from=2026-06-01&to=2026-06-07&dow=weekday&routes=101");
     // One route in scope still opens the table, not that route's page.
-    expect(screen.getByRole("link", { name: "Every route on the Routes table →" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Every route on the Routes table" })).toHaveAttribute(
       "href",
       "/agencies/1/routes?from=2026-06-01&to=2026-06-07&dow=weekday&routes=101&sort=avg",
     );
@@ -300,17 +307,24 @@ describe("ReportsHomeTab", () => {
       rankingResponse([["101", null, 2, 1, 3, 400] as unknown as RankingRow]),
     );
     renderTab("/agencies/1/reports?from=2026-06-01&to=2026-06-07&dow=weekday&routes=101");
-    expect(screen.getByRole("link", { name: "The trend by day and hour on Time →" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "The trend by day and hour on Time" })).toHaveAttribute(
       "href",
       "/agencies/1/time?from=2026-06-01&to=2026-06-07&dow=weekday&routes=101&report=trend",
     );
   });
 
-  it("keeps the page's exports in its one Export menu", () => {
+  it("keeps the page's exports in its one Export menu, beside the Reports title", () => {
     mockReports(trendResponse([{ date: "2026-10-23", avg_min: 5, samples: 10, top_offenders: [] }]), rankingResponse([["101", null, 2, 1, 3, 400] as unknown as RankingRow]));
     renderTab();
     expect(screen.queryByRole("button", { name: "Download CSV" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Export" })).toHaveLength(1);
+    expect(within(screen.getByTestId("reports-actions")).getByRole("button", { name: "Export" })).toBeInTheDocument();
+  });
+
+  it("offers no Export for the saved analyses, which have no figures to export", () => {
+    mockReports(trendResponse(), rankingResponse());
+    renderTab("/agencies/1/reports?doc=saved");
+    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
   });
 
   it("explains the day the mean rose furthest above its 7-day average, naming that day's slowest routes", () => {
@@ -332,10 +346,22 @@ describe("ReportsHomeTab", () => {
       ]),
       rankingResponse(),
     );
-    renderTab();
-    const note = screen.getByText(/rose furthest above/);
-    expect(note).toHaveTextContent("On Fri, Oct 23, 2026, the mean of 5.0 min rose furthest above the 7-day average (3.2 min).");
-    expect(note).toHaveTextContent("Slowest routes that day: Unnamed route (ID 301) (27.9 min), Unnamed route (ID 302) (25.7 min)");
+    renderTab("/agencies/1/reports?from=2026-10-01&to=2026-10-31&dow=weekday");
+    expect(hero().getByRole("heading", { level: 3 })).toHaveTextContent(
+      "On Fri, Oct 23, 2026, the mean of 5.0 min rose furthest above the 7-day average (3.2 min)",
+    );
+    const items = within(hero().getByRole("list", { name: "Slowest routes that day" })).getAllByRole("listitem");
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent(/^Unnamed route \(ID 301\)\s*27\.9 min$/);
+    expect(items[1]).toHaveTextContent(/^Unnamed route \(ID 302\)\s*25\.7 min$/);
+    // One way on to Time: that day, under the page's other filters.
+    expect(screen.queryByRole("link", { name: "The trend by day and hour on Time" })).toBeNull();
+    const onTime = new URL(hero().getByRole("link", { name: "See Oct 23 on Time" }).getAttribute("href")!, "http://x");
+    expect(onTime.pathname).toBe("/agencies/1/time");
+    expect(onTime.searchParams.get("from")).toBe("2026-10-23");
+    expect(onTime.searchParams.get("to")).toBe("2026-10-23");
+    expect(onTime.searchParams.get("dow")).toBe("weekday");
+    expect(onTime.searchParams.get("report")).toBe("trend");
   });
 
   it("explains no day when none rose above its 7-day average", () => {
@@ -345,6 +371,8 @@ describe("ReportsHomeTab", () => {
     );
     renderTab();
     expect(screen.queryByText(/rose furthest above/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Slowest routes that day" })).toBeNull();
+    expect(hero().getByRole("link", { name: "The trend by day and hour on Time" })).toBeInTheDocument();
   });
 
   it("says the routes list leaves out routes observed too few times to trust", () => {
@@ -364,7 +392,7 @@ describe("ReportsHomeTab", () => {
     expect(open.pathname).toBe("/agencies/1/routes/101");
     expect(open.searchParams.has("routes")).toBe(false);
     expect(open.searchParams.get("service")).toBe("平日");
-    const detailed = new URL(screen.getByRole("link", { name: "The trend by day and hour on Time →" }).getAttribute("href")!, "http://x");
+    const detailed = new URL(screen.getByRole("link", { name: "The trend by day and hour on Time" }).getAttribute("href")!, "http://x");
     expect(detailed.pathname).toBe("/agencies/1/time");
     expect(detailed.searchParams.get("report")).toBe("trend");
     expect(detailed.searchParams.get("from")).toBe("2026-06-01");

@@ -428,12 +428,12 @@ A printed page (“Print / Save as PDF”) ends with its data source: who publis
 
 ### 10-1. Period summary
 
-How service ran over the period, on one printable page: the scope bar, then “Mean delay over time” (a chart) and “Mean delay by service pattern” (a table, where “Open analysis →” opens that route’s page; its observation counts show with **Show statistics** ticked).
+How service ran over the period, on one printable page: the scope bar, then the period’s figures beside “Mean delay by day” (a chart), then “Mean delay by service pattern” (a table, where a route’s name opens that route’s page; its observation counts show with **Show statistics** ticked).
 
-- Under the chart, the page names the day whose mean delay rose furthest above its 7-day average, and the routes with the most delay that day.
-- “The trend by day and hour on Time →”, under the chart, opens **Time** (section 6) for the same period and conditions.
-- The table lists the 10 routes with the most delay. “Every route on the Routes table →” opens every route on **Routes**, for the same period and conditions, with these 10 at the top. The chart and the table stay on this page because it is the document you print and hand on.
-- Everything the page exports is in the **Export** menu at the top right: under **Download**, “PNG image” and “CSV (.csv)” (the chart’s daily figures and the table of every route), then “Create share link” and “Print / Save as PDF”.
+- The period’s **Mean delay** is the largest figure, with **On time**, **Over 5 min late** and **Observations** under it. One sentence follows: the agency and period, the number of days observed, and which routes the shares rest on.
+- Under the chart, a heading names the day whose mean delay rose furthest above its 7-day average, and a short list gives the routes with the most delay that day. “See (date) on Time”, under it, opens **Time** (section 6) for that day. When no day rose above its average, “The trend by day and hour on Time” opens **Time** for the same period and conditions.
+- The table lists the 10 routes with the most delay. “Every route on the Routes table” opens every route on **Routes**, for the same period and conditions, with these 10 at the top. The chart and the table stay on this page because it is the document you print and hand on.
+- Everything the page exports is in the **Export** menu beside the **Reports** title: under **Download**, “PNG image” and “CSV (.csv)” (the chart’s daily figures and the table of every route), then “Create share link” and “Print / Save as PDF”.
 - At the bottom, “View filters and definitions” shows the period and routes the page covers.
 
 Missing observations are not counted as on time; only the periods with observations are shown.

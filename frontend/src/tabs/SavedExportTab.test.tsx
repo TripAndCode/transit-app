@@ -1,12 +1,20 @@
+import { use } from "react";
+import { createPortal } from "react-dom";
 import { describe, expect, it, vi } from "vitest";
 import { screen } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
 import i18n from "../i18n";
+import { ReportsActionsSlotContext } from "../components/reportsActionsSlot";
 import { SavedExportTab } from "./SavedExportTab";
 
+function ReportsHome() {
+  const slot = use(ReportsActionsSlotContext);
+  return <div>reports-home{slot && createPortal(<button>summary-export</button>, slot)}</div>;
+}
+
 vi.mock("../routes/lazyTabs", () => ({
-  loadReportsHomeTab: () => Promise.resolve({ default: () => <div>reports-home</div> }),
+  loadReportsHomeTab: () => Promise.resolve({ default: ReportsHome }),
   loadRevisionsView: () => Promise.resolve({ default: () => <div>revisions-view</div> }),
   loadAnalysisTab: () =>
     Promise.resolve({
@@ -66,11 +74,10 @@ describe("SavedExportTab", () => {
     expect(screen.getByRole("link", { name: "Saved analyses" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("shows the timetable revisions for doc=revisions, under a line saying what they hold", async () => {
+  it("shows the timetable revisions for doc=revisions", async () => {
     open("/agencies/9/reports?doc=revisions");
     expect(await screen.findByText("revisions-view")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Timetable revisions" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText(/What each timetable revision changed at every stop/)).toBeInTheDocument();
     expect(href("Timetable revisions").get("doc")).toBe("revisions");
   });
 
@@ -84,26 +91,37 @@ describe("SavedExportTab", () => {
     expect(params.get("from")).toBe("2026-09-01");
   });
 
-  it("heads every document with Reports once, above the documents, with a line saying what each holds", async () => {
+  it.each(["", "?doc=saved", "?doc=council", "?doc=revisions"])(
+    "heads every document with Reports once, under one line that stays put as the documents change (%s)",
+    async (search) => {
+      open(`/agencies/9/reports${search}`);
+      expect(await screen.findByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
+      expect(
+        screen.getByText("This period on one page you can hand to someone, with saved analyses and timetable revisions to look back on."),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("puts the period summary's actions beside the Reports title", async () => {
     open("/agencies/9/reports");
-    expect(await screen.findByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
-    expect(screen.getByText("How service ran over the period, on one printable page.")).toBeInTheDocument();
+    const action = await screen.findByRole("button", { name: "summary-export" });
+    expect(action.closest("header")).toBe(screen.getByRole("heading", { level: 1, name: "Reports" }).closest("header"));
   });
 
-  it("says what the council documents are for on their own tab", async () => {
-    open("/agencies/9/reports?doc=council");
-    expect(await screen.findByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
-    expect(screen.getByText("The council report, and a delay record for reference.")).toBeInTheDocument();
+  it("gives the saved analyses no place for actions beside the title", async () => {
+    open("/agencies/9/reports?doc=saved");
+    await screen.findByText("reports-home");
+    expect(screen.queryByRole("button", { name: "summary-export" })).toBeNull();
   });
 
   it("names the council document one way wherever it appears", () => {
     const ja = i18n.getFixedT("ja");
     const en = i18n.getFixedT("en");
-    for (const key of ["saved.view_reports", "saved.subtitle_reports", "reports.type.council_summary"]) {
+    for (const key of ["saved.view_reports", "reports.type.council_summary"]) {
       expect(ja(key)).toContain("協議会向け報告");
       expect(en(key)).toMatch(/council report/i);
     }
-    for (const key of ["saved.view_reports", "saved.subtitle_reports", "reports.type.council_summary", "reports.desc.council_summary"]) {
+    for (const key of ["saved.view_reports", "reports.type.council_summary", "reports.desc.council_summary"]) {
       expect(ja(key)).not.toMatch(/役員会|取締役会|協議会向けまとめ/);
       expect(en(key)).not.toMatch(/board/);
     }

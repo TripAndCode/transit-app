@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { use, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { reportHref, routesHref } from "../routes/destinations";
 import { useTranslation } from "react-i18next";
@@ -12,17 +13,17 @@ import type { RankingRow, ReportResponse, TrendDay } from "../api/types";
 import { ScopeBar } from "../components/scope/ScopeBar";
 import { buildCsv, type CsvColumn } from "../components/analysis/csv";
 import { ExportMenu } from "../components/ExportMenu";
+import { ReportsActionsSlotContext } from "../components/reportsActionsSlot";
 import { deleteAnalysis, readAnalyses } from "../components/analysis/savedAnalyses";
 import { PeriodChart } from "../components/analysis/PeriodChart";
 import { AsyncSection } from "../components/AsyncSection";
 import { EmptyState } from "../components/EmptyState";
 import { buildFilterCtxRecoveries, buildFilterCtxReasons } from "../components/emptyStateRecoveries";
 import { DefinitionMetaBlock } from "../components/DefinitionMetaBlock";
-import { FILTER_SEPARATOR, fixedTenth, formatDate, formatDateRange, formatMinutes, formatNumber } from "../utils/format";
+import { fixedTenth, formatDate, formatDateRange, formatMinutes, formatNumber } from "../utils/format";
 import { translationT as tt } from "../utils/filterValueLabels";
 import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
 import { ReportTable } from "../components/ReportTable";
-import { StatTile } from "../components/StatTile";
 import { ReferenceChip } from "../components/analysis/ReferenceChip";
 import { referenceJudgement } from "../components/overview/storySentence";
 import { useShowStatistics } from "../api/statisticsPref";
@@ -132,6 +133,19 @@ export function ReportsHomeTab() {
   const coverageCsv = truncated ? [["rows_shown", String(rows.length), "rows_total", String(rowsTotal)]] : [];
   const queryString = scopeToQueryString(ctx);
   const chartWrapRef = useRef<HTMLDivElement>(null);
+  const actionsSlot = use(ReportsActionsSlotContext);
+  const spikeListId = useId();
+  const agencyName = agencies.data?.find((a) => a.agency_id === id)?.agency_name;
+  const hasFigures = shares != null || (headline != null && headline.samples > 0);
+  // One sentence of basis under the lead figure: whose data, which period, on
+  // how many days it was observed, and which routes the shares pool.
+  const basis = [
+    tc(agencyName ? "reports.home.scope" : "reports.home.scope_range", { agency: agencyName, range: formatDateRange(ctx.from, ctx.to) }),
+    firstDay != null && lastDay != null
+      ? tc(partialCoverage ? "reports.home.observed_days_within" : "reports.home.observed_days", { count: days.length, range: formatDateRange(firstDay, lastDay, { year: false }) })
+      : "",
+    hasFigures ? tc(shares ? "reports.home.basis" : "reports.home.basis_none", { count: tableRows.length, min: tableData?.reliable_min_samples ?? 0 }) : "",
+  ].filter(Boolean).join(tc("definitionMeta.sentence_separator"));
   // Shared by both the trend and ranking EmptyStates below -- same ctx, same
   // way out either way.
   const emptyReasons = buildFilterCtxReasons(ctx, t, names.format);
@@ -143,7 +157,7 @@ export function ReportsHomeTab() {
     t,
   });
   return <div className="focus-page">
-    {!savedTab && <div className="focus-header" style={{ justifyContent: "flex-end" }}>
+    {!savedTab && actionsSlot && createPortal(
       <ExportMenu
         svgContainerRef={chartWrapRef}
         pngFilenameBase={`trend-${id}`}
@@ -154,8 +168,9 @@ export function ReportsHomeTab() {
           ctx,
           extraRows: [[], ...coverageCsv, ...buildCsv(rows, rankingColumns)],
         }}
-      />
-    </div>}
+      />,
+      actionsSlot,
+    )}
     {notice && <p role="status">{notice}</p>}
     {savedTab ? <section><p className="focus-muted">{t("localOnly")}</p><p className="focus-muted">{t("savedKinds")}</p>
       {!saved.some((s) => s.agencyId === id) && (
@@ -167,29 +182,40 @@ export function ReportsHomeTab() {
       </li>)}</ul>
     </section> : <>
       <ScopeBar applied={trend.data?.scope_applied} />
-      <h2>{agencies.data?.find((a) => a.agency_id === id)?.agency_name}{FILTER_SEPARATOR}{formatDateRange(ctx.from, ctx.to)}</h2>
-      {partialCoverage && <p className="focus-muted">{tc("reports.home.partial_period", { range: formatDateRange(firstDay, lastDay, { year: false }) })}</p>}
-      {(shares || (headline != null && headline.samples > 0)) && <section className="reports-kpi">
-        <div className="reports-kpi__tiles">
-          <div className="reports-kpi__cell">
-            <StatTile label={t("summaryAvg")} value={headline?.avg_min == null ? "—" : t("summaryAvgValue", { value: fixedTenth(headline.avg_min) })} />
+      {/* The period's mean delay leads, with its three companion figures and
+          their basis in the same block, beside the day-by-day chart it sums up. */}
+      <section className="reports-hero" aria-label={t("summaryRegion")}>
+        <div className="reports-hero__figures">
+          {hasFigures && <>
+            <h2>{t("summaryAvg")}</h2>
+            <p className="reports-hero__value num">{headline?.avg_min == null ? "—" : t("summaryAvgValue", { value: fixedTenth(headline.avg_min) })}</p>
             {headline?.reference?.reason === null && judgement && <ReferenceChip judgement={judgement}>{tc(`overview.reference.judgement_${judgement}`, { days: headline.reference.days })}</ReferenceChip>}
-          </div>
-          <div className="reports-kpi__cell"><StatTile label={t("summaryOnTime")} value={shares ? t("summaryPct", { value: fixedTenth(shares.onTimePct) }) : "—"} /></div>
-          <div className="reports-kpi__cell"><StatTile label={t("summaryLate5")} value={shares ? t("summaryPct", { value: fixedTenth(shares.late5Pct) }) : "—"} /></div>
-          <div className="reports-kpi__cell"><StatTile label={t("samples")} value={headline ? formatNumber(headline.samples) : "—"} /></div>
+            <dl className="reports-hero__dl">
+              <div><dt>{t("summaryOnTime")}</dt><dd className="num">{shares ? t("summaryPct", { value: fixedTenth(shares.onTimePct) }) : "—"}</dd></div>
+              <div><dt>{t("summaryLate5")}</dt><dd className="num">{shares ? t("summaryPct", { value: fixedTenth(shares.late5Pct) }) : "—"}</dd></div>
+              <div><dt>{t("samples")}</dt><dd className="num">{headline ? formatNumber(headline.samples) : "—"}</dd></div>
+            </dl>
+          </>}
+          <p className="focus-muted">{basis}</p>
         </div>
-        <p className="focus-muted">{tc(shares ? "reports.home.basis" : "reports.home.basis_none", { range: formatDateRange(ctx.from, ctx.to), count: tableRows.length, min: tableData?.reliable_min_samples ?? 0 })}</p>
-      </section>}
-      <section><h2>{t("trend")}</h2>
-      <AsyncSection loading={trend.isPending} error={trend.error} onRetry={() => void trend.refetch()} data={trend.data} hasContent={() => days.length > 0} empty={<EmptyState title={t("empty")} reasons={emptyReasons} recoveries={emptyRecoveries} />}>
-        {() => <><p className="focus-muted">{t("mean")}</p><div ref={chartWrapRef} className="focus-chart-scroll"><PeriodChart days={days} /></div>
-          {spike && <p>
-            {t("spike", { date: formatDate(spike.date, { weekday: true }), avg: formatMinutes(spike.avg_min), label: tt(t, "reports.daily.smoothed_label"), smoothed: formatMinutes(spike.avg_min_smoothed) })}
-            {spike.top_offenders.length > 0 && <> {t("spikeRoutes", { routes: spike.top_offenders.map((o) => tt(t, "reports.daily.offender", { route: names.format(o.route_code), min: formatMinutes(o.avg_min) })).join(tt(t, "common.list_separator")) })}</>}
-          </p>}
-          <p className="focus-muted print-hide"><Link to={reportHref(String(id), "trend", `?${queryString}`)}>{t("trendOnTime")}</Link></p></>}
-      </AsyncSection></section>
+        <div className="reports-hero__trend">
+          <h2>{t("trend")}</h2>
+          <AsyncSection loading={trend.isPending} error={trend.error} onRetry={() => void trend.refetch()} data={trend.data} hasContent={() => days.length > 0} empty={<EmptyState title={t("empty")} reasons={emptyReasons} recoveries={emptyRecoveries} />}>
+            {() => <><p className="focus-muted">{t("mean")}</p><div ref={chartWrapRef} className="focus-chart-scroll"><PeriodChart days={days} /></div>
+              {spike ? <>
+                <h3 className="reports-hero__spike">{t("spike", { date: formatDate(spike.date, { weekday: true }), avg: formatMinutes(spike.avg_min), label: tt(t, "reports.daily.smoothed_label"), smoothed: formatMinutes(spike.avg_min_smoothed) })}</h3>
+                {spike.top_offenders.length > 0 && <>
+                  <p id={spikeListId} className="focus-muted">{t("spikeRoutes")}</p>
+                  <ul aria-labelledby={spikeListId} className="reports-hero__routes">
+                    {spike.top_offenders.map((o) => <li key={o.route_code}><span>{names.format(o.route_code)}</span><span className="num">{formatMinutes(o.avg_min)}</span></li>)}
+                  </ul>
+                </>}
+                <p className="focus-muted print-hide"><Link to={reportHref(String(id), "trend", `?${scopeToQueryString({ ...ctx, from: spike.date, to: spike.date })}`)}>{t("spikeOnTime", { date: formatDate(spike.date, { year: false }) })}</Link></p>
+              </> : <p className="focus-muted print-hide"><Link to={reportHref(String(id), "trend", `?${queryString}`)}>{t("trendOnTime")}</Link></p>}
+            </>}
+          </AsyncSection>
+        </div>
+      </section>
       <section><h2>{t("routesToCheck")}</h2>
       <AsyncSection loading={routeTable.isPending} error={routeTable.error} onRetry={() => void routeTable.refetch()} data={routeTable.data} hasContent={() => tableRows.length > 0} empty={<EmptyState title={t("empty")} reasons={emptyReasons} recoveries={emptyRecoveries} />}>
         {() => <><div className="print-hide"><StatisticsToggle /></div><div className="focus-table-wrap"><ReportTable

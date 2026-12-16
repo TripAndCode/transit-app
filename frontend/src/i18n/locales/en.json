@@ -79,11 +79,8 @@
     "view_summary": "Period summary",
     "view_saved": "Saved analyses",
     "view_reports": "Council report & delay record",
-    "subtitle_summary": "How service ran over the period, on one printable page.",
-    "subtitle_saved": "Analyses saved on route pages in this browser.",
-    "subtitle_reports": "The council report, and a delay record for reference.",
     "view_revisions": "Timetable revisions",
-    "subtitle_revisions": "What each timetable revision changed at every stop: departures lost and gained by hour, the last bus, and stops left with none."
+    "subtitle": "This period on one page you can hand to someone, with saved analyses and timetable revisions to look back on."
   },
   "sheet": {
     "handle": "Resize the sheet"
@@ -1661,10 +1658,15 @@
       "pptx": "PowerPoint, 3 slides (.pptx)"
     },
     "home": {
-      "partial_period": "Of the period you chose, data covers {{range}}",
-      "basis_one": "{{range}}. Mean delay and observations count every route; the on-time and over-5-minutes shares pool the {{count}} route observed {{min}} or more times.",
-      "basis_other": "{{range}}. Mean delay and observations count every route; the on-time and over-5-minutes shares pool the {{count}} routes observed {{min}} or more times.",
-      "basis_none": "{{range}}. Mean delay and observations count every route; no route was observed {{min}} or more times, so the on-time and over-5-minutes shares are not shown."
+      "basis_one": "Mean delay and observations count every route; the on-time and over-5-minutes shares pool the {{count}} route observed {{min}} or more times.",
+      "basis_other": "Mean delay and observations count every route; the on-time and over-5-minutes shares pool the {{count}} routes observed {{min}} or more times.",
+      "basis_none": "Mean delay and observations count every route; no route was observed {{min}} or more times, so the on-time and over-5-minutes shares are not shown.",
+      "scope": "{{agency}}, {{range}}.",
+      "scope_range": "{{range}}.",
+      "observed_days_one": "Observed on {{count}} day.",
+      "observed_days_other": "Observed on {{count}} days.",
+      "observed_days_within_one": "Observed on {{count}} day, {{range}}.",
+      "observed_days_within_other": "Observed on {{count}} days, {{range}}."
     },
     "download_xlsx": "Download Excel",
     "route_delay_groups": {
