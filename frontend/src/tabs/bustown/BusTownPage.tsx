@@ -1,28 +1,31 @@
 /**
  * Bus Town — replays one past service day of one agency's buses, gliding
  * between the stops they were actually observed at, coloured by how late
- * they were there. A schematic, not a map, reached only from the command
- * palette rather than the sidebar rail; its own back-link leads out to
- * Pulse, not in.
+ * they were there. A schematic, not a map, filed under Live in the rail:
+ * its header leads up to Live, and the Live map links back down to it.
  */
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Pause, Play } from "lucide-react";
+import { ChevronLeft, Pause, Play } from "lucide-react";
 
-import { useStopBounds } from "../../api/hooks";
+import { useAgencies, useStopBounds } from "../../api/hooks";
 import { useAgencyId } from "../../api/useAgencyId";
 import { destHref } from "../../routes/destinations";
+import { useScreenQuery, withQuery } from "../../api/screenScope";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { AsyncSection } from "../../components/AsyncSection";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/EmptyState";
 import { PageHeader } from "../../components/ui/PageHeader";
+import { ScopeBar } from "../../components/scope/ScopeBar";
+import type { ScopeApplied } from "../../components/scope/scopePhrases";
 import { DelayScaleLegend } from "../../components/charts/DelayScaleLegend";
 import { formatDate, formatMinutes } from "../../utils/format";
 import { useBusTownReplay, type BusTownReplay } from "./useBusTownReplay";
 import { useBusTownPlayback } from "./useBusTownPlayback";
 import { BusTownHourStrip } from "./BusTownHourStrip";
+import { BusTownObservedHours } from "./BusTownObservedHours";
 import { boundsFromPoints, formatServiceClock, onTimeCount, positionsAt, slowestRoute } from "./busTownModel";
 import "../../styles/scrubber.css";
 import "./busTown.css";
@@ -32,6 +35,23 @@ import "./busTown.css";
  *  without needing to know the window width in hours. */
 const SPEEDS = [60, 180, 360] as const;
 const DEFAULT_SPEED_INDEX = 1;
+
+/** The replay reads one picked day and nothing else from the scope, so no
+ *  field counts as used; the four conditions a reader might expect to cut it
+ *  are locked instead, which says so rather than hiding them. */
+const BUS_TOWN_APPLIED: ScopeApplied = {
+  from: false,
+  to: false,
+  dow: false,
+  time_band: false,
+  hour: false,
+  service: false,
+  routes: false,
+  stop: false,
+  dir: false,
+  late: false,
+  early: false,
+};
 
 function SpeedPills({ speed, onChange, t }: { speed: number; onChange: (speed: number) => void; t: ReturnType<typeof useTranslation>["t"] }) {
   return (
@@ -55,25 +75,58 @@ function SpeedPills({ speed, onChange, t }: { speed: number; onChange: (speed: n
   );
 }
 
-function DayPicker({ replay, selectedDate, onChange, t }: {
+function DayPicker({ replay, current, onChange, t }: {
   replay: BusTownReplay;
-  selectedDate: string | null;
+  current: string | null;
   onChange: (date: string) => void;
   t: ReturnType<typeof useTranslation>["t"];
 }) {
+  const headingId = useId();
   if (replay.availableDates.length === 0) return null;
-  const value = selectedDate ?? replay.date ?? "";
   return (
-    <label className="bus-town-day-picker">
-      <span>{t("busTown.day_label")}</span>
-      <select value={value} onChange={(event) => onChange(event.target.value)}>
+    <section className="bus-town-days" aria-labelledby={headingId}>
+      <h2 id={headingId}>{t("busTown.day_heading")}</h2>
+      <p className="bus-town-days-hint">{t("busTown.day_hint", { count: replay.availableDates.length })}</p>
+      <div className="bus-town-day-pills" role="group" aria-labelledby={headingId}>
         {replay.availableDates.map((date) => (
-          <option key={date} value={date}>
+          <button
+            key={date}
+            type="button"
+            className="bus-town-day-pill"
+            aria-pressed={date === current}
+            onClick={() => onChange(date)}
+          >
             {formatDate(date, { year: false, weekday: true })}
-          </option>
+          </button>
         ))}
-      </select>
-    </label>
+      </div>
+    </section>
+  );
+}
+
+/** A day the aggregates know but the raw records no longer hold: say so,
+ *  show what each hour still counts, and point to the screen that reads it. */
+function Unreplayable({ date, hours, agencyId, t }: {
+  date: string;
+  hours: BusTownReplay["departuresByHour"];
+  agencyId: number | null;
+  t: ReturnType<typeof useTranslation>["t"];
+}) {
+  const { data: agencies } = useAgencies();
+  const agencyName = agencies?.find((a) => a.agency_id === agencyId)?.agency_name;
+  const dayLabel = formatDate(date, { year: false, weekday: true });
+  const hasHours = hours.some((h) => h.departures > 0);
+  return (
+    <section className="bus-town-unreplayable">
+      <h2>{t("busTown.unreplayable_title", { day: dayLabel })}</h2>
+      <p>{t(hasHours ? "busTown.unreplayable_body" : "busTown.unreplayable_body_no_hours")}</p>
+      {hasHours && agencyId != null && (
+        <Link className="btn btn--secondary btn--sm" to={destHref(agencyId, "time", "", { from: date, to: date })}>
+          {t("busTown.unreplayable_link")}
+        </Link>
+      )}
+      <BusTownObservedHours hours={hours} dayLabel={dayLabel} agencyName={agencyName} />
+    </section>
   );
 }
 
@@ -90,6 +143,7 @@ export function BusTownPage() {
 
 function BusTownPageForAgency({ agencyId }: { agencyId: number | null }) {
   const { t } = useTranslation();
+  const screenQuery = useScreenQuery();
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [speed, setSpeed] = useState<number>(SPEEDS[DEFAULT_SPEED_INDEX]);
@@ -125,23 +179,52 @@ function BusTownPageForAgency({ agencyId }: { agencyId: number | null }) {
   const slowest = slowestRoute(replay.trips, replay.routeNames);
 
   const data = replay.loaded ? replay : undefined;
+  const shownDay = selectedDate ?? replay.date;
 
   return (
     <div className="bus-town-page">
-      <PageHeader title={t("nav.bus-town")} subtitle={t("busTown.subtitle")} />
-      {agencyId != null && (
-        <Link to={destHref(agencyId, "pulse")} className="bus-town-back-link">
-          <ArrowLeft size={14} aria-hidden="true" /> {t("busTown.back_to_pulse")}
-        </Link>
-      )}
-      <DayPicker replay={replay} selectedDate={selectedDate} onChange={handleDayChange} t={t} />
+      <ScopeBar
+        applied={BUS_TOWN_APPLIED}
+        actions={false}
+        figures={false}
+        screen={{
+          scope: {
+            ...(shownDay != null ? { from: shownDay, to: shownDay } : {}),
+            dow: "all",
+            time_band: "all",
+            hour: null,
+            routes: [],
+          },
+          locked: { keys: ["period", "days", "time", "routes"], reason: t("busTown.scope_locked") },
+          labels: shownDay == null ? { period: t(replay.loading ? "common.loading" : "busTown.period_none") } : undefined,
+        }}
+      />
+      <PageHeader
+        eyebrow={
+          agencyId != null ? (
+            <Link className="bus-town-up-link" to={withQuery(`/agencies/${agencyId}/live`, screenQuery(agencyId, "live"))}>
+              <ChevronLeft size={14} aria-hidden="true" />
+              {t("nav.live")}
+            </Link>
+          ) : undefined
+        }
+        title={t("nav.bus-town")}
+        subtitle={t("busTown.subtitle")}
+      />
+      <DayPicker replay={replay} current={shownDay} onChange={handleDayChange} t={t} />
 
       <AsyncSection
         loading={replay.loading}
         error={replay.error}
         data={data}
         hasContent={(d) => d.model.size > 0}
-        empty={<EmptyState title={t("busTown.empty_title")} hint={t("busTown.empty_hint")} />}
+        empty={
+          replay.date != null && replay.originHour == null ? (
+            <Unreplayable date={replay.date} hours={replay.departuresByHour} agencyId={agencyId} t={t} />
+          ) : (
+            <EmptyState title={t("busTown.empty_title")} hint={t("busTown.empty_hint")} />
+          )
+        }
       >
         {() => (
           <div className="bus-town-layout">

@@ -3,11 +3,15 @@ import type { ReplayResponse } from "../../api/types";
 import {
   boundsFromPoints,
   buildBusTownModel,
+  busiestSlot,
   desiredWindowKeys,
   firstDepartureStart,
   fitProjection,
   formatServiceClock,
+  hourSlots,
+  hourTicks,
   mergeReplayWindows,
+  observedHourSlots,
   onTimeCount,
   positionsAt,
   scrubberStartHour,
@@ -314,5 +318,71 @@ describe("formatServiceClock", () => {
 
   it("pads single-digit hours and minutes", () => {
     expect(formatServiceClock(5 * 60)).toBe("00:05");
+  });
+});
+
+describe("hourSlots", () => {
+  it("fills every hour of the range, a missing hour at zero", () => {
+    expect(hourSlots([{ hour: 5, departures: 3 }], 4, 7)).toEqual([
+      { hour: 4, departures: 0 },
+      { hour: 5, departures: 3 },
+      { hour: 6, departures: 0 },
+    ]);
+  });
+});
+
+describe("busiestSlot", () => {
+  it("gives a tie to the earliest hour", () => {
+    expect(
+      busiestSlot([
+        { hour: 6, departures: 4 },
+        { hour: 7, departures: 9 },
+        { hour: 8, departures: 9 },
+      ]),
+    ).toEqual({ hour: 7, departures: 9 });
+  });
+
+  it("is undefined for no slots", () => {
+    expect(busiestSlot([])).toBeUndefined();
+  });
+});
+
+describe("observedHourSlots", () => {
+  it("runs from the first observed hour to the last, a silent hour between them at zero", () => {
+    expect(
+      observedHourSlots([
+        { hour: 4, departures: 0 },
+        { hour: 6, departures: 10 },
+        { hour: 8, departures: 5 },
+        { hour: 25, departures: 0 },
+      ]),
+    ).toEqual([
+      { hour: 6, departures: 10 },
+      { hour: 7, departures: 0 },
+      { hour: 8, departures: 5 },
+    ]);
+  });
+
+  it("keeps a service hour past midnight", () => {
+    expect(observedHourSlots([{ hour: 24, departures: 2 }]).map((s) => s.hour)).toEqual([24]);
+  });
+
+  it("is empty when no hour has an observation", () => {
+    expect(observedHourSlots([])).toEqual([]);
+    expect(observedHourSlots([{ hour: 7, departures: 0 }])).toEqual([]);
+  });
+});
+
+describe("hourTicks", () => {
+  it("names both ends and every third hour at least two hours clear of them", () => {
+    expect(hourTicks(5, 22)).toEqual([5, 9, 12, 15, 18, 22]);
+  });
+
+  it("names a one-hour range once", () => {
+    expect(hourTicks(7, 7)).toEqual([7]);
+  });
+
+  it("names only the ends of a short range", () => {
+    expect(hourTicks(6, 8)).toEqual([6, 8]);
   });
 });

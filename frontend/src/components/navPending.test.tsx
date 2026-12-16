@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { Suspense, addTransitionType, lazy } from "react";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { NavPendingProvider, PendingNavLink } from "./navPending";
 
@@ -97,5 +97,74 @@ describe("PendingNavLink", () => {
     await user.click(screen.getByRole("link", { name: /Other screen/ }));
     await user.keyboard("{/Meta}");
     expect(router.state.location.pathname).toBe("/");
+  });
+});
+
+describe("PendingNavLink current", () => {
+  function renderAt(path: string, current: boolean) {
+    const router = createMemoryRouter(
+      [{ path: "*", element: <PendingNavLink to="/live" className="station" current={current}>Live</PendingNavLink> }],
+      { initialEntries: [path] },
+    );
+    renderWithProviders(<RouterProvider router={router} />);
+  }
+
+  it("marks a link current on a screen that sits under it, not as the page it leads to", () => {
+    renderAt("/bus-town", true);
+    const link = screen.getByRole("link", { name: "Live" });
+    expect(link).toHaveAttribute("aria-current", "true");
+    expect(link).toHaveClass("station", "active");
+    expect(link).toHaveAttribute("href", "/live");
+  });
+
+  it("leaves the link to its own route match otherwise", () => {
+    renderAt("/bus-town", false);
+    const link = screen.getByRole("link", { name: "Live" });
+    expect(link).not.toHaveAttribute("aria-current");
+    expect(link).not.toHaveClass("active");
+  });
+
+  it.each([
+    ["/live", true],
+    ["/live/", true],
+    ["/live/map", true],
+    ["/lively", false],
+    ["/LIVE", true],
+  ])("matches its own route on %s as a NavLink would: %s", (path, active) => {
+    renderAt(path, false);
+    const link = screen.getByRole("link", { name: "Live" });
+    expect(link.getAttribute("aria-current")).toBe(active ? "page" : null);
+    expect(link.classList.contains("active")).toBe(active);
+  });
+
+  it("keeps the same, focused anchor when following it ends the screen it was current for", async () => {
+    function Station() {
+      const { pathname } = useLocation();
+      return (
+        <PendingNavLink to="/live" className="station" current={pathname === "/bus-town"}>
+          Live
+        </PendingNavLink>
+      );
+    }
+    const router = createMemoryRouter([{ path: "*", element: <Station /> }], { initialEntries: ["/bus-town"] });
+    renderWithProviders(<RouterProvider router={router} />);
+    const link = screen.getByRole("link", { name: "Live" });
+    link.focus();
+    await userEvent.keyboard("{Enter}");
+    expect(router.state.location.pathname).toBe("/live");
+    expect(screen.getByRole("link", { name: "Live" })).toBe(link);
+    expect(link).toHaveFocus();
+    expect(link).toHaveAttribute("aria-current", "page");
+  });
+
+  it("names its own route current in the caller's word, as a NavLink does", () => {
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/live"]}>
+        <PendingNavLink to="/live" current={false} aria-current="location">
+          Live
+        </PendingNavLink>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Live" })).toHaveAttribute("aria-current", "location");
   });
 });

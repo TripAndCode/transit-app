@@ -2,7 +2,7 @@ import { useId } from "react";
 import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useTodayRouteSummary } from "../api/hooks";
-import { withQuery } from "../api/screenScope";
+import { screenOf, withQuery } from "../api/screenScope";
 import { todayMeanMinutes, unusualRouteCount } from "../api/todayRouteFigures";
 import type { Destination } from "../routes/destinations";
 import { prefetchRouteChunk } from "../routes/lazyTabs";
@@ -75,6 +75,7 @@ export function SidebarLineMap({
               <PendingNavLink
                 to={withQuery(`/agencies/${agencyId}/${item.to}`, screenQuery(agencyId, item.to))}
                 className="rail-station"
+                current={item.to === "live" && screenOf(pathname)?.screen === "bus-town"}
                 aria-label={collapsed || figure ? label : undefined}
                 aria-describedby={figure ? `${figureId}-${item.to}` : undefined}
                 onMouseEnter={() => prefetchRouteChunk(item.to)}

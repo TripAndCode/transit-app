@@ -1,8 +1,9 @@
 import { REPORT_TYPE_IDS } from "../tabs/reportTypes";
 
 /** The rail's destinations, in the order it lists them, plus Bus Town, which
- *  has no rail stop: the command palette and the phone's More sheet reach it,
- *  and its own in-page back-link leads out to Pulse, not in. */
+ *  is filed under Live rather than given a stop of its own: the rail marks Live
+ *  while it is open, and the Live map, the command palette and the phone's More
+ *  sheet lead to it. */
 export const DESTINATIONS = ["pulse", "routes", "time", "why", "compare", "live", "reports", "bus-town"] as const;
 export type Destination = (typeof DESTINATIONS)[number];
 

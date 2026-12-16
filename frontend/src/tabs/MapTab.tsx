@@ -1,6 +1,6 @@
 import { use, useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { routeHref } from "../routes/destinations";
+import { destHref, routeHref } from "../routes/destinations";
 import { useTranslation } from "react-i18next";
 import { Download, Maximize2 } from "lucide-react";
 import { ScopeBar } from "../components/scope/ScopeBar";
@@ -716,6 +716,11 @@ export function MapTab() {
               </Tooltip>
             )}
             <PlaybackToggle active={playbackOn} onToggle={() => setPlaybackOn(!playbackOn)} />
+            {id != null && (
+              <Link className="btn btn--ghost btn--sm" to={destHref(id, "bus-town")}>
+                {t("operations.map.bus_town_link")}
+              </Link>
+            )}
             {!getMapStyleOverride() && (
               <MapStyleControl
                 value={styleId}

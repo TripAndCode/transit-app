@@ -903,7 +903,8 @@
       "fit_all_hint": "絞り込み中の便すべてが入る範囲に地図を動かします。表示する便は変わりません。",
       "no_trips_line": "いま地図に描く便はありません",
       "legend_title": "各便の遅れ",
-      "on_time_window": "定時の幅：{{late}}・{{early}}"
+      "on_time_window": "定時の幅：{{late}}・{{early}}",
+      "bus_town_link": "過去の日をバスタウンで再生"
     },
     "inspect": {
       "label": "選択中の便の詳細",
@@ -2926,9 +2927,7 @@
     "no_data": "データなし"
   },
   "busTown": {
-    "subtitle": "過去の運行日を、停留所ごとに再生します。",
-    "back_to_pulse": "パルスに戻る",
-    "day_label": "日付",
+    "subtitle": "過去の1日、バスはどこでどれだけ遅れていたか。",
     "play": "再生",
     "pause": "一時停止",
     "speed_group_aria": "再生速度",
@@ -2947,7 +2946,24 @@
     "empty_title": "再現できるバスの記録がありません",
     "empty_hint": "別の日を試してください。",
     "estimate_note": "停留所と停留所のあいだの位置は推定です。",
-    "busiest_hour": "いちばん便が多い時間: {{time}}"
+    "busiest_hour": "観測がいちばん多い時間: {{time}}",
+    "scope_locked": "バスタウンは1日を選んで再生するため、期間、曜日、時間帯、系統の条件を使いません。",
+    "day_heading": "再生する日",
+    "day_hint_one": "選べるのは、観測のある直近{{count}}日です。",
+    "day_hint_other": "選べるのは、観測のある直近{{count}}日です。",
+    "unreplayable_title": "{{day}}は再生できる記録がありません",
+    "unreplayable_body": "この日の時間別の観測数は集計に残っていますが、バスを停留所ごとに動かすための元の記録が見つかりませんでした。",
+    "unreplayable_body_no_hours": "この日は、バスを停留所ごとに動かすための元の記録が見つかりませんでした。",
+    "unreplayable_link": "この日を「時間」で開く",
+    "observed_hours_title": "{{day}}の時間別の観測数",
+    "observed_hours_peak": "観測がいちばん多いのは{{hour}}時台（{{observations}}件）です。",
+    "observed_hours_aria": "{{first}}時から{{last}}時までの時間別の観測数の棒グラフ",
+    "observed_hours_bar": "{{hour}}時台: {{observations}}件",
+    "observed_hours_tick": "{{hour}}時",
+    "observed_hours_scope": "{{agency}}、{{day}}の運行日。時間別の集計表にある観測数で、合計{{total}}件です。",
+    "observed_hours_scope_no_agency": "{{day}}の運行日。時間別の集計表にある観測数で、合計{{total}}件です。",
+    "observed_hours_unit": "観測1件は、1便が1つの停留所で最後に予測された遅れです。便の数ではなく、停留所を通った回数です。",
+    "period_none": "日付なし"
   },
   "capability": {
     "basic": {

@@ -96,9 +96,12 @@ describe("Sidebar", () => {
     }
   });
 
-  it("never lists Bus Town in the desktop rail, which reaches it only through the command palette", () => {
-    renderSidebar();
-    expect(screen.queryByRole("link", { name: "Bus Town" })).toBeNull();
+  it("files Bus Town under Live: no station of its own, and Live is current while it shows", () => {
+    renderSidebar("/agencies/1/bus-town");
+    const nav = screen.getByRole("navigation", { name: "Destinations" });
+    expect(within(nav).queryByRole("link", { name: "Bus Town" })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Live" })).toHaveAttribute("aria-current", "true");
+    expect(within(nav).getByRole("link", { name: "Pulse" })).not.toHaveAttribute("aria-current");
   });
 
   it("keeps its destinations on Help, leading back to the last chosen agency", () => {

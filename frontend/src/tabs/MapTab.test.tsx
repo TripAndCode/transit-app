@@ -193,6 +193,16 @@ describe("MapTab", () => {
     expect(screen.queryByRole("button", { name: /map legend/i })).toBeNull();
   });
 
+  it("leads from the bar under the map to Bus Town, which replays a past day and takes no conditions", () => {
+    mockCommonHooks();
+    renderMap("8", "?from=2026-06-01&to=2026-06-07");
+    const bar = document.querySelector<HTMLElement>(".ops-map-bar")!;
+    expect(within(bar).getByRole("link", { name: "Replay a past day in Bus Town" })).toHaveAttribute(
+      "href",
+      "/agencies/8/bus-town",
+    );
+  });
+
   it("says the counts cover only the trips shown when more were reporting, counting what the tiles count", () => {
     mockCommonHooks();
     const capturedAt = new Date().toISOString();
