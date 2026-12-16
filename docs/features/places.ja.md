@@ -35,7 +35,7 @@ PostGIS が絞り込むのは組み合わせだけです。`_CANDIDATES_SQL` は
 
 三つとも、事業者のスコープ外の公開の読み取りです（`api/routers/places.py`）。
 
-- `GET /api/places?q=` は、名前、またはいずれかの停留所の名前にそのテキストを含む場所を最大 20 件挙げます。より多くの事業者が停まる場所が先です。`truncated` は、挙げた件数より多くの場所が一致したかどうかを示します。
+- `GET /api/places?q=` は、名前、またはいずれかの停留所の名前にそのテキストを含む場所を最大 20 件挙げます。より多くの事業者が停まる場所が先です。`operators` は各場所に停まる事業者の数で、二つの事業者が同じ名前なら `agencies` の名前の数より多くなります。`truncated` は、挙げた件数より多くの場所が一致したかどうかを示します。
 - `GET /api/places/of-stop?agency_id=&stop_id=` は、ある事業者の停留所の場所を返し、場所がなければ 404 です。運行本数の地図で開いた停留所と、系統ページで選んだ停留所は、これを通してリンクします。
 - `GET /api/places/{place_id}/annotations?from=&to=` は、その場所の事業者についての、期間内の注記を挙げます（[annotations.ja.md](annotations.ja.md)）。
 - `GET /api/places/{place_id}?date=&day_type=&from=&to=` は、一つの場所を読みます（`pipeline.reports.places.read_place`）。

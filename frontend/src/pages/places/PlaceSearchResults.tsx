@@ -10,8 +10,8 @@ const SECTION: CSSProperties = { display: "flex", flexDirection: "column", gap: 
 /** The places a search found: those several operators serve first, as a table
  *  that reads them side by side, then the rest under the one operator each. */
 export function PlaceSearchResults({ places, period }: { places: PlaceHit[]; period: PlaceContext }) {
-  const shared = places.filter((p) => p.agencies.length > 1);
-  const single = places.filter((p) => p.agencies.length <= 1);
+  const shared = places.filter((p) => p.operators > 1);
+  const single = places.filter((p) => p.operators <= 1);
   return (
     <>
       {shared.length > 0 && <SharedPlaces places={shared} period={period} />}

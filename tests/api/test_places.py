@@ -280,9 +280,20 @@ async def test_each_member_carries_its_platform_code_or_null(two_operators, pg_c
 
 async def test_a_search_finds_the_place_by_any_of_its_stops_names(two_operators, api):
     body = (await api.get("/api/places", params={"q": "紙屋"})).json()
-    assert [(p["name"], p["agencies"], p["stops"]) for p in body["places"]] == [("紙屋町", ["A交通", "B電鉄"], 2)]
+    assert [(p["name"], p["agencies"], p["operators"], p["stops"]) for p in body["places"]] == [
+        ("紙屋町", ["A交通", "B電鉄"], 2, 2)
+    ]
     assert body["truncated"] is False
     assert (await api.get("/api/places", params={"q": "  "})).status_code == 422
+
+
+async def test_a_search_counts_two_operators_of_one_name_as_two(two_operators, api, pg_conn):
+    _, b = two_operators
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE agencies SET agency_name = 'A交通' WHERE agency_id = %s", (b,))
+    pg_conn.commit()
+    (place,) = (await api.get("/api/places", params={"q": "紙屋"})).json()["places"]
+    assert (place["agencies"], place["operators"]) == (["A交通"], 2)
 
 
 async def test_a_search_cut_at_its_limit_says_so_and_keeps_the_shared_place(two_operators, api, pg_conn, monkeypatch):

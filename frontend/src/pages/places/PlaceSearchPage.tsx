@@ -5,7 +5,7 @@ import { explicitScopeQuery } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { SEARCH_MAX_LENGTH, usePlaceSearch } from "./placesApi";
+import { SEARCH_MAX_LENGTH, searchedText, usePlaceSearch } from "./placesApi";
 import { PlaceSearchResults } from "./PlaceSearchResults";
 
 const MUTED: CSSProperties = { color: "var(--text-secondary)", fontSize: "var(--text-sm)" };
@@ -48,8 +48,8 @@ export function PlaceSearchPage() {
     : places.length === 0
       ? t("places.search_none")
       : query.data?.truncated
-        ? t("places.search_status_more", { shown: places.length, text: text.trim() })
-        : t("places.search_status", { count: places.length, text: text.trim() });
+        ? t("places.search_status_more", { shown: places.length, text: searchedText(text) })
+        : t("places.search_status", { count: places.length, text: searchedText(text) });
   return (
     <div>
       <PageHeader eyebrow={t("places.search_eyebrow")} title={t("places.search_title")} subtitle={t("places.search_subtitle")} />

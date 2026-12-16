@@ -34,6 +34,7 @@ class PlaceHit(BaseModel):
     place_id: str
     name: str | None
     agencies: list[str]
+    operators: int = Field(description="Operators serving the place; two may share one name in agencies.")
     stops: int
 
 

@@ -73,7 +73,9 @@ All three are public reads, outside any agency's scope (`api/routers/places.py`)
 
 - `GET /api/places?q=` lists up to 20 places whose name, or any of whose
   stops' names, holds the text: those served by more operators first.
-  `truncated` says whether more places matched than it lists.
+  `operators` counts the operators serving each place, which its `agencies`
+  names can understate when two operators share a name. `truncated` says
+  whether more places matched than it lists.
 - `GET /api/places/of-stop?agency_id=&stop_id=` gives an operator's stop's
   place, 404 without one. The supply map's opened stop and a route page's
   selected stop link through it.

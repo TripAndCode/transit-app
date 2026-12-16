@@ -103,7 +103,7 @@ _SEARCH_SQL = """
         WHERE strpos(p.name_ja, $1) > 0 OR strpos(s.stop_name, $1) > 0
     )
     SELECT p.place_id, p.name_ja, array_agg(DISTINCT a.agency_name ORDER BY a.agency_name) AS agencies,
-           count(*) AS stops
+           count(DISTINCT m.agency_id) AS operators, count(*) AS stops
     FROM hits h
     JOIN stop_places p USING (place_id)
     JOIN stop_place_members m USING (place_id)
@@ -170,7 +170,13 @@ async def search_places(conn, text: str) -> dict[str, Any]:
     rows = await conn.fetch(_SEARCH_SQL, text, SEARCH_LIMIT + 1)
     return {
         "places": [
-            {"place_id": r["place_id"], "name": r["name_ja"], "agencies": list(r["agencies"]), "stops": r["stops"]}
+            {
+                "place_id": r["place_id"],
+                "name": r["name_ja"],
+                "agencies": list(r["agencies"]),
+                "operators": r["operators"],
+                "stops": r["stops"],
+            }
             for r in rows[:SEARCH_LIMIT]
         ],
         "truncated": len(rows) > SEARCH_LIMIT,

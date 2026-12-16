@@ -7,6 +7,8 @@ export interface PlaceHit {
   place_id: string;
   name: string | null;
   agencies: string[];
+  /** Operators serving the place; two may share one name in `agencies`. */
+  operators: number;
   stops: number;
 }
 
@@ -123,17 +125,20 @@ export function usePlace(placeId: string, query: PlaceQuery, { enabled = true }:
 /** The API's limit on the text searched for, in characters (code points). */
 export const SEARCH_MAX_LENGTH = 64;
 
-/** Searches for no more of `text` than the API accepts, so a longer text
- *  that arrives through the URL finds what its start finds instead of
- *  failing. */
 /** The places a search found, and whether more matched than it returns. */
 export interface PlaceSearch {
   places: PlaceHit[];
   truncated: boolean;
 }
 
+/** As much of `text` as the API accepts, so a longer text that arrives
+ *  through the URL finds what its start finds instead of failing. */
+export function searchedText(text: string): string {
+  return [...text.trim()].slice(0, SEARCH_MAX_LENGTH).join("");
+}
+
 export function usePlaceSearch(text: string): UseQueryResult<PlaceSearch> {
-  const q = [...text.trim()].slice(0, SEARCH_MAX_LENGTH).join("");
+  const q = searchedText(text);
   return useQuery({
     queryKey: ["place-search", q],
     queryFn: ({ signal }) => apiGet<PlaceSearch>(`/api/places?${new URLSearchParams({ q }).toString()}`, { signal }),

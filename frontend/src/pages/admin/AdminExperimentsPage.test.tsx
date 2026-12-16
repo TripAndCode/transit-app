@@ -138,7 +138,7 @@ describe("AdminExperimentsPage", () => {
         let body: unknown = [EXPERIMENT];
         if (method !== "GET") body = EXPERIMENT;
         else if (path.includes("/api/agencies")) body = AGENCIES;
-        else if (path.includes("/api/places?")) body = { places: [{ place_id: "p1", name: "Nukushina", agencies: ["Bus Co"], stops: 3 }] };
+        else if (path.includes("/api/places?")) body = { places: [{ place_id: "p1", name: "Nukushina", agencies: ["Bus Co"], operators: 1, stops: 3 }], truncated: false };
         return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } }));
       }),
     );
