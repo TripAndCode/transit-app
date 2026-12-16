@@ -32,7 +32,7 @@ function mockConversations(data: Conversation[], isLoading = false) {
 
 function render() {
   renderWithProviders(
-    <ThreadSidebar agencyId={9} activeId={null} onSelect={vi.fn()} onNewThread={vi.fn()} />,
+    <ThreadSidebar agencyId={9} activeId={null} onSelect={vi.fn()} />,
   );
 }
 
@@ -105,7 +105,7 @@ describe("ThreadSidebar", () => {
   it("renders a single embedded copy of the sidebar content, with no viewport-specific chrome", () => {
     mockConversations([]);
     render();
-    expect(screen.getByText("New investigation")).toBeInTheDocument();
+    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
   });
 
   describe("row semantics", () => {
@@ -124,9 +124,8 @@ describe("ThreadSidebar", () => {
       const onSelect = vi.fn();
       mockConversations([conv({ title: "Morning delays" })]);
       renderWithProviders(
-        <ThreadSidebar agencyId={9} activeId={null} onSelect={onSelect} onNewThread={vi.fn()} />,
+        <ThreadSidebar agencyId={9} activeId={null} onSelect={onSelect} />,
       );
-      await userEvent.tab(); // New-thread button
       await userEvent.tab(); // search input
       await userEvent.tab(); // row button
       const rowButton = screen.getByRole("button", { name: /Morning delays/ });
@@ -276,10 +275,10 @@ describe("ThreadSidebar", () => {
     });
   });
 
-  it("calls the new-item button an investigation, like the list it adds to", () => {
+  it("lists investigations without a button of its own to start one", () => {
     mockConversations([]);
     render();
-    expect(screen.getByRole("button", { name: /New investigation/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /New investigation/ })).not.toBeInTheDocument();
   });
 
   it("names an investigation's routes by their label, not their GTFS code", () => {

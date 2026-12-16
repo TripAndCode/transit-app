@@ -2,15 +2,15 @@
  * AskTab — conversational analytics interface for an agency.
  *
  * Manages thread selection, filter context, message dispatch, and scroll
- * behaviour for the Ask feature. Renders a single-column canvas: an
- * on-demand {@link ThreadSidebar} disclosure for investigation history above
- * a scrollable message list, with a sticky {@link QuestionDock} at the
+ * behaviour for the Ask feature. With no thread open it shows the landing:
+ * the analyses to start, beside the {@link ThreadSidebar} history. An open
+ * thread shows its messages, with a sticky {@link QuestionDock} at the
  * bottom. Handles anonymous-to-authenticated conversation migration on first
  * login.
  *
  * Message rendering lives in ./ask/ (MessageList, RichResult, FollowupChipsRow).
  */
-import { use, useState, useRef, useEffect, useEffectEvent } from "react";
+import { use, useState, useRef, useEffect, useEffectEvent, useId } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -33,7 +33,7 @@ import type { FilterCtx } from "../api/types";
 import { ThreadSidebar } from "../components/ThreadSidebar";
 import { ScopeBar } from "../components/scope/ScopeBar";
 import { QuestionDock } from "../components/QuestionDock";
-import { buildCardTemplates, defaultsFor, type CardTemplate } from "../components/askCardTemplates";
+import { buildCardTemplates, defaultsFor, type CardSubmission, type CardTemplate } from "../components/askCardTemplates";
 import { ErrorBanner } from "../components/ErrorBanner";
 import { Skeleton } from "../components/Skeleton";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -48,10 +48,10 @@ import {
 import { InvestigationCanvas } from "./ask/InvestigationCanvas";
 import { FollowupChipsRow } from "./ask/FollowupChipsRow";
 import { AskLandingCards } from "./ask/AskLandingCards";
+import { notebookConditions } from "./ask/notebookConditions";
 import type { NextStepAction } from "./ask/nextStepChips";
 import { useInvestigationLocation } from "./ask/useInvestigationLocation";
-
-type Submission = { tool: string; args: Record<string, unknown>; user_summary: string };
+import "./ask/landing.css";
 
 /** Runs `run` and reports a rejection through `onError` instead of letting it
  *  escape as an unhandled rejection. It sits outside the component because the
@@ -74,11 +74,9 @@ export function AskTab() {
 
   // ── Thread state ──────────────────────────────────────────────────────────
   const [activeId, setActiveId] = useInvestigationLocation();
-  const historyRef = useRef<HTMLDetailsElement>(null);
+  const historyId = useId();
 
-  // ── Ask-dock composing state (lifted from QuestionDock so a landing-area
-  //    suggestion pill can open a specific chip, not just the bottom dock's
-  //    own toolbar) ───────────────────────────────────────────────────────
+  // The dock's composing state, lifted so a thread switch can clear it.
   const [composingId, setComposingId] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
   // Free-text follow-up draft, lifted so it survives FollowupChipsRow's
@@ -91,7 +89,7 @@ export function AskTab() {
   // has, if any.
   const [dispatchFailure, setDispatchFailure] = useState<{
     error: unknown;
-    retry: { submission: Submission; convId: string | null } | null;
+    retry: { submission: CardSubmission; convId: string | null } | null;
   } | null>(null);
   // buildCardTemplates() returns static title_key/param specs (i18n-agnostic;
   // labels are translated later via t()), so it's cheap and safe to call
@@ -160,7 +158,6 @@ export function AskTab() {
   // ── Event handlers ────────────────────────────────────────────────────────
 
   function handleSelectThread(threadId: string | null) {
-    historyRef.current?.removeAttribute("open");
     setActiveId(threadId);
     setNewThreadFilter(null);
     setFollowupDraft("");
@@ -175,7 +172,6 @@ export function AskTab() {
   }
 
   function handleNewThread() {
-    historyRef.current?.removeAttribute("open");
     setActiveId(null);
     setNewThreadFilter(null);
     setFollowupDraft("");
@@ -188,7 +184,7 @@ export function AskTab() {
   // `createdConvId` is set only by a retry after the thread was created and
   // adding the question to it failed: the retry must append to that thread,
   // not create a second one.
-  async function handleCardSubmit(submission: Submission, createdConvId: string | null = null) {
+  async function handleCardSubmit(submission: CardSubmission, createdConvId: string | null = null) {
     if (id == null || dispatching.current) return;
     dispatching.current = true;
     // dispatchCard reports its own failures through `settle` and never throws.
@@ -197,18 +193,12 @@ export function AskTab() {
     setFlushing(false);
   }
 
-  async function dispatchCard(submission: Submission, createdConvId: string | null) {
+  async function dispatchCard(submission: CardSubmission, createdConvId: string | null) {
     if (id == null) return;
-    const { tool, user_summary } = submission;
-    let { args } = submission;
+    const { tool, args, user_summary } = submission;
     setDispatchFailure(null);
     const failWith = (convId: string | null) => (error: unknown) =>
       setDispatchFailure({ error, retry: { submission, convId } });
-
-    // Coerce best_first string "true"/"false" → boolean
-    if (typeof args.best_first === "string") {
-      args = { ...args, best_first: args.best_first === "true" };
-    }
 
     await settle(async () => {
       let convId = createdConvId ?? activeId;
@@ -289,26 +279,25 @@ export function AskTab() {
     }
   }
 
-  function handleInstantSubmit(tpl: CardTemplate) {
-    if (busy) return;
-    const args = { ...tpl.fixed_args, ...defaultsFor(tpl) };
-    handleCardSubmit({ tool: tpl.tool, args, user_summary: tpl.buildSummary(defaultsFor(tpl), t, routeNames.format) });
-  }
-
   // ── Derived state ─────────────────────────────────────────────────────────
 
   const messages = convQuery.data?.messages ?? [];
   const hasMessages = messages.length > 0;
   const unavailable = activeId !== null && !convQuery.isPending && (convQuery.isError || !convQuery.data);
 
-  // The question composer: pinned at the bottom, after the conversation, once
-  // a thread has messages (the familiar chat layout); moved to the TOP of the
-  // page on a fresh visit (no messages yet), so a first-time user sees the
-  // question input before anything else instead of scrolling past example
-  // cards to find it.
+  // The thread's own conditions, not the URL's: a new thread starts from the
+  // screen's scope, and each change saves to the thread.
+  const scope = notebookScope(filterCtx, activeId ? null : rangeCtx, dataEnd);
+  const conditions = notebookConditions(scope, {
+    t,
+    agencyName: routeNames.agencyName ?? "",
+    routeLabel: routeNames.format,
+    routeGroup: (code) => routeNames.data.get(code),
+  });
+
   const dock = (
-    <details className="ask-tool-menu" open={!hasMessages || composingId !== null}>
-      <summary>{t(hasMessages ? "ask.workspace.new_analysis" : "ask.workspace.new_analysis_first")}</summary>
+    <details className="ask-tool-menu" open={composingId !== null}>
+      <summary>{t("ask.workspace.new_analysis")}</summary>
       {id != null && !unavailable && !(activeId && convQuery.isPending) && (
         <QuestionDock
           agencyId={id}
@@ -318,7 +307,6 @@ export function AskTab() {
           values={values}
           onChipTap={handleChipTap}
           onValueChange={handleValueChange}
-          showToolbar={hasMessages}
           onRunComplete={handleRunComplete}
         />
       )}
@@ -336,22 +324,14 @@ export function AskTab() {
         minHeight: 0,
       }}
     >
-      <PageHeader title={t("nav.ask")} className="ask-page-header" />
-      <header className="ask-workspace-bar">
-      {id != null && (
-        <details ref={historyRef} className="ask-thread-menu">
-          <summary>{t("ask.workspace.investigations")}</summary>
-          <div className="ask-thread-menu-content">
-        <ThreadSidebar
-          agencyId={id}
-          activeId={activeId}
-          onSelect={handleSelectThread}
-          onNewThread={handleNewThread}
-        />
-          </div>
-        </details>
+      {activeId !== null && (
+        <button type="button" className="btn btn--ghost btn--sm ask-back" onClick={handleNewThread}>
+          <span aria-hidden="true">← </span>
+          {t("ask.workspace.investigations")}
+        </button>
       )}
-      </header>
+      <PageHeader title={t("nav.ask")} subtitle={t("ask.landing.question")} className="ask-page-header" />
+      <p className="ask-conditions">{conditions}</p>
 
       {/* ── Main area ────────────────────────────────────────────────────── */}
       <div
@@ -363,11 +343,9 @@ export function AskTab() {
           overflow: "hidden",
         }}
       >
-        {/* The thread's own conditions, not the URL's: a new thread starts
-            from the screen's scope, and each change saves to the thread. */}
         <ScopeBar
           source={{
-            scope: notebookScope(filterCtx, activeId ? null : rangeCtx, dataEnd),
+            scope,
             update: (patch) => {
               const { thread, url } = splitNotebookPatch(patch);
               handleFilterChange(patchThreadFilter(filterCtx, thread, dataEnd));
@@ -391,8 +369,6 @@ export function AskTab() {
             />
           </div>
         )}
-
-        {!hasMessages && dock}
 
         {/* ── Scrollable thread area ─────────────────────────────────────── */}
         <div
@@ -482,13 +458,26 @@ export function AskTab() {
           ) : (
             <>
               {activeId !== null && <p className="ask-no-questions">{t("ask.workspace.no_questions")}</p>}
-              <AskLandingCards
-                templates={templates}
-                onInstantSubmit={handleInstantSubmit}
-                onOpenChip={handleChipTap}
-                routeName={routeNames.format}
-                busy={busy}
-              />
+              <div className="ask-landing">
+                <div className="ask-landing-main">
+                  {id != null && (
+                    <AskLandingCards
+                      templates={templates}
+                      agencyId={id}
+                      onSubmit={(submission) => void handleCardSubmit(submission)}
+                      routeName={routeNames.format}
+                      busy={busy}
+                    />
+                  )}
+                </div>
+                {id != null && (
+                  <section className="ask-landing-history" aria-labelledby={historyId}>
+                    <h2 id={historyId}>{t("ask.workspace.investigations")}</h2>
+                    <p className="ask-landing-hint">{t("ask.landing.history_hint")}</p>
+                    <ThreadSidebar agencyId={id} activeId={activeId} onSelect={handleSelectThread} />
+                  </section>
+                )}
+              </div>
             </>
           )}
         </div>

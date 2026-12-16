@@ -503,8 +503,9 @@ The investigation notebook holds ready-made analyses of delay. Each one is a car
 ### 11-1. Running an analysis
 
 - The scope bar at the top shows the conditions your analyses will cover: period, days of the week and timetable, time of day, and routes (chapter 3). Click one to change it. A new investigation starts from the conditions of the screen you came from; once an investigation is open, each change is saved to it as you make it.
-- Under “Run at once”, a card runs immediately: “5 most delayed routes” or “5 least on-time routes”.
-- Under “More analyses”, each one needs a route first: “Explore all stops by pattern”, “Which stops have larger delays?”, “Route delay trend”, “Weekday vs Weekend/Holiday” and “Route overview”. Pick the route, adjust any other setting, and press **Run**.
+- A line under the heading states the current conditions in words. Analyses run under them.
+- Under “Run at once”, press **Run** and the result comes straight away: “5 most delayed routes” or “5 least on-time routes”.
+- “Analyses for one route” each need one route first: “Explore all stops by pattern”, “Which stops have larger delays?”, “Route delay trend”, “Weekday vs Weekend/Holiday” and “Route overview”. Pick the route, then press an analysis. Other settings, such as how many to list, can be changed after the first result from **Start another analysis** at the bottom.
 - After the first result, open **Start another analysis** at the bottom to see every analysis. Choosing one opens its settings, such as “Top” and “Service” for the most-delayed-routes analysis.
 
 ### 11-2. Reading the result
@@ -528,7 +529,7 @@ When the box is not shown, free-text follow-ups are not available to your accoun
 
 ### 11-4. Your investigations
 
-“Your investigations” at the top lists your earlier investigations by date. Search them, or start afresh with “New investigation”; each investigation’s menu renames, pins or deletes it. Investigations you run without signing in are kept only in the browser where you ran them.
+On the notebook’s first screen, “Your investigations” beside the analyses lists your earlier investigations by date; search them to open one. While an investigation is open, “← Your investigations” at the top leads back to that screen, where you can start a new one. Each investigation’s menu renames, pins or deletes it. Investigations you run without signing in are kept only in the browser where you ran them.
 
 If you are not sure which report to open, picking an analysis in the Notebook is often the quickest way in.
 

@@ -48,21 +48,32 @@ this doc expands on with file-level detail.
 
 What the user sees/does:
 
-- **Empty thread (landing state)** —
-  `frontend/src/tabs/ask/AskLandingCards.tsx`, headed 「用意された分析から選ぶ」 / "Pick a ready-made analysis": the page has no box to
-  type a question into, only the cards below. Each instant card's example
-  answer describes the answer its default settings give (the on-time card
-  lists the least on-time routes first). `buildCardTemplates()`
-  (`frontend/src/components/askCardTemplates.ts`) defines the templates,
-  each labelled with a line icon from the app's set, split by
-  `needsRoute()` into instant-run cards that need no route ("Top-N delays"
-  / `top_delay`, "On-time rate ranking" / `ontime_rank`) which dispatch
-  immediately on click, and route-requiring "pills" ("Explore all stops by
-  pattern" / `stop_patterns`, "Which stops have larger delays?" /
-  `stop_hotspots`, "Route delay trend" / `route_trend`, "Weekday vs
-  Weekend/Holiday" / `weekday_vs_weekend`, "Route overview" / `route_overview`)
-  that open an inline parameter picker
-  (`frontend/src/components/ParamStrip.tsx`) before running.
+- **Empty thread (landing state)** — the page header names the question
+  the notebook answers, and one line under it says which conditions an
+  analysis will run under (`frontend/src/tabs/ask/notebookConditions.ts`
+  phrases the scope bar's conditions; the scope bar is the only place to
+  change them). The page has no box to type a question into. Its left
+  column is `frontend/src/tabs/ask/AskLandingCards.tsx`; its right column
+  is "Your investigations" (`frontend/src/components/ThreadSidebar.tsx`),
+  so earlier investigations sit beside the analyses that start a new one.
+  `buildCardTemplates()` (`frontend/src/components/askCardTemplates.ts`)
+  defines the templates, each labelled with a line icon from the app's set,
+  and `needsRoute()` splits them into two sections:
+  - "Run at once": the templates that need no route ("Top-N delays" /
+    `top_delay`, "On-time rate ranking" / `ontime_rank`), each with a
+    one-line description of what its default settings return (the on-time
+    one lists the least on-time routes first) and a **Run** button that
+    dispatches it.
+  - "Analyses for one route": one route picker shared by the five
+    templates that need a route ("Explore all stops by pattern" /
+    `stop_patterns`, "Which stops have larger delays?" / `stop_hotspots`,
+    "Route delay trend" / `route_trend`, "Weekday vs Weekend/Holiday" /
+    `weekday_vs_weekend`, "Route overview" / `route_overview`). Their
+    buttons stay disabled until a route is picked, then run that analysis
+    with its default settings for the picked route.
+- **Open investigation** — a "← Your investigations" button above the
+  header returns to the landing. The list is not shown beside an
+  investigation's results, so they have the page's width.
 - **Bottom dock** — `frontend/src/components/QuestionDock.tsx`: persistent
   chip toolbar (visible once a thread has messages) to start a new
   templated question; renders `ParamStrip` when a chip is "composing".
@@ -331,7 +342,7 @@ so it is a separate mechanism to build, not a knob to turn on.
 | File | Role |
 |---|---|
 | `frontend/src/tabs/AskTab.tsx` | Ask tab shell: thread/filter state, dispatch orchestration |
-| `frontend/src/tabs/ask/AskLandingCards.tsx` | Empty-thread landing cards/pills |
+| `frontend/src/tabs/ask/AskLandingCards.tsx` | Empty-thread landing: the analyses that run at once and the route analyses |
 | `frontend/src/tabs/ask/MessageList.tsx` | Message bubble list |
 | `frontend/src/tabs/ask/RichResult.tsx` | Renders table/kv/series tool results |
 | `frontend/src/tabs/ask/FollowupChipsRow.tsx` | Follow-up free-text box |
@@ -420,12 +431,13 @@ so it is a separate mechanism to build, not a knob to turn on.
    (`/agencies/{id}/pulse`; a fresh/remembered agency selection redirects
    there too). Click the rail's search (or press ⌘K), choose "Notebook",
    and expect `/agencies/{id}/ask`; pressing `g` then `q` goes there directly.
-4. On the empty-thread landing view, click an instant card (e.g.
-   "Top-N delays") — expect an immediate assistant bubble with a ranked
-   table (deterministic `conversations/{cid}/messages` → `dispatch` path,
-   no LLM).
-5. Click a route-requiring pill (e.g. "Route delay trend"), pick a
-   route, then run it from the `ParamStrip` — expect a trend chart bubble.
+4. On the empty-thread landing view, press **Run** beside an analysis
+   under "Run at once" (e.g. "Top-N delays") — expect an immediate
+   assistant bubble with a ranked table (deterministic
+   `conversations/{cid}/messages` → `dispatch` path, no LLM).
+5. Back on the landing ("← Your investigations"), pick a route under
+   "Analyses for one route", then press "Route delay trend" — expect a
+   trend chart bubble.
 6. After any answer (for "Explore all stops by pattern", after selecting a
    stop), type a question in the follow-up box and send it — expect a
    short LLM-generated explanation grounded only in the prior result.

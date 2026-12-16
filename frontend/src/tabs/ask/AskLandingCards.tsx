@@ -1,140 +1,98 @@
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Search } from "lucide-react";
-import { defaultsFor, needsRoute, type CardTemplate } from "../../components/askCardTemplates";
+import { cardArgs, defaultsFor, needsRoute, type CardSubmission, type CardTemplate } from "../../components/askCardTemplates";
 import { CardTemplateIcon } from "../../components/CardTemplateIcon";
+import { RoutePickerPill } from "../../components/paramPills/RoutePickerPill";
+import "./landing.css";
 
 type Props = {
   templates: CardTemplate[];
-  onInstantSubmit: (tpl: CardTemplate) => void;
-  onOpenChip: (tpl: CardTemplate) => void;
+  agencyId: number;
+  onSubmit: (submission: CardSubmission) => void;
   routeName: (code: string) => string;
-  /** True while a dispatch is in flight — disables the buttons so a fast
-   *  double-click on an instant card can't fire two conversation/message
-   *  creates before the first one settles. */
+  /** True while a dispatch is in flight: every run is disabled, so a fast
+   *  double-click cannot create two conversations before the first settles. */
   busy?: boolean;
 };
 
-export function AskLandingCards({ templates, onInstantSubmit, onOpenChip, routeName, busy = false }: Props) {
+/** The notebook's starting point: the analyses that run as they are, each with
+ *  its own Run button, then the route analyses behind one shared route pick. */
+export function AskLandingCards({ templates, agencyId, onSubmit, routeName, busy = false }: Props) {
   const { t } = useTranslation();
+  const [route, setRoute] = useState<string | null>(null);
+  const instantId = useId();
+  const routeId = useId();
   const instant = templates.filter((tpl) => !needsRoute(tpl));
-  const pills = templates.filter(needsRoute);
+  const routed = templates.filter(needsRoute);
+
+  function submit(tpl: CardTemplate, values: Record<string, unknown>) {
+    if (busy) return;
+    onSubmit({ tool: tpl.tool, args: cardArgs(tpl, values), user_summary: tpl.buildSummary(values, t, routeName) });
+  }
+
+  function runWithRoute(tpl: CardTemplate) {
+    const param = tpl.params.find((p) => p.kind === "route");
+    if (!route || !param) return;
+    submit(tpl, { ...defaultsFor(tpl), [param.name]: route });
+  }
 
   return (
-    <div style={{ textAlign: "left" }}>
-      <div style={{ textAlign: "center", marginBottom: 24 }}>
-        <div
-          style={{
-            width: 40,
-            height: 40,
-            background: "var(--accent-soft)",
-            border: "1px solid var(--accent)",
-            borderRadius: 10,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            marginBottom: 8,
-          }}
-        >
-          <Search size={20} strokeWidth={1.8} color="var(--accent)" aria-hidden="true" />
-        </div>
-        <div style={{ fontSize: 17, fontWeight: 700, letterSpacing: "-0.01em" }}>
-          {t("ask.landing.header_title")}
-        </div>
-        <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 3 }}>
-          {t("ask.landing.header_subtitle")}
-        </div>
-      </div>
+    <div className="ask-landing-cards">
       {instant.length > 0 && (
-        <>
-          <div
-            style={{
-              fontSize: "var(--text-xs)",
-              fontWeight: 600,
-              letterSpacing: "0.04em",
-              textTransform: "uppercase",
-              color: "var(--text-tertiary)",
-              marginBottom: 8,
-            }}
-          >
-            {t("ask.landing.cards_title")}
-          </div>
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 20 }}>
-            {instant.map((tpl) => (
-              <button
-                key={tpl.id}
-                type="button"
-                onClick={() => onInstantSubmit(tpl)}
-                disabled={busy}
-                aria-disabled={busy}
-                style={{
-                  background: "var(--bg-surface)",
-                  border: "1px solid var(--border-soft)",
-                  borderRadius: 8,
-                  padding: "12px 14px",
-                  textAlign: "left",
-                  cursor: busy ? "not-allowed" : "pointer",
-                  opacity: busy ? 0.6 : 1,
-                }}
-              >
-                <div style={{ fontSize: 13, color: "var(--accent)", fontWeight: 600 }}>
-                  <CardTemplateIcon icon={tpl.icon} /> {tpl.buildSummary(defaultsFor(tpl), t, routeName)}
-                </div>
-                {tpl.example_answer_key && (
-                  <div
-                    style={{
-                      fontSize: "var(--text-xs)",
-                      color: "var(--text-tertiary)",
-                      marginTop: 6,
-                      paddingLeft: 20,
-                      lineHeight: 1.55,
-                    }}
-                  >
-                    {t(tpl.example_answer_key)}
+        <section className="ask-landing-panel" aria-labelledby={instantId}>
+          <h2 id={instantId}>{t("ask.landing.cards_title")}</h2>
+          <ul className="ask-landing-instant">
+            {instant.map((tpl) => {
+              const titleId = `${instantId}-${tpl.id}`;
+              return (
+                <li key={tpl.id}>
+                  <div className="ask-landing-instant-text">
+                    <p id={titleId} className="ask-landing-instant-title">
+                      <CardTemplateIcon icon={tpl.icon} /> {tpl.buildSummary(defaultsFor(tpl), t, routeName)}
+                    </p>
+                    {tpl.description_key && <p className="ask-landing-instant-desc">{t(tpl.description_key)}</p>}
                   </div>
-                )}
-              </button>
-            ))}
-          </div>
-        </>
+                  <button
+                    type="button"
+                    className="btn btn--primary btn--sm ask-landing-run"
+                    aria-describedby={titleId}
+                    disabled={busy}
+                    onClick={() => submit(tpl, defaultsFor(tpl))}
+                  >
+                    {t("ask.dock.run")}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
       )}
-      {pills.length > 0 && (
-        <>
-          <div
-            style={{
-              fontSize: "var(--text-xs)",
-              fontWeight: 600,
-              letterSpacing: "0.04em",
-              textTransform: "uppercase",
-              color: "var(--text-tertiary)",
-              marginBottom: 8,
-            }}
-          >
-            {t("ask.landing.pills_title")}
-          </div>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 7 }}>
-            {pills.map((tpl) => (
+      {routed.length > 0 && (
+        <section className="ask-landing-panel" aria-labelledby={routeId}>
+          <h2 id={routeId}>{t("ask.landing.route_title")}</h2>
+          <p className="ask-landing-hint">{t("ask.landing.route_hint", { count: routed.length })}</p>
+          <RoutePickerPill
+            label={t("ask.card.param.route_label")}
+            value={route}
+            agencyId={agencyId}
+            placeholder={t("ask.landing.route_placeholder")}
+            onChange={setRoute}
+            disabled={busy}
+          />
+          <div className="ask-landing-routed">
+            {routed.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
-                onClick={() => onOpenChip(tpl)}
-                disabled={busy}
-                aria-disabled={busy}
-                style={{
-                  padding: "6px 12px",
-                  background: "var(--bg-soft)",
-                  border: "1px solid var(--border-soft)",
-                  borderRadius: 20,
-                  fontSize: 12,
-                  color: "var(--text-secondary)",
-                  cursor: busy ? "not-allowed" : "pointer",
-                  opacity: busy ? 0.6 : 1,
-                }}
+                className="btn btn--secondary btn--sm"
+                disabled={!route || busy}
+                onClick={() => runWithRoute(tpl)}
               >
                 <CardTemplateIcon icon={tpl.icon} /> {t(tpl.title_key)}
               </button>
             ))}
           </div>
-        </>
+        </section>
       )}
     </div>
   );

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import i18n from "../i18n";
 import { unnamedRouteText } from "../api/useRouteNames";
-import { buildCardTemplates } from "./askCardTemplates";
+import { buildCardTemplates, cardArgs, defaultsFor, needsRoute } from "./askCardTemplates";
 
 const routeName = (code: string) =>
   code === "1001_2345" ? "70-3 Asahi Line" : unnamedRouteText(code, i18n.t.bind(i18n));
@@ -55,5 +55,39 @@ describe("route card summaries", () => {
     const ja = summary(id, { [param]: "9" });
     expect(ja).toContain("名称未登録の系統（ID 9）"); // i18n-ignore: expected copy
     expect(ja).not.toMatch(/(路線|系統)\s*名称未登録/); // i18n-ignore: expected copy
+  });
+});
+
+describe("cardArgs, what a card sends to its tool", () => {
+  const card = (id: string) => buildCardTemplates().find((tpl) => tpl.id === id)!;
+
+  it("merges the card's fixed arguments under the chosen values", () => {
+    expect(cardArgs(card("top_delay"), { k: 8, service_type: "weekday" })).toEqual({
+      metric: "avg_delay",
+      k: 8,
+      service_type: "weekday",
+    });
+  });
+
+  it("sends the on-time ranking's order as a boolean", () => {
+    expect(cardArgs(card("ontime_rank"), { k: 5, best_first: "true" })).toEqual({ k: 5, best_first: true });
+    expect(cardArgs(card("ontime_rank"), defaultsFor(card("ontime_rank")))).toEqual({ k: 5, best_first: false });
+  });
+});
+
+describe("the landing's order", () => {
+  it("lists the cards that run at once before those that need a route", () => {
+    const ids = buildCardTemplates().map((tpl) => tpl.id);
+    expect(ids).toEqual([
+      "top_delay",
+      "ontime_rank",
+      "route_overview",
+      "route_trend",
+      "weekday_vs_weekend",
+      "stop_hotspots",
+      "stop_patterns",
+    ]);
+    const firstRoute = buildCardTemplates().findIndex(needsRoute);
+    expect(buildCardTemplates().slice(firstRoute).every(needsRoute)).toBe(true);
   });
 });

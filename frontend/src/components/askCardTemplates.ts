@@ -31,16 +31,16 @@ export type CardTemplate = {
    *  `routeName` (the caller's `useRouteNames().format`); the args keep the
    *  route_code. */
   buildSummary: (values: Record<string, unknown>, t: TFunction, routeName: (code: string) => string) => string;
-  /** i18n key for an illustrative example-answer line shown under the
-   *  question on the landing card (instant-run templates only — a static
-   *  example wouldn't make sense before a route is picked on the
-   *  route-required templates). Always explicitly "e.g."-framed, never
-   *  phrased as live data. */
-  example_answer_key?: string;
+  /** i18n key for the one line under an instant-run card on the landing,
+   *  saying what the analysis lists. It describes the analysis, never a
+   *  result, so it names no route and no figure. */
+  description_key?: string;
 };
 
 /**
- * Builds the parameterized question card templates for the Ask dashboard.
+ * Builds the parameterized question card templates for the Ask dashboard, in
+ * the landing's order: the cards that run at once, then those that need a
+ * route, most general first.
  * Each `buildSummary` closure receives `t` at call-site (from the card
  * component), so the template list itself is locale-independent — safe to
  * call directly on every render (see `QuestionDock.tsx`/`AskTab.tsx`);
@@ -48,25 +48,6 @@ export type CardTemplate = {
  */
 export function buildCardTemplates(): CardTemplate[] {
   return [
-    {
-      id: "stop_patterns",
-      title_key: "ask.card.stop_patterns.title",
-      icon: Rows3,
-      tool: "route_stop_patterns",
-      params: [{ kind: "route", name: "route", required: true }],
-      buildSummary: (v, t, routeName) =>
-        v.route ? t("ask.card.stop_patterns.summary", { route: routeName(String(v.route)) }) : t("ask.card.stop_patterns.title"),
-    },
-    {
-      id: "stop_hotspots",
-      title_key: "ask.card.stop_hotspots.title",
-      icon: MapPin,
-      tool: "segment_hotspots",
-      params: [{ kind: "route", name: "route", required: true }],
-      buildSummary: (v, t, routeName) => v.route
-        ? t("ask.card.stop_hotspots.summary", { route: routeName(String(v.route)) })
-        : t("ask.card.stop_hotspots.title"),
-    },
     {
       id: "top_delay",
       title_key: "ask.card.top_delay.title",
@@ -79,7 +60,7 @@ export function buildCardTemplates(): CardTemplate[] {
       ],
       buildSummary: (v, t) =>
         t(`ask.card.top_delay.summary_${(v.service_type as string) ?? "all"}`, { k: v.k ?? 5 }),
-      example_answer_key: "ask.card.top_delay.example_answer",
+      description_key: "ask.card.top_delay.description",
     },
     {
       id: "ontime_rank",
@@ -103,7 +84,19 @@ export function buildCardTemplates(): CardTemplate[] {
         t(v.best_first === "true" ? "ask.card.ontime_rank.summary_best" : "ask.card.ontime_rank.summary_worst", {
           k: v.k ?? 5,
         }),
-      example_answer_key: "ask.card.ontime_rank.example_answer",
+      description_key: "ask.card.ontime_rank.description",
+    },
+    {
+      id: "route_overview",
+      title_key: "ask.card.route_overview.title",
+      icon: Bus,
+      tool: "route_stats",
+      fixed_args: {},
+      params: [{ kind: "route", name: "route_code", required: true }],
+      buildSummary: (v, t, routeName) =>
+        v.route_code
+          ? t("ask.card.route_overview.summary", { route: routeName(String(v.route_code)) })
+          : t("ask.card.route_overview.placeholder"),
     },
     {
       id: "route_trend",
@@ -138,16 +131,23 @@ export function buildCardTemplates(): CardTemplate[] {
           : t("ask.card.weekday_vs_weekend.placeholder"),
     },
     {
-      id: "route_overview",
-      title_key: "ask.card.route_overview.title",
-      icon: Bus,
-      tool: "route_stats",
-      fixed_args: {},
-      params: [{ kind: "route", name: "route_code", required: true }],
+      id: "stop_hotspots",
+      title_key: "ask.card.stop_hotspots.title",
+      icon: MapPin,
+      tool: "segment_hotspots",
+      params: [{ kind: "route", name: "route", required: true }],
+      buildSummary: (v, t, routeName) => v.route
+        ? t("ask.card.stop_hotspots.summary", { route: routeName(String(v.route)) })
+        : t("ask.card.stop_hotspots.title"),
+    },
+    {
+      id: "stop_patterns",
+      title_key: "ask.card.stop_patterns.title",
+      icon: Rows3,
+      tool: "route_stop_patterns",
+      params: [{ kind: "route", name: "route", required: true }],
       buildSummary: (v, t, routeName) =>
-        v.route_code
-          ? t("ask.card.route_overview.summary", { route: routeName(String(v.route_code)) })
-          : t("ask.card.route_overview.placeholder"),
+        v.route ? t("ask.card.stop_patterns.summary", { route: routeName(String(v.route)) }) : t("ask.card.stop_patterns.title"),
     },
   ];
 }
@@ -169,4 +169,17 @@ export function defaultsFor(tpl: CardTemplate): Record<string, unknown> {
  *  on the Ask tab's landing state. */
 export function needsRoute(tpl: CardTemplate): boolean {
   return tpl.params.some((p) => p.kind === "route" && p.required);
+}
+
+/** One run of a card: the tool, its arguments, and the line the thread shows
+ *  as the question. */
+export type CardSubmission = { tool: string; args: Record<string, unknown>; user_summary: string };
+
+/** The arguments a card sends to its tool: its fixed arguments under the
+ *  chosen values. A metric picker holds its choice as a string, and the
+ *  on-time ranking's tool takes its order as a boolean. */
+export function cardArgs(tpl: CardTemplate, values: Record<string, unknown>): Record<string, unknown> {
+  const args = { ...tpl.fixed_args, ...values };
+  if (typeof args.best_first === "string") args.best_first = args.best_first === "true";
+  return args;
 }

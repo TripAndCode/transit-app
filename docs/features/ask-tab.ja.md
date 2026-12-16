@@ -12,7 +12,10 @@
 
 ユーザーに見えるもの、できること:
 
-- **空のスレッド（着地の状態）** — `frontend/src/tabs/ask/AskLandingCards.tsx`。見出しは 「用意された分析から選ぶ」／"Pick a ready-made analysis" です。このページには質問を打ち込む欄がなく、下のカードだけがあります。即時カードの回答例は、既定の設定で得られる回答を述べます（定時率のカードは、最も定時でない系統を先頭に並べます）。`buildCardTemplates()`（`frontend/src/components/askCardTemplates.ts`）がテンプレートを定義し、それぞれにアプリのアイコンセットの線画アイコンを付け、`needsRoute()` で分けます。系統が不要な即時カード（「遅延の大きい系統 Top-N」／`top_delay`、「定時率ランキング」／`ontime_rank`）は、クリックするとすぐに送出されます。系統が必要な「ピル」（「経路ごとの全停留所を見る」／`stop_patterns`、「どの停留所で遅れが大きい？」／`stop_hotspots`、「系統の遅延推移」／`route_trend`、「平日 vs 土日祝」／`weekday_vs_weekend`、「系統の概況」／`route_overview`）は、実行前にその場のパラメータピッカー（`frontend/src/components/ParamStrip.tsx`）を開きます。
+- **空のスレッド（着地の状態）** — ページの見出しが調査ノートの答える問いを示し、その下の1行が、分析をどの条件で実行するかを述べます（`frontend/src/tabs/ask/notebookConditions.ts` がスコープバーの条件を文にします。条件を変えられるのはスコープバーだけです）。このページには質問を打ち込む欄がありません。左の列が `frontend/src/tabs/ask/AskLandingCards.tsx`、右の列が「これまでの調査」（`frontend/src/components/ThreadSidebar.tsx`）で、過去の調査が、新しい調査を始める分析の横に並びます。`buildCardTemplates()`（`frontend/src/components/askCardTemplates.ts`）がテンプレートを定義し、それぞれにアプリのアイコンセットの線画アイコンを付け、`needsRoute()` で2つの区画に分けます。
+  - 「すぐに実行できる調査」: 系統が不要なテンプレート（「遅延の大きい系統 Top-N」／`top_delay`、「定時率ランキング」／`ontime_rank`）。それぞれに、既定の設定で何が返るかの1行の説明（定時率のほうは、最も定時でない系統を先頭に並べます）と、送出する「実行」ボタンが付きます。
+  - 「系統を選んで実行する分析」: 系統が必要な5つのテンプレート（「経路ごとの全停留所を見る」／`stop_patterns`、「どの停留所で遅れが大きい？」／`stop_hotspots`、「系統の遅延推移」／`route_trend`、「平日 vs 土日祝」／`weekday_vs_weekend`、「系統の概況」／`route_overview`）が、1つの系統ピッカーを共有します。ボタンは系統を選ぶまで無効で、選んだ後は、その系統について既定の設定で分析を実行します。
+- **開いた調査** — 見出しの上の「← これまでの調査」ボタンで着地に戻ります。調査の結果の横には一覧を表示しないので、結果はページの幅を使えます。
 - **下部のドック** — `frontend/src/components/QuestionDock.tsx`。スレッドにメッセージができると表示される、常設のチップのツールバーで、テンプレート化した新しい質問を始めます。チップが「作成中」のとき `ParamStrip` を描画します。
 - **メッセージのスレッド** — `frontend/src/tabs/ask/MessageList.tsx` が吹き出しを描画します。アシスタントの吹き出しは `frontend/src/tabs/ask/RichResult.tsx` を描画し（`result.kind` に応じて table／kv／chart）、ツール・引数・結果の JSON ダンプを開閉できる「詳細」として付けます。
 - **質問の置き場へのリンク** — どのカードの回答も、別の画面にも表示される数値なので、末尾にその画面へのリンクを付けます（`frontend/src/tabs/ask/cardHome.ts`）。ランキング、定時、平日・休日のカードの末尾には「「路線」で開く →」または「「比較」で開く →」、推移カードには「日ごとの推移を「時間」で見る」を付けます。問いに全面的に答える画面です（`analysis-tab.md` ▸ One home per question）。系統の概況カードはその系統のページを、停留所パターンまたはホットスポットのカードはそのページの停留所の横棒（`sub_tab=stops`）を開きます。同じスコープでの各停留所の平均遅延を、停留所パターン 1 つずつ示すものです。カードの引数には系統ピッカーが選んだ系統コードが入るので、そのコードがページのパスになります。
@@ -93,7 +96,7 @@ LLM を使うには、管理者が `users.llm_approved` フラグを設定した
 | ファイル | 役割 |
 |---|---|
 | `frontend/src/tabs/AskTab.tsx` | Ask タブのシェル: スレッドと絞り込みの状態、送出の統括 |
-| `frontend/src/tabs/ask/AskLandingCards.tsx` | 空のスレッドの着地のカードとピル |
+| `frontend/src/tabs/ask/AskLandingCards.tsx` | 空のスレッドの着地：すぐに実行できる分析と、系統を選ぶ分析 |
 | `frontend/src/tabs/ask/MessageList.tsx` | メッセージの吹き出しの一覧 |
 | `frontend/src/tabs/ask/RichResult.tsx` | table／kv／series のツール結果を描画 |
 | `frontend/src/tabs/ask/FollowupChipsRow.tsx` | フォローアップの自由文の欄 |
@@ -156,8 +159,8 @@ LLM を使うには、管理者が `users.llm_approved` フラグを設定した
 1. `cp .env.example .env`。LLM の段を試すには、本物の `GEMINI_API_KEY`（任意で、`CHAT_PROVIDERS` に従い有料の代替として `OPENAI_API_KEY`）を設定します。キーがなくても API は起動します。`.env.example` は `ASK_FOLLOWUP_ENABLED=true` を同梱します（レジストリ自身の既定は off です）。そのため、管理者が `llm_approved` にしたログイン中のユーザーなら、そのままフォローアップの欄が使えます。キルスイッチを確かめるには `false` にします（欄が隠れ、`POST /followup` は 503 を返します）。`ASK_LLM_ENABLED=false` は、フォローアップを含むすべての LLM 呼び出しを止めます。
 2. `make bootstrap && make serve`（FastAPI が `:8000`）、またはホットリロードのために `make frontend-dev` を加えて `:5173`（Vite が `/api` を中継します）。`make bootstrap` だけでは DB は空のままなので、クリックして確かめる前にデータを読み込まないと、どのカードも空の結果を返します。`make fetch-ingest`（または `ingest_live` の前に `make load_static`）を実行し、その事業者について `make analyze` を実行します。これらは `DATABASE_URL` が指すデータベースに書き込むので、自分のローカルまたは使い捨てのデータベースを指し、共有の dev には決して向けません（`AGENTS.md` ▸ Hard rules）。
 3. アプリを開きます。既定のルートは概況に着きます（`/agencies/{id}/pulse`。初回または記憶済みの事業者選択もそこへ転送されます）。レールの検索をクリック（または ⌘K を押下）して「調査ノート」を選ぶと、`/agencies/{id}/ask` が開きます。`g` に続けて `q` を押すと、直接そこへ行けます。
-4. 空のスレッドの着地の表示で、即時カード（例: 「遅延の大きい系統 Top-N」）をクリックします。順位付けの表を持つアシスタントの吹き出しが、すぐに表示されます（決定的な `conversations/{cid}/messages` → `dispatch` の経路で、LLM は使いません）。
-5. 系統が必要なピル（例: 「系統の遅延推移」）をクリックし、系統を選んで、`ParamStrip` から実行します。推移のグラフの吹き出しが表示されます。
+4. 空のスレッドの着地の表示で、「すぐに実行できる調査」の分析（例: 「遅延の大きい系統 Top-N」）の横の「実行」を押します。順位付けの表を持つアシスタントの吹き出しが、すぐに表示されます（決定的な `conversations/{cid}/messages` → `dispatch` の経路で、LLM は使いません）。
+5. 着地に戻り（「← これまでの調査」）、「系統を選んで実行する分析」で系統を選んでから「系統の遅延推移」を押します。推移のグラフの吹き出しが表示されます。
 6. どの回答のあとでも（「経路ごとの全停留所を見る」では、停留所を選んだあとで）、フォローアップの欄に質問を入力して送信します。直前の結果だけに根拠を置いた、LLM による短い説明が表示されます。
 7. 自然言語のルーターを直接試すには（テンプレートだけの現在の UI からは届きません）、API を直接呼びます。
    ```bash

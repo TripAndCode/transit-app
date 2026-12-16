@@ -61,25 +61,39 @@ describe("AskTab layout", () => {
     Element.prototype.scrollTo = vi.fn();
   });
 
-  it("titles the screen with one level-1 heading, above the investigations bar", () => {
+  it("titles the screen with the question it answers, then the conditions an analysis runs under", () => {
     const { container } = renderAskTab();
     const heading = screen.getByRole("heading", { level: 1, name: "Notebook" });
-    const bar = container.querySelector(".ask-workspace-bar");
-    expect(bar).not.toBeNull();
-    expect(heading.compareDocumentPosition(bar!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The bar holds only the investigations menu; the screen name is the h1's.
-    expect(bar!.textContent).not.toMatch(/^Notebook/);
+    expect(screen.getByText("Which analysis to run under the current conditions and keep on record.")).toBeInTheDocument();
+    const conditions = container.querySelector(".ask-conditions");
+    expect(conditions).toHaveTextContent(/^Analyses run under the conditions at the top of the screen\. Right now: /);
+    expect(heading.compareDocumentPosition(conditions!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("renders the question composer above the landing cards when there are no messages", () => {
+  it("names an open thread's own conditions, not the screen's", () => {
+    vi.spyOn(hooks, "useConversation").mockReturnValue({
+      data: {
+        conversation: {
+          conversation_id: "t1", user_id: null, agency_id: 5, title: "T",
+          filter_ctx: { from_date: "2026-08-01", to_date: "2026-08-14", dow: "weekday" },
+          pinned: false, created_at: "", updated_at: "",
+        },
+        messages: [],
+      },
+      isPending: false, isError: false, refetch: vi.fn(),
+    } as never);
+    const { container } = renderAskTab("/agencies/5/ask?conversation=t1&dow=weekend");
+    const conditions = container.querySelector(".ask-conditions")!;
+    expect(conditions.textContent).toMatch(/weekdays/i);
+    expect(conditions.textContent).not.toMatch(/weekends/i);
+  });
+
+  it("lays out the analyses to run beside the investigations so far, with no composer, before any message", () => {
     const { container } = renderAskTab();
-    const dock = container.querySelector(".ask-tool-menu");
-    const landing = screen.getByText(new RegExp("^Pick a ready-made analysis$"));
-    expect(dock).toBeInTheDocument();
-    // DOCUMENT_POSITION_FOLLOWING (4) on dock.compareDocumentPosition(landing)
-    // means the landing follows the dock in the DOM, so the dock comes first
-    // -- "moved to the top" for a fresh visit.
-    expect(dock!.compareDocumentPosition(landing) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelector(".ask-tool-menu")).toBeNull();
+    expect(within(screen.getByRole("region", { name: "Run at once" })).getAllByRole("button", { name: "Run" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("region", { name: "Analyses for one route" })).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Your investigations" })).getByRole("searchbox")).toBeInTheDocument();
   });
 
   it("keeps the composer pinned at the bottom, after the conversation, once there are messages", () => {
@@ -213,9 +227,24 @@ describe("AskTab investigations", () => {
     expect(screen.getByText("This investigation has no steps yet. Pick an analysis card to start.")).toBeInTheDocument();
   });
 
-  it("offers to start an analysis, not another one, before the first", () => {
-    const { container } = renderAskTab();
-    expect(container.querySelector(".ask-tool-menu summary")).toHaveTextContent(/^Start an analysis$/);
+  it("leads back to the investigations from an open one, and offers no way back from the landing", async () => {
+    openInvestigation([
+      {
+        message_id: 1,
+        conversation_id: "t1",
+        role: "user",
+        chip_id: null,
+        tool: null,
+        args: null,
+        signature_hash: null,
+        result: null,
+        rendered_summary: "Hi",
+        created_at: "2026-09-01T00:00:00Z",
+      },
+    ]);
+    const back = screen.getByRole("button", { name: /Your investigations/ });
+    await userEvent.click(back);
+    expect(screen.queryByRole("button", { name: /Your investigations/ })).toBeNull();
   });
 
   it("offers another analysis once there is one", () => {
@@ -308,10 +337,7 @@ describe("AskTab dispatch failures", () => {
   });
 
   function firstInstantCard() {
-    const landing = screen.getByText("Pick a ready-made analysis").parentElement!.parentElement!;
-    const card = landing.querySelectorAll<HTMLButtonElement>("button:not([disabled])")[0];
-    expect(card).toBeDefined();
-    return card;
+    return within(screen.getByRole("region", { name: "Run at once" })).getAllByRole("button", { name: "Run" })[0];
   }
 
   it("shows a banner with a retry when creating the thread fails, instead of vanishing silently", async () => {
@@ -408,7 +434,7 @@ describe("AskTab scope bar", () => {
 
   it("leaves no empty padded box in the notebook's column once the bar is in the strip", () => {
     const { container, slot } = renderInStrip();
-    const column = container.querySelector(".ask-workspace-bar")!.nextElementSibling!;
+    const column = container.querySelector(".ask-conditions")!.nextElementSibling!;
     const emptyBoxes = [...column.children].filter((el) => el.childElementCount === 0 && el.textContent === "");
     expect(emptyBoxes).toEqual([]);
     slot.remove();
