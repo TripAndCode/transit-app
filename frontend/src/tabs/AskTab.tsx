@@ -303,7 +303,7 @@ export function AskTab() {
         </button>
       )}
       <PageHeader title={t("nav.ask")} subtitle={t("ask.landing.question")} className="ask-page-header" />
-      <p className="ask-conditions">{conditions}</p>
+      {(activeId === null || storedFc) && <p className="ask-conditions">{conditions}</p>}
 
       {/* ── Main area ────────────────────────────────────────────────────── */}
       <div

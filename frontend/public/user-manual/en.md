@@ -496,7 +496,7 @@ For each day another timetable took effect (a revision), the timetables before a
 
 ## 11. Notebook — ready-made analyses
 
-The investigation notebook holds ready-made analyses of delay. Each one is a card that runs a fixed analysis and shows a table or chart, so you do not have to find the right report first. The figures are the screens' own; the notebook keeps them as a record with their conditions. Each result is kept as a step in a saved thread, with exports and the evidence behind it. You pick a card; you do not type a question. Open it with **Notebook** in the sidebar, below the screens.
+The investigation notebook holds ready-made analyses of delay. Each one runs a fixed analysis and shows a table or chart, so you do not have to find the right report first. The figures are the screens' own; the notebook keeps them as a record with their conditions. Each result is kept as a step in a saved thread, with exports and the evidence behind it. You pick an analysis; you do not type a question. Open it with **Notebook** in the sidebar, below the screens.
 
 ![Notebook](./12-ask-landing.en.png)
 
@@ -506,7 +506,7 @@ The investigation notebook holds ready-made analyses of delay. Each one is a car
 - A line under the heading states the current conditions in words. Analyses run under them.
 - Under “Run at once”, press **Run** and the result comes straight away: “5 most delayed routes” or “5 least on-time routes”.
 - “Analyses for one route” each need one route first: “Explore all stops by pattern”, “Which stops have larger delays?”, “Route delay trend”, “Weekday vs Weekend/Holiday” and “Route overview”. Pick the route, then press an analysis. When the scope bar narrows the routes, only those are offered; when it names one route, the analyses run on it without a pick. The route delay trend’s “Bucket” (day, week or month) can be changed after the first result from **Start another analysis** at the bottom.
-- After the first result, open **Start another analysis** at the bottom to see every analysis. Choosing one opens its settings, such as “Top” for the most-delayed-routes analysis. Every analysis takes its days of the week and timetable from the scope bar.
+- After the first result, open **Start another analysis** at the bottom to see every analysis. Choosing one opens its settings, such as “Top” for the most-delayed-routes analysis. Analyses take their days of the week and timetable from the scope bar, except “Weekday vs Weekend/Holiday”, which splits the days itself and leaves the bar’s days and timetable aside.
 
 ### 11-2. Reading the result
 

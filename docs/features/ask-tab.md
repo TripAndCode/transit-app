@@ -74,8 +74,11 @@ What the user sees/does:
     routes, the picker offers only those, and a scope of one route runs on it
     without a pick (`effectiveRoute`): some route tools intersect the pick
     with the scope's routes and others replace them, so a route outside the
-    scope would make the analyses disagree. Every analysis takes its days and
-    timetable from the scope bar; no card picks a day type.
+    scope would make the analyses disagree. Analyses take their days and
+    timetable from the scope bar and no card picks a day type, except
+    "Weekday vs Weekend/Holiday", which splits the days itself
+    (`_day_type_ctx`, `pipeline/reports/rankings.py`) and leaves the bar's
+    days and timetable aside.
 - **Open investigation** — a "← Your investigations" button above the
   header returns to the landing. The list is not shown beside an
   investigation's results, so they have the page's width.

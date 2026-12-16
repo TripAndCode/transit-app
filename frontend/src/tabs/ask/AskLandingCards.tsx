@@ -80,7 +80,11 @@ export function AskLandingCards({ templates, agencyId, onSubmit, routeName, busy
       {routed.length > 0 && (
         <section className="ask-landing-panel" aria-labelledby={routeId}>
           <h2 id={routeId}>{t("ask.landing.route_title")}</h2>
-          <p className="ask-landing-hint">{t("ask.landing.route_hint", { count: routed.length })}</p>
+          <p className="ask-landing-hint">
+            {scopeRoutes.length === 1 && route
+              ? t("ask.landing.route_hint_scoped", { count: routed.length, route: routeName(route) })
+              : t("ask.landing.route_hint", { count: routed.length })}
+          </p>
           <RoutePickerPill
             label={t("ask.card.param.route_label")}
             value={route}

@@ -88,6 +88,14 @@ describe("AskTab layout", () => {
     expect(conditions.textContent).not.toMatch(/weekends/i);
   });
 
+  it("states no conditions for an open thread until its own have loaded", () => {
+    vi.spyOn(hooks, "useConversation").mockReturnValue({
+      data: undefined, isPending: true, isError: false, refetch: vi.fn(),
+    } as never);
+    const { container } = renderAskTab("/agencies/5/ask?conversation=t1&dow=weekend");
+    expect(container.querySelector(".ask-conditions")).toBeNull();
+  });
+
   it("lays out the analyses to run beside the investigations so far, with no composer, before any message", () => {
     const { container } = renderAskTab();
     expect(container.querySelector(".ask-tool-menu")).toBeNull();
@@ -224,7 +232,7 @@ describe("AskTab investigations", () => {
 
   it("says an opened investigation has no steps yet, instead of looking unopened", () => {
     openInvestigation([]);
-    expect(screen.getByText("This investigation has no steps yet. Pick an analysis card to start.")).toBeInTheDocument();
+    expect(screen.getByText("This investigation has no steps yet. Pick an analysis to start.")).toBeInTheDocument();
   });
 
   it("leads back to the investigations from an open one, and offers no way back from the landing", async () => {

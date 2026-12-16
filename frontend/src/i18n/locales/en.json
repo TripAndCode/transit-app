@@ -1095,7 +1095,7 @@
       "return_latest": "Return to latest",
       "saved_result_notice": "Previously returned results — opening a step does not fetch new data. The filters above apply to your next analysis, not necessarily this result.",
       "full_log": "Full conversation",
-      "no_questions": "This investigation has no steps yet. Pick an analysis card to start."
+      "no_questions": "This investigation has no steps yet. Pick an analysis to start."
     },
     "thinking": "Thinking...",
     "dock": {
@@ -1265,7 +1265,8 @@
       "route_title": "Analyses for one route",
       "route_hint": "These {{count}} run once you pick a route.",
       "route_placeholder": "Select a route",
-      "history_hint": "Each analysis you run stays as it was when fetched."
+      "history_hint": "Each analysis you run stays as it was when fetched.",
+      "route_hint_scoped": "These {{count}} run on {{route}}, the one route the scope bar names."
     }
   },
   "reports": {

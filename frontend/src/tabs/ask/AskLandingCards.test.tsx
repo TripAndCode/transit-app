@@ -117,7 +117,17 @@ describe("AskLandingCards", () => {
     const user = userEvent.setup();
     setup({ routes: [J20, K01], scopeRoutes: ["J20", "X99"] });
     await user.click(within(routeSection()).getByRole("button", { name: "Route" }));
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([expect.stringContaining("中筒井線")]);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+      expect.stringContaining("中筒井線"),
+      expect.stringContaining("X99"),
+    ]);
+  });
+
+  it("says which route the analyses run on when the scope names only one", () => {
+    setup({ routes: [J20, K01], scopeRoutes: ["K01"] });
+    const hint = routeSection().querySelector(".ask-landing-hint")!;
+    expect(hint).toHaveTextContent("These 5 run on Route K01, the one route the scope bar names.");
+    expect(hint).not.toHaveTextContent(/once you pick/);
   });
 
   it("runs on the scope's one route without a pick when the scope names only one", async () => {

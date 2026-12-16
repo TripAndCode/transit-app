@@ -16,6 +16,7 @@
 import { useState, useRef, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useRoutes } from "../../api/hooks";
+import type { Route } from "../../api/types";
 import { routesAlike } from "../../api/routeDisplayName";
 import { routeWhereText, useRouteNames } from "../../api/useRouteNames";
 import { RoutePartsLabel } from "../RouteLabel";
@@ -69,9 +70,7 @@ export function RoutePickerPill({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { t } = useTranslation();
   const { data: allRoutes = [], isLoading } = useRoutes(agencyId);
-  const routes = limitTo?.length
-    ? allRoutes.filter((r) => r.route_code != null && limitTo.includes(r.route_code))
-    : allRoutes;
+  const routes = limitTo?.length ? scopeRouteRows(allRoutes, limitTo, isLoading) : allRoutes;
   const names = useRouteNames(agencyId);
 
   function close(refocus = true) {
@@ -189,4 +188,16 @@ export function RoutePickerPill({
       )}
     </div>
   );
+}
+
+/** The rows for a scope's routes. A scope route the timetable no longer lists
+ *  still has observations the analyses can read, so it is offered by its code
+ *  rather than dropped. */
+function scopeRouteRows(all: readonly Route[], codes: readonly string[], isLoading: boolean): Route[] {
+  const listed = all.filter((r) => r.route_code != null && codes.includes(r.route_code));
+  if (isLoading) return listed;
+  const unlisted = codes
+    .filter((c) => !all.some((r) => r.route_code === c))
+    .map((c) => ({ route_id: c, route_code: c, route_short_name: null, route_long_name: null, trip_headsigns: [] }));
+  return [...listed, ...unlisted];
 }
