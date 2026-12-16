@@ -83,6 +83,21 @@ but are not plotted.
 - Trips reported at the exact same stop show as one marker labelled with the
   overlap count; the selected trip (if any) is always the one drawn on top.
 - Clicking a marker shows route, delay, reported stop, and update age.
+- A bar under the map (`frontend/src/tabs/map/MapBar.tsx`) reads the markers
+  and holds the actions that act on the map. It names the delay scale the
+  markers are painted with (the same steps `DelayScaleLegend` labels on every
+  screen), the trail and overlap marks, the on-time window apart from that
+  scale, and how many trips have a located stop. Its actions are
+  **Fit all trips in view**, **Play the day** and **Layers**, whose panel
+  opens upward over the map. The map keeps only its zoom buttons and
+  attribution, plus what one state brings: the clicked trip's card, the
+  last-reported label, the playback rail.
+  - While the map has nothing to draw, the bar says only that, in one
+    sentence, and leaves why to the feed status. During playback it drops
+    the live count.
+  - The map's canvas ends above the bar rather than running under it. On a
+    phone the map ends where the resting bottom sheet begins, so the bar
+    sits on the sheet's top edge.
 - The right panel shows stop-by-stop delay values, a trend chart, and the
   largest delay growth/recovery insight for the selected trip.
 - The client refetches current reports and selected-trip progress every 30
@@ -138,7 +153,7 @@ but are not plotted.
 
 ## Day playback
 
-The map's "Play the day" toggle (`PlaybackToggle`) switches the map from current
+The "Play the day" toggle in the bar under the map (`PlaybackToggle`) switches the map from current
 observations to a replay of one whole service day, one hour at a time
 (`operations.playback.toggle_on`/`toggle_off`, `Clapperboard` icon).
 
@@ -239,7 +254,8 @@ whole day, so endpoints that can be asked about either today or a past day
 | `frontend/src/tabs/map/OperationsTripPanel.tsx` | Direction picker, concurrent trips, stop timeline, and delay trend |
 | `frontend/src/tabs/map/operationsMap.css` | Desktop and mobile workspace layout |
 | `frontend/src/tabs/map/liveScope.ts` | Live's scope writes (a routes change drops the map selection) and the conditions it applies |
-| `frontend/src/tabs/map/PlaybackToggle.tsx` | The day-playback toggle floating on the map |
+| `frontend/src/tabs/map/MapBar.tsx` | The bar under the map: the marker legend, on-time window and located-trip count, or the no-trips sentence, beside the map's actions |
+| `frontend/src/tabs/map/PlaybackToggle.tsx` | The day-playback toggle in the bar under the map |
 | `frontend/src/tabs/map/useDayPlayback.ts` | Playback clock/state: frame index, play/pause, speed |
 | `frontend/src/tabs/map/playbackFrames.ts` | Pure frame-index math and the timeline GeoJSON builder |
 | `frontend/src/tabs/map/PlaybackRail.tsx` | Playback transport UI pinned to the bottom of the map |
@@ -251,7 +267,8 @@ whole day, so endpoints that can be asked about either today or a past day
 
 MapLibre is lazy-loaded through `MapTab` so it does not enter the main
 application chunk. Basemap switching uses `MapStyleControl`
-(`frontend/src/tabs/map/MapStyleControl.tsx`); overlay hooks must use
+(`frontend/src/tabs/map/MapStyleControl.tsx`), whose **Layers** entry sits in
+the bar under the map; overlay hooks must use
 `whenStyleReady()` from `frontend/src/tabs/map/styleReady.ts` so sources and
 layers are restored after a style change (see the `maplibre-map` skill).
 
@@ -266,6 +283,9 @@ Automated coverage:
 - `frontend/src/tabs/map/FeedStatus.test.tsx` verifies the last-report line,
   the reason a quiet feed gives, which line each reason leaves out, and the
   refresh's busy state and announced outcome.
+- `frontend/src/tabs/map/MapBar.test.tsx` verifies the legend, the on-time
+  window apart from the delay scale, the located-trip count, and the one
+  sentence that replaces them while nothing is drawn.
 - `frontend/src/tabs/map/selectedRouteDelay.test.ts` verifies the selected
   route's mean delay, including the no-route and no-rows cases.
 - `frontend/src/tabs/map/OperationsTripPanel.test.tsx` verifies direction,
@@ -291,8 +311,10 @@ Manual checks:
    coordinates; do not compare them as GPS positions.
 4. Select a route, direction, and trip; verify the report trail and chart.
 5. Select All routes and verify the route shape disappears.
-6. Switch basemaps and confirm markers and the route overlay reappear.
-7. Narrow the viewport to verify the trip panel stacks below the map on mobile.
+6. Switch basemaps from **Layers** in the bar under the map; confirm its panel
+   opens upward over the map and that markers and the route overlay reappear.
+7. Narrow the viewport to a phone's width: the trip panel moves into a bottom
+   sheet over the map, and the bar under the map sits on the sheet's top edge.
 8. Toggle "Play the day" and confirm the live layers disappear, the rail
    appears with a pre-colored scrubber, and pressing play advances the clock
    and the map's stop trail together; confirm it loops past the last frame

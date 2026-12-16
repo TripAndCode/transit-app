@@ -34,7 +34,7 @@ import { buildStyle, getMapStyleOverride, MAP_STYLE_IDS, readMapDimPref, writeMa
 import { useMapStylePref } from "./map/useMapStylePref";
 import { MapStyleControl } from "./map/MapStyleControl";
 import { ErrorBanner } from "../components/ErrorBanner";
-import { MapReference } from "./map/MapReference";
+import { MapBar } from "./map/MapBar";
 import { StatTile } from "../components/StatTile";
 import { signedMin } from "./live/signedMin";
 import { directionKey, directionOptions } from "./map/directionOptions";
@@ -293,6 +293,7 @@ export function MapTab() {
     || hoursQuery.isLoading;
   // A failed fetch also leaves no rows; the error banner speaks for it instead.
   const quietReason = !liveQuery.isLoading && !liveQuery.error && !emptyReasonPending && liveRows.length === 0 ? emptyReason : null;
+  const noTripsToDraw = !liveQuery.isLoading && liveRows.length === 0 && !playbackOn && !showingLastReported;
   const todayHours = hoursQuery.data?.date === serviceDateOf(clock) ? hoursQuery.data.hours : null;
 
   const onTripClick = useEffectEvent((event: maplibregl.MapLayerMouseEvent) => {
@@ -330,9 +331,8 @@ export function MapTab() {
     );
     if (!created.map) return created.cleanup;
     const map: MLMap = created.map;
-    // top-right, not the default top-left: top-left holds the filter dock
-    // (.ops-dock) and the reference chip (.ops-map-ref), which would otherwise
-    // have to offset themselves around the zoom buttons.
+    // Top-right, clear of the inspect card and the playback rail, which
+    // take the other corners.
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
     const onEnter = () => { map.getCanvas().style.cursor = "pointer"; };
     const onLeave = () => { map.getCanvas().style.cursor = ""; };
@@ -661,106 +661,110 @@ export function MapTab() {
 
       <div className="ops-workspace" style={{ "--ops-queue-width": `${queueWidth}px` } as CSSProperties}>
         <section className="ops-map" aria-label={t("operations.map.aria_label")}>
-          <div ref={mapContainerRef} className="ops-map__canvas" />
-          {mapUnavailable && <div className="ops-map__empty"><p role="status">{td("mapUnavailable")}</p></div>}
-          {!getMapStyleOverride() && (
-            <MapStyleControl
-              value={styleId}
-              onChange={setStyleId}
-              dimAmount={dimAmount}
-              onDimChange={(amount) => { writeMapDimPref(amount); setDimAmountState(amount); }}
-              mapRef={mapRef}
-              lang={i18n.language}
-              layers={[{
-                id: "relief",
-                label: t("map.style.relief"),
-                hint: t("map.style.relief_hint", { cap: RELIEF_CAP_MIN, pitch: RELIEF_PITCH }),
-                on: reliefOn,
-                onToggle: () => setReliefOn(!reliefOn),
-                icon: (
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
-                    <path d="M2 13 6 5l3 5 2-3 3 6Z" />
-                  </svg>
-                ),
-              }, {
-                id: "pearl",
-                label: t("map.style.pearl"),
-                hint: t("map.style.pearl_hint"),
-                on: pearlOn,
-                onToggle: () => setPearlOn(!pearlOn),
-                icon: (
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
-                    <path d="M2 8h12M9 4l4 4-4 4" />
-                  </svg>
-                ),
-              }, {
-                id: "light",
-                label: t("map.style.light"),
-                hint: t("map.style.light_hint"),
-                on: lightOn,
-                onToggle: () => setLightOn(!lightOn),
-                icon: (
-                  <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
-                    <circle cx="8" cy="8" r="3" />
-                    <path d="M8 1v2M8 13v2M1 8h2M13 8h2" />
-                  </svg>
-                ),
-              }]}
-              t={t}
-            />
-          )}
-          {(liveQuery.isLoading || summaryQuery.isLoading) && <div className="ops-map__loading">{t("operations.loading")}</div>}
-          {showingLastReported && latestReport && (
-            <div className="ops-map__last-reported map-chrome" role="status">
-              <span>{t("operations.last_reported.note", { time: formatReportTime(latestReport) })}</span>
-              <button type="button" aria-label={t("operations.last_reported.hide_label")} onClick={() => setLastReportedFor(null)}>
-                {t("operations.last_reported.hide")}
-              </button>
-            </div>
-          )}
-          {inspected && (
-            <InspectCard
-              trip={inspected}
-              routeName={inspected.route_code ? <RouteLabel code={inspected.route_code} names={routeNames} compact /> : routeNames.format(null)}
-              vehicles={inspectedVehicles}
-              progress={inspected.trip_id === effectiveTrip?.trip_id ? progressQuery.data : undefined}
-              pinned={hoveredTrip == null && pinnedTrip != null}
-              onPin={() => {
-                patchSelection({
-                  ...(inspected.route_code ? { route: inspected.route_code } : {}),
-                  direction: directionKey(inspected),
-                  trip: inspected.trip_id,
-                });
-                setHoveredTripId(null);
-              }}
-              onUnpin={() => setSelectedTripId(null)}
-              t={t}
-            />
-          )}
-          <MapReference located={locatedTrips} total={liveRows.length} t={t} />
-          {/* Rendered after the overlays that cover this corner
-              (.ops-map__empty, .ops-map__loading) so a control is never
-              buried behind decoration; the CSS pins that with a z-index too. */}
-          <PlaybackToggle active={playbackOn} onToggle={() => setPlaybackOn(!playbackOn)} />
-          {playbackOn && (
-            <PlaybackRail
-              controller={playback}
-              onExit={() => { playback.pause(); setPlaybackOn(false); }}
-              t={t}
-            />
-          )}
-          {/* Offered only when there is a located trip to frame: fitBounds
-              only moves the camera, so with nothing located a press would do
-              nothing. The tooltip carries the part the label can't -- that
-              this moves the map and changes nothing about which trips are
-              shown. */}
-          {locatedTrips > 0 && (
-            <Tooltip label={t("operations.map.fit_all_hint")}>
-              <button type="button" className="ops-map-fit" onClick={fitAllTrips}>
-                <Maximize2 size={14} />{t("operations.map.fit_all")}
-              </button>
-            </Tooltip>
-          )}
+          <div className="ops-map__stage">
+            <div ref={mapContainerRef} className="ops-map__canvas" />
+            {mapUnavailable && <div className="ops-map__empty"><p role="status">{td("mapUnavailable")}</p></div>}
+            {(liveQuery.isLoading || summaryQuery.isLoading) && <div className="ops-map__loading">{t("operations.loading")}</div>}
+            {showingLastReported && latestReport && (
+              <div className="ops-map__last-reported map-chrome" role="status">
+                <span>{t("operations.last_reported.note", { time: formatReportTime(latestReport) })}</span>
+                <button type="button" aria-label={t("operations.last_reported.hide_label")} onClick={() => setLastReportedFor(null)}>
+                  {t("operations.last_reported.hide")}
+                </button>
+              </div>
+            )}
+            {inspected && (
+              <InspectCard
+                trip={inspected}
+                routeName={inspected.route_code ? <RouteLabel code={inspected.route_code} names={routeNames} compact /> : routeNames.format(null)}
+                vehicles={inspectedVehicles}
+                progress={inspected.trip_id === effectiveTrip?.trip_id ? progressQuery.data : undefined}
+                pinned={hoveredTrip == null && pinnedTrip != null}
+                onPin={() => {
+                  patchSelection({
+                    ...(inspected.route_code ? { route: inspected.route_code } : {}),
+                    direction: directionKey(inspected),
+                    trip: inspected.trip_id,
+                  });
+                  setHoveredTripId(null);
+                }}
+                onUnpin={() => setSelectedTripId(null)}
+                t={t}
+              />
+            )}
+            {playbackOn && (
+              <PlaybackRail
+                controller={playback}
+                onExit={() => { playback.pause(); setPlaybackOn(false); }}
+                t={t}
+              />
+            )}
+          </div>
+          <MapBar
+            located={locatedTrips}
+            total={playbackOn ? 0 : liveRows.length}
+            noTrips={noTripsToDraw}
+            onTimeWindow={onTimeWindow}
+            t={t}
+          >
+            {/* Offered only when there is a located trip to frame: fitBounds
+                only moves the camera, so with nothing located a press would do
+                nothing. */}
+            {locatedTrips > 0 && (
+              <Tooltip label={t("operations.map.fit_all_hint")}>
+                <button type="button" className="btn btn--ghost btn--sm" onClick={fitAllTrips}>
+                  <Maximize2 size={14} aria-hidden="true" />{t("operations.map.fit_all")}
+                </button>
+              </Tooltip>
+            )}
+            <PlaybackToggle active={playbackOn} onToggle={() => setPlaybackOn(!playbackOn)} />
+            {!getMapStyleOverride() && (
+              <MapStyleControl
+                value={styleId}
+                onChange={setStyleId}
+                dimAmount={dimAmount}
+                onDimChange={(amount) => { writeMapDimPref(amount); setDimAmountState(amount); }}
+                mapRef={mapRef}
+                lang={i18n.language}
+                layers={[{
+                  id: "relief",
+                  label: t("map.style.relief"),
+                  hint: t("map.style.relief_hint", { cap: RELIEF_CAP_MIN, pitch: RELIEF_PITCH }),
+                  on: reliefOn,
+                  onToggle: () => setReliefOn(!reliefOn),
+                  icon: (
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                      <path d="M2 13 6 5l3 5 2-3 3 6Z" />
+                    </svg>
+                  ),
+                }, {
+                  id: "pearl",
+                  label: t("map.style.pearl"),
+                  hint: t("map.style.pearl_hint"),
+                  on: pearlOn,
+                  onToggle: () => setPearlOn(!pearlOn),
+                  icon: (
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                      <path d="M2 8h12M9 4l4 4-4 4" />
+                    </svg>
+                  ),
+                }, {
+                  id: "light",
+                  label: t("map.style.light"),
+                  hint: t("map.style.light_hint"),
+                  on: lightOn,
+                  onToggle: () => setLightOn(!lightOn),
+                  icon: (
+                    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6">
+                      <circle cx="8" cy="8" r="3" />
+                      <path d="M8 1v2M8 13v2M1 8h2M13 8h2" />
+                    </svg>
+                  ),
+                }]}
+                t={t}
+              />
+            )}
+          </MapBar>
         </section>
 
         {!isMobile && (

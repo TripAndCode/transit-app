@@ -1,18 +1,14 @@
-/* Inspect card — the operations map's top-right dock.
+/* Inspect card: what was clicked on the map, in its top-right corner.
 
    Its own stylesheet rather than another block in operationsMap.css: the card
    is a self-contained surface with no selector shared with the map's other
-   chrome, and keeping it separate means the component can be read (and moved)
-   without reading the map's whole style sheet. It matches the shared
-   floating-chrome group's glass (operationsMap.css: fill, border, and blur)
-   and the dock/playback-rail family's --radius-xl rounding, kept as this
-   file's own declarations rather than joining that selector group, so the
-   card stays readable on its own.
+   chrome. It matches the shared floating-chrome group's glass (fill, border
+   and blur) and the playback rail's --radius-xl rounding as its own
+   declarations, so the card reads on its own.
 
-   The right inset clears MapLibre's NavigationControl, which this map puts in
-   the same corner (see MapTab.tsx) — the same clearance .ops-map-ref and
-   .ops-dock already reserve on narrow screens. z-index is explicit because
-   .ops-map__empty and .ops-map__loading cover this corner too. */
+   The right inset clears MapLibre's NavigationControl, which MapTab puts in
+   the same corner. z-index is explicit because .ops-map__empty and
+   .ops-map__loading cover this corner too. */
 .ops-inspect {
   position: absolute;
   top: 12px;

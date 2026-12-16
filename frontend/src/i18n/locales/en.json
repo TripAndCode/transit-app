@@ -903,14 +903,13 @@
       "aria_label": "Map of latest reported stops and delays",
       "disclosure": "{{located}} of {{total}} trips · last reported stop, not GPS",
       "legend_label": "Map legend",
-      "legend_current": "Latest report",
       "legend_trail": "Report trail",
-      "legend_delay": "Delayed",
       "legend_cluster": "Number = overlapping trips",
       "fit_all": "Fit all trips in view",
-      "reference_show": "Show legend and note",
-      "reference_hide": "Hide legend and note",
-      "fit_all_hint": "Moves the map to frame every trip in the current filter. Which trips are shown does not change."
+      "fit_all_hint": "Moves the map to frame every trip in the current filter. Which trips are shown does not change.",
+      "no_trips_line": "No trips to draw on the map right now",
+      "legend_title": "Each trip's delay",
+      "on_time_window": "On time: {{late}}, {{early}}"
     },
     "inspect": {
       "label": "Selected trip detail",

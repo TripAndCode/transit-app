@@ -6,6 +6,9 @@ import { Tooltip } from "../../components/Tooltip";
 import { useTopmostEscape } from "../../hooks/useFocusTrap";
 
 const THUMB_PX = 44;
+/** The entry sits in a row of small text buttons under the map, so its
+ *  thumbnail is an icon there, not a tile. */
+const ENTRY_THUMB_PX = 18;
 
 /** An optional overlay the operator can switch on from the style panel. */
 type LayerChip = { id: string; label: string; hint: string; on: boolean; onToggle: () => void; icon: ReactNode };
@@ -94,11 +97,10 @@ export function MapStyleControl({
 
   return (
     <div className="ops-style-control">
-      {/* Entry button: current-style thumbnail + "Layers" — Google-style affordance. */}
       <button
         ref={entryRef}
         type="button"
-        className="ops-style-control__entry map-chrome"
+        className="btn btn--ghost btn--sm ops-style-control__entry"
         aria-label={t("map.style.label")}
         aria-expanded={open}
         onClick={() => setOpenSamplingView(!open)}
@@ -106,11 +108,11 @@ export function MapStyleControl({
         <img
           src={buildThumbnailUrl(current.id, lang, view)}
           alt=""
-          width={THUMB_PX}
-          height={THUMB_PX}
-          className="ops-style-control__thumb"
+          width={ENTRY_THUMB_PX}
+          height={ENTRY_THUMB_PX}
+          className="ops-style-control__entry-thumb"
         />
-        <span className="ops-style-control__entry-label">{t("map.style.layers")}</span>
+        {t("map.style.layers")}
       </button>
 
       {open && (
