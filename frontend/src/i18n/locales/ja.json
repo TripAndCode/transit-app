@@ -79,11 +79,8 @@
     "view_summary": "期間のまとめ",
     "view_saved": "保存した分析",
     "view_reports": "協議会向け報告・遅延の記録",
-    "subtitle_summary": "期間中の運行を、印刷できる一枚にまとめます。",
-    "subtitle_saved": "このブラウザで路線のページから保存した分析です。",
-    "subtitle_reports": "協議会向け報告と、遅延の記録（参考）です。",
     "view_revisions": "時刻表の改正",
-    "subtitle_revisions": "時刻表の改正ごとに、停留所ごとの変化を示します。時間帯ごとに減った発車と増えた発車、最終の時刻、発車がなくなった停留所です。"
+    "subtitle": "この期間を人に渡せる一枚にまとめます。保存した分析と時刻表の改正も、ここで見返せます。"
   },
   "sheet": {
     "handle": "シートの高さを変える"
@@ -1661,10 +1658,15 @@
       "pptx": "PowerPoint 3枚（.pptx）"
     },
     "home": {
-      "partial_period": "選んだ期間のうちデータがあるのは{{range}}",
-      "basis_one": "{{range}}。平均遅延と観測数はすべての系統、定時率と5分超の割合は観測{{min}}回以上の{{count}}系統を合わせた値です。",
-      "basis_other": "{{range}}。平均遅延と観測数はすべての系統、定時率と5分超の割合は観測{{min}}回以上の{{count}}系統を合わせた値です。",
-      "basis_none": "{{range}}。平均遅延と観測数はすべての系統の値です。観測{{min}}回以上の系統がないため、定時率と5分超の割合は示していません。"
+      "basis_one": "平均遅延と観測数はすべての系統、定時率と5分超の割合は観測{{min}}回以上の{{count}}系統を合わせた値です。",
+      "basis_other": "平均遅延と観測数はすべての系統、定時率と5分超の割合は観測{{min}}回以上の{{count}}系統を合わせた値です。",
+      "basis_none": "平均遅延と観測数はすべての系統の値です。観測{{min}}回以上の系統がないため、定時率と5分超の割合は示していません。",
+      "scope": "{{agency}}、{{range}}。",
+      "scope_range": "{{range}}。",
+      "observed_days_one": "観測があるのは{{count}}日です。",
+      "observed_days_other": "観測があるのは{{count}}日です。",
+      "observed_days_within_one": "観測があるのは{{range}}の{{count}}日です。",
+      "observed_days_within_other": "観測があるのは{{range}}の{{count}}日です。"
     },
     "download_xlsx": "Excelダウンロード",
     "route_delay_groups": {

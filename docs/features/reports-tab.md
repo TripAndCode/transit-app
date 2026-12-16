@@ -2,11 +2,12 @@
 
 English | [日本語](reports-tab.ja.md)
 
-Printable period summary: a daily mean-delay trend chart with its spike
-explained, four headline figures, the ten slowest routes over the shared filter range, one Export
-menu (chart PNG, combined CSV, share link, browser print/PDF), and
-browser-local saved-analysis bookmarks — plus a link out to Time for deeper
-reports.
+Printable period summary: the period's mean delay with three companion
+figures and their basis, beside a daily mean-delay chart with its spike
+named, the ten slowest routes over the shared filter range, one Export menu
+beside the title (chart PNG, combined CSV, share link, browser print/PDF),
+and browser-local saved-analysis bookmarks — plus a link out to Time for
+deeper reports.
 
 The slowest-routes table shows each route's observation count only while the
 reader's statistics setting is on (`analysis-tab.md` ▸ The Routes table); the
@@ -42,6 +43,12 @@ combined CSV always carries it.
   the export documents render `AnalysisTab` with the two export types,
   opening `delay_certificate` for `doc=certificate` and `council_summary`
   otherwise.
+- Every view keeps the one heading, レポート / "Reports", and the one line
+  under it (`saved.subtitle`), so switching documents does not change what
+  the screen says it is for. Only the period summary puts actions beside the
+  title: its Export menu, which `ReportsHomeTab` renders into the header
+  through `ReportsActionsSlotContext`
+  (`frontend/src/components/reportsActionsSlot.ts`).
 - The strip's labels are 期間のまとめ / "Period summary", 保存した分析 /
   "Saved analyses", 協議会向け報告・遅延の記録 / "Council report & delay record"
   and 時刻表の改正 / "Timetable revisions" (`saved.view_*`).
@@ -242,37 +249,44 @@ combined CSV always carries it.
 What the user sees/does:
 
 - **Summary view** (default):
-  - An **Export menu** in the header (`frontend/src/components/ExportMenu.tsx`)
-    holding the page-level actions: a PNG of the trend chart, a combined CSV
-    (trend + ranking rows), a "Create share link" item that copies the
-    current URL with its filter query string, and "Print / Save as PDF"
-    (`window.print()`).
-  - **Scope bar** — `frontend/src/components/scope/ScopeBar.tsx`; a
-    condition the trend report's `scope_applied` did not use shows greyed
-    once it differs from its default.
-  - **Trend section** — a daily mean-delay line chart
-    (`frontend/src/components/analysis/PeriodChart.tsx`). Under it, the day
-    whose mean rose furthest above its 7-day moving average
-    (`avg_min_smoothed`), with that day's `top_offenders`: the spike a
-    reader of the chart asks about. No day is named when none rose above it.
-    A link under it opens Time's `trend` report (`time?report=trend`), the
-    home of the trend and day × hour questions, over the same scope.
-  - **Period** — the heading states the selected period once. When the days
-    with data cover less of it, a line under it names the first and last of
-    those days. Under a day-of-week or timetable filter the line is left out,
-    because the filter itself leaves out whole days and the page has no
-    calendar to tell those from a gap in the data.
-  - **Headline figures** — four tiles over the period: mean delay, on-time
-    rate, share over 5 minutes late and observations, then one sentence on
-    their basis. Mean delay and observations are the overview summary's
-    `headline` (every route); the two shares pool every route of the Routes
-    table (`route_table`, observed at least `reliable_min_samples` times)
-    weighted by observations, since no response carries them for the whole
-    agency. Only the mean delay is compared with the past 90 days, by the
-    overview's `headline.reference` and a `ReferenceChip`, and only when the
-    reference stands; the shares carry no comparison because no response
-    holds an agency-wide reference for them. When no route reaches the
-    floor, the two share tiles show "—" and the sentence says why.
+  - An **Export menu** beside the Reports title
+    (`frontend/src/components/ExportMenu.tsx`) holding the page-level
+    actions: a PNG of the trend chart, a combined CSV (trend + ranking rows),
+    a "Create share link" item that copies the current URL with its filter
+    query string, and "Print / Save as PDF" (`window.print()`).
+  - **Scope bar** — `frontend/src/components/scope/ScopeBar.tsx`, the one
+    place the page's conditions are set and stated; a condition the trend
+    report's `scope_applied` did not use shows greyed once it differs from
+    its default.
+  - **Period block** — one block holding the period's figures beside the
+    chart they sum up:
+    - **Mean delay** leads, larger than the rest, compared with the past 90
+      days by the overview's `headline.reference` and a `ReferenceChip`,
+      only when the reference stands.
+    - Under it, three figures: on-time rate, share over 5 minutes late and
+      observations. Mean delay and observations are the overview summary's
+      `headline` (every route); the two shares pool every route of the
+      Routes table (`route_table`, observed at least `reliable_min_samples`
+      times) weighted by observations, since no response carries them for
+      the whole agency. The shares carry no comparison because no response
+      holds an agency-wide reference for them. When no route reaches the
+      floor, the two shares show "—".
+    - Then one sentence on their basis: the agency and the selected period,
+      the number of days observed, and which routes the shares pool (or why
+      none). When the days with data cover less of the period, the sentence
+      also names the first and last of those days. Under a day-of-week or
+      timetable filter it gives only the count, because the filter itself
+      leaves out whole days and the page has no calendar to tell those from
+      a gap in the data.
+    - Beside them, **Mean delay by day**: a daily line chart
+      (`frontend/src/components/analysis/PeriodChart.tsx`). Under it, a
+      heading names the day whose mean rose furthest above its 7-day moving
+      average (`avg_min_smoothed`): the spike a reader of the chart asks
+      about. A short list of that day's `top_offenders` follows, each route
+      with its mean delay, then one link, "See <date> on Time", that opens
+      Time's `trend` report (`time?report=trend`) for that day alone. When
+      no day rose above its average, there is no heading or list, and the
+      one link opens Time's `trend` report over the same scope.
   - **Routes-to-check section** — the ten slowest routes as the Routes
     table's own rows (`ReportTable` over `route_table`, sorted by mean
     delay), so the bars, labels and few-data marks match it. The route cell
@@ -399,8 +413,9 @@ than issuing their own requests.
 
 | File | Role |
 |---|---|
-| `frontend/src/tabs/SavedExportTab.tsx` | Reports shell: the `doc` strip, the `view` → `doc` replacement, and which screen each document renders |
-| `frontend/src/tabs/ReportsHomeTab.tsx` | Period summary and saved views: headline figures, trend with its spike, the ten slowest routes, saved-analysis list |
+| `frontend/src/tabs/SavedExportTab.tsx` | Reports shell: the one heading, the `doc` strip, the `view` → `doc` replacement, and which screen each document renders |
+| `frontend/src/tabs/ReportsHomeTab.tsx` | Period summary and saved views: the period block (mean delay, three figures, their basis, the daily chart and its spike), the ten slowest routes, saved-analysis list |
+| `frontend/src/components/reportsActionsSlot.ts` | `ReportsActionsSlotContext`: the place beside the Reports title where the period summary renders its Export menu |
 | `frontend/src/components/ExportMenu.tsx` | The header Export menu: chart PNG, combined CSV, the server's Excel and PowerPoint files where a screen names an endpoint for them, share link, print, and an admin's frozen snapshot where a screen offers one ([snapshots.md](snapshots.md)) |
 | `frontend/src/components/PrintFrame.tsx` | What a printout adds: `PrintFrame`'s header (agency and scope) and footer (print time, and the slot for a screen's own line: an admin's council report print puts its snapshot link there, [snapshots.md](snapshots.md#on-paper)), and `PrintCredit`'s data-source credit at the end |
 | `frontend/src/components/dataSources.ts`, `dataSources.json` | The open-data source list, `dataSourceOf` (feed URL → source) and `creditText` (a credit as plain text with its URLs) |
@@ -431,7 +446,8 @@ than issuing their own requests.
   including a saved analysis opening its route's dossier),
   `frontend/src/tabs/ReportsHomeTab.test.tsx` (the routes-to-check →
   dossier link, and the scoped links to the Routes table and Time's trend),
-  `frontend/src/tabs/SavedExportTab.test.tsx` (the `doc` views and the
+  `frontend/src/tabs/SavedExportTab.test.tsx` (the `doc` views, the one
+  heading, the actions beside it on the period summary only, and the
   `view` → `doc` replacement).
 - Backend: `tests/api/test_reports.py`, `tests/unit/test_reports_rounding.py`
   (both shared with the Analysis tab, since both read the same
@@ -452,12 +468,13 @@ than issuing their own requests.
 4. Click a route in the routes-to-check table —
    expect navigation to that route's dossier,
    `/agencies/:agencyId/routes/<route_code>`, carrying the same filter.
-5. Click "The trend by day and hour on Time →" under the chart — expect
+5. Click "See <date> on Time" under the chart (or "The trend by day and hour
+   on Time" when no day is named) — expect
    navigation to `/agencies/:agencyId/time?report=trend` carrying the same
-   filter; click "Every route on the Routes table →" — expect the Routes table
+   filter, its period narrowed to the named day; click "Every route on the Routes table" — expect the Routes table
    with the same filter, its first rows this list.
 6. Confirm the sections carry no download buttons of their own; open the
-   header's "Export" menu and, under "Download", choose "CSV (.csv)" —
+   "Export" menu beside the Reports title and, under "Download", choose "CSV (.csv)" —
    expect one combined file holding every ranked route, and "PNG image" —
    expect an image of
    the trend chart.

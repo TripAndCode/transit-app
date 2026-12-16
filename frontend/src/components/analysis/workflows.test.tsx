@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReportsHomeTab } from "../../tabs/ReportsHomeTab";
+import { ReportsActionsHost } from "../../test/ReportsActionsHost";
 import { RouteAnalysisTab } from "../../tabs/RouteAnalysisTab";
 import { readAnalyses } from "./savedAnalyses";
 import { downloadCsv } from "./csv";
@@ -77,7 +78,7 @@ function show(tab: "routes/101" | "reports", search = "") {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[`/agencies/1/${tab}?from=${ctx.from}&to=${ctx.to}&routes=101&dow=weekday&time_band=morning${search}`]}>
-        <Routes><Route path="/agencies/:agencyId/routes/:routeCode" element={<RouteAnalysisTab />} /><Route path="/agencies/:agencyId/reports" element={<ReportsHomeTab />} /></Routes>
+        <Routes><Route path="/agencies/:agencyId/routes/:routeCode" element={<RouteAnalysisTab />} /><Route path="/agencies/:agencyId/reports" element={<ReportsActionsHost><ReportsHomeTab /></ReportsActionsHost>} /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
