@@ -167,7 +167,7 @@ function ResultTable({
                               {
                                 width: `${barShares[i] * 100}%`,
                                 "--stagger": Math.min(i, MAX_STAGGER),
-                                background: rankedBarColor(barColumn!.kind, cell),
+                                background: rankedBarColor(barColumn!.kind),
                               } as CSSProperties
                             }
                           />

@@ -1,5 +1,3 @@
-import { delayRampVar } from "../../styles/tokens";
-
 export type RankedBarKind = "delay" | "accent";
 
 // A table gets a ranked bar exactly when its columns start with `route_code`
@@ -39,14 +37,10 @@ export function rankedBarShares(values: readonly unknown[]): number[] {
   return values.map((v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v / max : 0));
 }
 
-/** The bar's fill colour: the delay ramp for a delay-minutes metric (never
- *  alarm red -- see styles/tokens.ts), the product accent for everything
- *  else. `delayRampVar` is keyed on minutes, so only `avg_min` belongs on it;
- *  a percentage (on-time rate) or a count (late trips) has no minutes scale
- *  to map onto that ramp and gets the flat accent instead. `value` falls back
- *  to 0 for a non-finite or missing cell, which is always paired with a 0
- *  share, so the colour never shows. */
-export function rankedBarColor(kind: RankedBarKind, value: unknown): string {
-  const v = typeof value === "number" && Number.isFinite(value) ? value : 0;
-  return kind === "delay" ? delayRampVar(v) : "var(--accent)";
+/** The bar's fill colour. The bar's length already carries the value, so a
+ *  delay bar takes the one delay series colour rather than a per-row ramp
+ *  that would say the same thing twice and paint the longest bars warm; any
+ *  other metric takes the product accent. */
+export function rankedBarColor(kind: RankedBarKind): string {
+  return kind === "delay" ? "var(--series-1)" : "var(--accent)";
 }

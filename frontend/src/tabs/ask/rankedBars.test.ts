@@ -56,19 +56,11 @@ describe("rankedBarShares", () => {
 });
 
 describe("rankedBarColor", () => {
-  it("colours a delay metric from the delay ramp, never a fixed accent", () => {
-    expect(rankedBarColor("delay", 0.5)).toBe("var(--d0)");
-    expect(rankedBarColor("delay", 6)).toBe("var(--d4)");
+  it("colours every delay bar with the one delay series colour, whatever its length", () => {
+    expect(rankedBarColor("delay")).toBe("var(--series-1)");
   });
 
-  it("colours a non-delay metric with the product accent regardless of value", () => {
-    expect(rankedBarColor("accent", 95)).toBe("var(--accent)");
-    expect(rankedBarColor("accent", 1)).toBe("var(--accent)");
-  });
-
-  it("falls back to 0 for a non-finite or missing value, rather than NaN", () => {
-    expect(rankedBarColor("delay", null)).toBe("var(--d0)");
-    expect(rankedBarColor("delay", undefined)).toBe("var(--d0)");
-    expect(rankedBarColor("delay", Number.NaN)).toBe("var(--d0)");
+  it("colours a non-delay metric with the product accent", () => {
+    expect(rankedBarColor("accent")).toBe("var(--accent)");
   });
 });

@@ -165,7 +165,7 @@ describe("RichResult ranked bars", () => {
     }
   });
 
-  it("colours a delay-minutes bar from the delay ramp, never a fixed accent", () => {
+  it("colours a delay-minutes bar with the delay series colour", () => {
     const { container } = renderWithProviders(
       <Wrapper
         result={{
@@ -177,10 +177,10 @@ describe("RichResult ranked bars", () => {
       />,
     );
     const fill = container.querySelector<HTMLElement>(".ask-rank-bar-fill")!;
-    expect(fill.style.background).toBe("var(--d4)");
+    expect(fill.style.background).toBe("var(--series-1)");
   });
 
-  it("colours an on-time-rate bar with the product accent, not the delay ramp", () => {
+  it("colours an on-time-rate bar with the product accent, not the delay series colour", () => {
     const { container } = renderWithProviders(
       <Wrapper
         result={{
