@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { notebookScope, patchThreadFilter, resolvedFilterCtx, splitNotebookPatch, threadScope } from "./filterCtx";
+import {
+  notebookScope,
+  patchThreadFilter,
+  rerunFilter,
+  resolvedFilterCtx,
+  splitNotebookPatch,
+  threadScope,
+} from "./filterCtx";
 
 describe("resolvedFilterCtx", () => {
   afterEach(() => vi.useRealTimers());
@@ -29,6 +36,53 @@ describe("threadScope", () => {
 
   it("falls back to the default period for a thread stored without dates", () => {
     expect(threadScope({}, "2026-09-30")).toMatchObject({ from: "2026-09-01", to: "2026-09-30" });
+  });
+});
+
+describe("rerunFilter", () => {
+  const thread = { from_date: "2026-09-01", to_date: "2026-09-07", dow: "weekend" as const, routes: ["R1"] };
+  const recorded = {
+    dow: "weekday",
+    time_band: "all",
+    service: "all",
+    from_date: "2026-08-01",
+    to_date: "2026-08-14",
+    routes: [],
+  };
+
+  it("asks under the conditions the result was answered under, not the thread's current ones", () => {
+    expect(rerunFilter(thread, recorded, {}, "2026-09-30")).toEqual({
+      from_date: "2026-08-01",
+      to_date: "2026-08-14",
+      dow: "weekday",
+      time_band: undefined,
+      service: undefined,
+      routes: undefined,
+    });
+  });
+
+  it("narrows the result's conditions by the patch", () => {
+    expect(rerunFilter(thread, recorded, { time_band: "morning" }, "2026-09-30")).toMatchObject({
+      dow: "weekday",
+      time_band: "morning",
+      from_date: "2026-08-01",
+    });
+  });
+
+  it("keeps the thread's period and routes for a result recorded without them", () => {
+    const old = { dow: "weekday", time_band: "all", service: "all" };
+    expect(rerunFilter(thread, old, { time_band: "morning" }, "2026-09-30")).toEqual({
+      from_date: "2026-09-01",
+      to_date: "2026-09-07",
+      dow: "weekday",
+      time_band: "morning",
+      service: undefined,
+      routes: ["R1"],
+    });
+  });
+
+  it("drops a recorded value the scope does not accept", () => {
+    expect(rerunFilter(thread, { ...recorded, dow: "someday" }, {}, "2026-09-30").dow).toBeUndefined();
   });
 });
 

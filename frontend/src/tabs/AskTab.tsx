@@ -41,6 +41,7 @@ import {
   notebookScope,
   patchThreadFilter,
   rangeCtxToFilterCtx,
+  rerunFilter,
   resolvedFilterCtx,
   splitNotebookPatch,
   THREAD_SCOPE_APPLIED,
@@ -174,16 +175,22 @@ export function AskTab() {
   // `createdConvId` is set only by a retry after the thread was created and
   // adding the question to it failed: the retry must append to that thread,
   // not create a second one.
-  async function handleCardSubmit(submission: CardSubmission, createdConvId: string | null = null) {
+  // `filter` is set only by a re-run that saved new conditions this same
+  // event, which the render's `filterCtx` does not hold yet.
+  async function handleCardSubmit(
+    submission: CardSubmission,
+    createdConvId: string | null = null,
+    filter: FilterCtx | null = null,
+  ) {
     if (id == null || dispatching.current) return;
     dispatching.current = true;
     // dispatchCard reports its own failures through `settle` and never throws.
-    await dispatchCard(submission, createdConvId);
+    await dispatchCard(submission, createdConvId, filter ?? filterCtx);
     dispatching.current = false;
     setFlushing(false);
   }
 
-  async function dispatchCard(submission: CardSubmission, createdConvId: string | null) {
+  async function dispatchCard(submission: CardSubmission, createdConvId: string | null, filter: FilterCtx) {
     if (id == null) return;
     const { tool, args, user_summary } = submission;
     setDispatchFailure(null);
@@ -204,7 +211,7 @@ export function AskTab() {
       if (convId === null) {
         const created = await createConv.mutateAsync({
           title: user_summary.slice(0, 60),
-          filter_ctx: filterCtx,
+          filter_ctx: filter,
         });
         convId = created.conversation_id;
         setActiveId(convId);
@@ -214,7 +221,7 @@ export function AskTab() {
       }
 
       appendMsg.mutate(
-        { conversationId: convId, tool, args, user_summary, filter_ctx: filterCtx },
+        { conversationId: convId, tool, args, user_summary, filter_ctx: filter },
         { onError: failWith(convId) },
       );
     }, failWith(createdConvId));
@@ -243,8 +250,11 @@ export function AskTab() {
   }
 
   function handleNextStep(action: NextStepAction) {
-    if (action.kind === "filter") {
-      handleFilterChange({ ...filterCtx, ...action.patch });
+    if (action.kind === "rerun") {
+      if (dispatching.current) return;
+      const next = rerunFilter(filterCtx, action.conditions, action.patch, dataEnd);
+      handleFilterChange(next);
+      void handleCardSubmit({ tool: action.tool, args: action.args, user_summary: action.summary }, null, next);
       return;
     }
     if (action.kind === "map") {

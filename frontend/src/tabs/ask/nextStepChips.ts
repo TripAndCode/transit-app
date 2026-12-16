@@ -1,8 +1,15 @@
 import type { TFunction } from "i18next";
-import type { FilterCtx } from "../../api/types";
+import type { CardConditions, FilterCtx } from "../../api/types";
 
 export type NextStepAction =
-  | { kind: "filter"; patch: Partial<FilterCtx> }
+  | {
+      kind: "rerun";
+      tool: string;
+      args: Record<string, unknown>;
+      conditions: CardConditions | null;
+      patch: Partial<FilterCtx>;
+      summary: string;
+    }
   | { kind: "map"; route: string }
   | { kind: "compare_previous"; tool: string; args: Record<string, unknown> };
 
@@ -14,6 +21,10 @@ type NextStepChip = { id: string; label: string; action: NextStepAction };
  * is optional and independently gated on whether it would actually change
  * anything: no morning-peak chip when already scoped to morning, no map
  * chip without a route in the result's own args, etc.
+ *
+ * The morning-peak chip asks the same analysis again, narrowed, under the
+ * conditions this result was answered under rather than the thread's current
+ * ones, so the new answer differs from this one only by the narrowing.
  *
  * Returns nothing for a dispatch-free message (`tool` is null — the
  * LLM-grounded follow-up path): there is no tool/args to re-run with a
@@ -27,17 +38,18 @@ export function buildNextStepChips({
 }: {
   tool: string | null;
   args: Record<string, unknown> | null;
-  conditions: { dow?: string; time_band?: string; service?: string } | null;
+  conditions: CardConditions | null;
   t: TFunction;
 }): NextStepChip[] {
   if (!tool) return [];
   const chips: NextStepChip[] = [];
 
   if (conditions?.time_band !== "morning") {
+    const label = t("ask.evidence.chip.morning_peak");
     chips.push({
       id: "morning_peak",
-      label: t("ask.evidence.chip.morning_peak"),
-      action: { kind: "filter", patch: { time_band: "morning" } },
+      label,
+      action: { kind: "rerun", tool, args: args ?? {}, conditions, patch: { time_band: "morning" }, summary: label },
     });
   }
 
