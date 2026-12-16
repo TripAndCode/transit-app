@@ -505,8 +505,8 @@ The investigation notebook holds ready-made analyses of delay. Each one is a car
 - The scope bar at the top shows the conditions your analyses will cover: period, days of the week and timetable, time of day, and routes (chapter 3). Click one to change it. A new investigation starts from the conditions of the screen you came from; once an investigation is open, each change is saved to it as you make it.
 - A line under the heading states the current conditions in words. Analyses run under them.
 - Under “Run at once”, press **Run** and the result comes straight away: “5 most delayed routes” or “5 least on-time routes”.
-- “Analyses for one route” each need one route first: “Explore all stops by pattern”, “Which stops have larger delays?”, “Route delay trend”, “Weekday vs Weekend/Holiday” and “Route overview”. Pick the route, then press an analysis. Other settings, such as how many to list, can be changed after the first result from **Start another analysis** at the bottom.
-- After the first result, open **Start another analysis** at the bottom to see every analysis. Choosing one opens its settings, such as “Top” and “Service” for the most-delayed-routes analysis.
+- “Analyses for one route” each need one route first: “Explore all stops by pattern”, “Which stops have larger delays?”, “Route delay trend”, “Weekday vs Weekend/Holiday” and “Route overview”. Pick the route, then press an analysis. When the scope bar narrows the routes, only those are offered; when it names one route, the analyses run on it without a pick. The route delay trend’s “Bucket” (day, week or month) can be changed after the first result from **Start another analysis** at the bottom.
+- After the first result, open **Start another analysis** at the bottom to see every analysis. Choosing one opens its settings, such as “Top” for the most-delayed-routes analysis. Every analysis takes its days of the week and timetable from the scope bar.
 
 ### 11-2. Reading the result
 

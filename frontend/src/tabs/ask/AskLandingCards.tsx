@@ -1,6 +1,13 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { cardArgs, defaultsFor, needsRoute, type CardSubmission, type CardTemplate } from "../../components/askCardTemplates";
+import {
+  cardSubmission,
+  defaultsFor,
+  effectiveRoute,
+  needsRoute,
+  type CardSubmission,
+  type CardTemplate,
+} from "../../components/askCardTemplates";
 import { CardTemplateIcon } from "../../components/CardTemplateIcon";
 import { RoutePickerPill } from "../../components/paramPills/RoutePickerPill";
 import "./landing.css";
@@ -13,13 +20,16 @@ type Props = {
   /** True while a dispatch is in flight: every run is disabled, so a fast
    *  double-click cannot create two conversations before the first settles. */
   busy?: boolean;
+  /** The scope bar's routes, which bound every route analysis. */
+  scopeRoutes: readonly string[];
 };
 
 /** The notebook's starting point: the analyses that run as they are, each with
  *  its own Run button, then the route analyses behind one shared route pick. */
-export function AskLandingCards({ templates, agencyId, onSubmit, routeName, busy = false }: Props) {
+export function AskLandingCards({ templates, agencyId, onSubmit, routeName, busy = false, scopeRoutes }: Props) {
   const { t } = useTranslation();
-  const [route, setRoute] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
+  const route = effectiveRoute(picked, scopeRoutes);
   const instantId = useId();
   const routeId = useId();
   const instant = templates.filter((tpl) => !needsRoute(tpl));
@@ -27,7 +37,7 @@ export function AskLandingCards({ templates, agencyId, onSubmit, routeName, busy
 
   function submit(tpl: CardTemplate, values: Record<string, unknown>) {
     if (busy) return;
-    onSubmit({ tool: tpl.tool, args: cardArgs(tpl, values), user_summary: tpl.buildSummary(values, t, routeName) });
+    onSubmit(cardSubmission(tpl, values, t, routeName));
   }
 
   function runWithRoute(tpl: CardTemplate) {
@@ -76,8 +86,9 @@ export function AskLandingCards({ templates, agencyId, onSubmit, routeName, busy
             value={route}
             agencyId={agencyId}
             placeholder={t("ask.landing.route_placeholder")}
-            onChange={setRoute}
+            onChange={setPicked}
             disabled={busy}
+            limitTo={scopeRoutes}
           />
           <div className="ask-landing-routed">
             {routed.map((tpl) => (

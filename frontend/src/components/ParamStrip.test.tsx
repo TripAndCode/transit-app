@@ -7,7 +7,7 @@ import { buildCardTemplates } from "./askCardTemplates";
 import i18n from "../i18n";
 
 const templates = buildCardTemplates();
-const topDelay = templates.find((t) => t.id === "top_delay")!; // limit + service
+const topDelay = templates.find((t) => t.id === "top_delay")!; // limit
 const routeTrend = templates.find((t) => t.id === "route_trend")!; // route + granularity
 
 function setup(
@@ -19,7 +19,7 @@ function setup(
     <ParamStrip
       template={topDelay}
       agencyId={1}
-      values={{ k: 5, service_type: "all" }}
+      values={{ k: 5 }}
       onChange={onChange}
       onSubmit={onSubmit}
       busy={false}
@@ -36,10 +36,7 @@ describe("ParamStrip", () => {
     expect(
       screen.getByText(new RegExp(i18n.t(topDelay.title_key))),
     ).toBeInTheDocument();
-    // Service segmented pill (a listbox trigger) and limit pill are present.
-    expect(
-      screen.getByRole("button", { name: /All/, expanded: false }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Top/ })).toBeInTheDocument();
   });
 
   it("submits via the Run button when nothing is missing", async () => {
@@ -69,13 +66,12 @@ describe("ParamStrip", () => {
 
   it("emits onChange with the selected value when a pill option is picked", async () => {
     const user = userEvent.setup();
-    const { onChange } = setup();
+    const { onChange } = setup({ template: routeTrend, values: { granularity: "week" } });
 
-    // Open the service SegmentedPill and choose Weekday.
-    await user.click(screen.getByRole("button", { name: /All/ }));
+    await user.click(screen.getByRole("button", { name: /Week/ }));
     const listbox = screen.getByRole("listbox");
-    await user.click(within(listbox).getByRole("option", { name: "Weekday" }));
+    await user.click(within(listbox).getByRole("option", { name: "Day" }));
 
-    expect(onChange).toHaveBeenCalledWith("service_type", "weekday");
+    expect(onChange).toHaveBeenCalledWith("granularity", "day");
   });
 });

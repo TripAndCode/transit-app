@@ -10,18 +10,19 @@ import { buildCardTemplates, needsRoute } from "../../components/askCardTemplate
 const templates = buildCardTemplates();
 const routeName = (code: string) => `Route ${code}`;
 
-function mockRoutes() {
-  vi.spyOn(hooks, "useRoutes").mockReturnValue({
-    data: [{ route_id: "1", route_code: "J20", route_short_name: "中筒井線", route_long_name: null, trip_headsigns: [] }],
-    isLoading: false,
-  } as never);
+const J20 = { route_id: "1", route_code: "J20", route_short_name: "中筒井線", route_long_name: null, trip_headsigns: [] };
+const K01 = { route_id: "2", route_code: "K01", route_short_name: "東山線", route_long_name: null, trip_headsigns: [] };
+
+function mockRoutes(routes = [J20]) {
+  vi.spyOn(hooks, "useRoutes").mockReturnValue({ data: routes, isLoading: false } as never);
 }
 
-function setup(overrides: { busy?: boolean } = {}) {
-  mockRoutes();
+function setup(overrides: { busy?: boolean; scopeRoutes?: string[]; routes?: (typeof J20)[] } = {}) {
+  const { routes, ...props } = overrides;
+  mockRoutes(routes);
   const onSubmit = vi.fn();
   renderWithProviders(
-    <AskLandingCards templates={templates} agencyId={1} onSubmit={onSubmit} routeName={routeName} {...overrides} />,
+    <AskLandingCards templates={templates} agencyId={1} onSubmit={onSubmit} routeName={routeName} scopeRoutes={[]} {...props} />,
   );
   return { onSubmit };
 }
@@ -58,7 +59,7 @@ describe("AskLandingCards", () => {
     }
   });
 
-  it("runs a ready analysis with its default arguments", async () => {
+  it("runs a ready analysis with its default arguments and no day type of its own, so the scope's timetable applies", async () => {
     const user = userEvent.setup();
     const { onSubmit } = setup();
     const row = within(instantSection()).getAllByRole("listitem")[0];
@@ -66,7 +67,7 @@ describe("AskLandingCards", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit.mock.calls[0][0]).toEqual({
       tool: "top_n",
-      args: { metric: "avg_delay", k: 5, service_type: "all" },
+      args: { metric: "avg_delay", k: 5 },
       user_summary: expect.stringMatching(/most delayed routes$/),
     });
   });
@@ -110,6 +111,22 @@ describe("AskLandingCards", () => {
       user_summary: expect.stringContaining("Route J20"),
     });
     expect(onSubmit.mock.calls[1][0]).toMatchObject({ tool: "segment_hotspots", args: { route: "J20" } });
+  });
+
+  it("offers only the routes the scope bar names, so every route analysis reads the same data", async () => {
+    const user = userEvent.setup();
+    setup({ routes: [J20, K01], scopeRoutes: ["J20", "X99"] });
+    await user.click(within(routeSection()).getByRole("button", { name: "Route" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([expect.stringContaining("中筒井線")]);
+  });
+
+  it("runs on the scope's one route without a pick when the scope names only one", async () => {
+    const user = userEvent.setup();
+    const { onSubmit } = setup({ routes: [J20, K01], scopeRoutes: ["K01"] });
+    const overview = within(routeSection()).getByRole("button", { name: "Route overview" });
+    expect(overview).toBeEnabled();
+    await user.click(overview);
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ tool: "route_stats", args: { route_code: "K01" } });
   });
 
   it("sends the on-time ranking's order as a boolean, as the composer does", async () => {

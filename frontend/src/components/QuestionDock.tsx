@@ -1,20 +1,14 @@
 import { useTranslation } from "react-i18next";
 import { useRouteNames } from "../api/useRouteNames";
-import { buildCardTemplates, cardArgs, type CardTemplate } from "./askCardTemplates";
+import { buildCardTemplates, cardSubmission, scopedValues, type CardSubmission, type CardTemplate } from "./askCardTemplates";
 import { ParamStrip } from "./ParamStrip";
 import { CardTemplateIcon } from "./CardTemplateIcon";
 
 type QuestionDockProps = {
   agencyId: number;
   busy: boolean;
-  /** Called when the user taps 実行. Caller is responsible for thread
-   *  creation and appendMsg dispatch; call onRunComplete once that settles
-   *  (or immediately, matching the prior fire-and-forget behavior). */
-  onSubmit: (payload: {
-    tool: string;
-    args: Record<string, unknown>;
-    user_summary: string;
-  }) => void | Promise<void>;
+  /** Called when the user presses Run; the caller creates the thread and dispatches. */
+  onSubmit: (submission: CardSubmission) => void | Promise<void>;
   /** Which template is currently composing (or null if idle). Owned by the
    *  caller, whose disclosure around the dock opens while one is. */
   composingId: string | null;
@@ -25,6 +19,8 @@ type QuestionDockProps = {
   onValueChange: (name: string, next: unknown) => void;
   /** Called after Run dispatches, so the caller resets composingId/values. */
   onRunComplete: () => void;
+  /** The scope bar's routes, which bound every route analysis. */
+  scopeRoutes?: readonly string[];
 };
 
 export function QuestionDock({
@@ -36,6 +32,7 @@ export function QuestionDock({
   onChipTap,
   onValueChange,
   onRunComplete,
+  scopeRoutes = [],
 }: QuestionDockProps) {
   const { t } = useTranslation();
   const routeNames = useRouteNames(agencyId);
@@ -45,18 +42,17 @@ export function QuestionDock({
   const templates = buildCardTemplates();
 
   const composing = templates.find((tpl) => tpl.id === composingId) ?? null;
+  const chosen = composing ? scopedValues(composing, values, scopeRoutes) : values;
 
   function handleRun() {
     if (!composing) return;
-    const args = cardArgs(composing, values);
-    const summary = composing.buildSummary(values, t, routeNames.format);
-    onSubmit({ tool: composing.tool, args, user_summary: summary });
+    onSubmit(cardSubmission(composing, chosen, t, routeNames.format));
     onRunComplete();
   }
 
   const missing = composing
     ? composing.params
-        .filter((p) => p.kind === "route" && p.required && !values[p.name])
+        .filter((p) => p.kind === "route" && p.required && !chosen[p.name])
         .map((p) => p.name)
     : [];
 
@@ -82,11 +78,12 @@ export function QuestionDock({
           <ParamStrip
             template={composing}
             agencyId={agencyId}
-            values={values}
+            values={chosen}
             onChange={onValueChange}
             onSubmit={handleRun}
             busy={busy}
             missing={missing}
+            scopeRoutes={scopeRoutes}
           />
         )}
 

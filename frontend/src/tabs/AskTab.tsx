@@ -2,11 +2,11 @@
  * AskTab — conversational analytics interface for an agency.
  *
  * Manages thread selection, filter context, message dispatch, and scroll
- * behaviour for the Ask feature. With no thread open it shows the landing:
- * the analyses to start, beside the {@link ThreadSidebar} history. An open
- * thread shows its messages, with a sticky {@link QuestionDock} at the
- * bottom. Handles anonymous-to-authenticated conversation migration on first
- * login.
+ * behaviour for the Ask feature. Until the open thread (if any) has a step,
+ * it shows the landing: the analyses to start, beside the
+ * {@link ThreadSidebar} history. Once it has, its messages, with a sticky
+ * {@link QuestionDock} at the bottom. Handles anonymous-to-authenticated
+ * conversation migration on first login.
  *
  * Message rendering lives in ./ask/ (MessageList, RichResult, FollowupChipsRow).
  */
@@ -163,23 +163,13 @@ export function AskTab() {
     setFollowupDraft("");
     followup.reset();
     setDispatchFailure(null);
-    // A template left composing (chip tapped, ParamStrip open, never run)
-    // must not survive a thread switch -- otherwise QuestionDock keeps
-    // rendering it over the new thread's own landing-state picker, showing
-    // two pickers at once.
+    // A template left composing must not open the next thread's dock with
+    // the last thread's choices in it.
     setComposingId(null);
     setValues({});
   }
 
-  function handleNewThread() {
-    setActiveId(null);
-    setNewThreadFilter(null);
-    setFollowupDraft("");
-    followup.reset();
-    setDispatchFailure(null);
-    setComposingId(null);
-    setValues({});
-  }
+  const handleNewThread = () => handleSelectThread(null);
 
   // `createdConvId` is set only by a retry after the thread was created and
   // adding the question to it failed: the retry must append to that thread,
@@ -295,24 +285,6 @@ export function AskTab() {
     routeGroup: (code) => routeNames.data.get(code),
   });
 
-  const dock = (
-    <details className="ask-tool-menu" open={composingId !== null}>
-      <summary>{t("ask.workspace.new_analysis")}</summary>
-      {id != null && !unavailable && !(activeId && convQuery.isPending) && (
-        <QuestionDock
-          agencyId={id}
-          busy={busy}
-          onSubmit={handleCardSubmit}
-          composingId={composingId}
-          values={values}
-          onChipTap={handleChipTap}
-          onValueChange={handleValueChange}
-          onRunComplete={handleRunComplete}
-        />
-      )}
-    </details>
-  );
-
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
@@ -394,7 +366,6 @@ export function AskTab() {
             <div role="status">
               <p>{t("ask.workspace.unavailable")}</p>
               <button type="button" onClick={() => void convQuery.refetch()}>{t("ask.workspace.retry")}</button>
-              <button type="button" onClick={handleNewThread}>{t("ask.sidebar.new_thread")}</button>
             </div>
           ) : hasMessages ? (
             <InvestigationCanvas
@@ -467,6 +438,7 @@ export function AskTab() {
                       onSubmit={(submission) => void handleCardSubmit(submission)}
                       routeName={routeNames.format}
                       busy={busy}
+                      scopeRoutes={scope.routes}
                     />
                   )}
                 </div>
@@ -482,7 +454,22 @@ export function AskTab() {
           )}
         </div>
 
-        {hasMessages && dock}
+        {hasMessages && id != null && !unavailable && (
+          <details className="ask-tool-menu" open={composingId !== null}>
+            <summary>{t("ask.workspace.new_analysis")}</summary>
+            <QuestionDock
+              agencyId={id}
+              busy={busy}
+              onSubmit={handleCardSubmit}
+              composingId={composingId}
+              values={values}
+              onChipTap={handleChipTap}
+              onValueChange={handleValueChange}
+              onRunComplete={handleRunComplete}
+              scopeRoutes={scope.routes}
+            />
+          </details>
+        )}
       </div>
     </div>
   );

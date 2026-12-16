@@ -119,12 +119,7 @@ describe("QuestionDock", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     const payload = onSubmit.mock.calls[0][0];
     expect(payload.tool).toBe("top_n");
-    // fixed_args (metric) merged with default values (k, service_type).
-    expect(payload.args).toMatchObject({
-      metric: "avg_delay",
-      k: 5,
-      service_type: "all",
-    });
+    expect(payload.args).toEqual({ metric: "avg_delay", k: 5 });
     expect(typeof payload.user_summary).toBe("string");
     expect(payload.user_summary.length).toBeGreaterThan(0);
   });
@@ -157,6 +152,37 @@ describe("QuestionDock", () => {
     expect(payload.args.route_code).toBe("1001_2345");
     expect(payload.user_summary).toContain("70-3");
     expect(payload.user_summary).not.toContain("1001_2345");
+  });
+
+  it("runs a route analysis on the scope's one route, whatever was picked before the scope changed", async () => {
+    vi.spyOn(hooks, "useRoutes").mockReturnValue({
+      data: [
+        { route_id: "1", route_code: "J20", route_short_name: "J20", route_long_name: null, trip_headsigns: [] },
+        { route_id: "2", route_code: "K01", route_short_name: "K01", route_long_name: null, trip_headsigns: [] },
+      ],
+      isLoading: false,
+    } as never);
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithProviders(
+      <QuestionDock
+        agencyId={1}
+        busy={false}
+        onSubmit={onSubmit}
+        composingId="route_overview"
+        values={{ route_code: "J20" }}
+        scopeRoutes={["K01"]}
+        onChipTap={vi.fn()}
+        onValueChange={vi.fn()}
+        onRunComplete={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Route: K01" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([expect.stringContaining("K01")]);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: i18n.t("ask.dock.run") }));
+    expect(onSubmit.mock.calls[0][0].args.route_code).toBe("K01");
   });
 
   it("coerces the best_first metric string to a boolean in args", async () => {

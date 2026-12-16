@@ -10,8 +10,7 @@ export type ParamSpec =
       default?: string;
     }
   | { kind: "limit"; name: string; min?: number; max?: number; default?: number }
-  | { kind: "granularity"; name: string; default?: "day" | "week" | "month" }
-  | { kind: "service"; name: string; default?: "all" | "weekday" | "weekend" };
+  | { kind: "granularity"; name: string; default?: "day" | "week" | "month" };
 
 export type CardTemplate = {
   /** Unique slug, used in user_summary fallback. */
@@ -54,12 +53,8 @@ export function buildCardTemplates(): CardTemplate[] {
       icon: Clock,
       tool: "top_n",
       fixed_args: { metric: "avg_delay" },
-      params: [
-        { kind: "limit", name: "k", min: 3, max: 20, default: 5 },
-        { kind: "service", name: "service_type", default: "all" },
-      ],
-      buildSummary: (v, t) =>
-        t(`ask.card.top_delay.summary_${(v.service_type as string) ?? "all"}`, { k: v.k ?? 5 }),
+      params: [{ kind: "limit", name: "k", min: 3, max: 20, default: 5 }],
+      buildSummary: (v, t) => t("ask.card.top_delay.summary", { k: v.k ?? 5 }),
       description_key: "ask.card.top_delay.description",
     },
     {
@@ -156,7 +151,6 @@ export function defaultsFor(tpl: CardTemplate): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const p of tpl.params) {
     if (p.kind === "limit") out[p.name] = p.default ?? 5;
-    else if (p.kind === "service") out[p.name] = p.default ?? "all";
     else if (p.kind === "granularity") out[p.name] = p.default ?? "week";
     else if (p.kind === "metric") out[p.name] = p.default ?? p.options[0].value;
     // route stays unset (null) — required check will surface it
@@ -182,4 +176,40 @@ export function cardArgs(tpl: CardTemplate, values: Record<string, unknown>): Re
   const args = { ...tpl.fixed_args, ...values };
   if (typeof args.best_first === "string") args.best_first = args.best_first === "true";
   return args;
+}
+
+/** One run of a card with the chosen values. */
+export function cardSubmission(
+  tpl: CardTemplate,
+  values: Record<string, unknown>,
+  t: TFunction,
+  routeName: (code: string) => string,
+): CardSubmission {
+  return { tool: tpl.tool, args: cardArgs(tpl, values), user_summary: tpl.buildSummary(values, t, routeName) };
+}
+
+/** The route a route analysis runs on. The scope bar's routes bound every
+ *  analysis, and some route tools intersect the pick with them while others
+ *  replace them, so a pick outside the scope would make the analyses disagree:
+ *  it counts as no pick, and a scope of one route is that route. */
+export function effectiveRoute(picked: string | null, scopeRoutes: readonly string[]): string | null {
+  if (scopeRoutes.length === 0) return picked;
+  if (picked != null && scopeRoutes.includes(picked)) return picked;
+  return scopeRoutes.length === 1 ? scopeRoutes[0] : null;
+}
+
+/** A card's values with each route argument bounded by {@link effectiveRoute}. */
+export function scopedValues(
+  tpl: CardTemplate,
+  values: Record<string, unknown>,
+  scopeRoutes: readonly string[],
+): Record<string, unknown> {
+  if (scopeRoutes.length === 0) return values;
+  const out = { ...values };
+  for (const p of tpl.params) {
+    if (p.kind !== "route") continue;
+    const v = values[p.name];
+    out[p.name] = effectiveRoute(typeof v === "string" && v ? v : null, scopeRoutes);
+  }
+  return out;
 }

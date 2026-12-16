@@ -383,6 +383,29 @@ describe("AskTab scope bar", () => {
     expect(screen.getByRole("button", { name: "Time Morning (05–09)" })).toBeInTheDocument();
   });
 
+  it("runs the route analyses on the scope's one route without a pick", () => {
+    vi.spyOn(hooks, "useRoutes").mockReturnValue({
+      data: [
+        { route_id: "1", route_code: "J20", route_short_name: "J20", route_long_name: null, trip_headsigns: [] },
+        { route_id: "2", route_code: "K01", route_short_name: "K01", route_long_name: null, trip_headsigns: [] },
+      ],
+      isLoading: false,
+    } as never);
+    renderAskTab("/agencies/5/ask?from=2026-09-01&to=2026-09-07&routes=K01");
+    const routed = screen.getByRole("region", { name: "Analyses for one route" });
+    expect(within(routed).getByRole("button", { name: "Route overview" })).toBeEnabled();
+  });
+
+  it("offers a thread that cannot be opened a retry, and leaves the way back to the investigations", () => {
+    vi.spyOn(hooks, "useConversation").mockReturnValue({
+      data: undefined, isPending: false, isError: true, refetch: vi.fn(),
+    } as never);
+    renderAskTab("/agencies/5/ask?conversation=t1");
+    const status = screen.getByRole("status");
+    expect(within(status).getAllByRole("button").map((b) => b.textContent)).toEqual(["Try again"]);
+    expect(screen.getByRole("button", { name: /Your investigations/ })).toBeInTheDocument();
+  });
+
   it("greys the screen's conditions a thread would not keep while no thread is open", () => {
     renderAskTab("/agencies/5/ask?from=2026-09-01&to=2026-09-07&stop=S1&late=120");
     expect(screen.getByRole("button", { name: /^Stop .*Not used on this screen$/ })).toHaveClass("scope-bar__control--unused");

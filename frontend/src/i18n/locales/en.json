@@ -1194,7 +1194,6 @@
     "sidebar": {
       "search": "Search title, pattern or period",
       "no_matches": "No matching investigations. Try another search.",
-      "new_thread": "New investigation",
       "pinned": "Pinned",
       "today": "Today",
       "yesterday": "Yesterday",
@@ -1227,20 +1226,12 @@
           "day": "Day",
           "week": "Week",
           "month": "Month"
-        },
-        "service_label": "Service",
-        "service": {
-          "all": "All",
-          "weekday": "Weekday",
-          "weekend": "Weekend/holiday"
         }
       },
       "top_delay": {
         "title": "Top-N delays",
-        "summary_all": "{{k}} most delayed routes",
-        "summary_weekday": "{{k}} most delayed routes on weekdays",
-        "summary_weekend": "{{k}} most delayed routes on weekends and holidays",
-        "description": "Lists the routes with the highest average delay, worst first."
+        "description": "Lists the routes with the highest average delay, worst first.",
+        "summary": "{{k}} most delayed routes"
       },
       "ontime_rank": {
         "title": "On-time rate ranking",

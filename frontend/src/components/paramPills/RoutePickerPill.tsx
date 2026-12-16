@@ -47,6 +47,8 @@ type RoutePickerPillProps = {
   disabled?: boolean;
   /** Optional per-route avg delay (minutes), keyed by route_code; shows a warm-ramp chip. */
   delays?: Record<string, number | null | undefined>;
+  /** When non-empty, only these route codes are offered. */
+  limitTo?: readonly string[];
 };
 
 /** Searchable route picker that filters routes by code/name and emits the selected route code. */
@@ -58,6 +60,7 @@ export function RoutePickerPill({
   onChange,
   disabled,
   delays,
+  limitTo,
 }: RoutePickerPillProps) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -65,7 +68,10 @@ export function RoutePickerPill({
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { t } = useTranslation();
-  const { data: routes = [], isLoading } = useRoutes(agencyId);
+  const { data: allRoutes = [], isLoading } = useRoutes(agencyId);
+  const routes = limitTo?.length
+    ? allRoutes.filter((r) => r.route_code != null && limitTo.includes(r.route_code))
+    : allRoutes;
   const names = useRouteNames(agencyId);
 
   function close(refocus = true) {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import i18n from "../i18n";
 import { unnamedRouteText } from "../api/useRouteNames";
-import { buildCardTemplates, cardArgs, defaultsFor, needsRoute } from "./askCardTemplates";
+import { buildCardTemplates, cardArgs, cardSubmission, defaultsFor, effectiveRoute, needsRoute, scopedValues } from "./askCardTemplates";
 
 const routeName = (code: string) =>
   code === "1001_2345" ? "70-3 Asahi Line" : unnamedRouteText(code, i18n.t.bind(i18n));
@@ -17,18 +17,16 @@ describe("ranking card summaries, which also become the question in the conversa
     await i18n.changeLanguage("en");
   });
 
-  it("reads as a request, naming the service only when one is chosen", () => {
-    expect(summary("top_delay", { k: 5, service_type: "all" })).toBe("5 most delayed routes");
-    expect(summary("top_delay", { k: 5, service_type: "weekday" })).toBe("5 most delayed routes on weekdays");
-    expect(summary("top_delay", { k: 8, service_type: "weekend" })).toBe("8 most delayed routes on weekends and holidays");
+  it("reads as a request", () => {
+    expect(summary("top_delay", { k: 5 })).toBe("5 most delayed routes");
+    expect(summary("top_delay", { k: 8 })).toBe("8 most delayed routes");
     expect(summary("ontime_rank", { k: 5, best_first: "false" })).toBe("5 least on-time routes");
     expect(summary("ontime_rank", { k: 5, best_first: "true" })).toBe("5 most on-time routes");
   });
 
-  it("leaves an all-services ranking unqualified in Japanese too", async () => {
+  it("reads as a request in Japanese too", async () => {
     await i18n.changeLanguage("ja");
-    expect(summary("top_delay", { k: 5, service_type: "all" })).toBe("遅延の大きい系統：上位5件"); // i18n-ignore: expected copy
-    expect(summary("top_delay", { k: 5, service_type: "weekday" })).toBe("遅延の大きい系統：上位5件（平日）"); // i18n-ignore: expected copy
+    expect(summary("top_delay", { k: 5 })).toBe("遅延の大きい系統：上位5件"); // i18n-ignore: expected copy
   });
 });
 
@@ -62,16 +60,54 @@ describe("cardArgs, what a card sends to its tool", () => {
   const card = (id: string) => buildCardTemplates().find((tpl) => tpl.id === id)!;
 
   it("merges the card's fixed arguments under the chosen values", () => {
-    expect(cardArgs(card("top_delay"), { k: 8, service_type: "weekday" })).toEqual({
-      metric: "avg_delay",
-      k: 8,
-      service_type: "weekday",
-    });
+    expect(cardArgs(card("top_delay"), { k: 8 })).toEqual({ metric: "avg_delay", k: 8 });
+  });
+
+  it("leaves the day type to the scope bar: no card sends one of its own", () => {
+    for (const tpl of buildCardTemplates()) expect(cardArgs(tpl, defaultsFor(tpl))).not.toHaveProperty("service_type");
   });
 
   it("sends the on-time ranking's order as a boolean", () => {
     expect(cardArgs(card("ontime_rank"), { k: 5, best_first: "true" })).toEqual({ k: 5, best_first: true });
     expect(cardArgs(card("ontime_rank"), defaultsFor(card("ontime_rank")))).toEqual({ k: 5, best_first: false });
+  });
+});
+
+describe("the route an analysis runs on, bounded by the scope bar's routes", () => {
+  it("takes the pick as it is when the scope names no route", () => {
+    expect(effectiveRoute("J20", [])).toBe("J20");
+    expect(effectiveRoute(null, [])).toBeNull();
+  });
+
+  it("takes a pick inside the scope", () => {
+    expect(effectiveRoute("J20", ["J20", "K01"])).toBe("J20");
+  });
+
+  it("drops a pick the scope leaves out, since the analysis would read none of its data", () => {
+    expect(effectiveRoute("X99", ["J20", "K01"])).toBeNull();
+  });
+
+  it("runs on the scope's one route when it names only one", () => {
+    expect(effectiveRoute(null, ["J20"])).toBe("J20");
+    expect(effectiveRoute("X99", ["J20"])).toBe("J20");
+  });
+
+  it("applies the same bound to a card's route argument, under the name its tool takes", () => {
+    const trend = buildCardTemplates().find((tpl) => tpl.id === "route_trend")!;
+    expect(scopedValues(trend, { granularity: "week" }, ["J20"])).toEqual({ granularity: "week", route_code: "J20" });
+    expect(scopedValues(trend, { granularity: "week", route_code: "X99" }, ["J20", "K01"])).toEqual({ granularity: "week", route_code: null });
+    expect(scopedValues(trend, { granularity: "day", route_code: "X99" }, [])).toEqual({ granularity: "day", route_code: "X99" });
+  });
+});
+
+describe("cardSubmission, one run of a card", () => {
+  it("carries the tool, its arguments, and the question the thread shows", () => {
+    const top = buildCardTemplates().find((tpl) => tpl.id === "top_delay")!;
+    expect(cardSubmission(top, { k: 8 }, i18n.t.bind(i18n), routeName)).toEqual({
+      tool: "top_n",
+      args: { metric: "avg_delay", k: 8 },
+      user_summary: "8 most delayed routes",
+    });
   });
 });
 

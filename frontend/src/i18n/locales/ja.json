@@ -1194,7 +1194,6 @@
     "sidebar": {
       "search": "タイトル・系統・期間で検索",
       "no_matches": "一致する調査がありません。検索条件を変えてください。",
-      "new_thread": "新しい調査",
       "pinned": "ピン留め",
       "today": "今日",
       "yesterday": "昨日",
@@ -1227,20 +1226,12 @@
           "day": "日",
           "week": "週",
           "month": "月"
-        },
-        "service_label": "運行種別",
-        "service": {
-          "all": "すべて",
-          "weekday": "平日",
-          "weekend": "土日祝"
         }
       },
       "top_delay": {
         "title": "遅延の大きい系統 Top-N",
-        "summary_all": "遅延の大きい系統：上位{{k}}件",
-        "summary_weekday": "遅延の大きい系統：上位{{k}}件（平日）",
-        "summary_weekend": "遅延の大きい系統：上位{{k}}件（土日祝）",
-        "description": "平均遅延の大きい系統を、大きい順に一覧表示します。"
+        "description": "平均遅延の大きい系統を、大きい順に一覧表示します。",
+        "summary": "遅延の大きい系統：上位{{k}}件"
       },
       "ontime_rank": {
         "title": "定時率ランキング",
@@ -1267,7 +1258,7 @@
       }
     },
     "landing": {
-      "cards_title": "すぐに実行できる調査",
+      "cards_title": "すぐに実行できる分析",
       "question": "どの分析を、いまの条件で実行して記録に残すか。",
       "conditions": "分析は画面上部の条件で実行します。いまは{{scope}}です。",
       "condition_separator": "、",

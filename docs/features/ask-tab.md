@@ -70,7 +70,12 @@ What the user sees/does:
     "Route delay trend" / `route_trend`, "Weekday vs Weekend/Holiday" /
     `weekday_vs_weekend`, "Route overview" / `route_overview`). Their
     buttons stay disabled until a route is picked, then run that analysis
-    with its default settings for the picked route.
+    with its default settings for the picked route. When the scope bar names
+    routes, the picker offers only those, and a scope of one route runs on it
+    without a pick (`effectiveRoute`): some route tools intersect the pick
+    with the scope's routes and others replace them, so a route outside the
+    scope would make the analyses disagree. Every analysis takes its days and
+    timetable from the scope bar; no card picks a day type.
 - **Open investigation** — a "← Your investigations" button above the
   header returns to the landing. The list is not shown beside an
   investigation's results, so they have the page's width.
@@ -97,8 +102,9 @@ What the user sees/does:
     `conditions`, which `_run_card` (`api/routers/conversations.py`) records
     from the dispatched filters. A card's own `from_date`/`to_date` win over
     them, as they do at dispatch; a card's own route narrows the link to that
-    route; a top-N card's `service_type` replaces the service filter, mapped
-    as `_SERVICE_TYPE_MAP` (`pipeline/query/tools.py`) maps it.
+    route; a saved top-N card that carries a `service_type` replaces the
+    service filter with it, mapped as `_SERVICE_TYPE_MAP`
+    (`pipeline/query/tools.py`) maps it.
   - A saved card whose message has no recorded period has no link: a link to
     the screen's default days would show other figures.
   - Ranking links set `sparse=1`, so the Routes table ranks at
