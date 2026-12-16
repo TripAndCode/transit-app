@@ -1082,10 +1082,8 @@
       "new_analysis": "別の分析を始める",
       "unavailable": "調査を開けませんでした。接続を確認してください。ログインせずに保存した調査は、保存したブラウザでのみ開けます。",
       "retry": "再試行",
-      "export_snapshot": "結果を保存（JSON）",
+      "export_snapshot": "結果と会話（JSON）",
       "export_csv": "表{{index}}のCSV",
-      "export_notice": "選択したステップと取得済みの結果を保存します。再計算はしません。会話の内容を含むため共有前に確認してください。JSONのアプリ内再読み込みは未対応です。",
-      "export_failed": "ダウンロードを作成できませんでした。もう一度お試しください。",
       "title": "調査",
       "step_count_one": "{{count}}ステップ",
       "step_count_other": "{{count}}ステップ",
@@ -1095,7 +1093,8 @@
       "return_latest": "最新の結果に戻る",
       "saved_result_notice": "取得済みの結果です。開くだけでは再取得しません。画面上部の条件を変えても、この結果は変わりません。",
       "full_log": "会話全文を開く",
-      "no_questions": "この調査にはまだステップがありません。分析を選んで始めましょう。"
+      "no_questions": "この調査にはまだステップがありません。分析を選んで始めましょう。",
+      "conditions_label": "この結果の条件"
     },
     "thinking": "考え中...",
     "dock": {

@@ -1,18 +1,25 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ConvMessage } from "../../api/types";
+import { downloadCsv } from "../../components/analysis/csv";
+import { ExportMenu, type ExportMenuItem } from "../../components/ExportMenu";
+import { useAgencyCredit } from "../../components/useAgencyCredit";
 import { MessageList } from "./MessageList";
 import { investigationSteps } from "./investigationSteps";
 import type { NextStepAction } from "./nextStepChips";
-import { ResultExports } from "./ResultExports";
+import { resultConditionTags } from "./resultConditions";
+import { downloadSnapshot, resultTableCsv } from "./resultSnapshot";
 import { stopEvidence, type StopFocus } from "./stopEvidence";
 import { StopEvidenceChart } from "./StopEvidenceChart";
 import { StopPatternResult } from "./StopPatternResult";
 import { Tooltip } from "../../components/Tooltip";
 import "./investigation.css";
 
-export function InvestigationCanvas({ agencyId, messages, formatRoute, onStepChange, onChip, children }: {
+export function InvestigationCanvas({ agencyId, agencyName = "", routeGroup, messages, formatRoute, onStepChange, onChip, children }: {
   agencyId: number;
+  agencyName?: string;
+  /** The line a route code belongs to, so a whole line's routes read as one tag. */
+  routeGroup?: (code: string) => string | undefined;
   messages: ConvMessage[];
   formatRoute: (code: string | null | undefined) => string;
   onStepChange?: () => void;
@@ -24,6 +31,8 @@ export function InvestigationCanvas({ agencyId, messages, formatRoute, onStepCha
   children?: ReactNode | ((context: { messages: ConvMessage[]; focus: StopFocus | null }) => ReactNode);
 }) {
   const { t } = useTranslation();
+  const credit = useAgencyCredit(agencyId);
+  const chartRef = useRef<HTMLDivElement>(null);
   const steps = investigationSteps(messages);
   const latest = steps.at(-1);
   const [selection, setSelection] = useState<{ id: number; latestId: number } | null>(null);
@@ -43,18 +52,49 @@ export function InvestigationCanvas({ agencyId, messages, formatRoute, onStepCha
   const sourceId = answers.find((message) => typeof message.args?.context_message_id === "number")?.args?.context_message_id;
   const source = messages.find((message) => message.message_id === sourceId);
   const visibleAnswers = source && stopEvidence(source) ? [source, ...answers] : answers;
+  const tagged = [...answers].reverse().find((message) => message.conditions) ?? answers.at(-1);
+  const tags = resultConditionTags(tagged, { t, agencyName, routeLabel: formatRoute, routeGroup });
+  const chart = answers.find((message) => message.result?.kind === "series" && Array.isArray(message.result.series) && message.result.series.length > 0);
+  const tables = selected.messages.flatMap((message) => {
+    const rows = resultTableCsv(agencyId, message, credit);
+    return rows ? [{ id: message.message_id, rows }] : [];
+  });
+  const exportItems: ExportMenuItem[] = answers.length === 0 ? [] : [
+    ...tables.map((table, index) => ({
+      id: `csv-${table.id}`,
+      label: t("ask.workspace.export_csv", { index: index + 1 }),
+      onSelect: () => downloadCsv(`ask-${agencyId}-${table.id}`, table.rows),
+    })),
+    { id: "json", label: t("ask.workspace.export_snapshot"), onSelect: () => downloadSnapshot(agencyId, selected) },
+  ];
 
   return (
     <section className="investigation" aria-label={t("ask.workspace.title")}>
       <header className="investigation-heading">
-        <Tooltip label={selected.question || t("ask.workspace.retained_result")}>
-          <h2
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- heading, not a control; keyboard-focusable only so the tooltip revealing the untruncated question is reachable
-            tabIndex={0}
-          >
-            {selected.question.split("\n")[0] || t("ask.workspace.retained_result")}
-          </h2>
-        </Tooltip>
+        <div className="investigation-heading-text">
+          <Tooltip label={selected.question || t("ask.workspace.retained_result")}>
+            <h2
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- heading, not a control; keyboard-focusable only so the tooltip revealing the untruncated question is reachable
+              tabIndex={0}
+            >
+              {selected.question.split("\n")[0] || t("ask.workspace.retained_result")}
+            </h2>
+          </Tooltip>
+          {tags.length > 0 && (
+            <ul className="investigation-conditions" aria-label={t("ask.workspace.conditions_label")}>
+              {tags.map((tag, index) => <li key={`${index}:${tag}`}>{tag}</li>)}
+            </ul>
+          )}
+        </div>
+        {exportItems.length > 0 && (
+          <ExportMenu
+            showShareLink={false}
+            showPrint={false}
+            svgContainerRef={chart ? chartRef : undefined}
+            pngFilenameBase={chart ? `ask-${agencyId}-${chart.message_id}` : undefined}
+            items={exportItems}
+          />
+        )}
       </header>
       <details className="investigation-history">
         <summary>{t("ask.workspace.steps")} · {t("ask.workspace.step_count", { count: steps.length })}</summary>
@@ -88,7 +128,9 @@ export function InvestigationCanvas({ agencyId, messages, formatRoute, onStepCha
           message={message} onFocus={(next) => setFocusEdit({ stepId: selected.id, focus: next })} />;
         return points ? <StopEvidenceChart key={`${selected.id}:${message.message_id}`} messageId={message.message_id} points={points}
           message={message} onFocus={(next) => setFocusEdit({ stepId: selected.id, focus: next })} />
-          : <MessageList key={message.message_id} messages={[message]} formatRoute={formatRoute} t={t} onChip={onChip} agencyId={agencyId} />;
+          : <div key={message.message_id} ref={message.message_id === chart?.message_id ? chartRef : undefined}>
+            <MessageList messages={[message]} formatRoute={formatRoute} t={t} onChip={onChip} agencyId={agencyId} />
+          </div>;
       })}
       <details
         className="investigation-log"
@@ -98,7 +140,6 @@ export function InvestigationCanvas({ agencyId, messages, formatRoute, onStepCha
         <summary>{t("ask.evidence.recorded")}</summary>
         {recordedOpen && <MessageList messages={selected.messages.filter((message) => message.role !== "user")} formatRoute={formatRoute} t={t} onChip={onChip} agencyId={agencyId} />}
       </details>
-      <ResultExports key={selected.id} agencyId={agencyId} step={selected} />
       {isLatest && (typeof children === "function" ? children({ messages, focus }) : children)}
       <details
         className="investigation-log"

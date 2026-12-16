@@ -371,6 +371,8 @@ export function AskTab() {
             <InvestigationCanvas
               key={`${id}:${activeId}`}
               agencyId={id ?? 0}
+              agencyName={routeNames.agencyName ?? ""}
+              routeGroup={(code) => routeNames.data.get(code)}
               messages={messages}
               formatRoute={routeNames.format}
               onStepChange={() => scrollRef.current?.scrollTo({ top: 0 })}

@@ -379,6 +379,45 @@ describe("ExportMenu groups", () => {
     expect(screen.getByRole("menuitem", { name: "Create share link" })).toHaveFocus();
   });
 
+  it("lists a screen's own downloads after the built-in ones and closes once one is made", async () => {
+    const json = vi.fn();
+    renderMenu("/agencies/1/ask", {
+      csv: null,
+      items: [{ id: "json", label: "JSON (includes the conversation)", onSelect: json }],
+    });
+    openMenu();
+    const download = within(screen.getByRole("group", { name: "Download" })).getAllByRole("menuitem");
+    expect(names(download)).toEqual(["JSON (includes the conversation)"]);
+    fireEvent.click(download[0]);
+    await vi.waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    expect(json).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says a screen's own download failed and keeps the menu open to retry", async () => {
+    const failing = vi.fn().mockRejectedValue(new Error("canvas"));
+    renderMenu("/agencies/1/ask", {
+      csv: null,
+      items: [{ id: "png", label: "PNG image", onSelect: failing }],
+    });
+    openMenu();
+    fireEvent.click(screen.getByRole("menuitem", { name: "PNG image" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Could not create the file");
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+  });
+
+  it("leaves out the share link, print and the separator before them when a screen has no link to share", () => {
+    renderMenu("/agencies/1/ask", {
+      csv: null,
+      showShareLink: false,
+      showPrint: false,
+      items: [{ id: "json", label: "JSON", onSelect: () => {} }],
+    });
+    openMenu();
+    expect(names(screen.getAllByRole("menuitem"))).toEqual(["JSON"]);
+    expect(screen.queryByRole("separator")).toBeNull();
+  });
+
   it("names the menu 書き出し in Japanese and Export in English", () => {
     expect(i18n.getFixedT("ja", "design")("exportMenu")).toBe("書き出し");
     expect(i18n.getFixedT("en", "design")("exportMenu")).toBe("Export");

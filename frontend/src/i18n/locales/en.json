@@ -1082,10 +1082,8 @@
       "new_analysis": "Start another analysis",
       "unavailable": "This investigation could not be opened. Check your connection. An investigation saved without signing in opens only in the browser where it was saved.",
       "retry": "Try again",
-      "export_snapshot": "Download result (JSON)",
+      "export_snapshot": "Result and conversation (JSON)",
       "export_csv": "Table {{index}} CSV",
-      "export_notice": "Exports the selected step and its stored result, without recalculating. Files may contain conversation text; check before sharing. JSON cannot yet be reopened in the app.",
-      "export_failed": "Could not create the download. Please try again.",
       "title": "Investigation",
       "step_count_one": "{{count}} step",
       "step_count_other": "{{count}} steps",
@@ -1095,7 +1093,8 @@
       "return_latest": "Return to latest",
       "saved_result_notice": "Previously returned results — opening a step does not fetch new data. Changing the conditions at the top of the screen does not change this result.",
       "full_log": "Full conversation",
-      "no_questions": "This investigation has no steps yet. Pick an analysis to start."
+      "no_questions": "This investigation has no steps yet. Pick an analysis to start.",
+      "conditions_label": "This result's conditions"
     },
     "thinking": "Thinking...",
     "dock": {
