@@ -2954,7 +2954,7 @@
     "unreplayable_title": "There is no record to replay for {{day}}",
     "unreplayable_body": "This day's observations per hour are still in the aggregates, but the original records that move each bus stop by stop could not be found.",
     "unreplayable_body_no_hours": "The original records that move each bus stop by stop could not be found for this day.",
-    "unreplayable_link": "See this day's delay by hour",
+    "unreplayable_link": "Open this day on Time",
     "observed_hours_title": "Observations per hour on {{day}}",
     "observed_hours_peak": "Most observations fall in the {{hour}}:00 hour ({{observations}}).",
     "observed_hours_aria": "Bar chart of observations per hour, {{first}}:00 to {{last}}:00",
@@ -2962,7 +2962,8 @@
     "observed_hours_tick": "{{hour}}:00",
     "observed_hours_scope": "{{agency}}, the {{day}} service day. Observations from the hourly aggregate table, {{total}} in all.",
     "observed_hours_scope_no_agency": "The {{day}} service day. Observations from the hourly aggregate table, {{total}} in all.",
-    "observed_hours_unit": "Each observation is one trip's last predicted delay at one stop, so this counts stop visits, not buses."
+    "observed_hours_unit": "Each observation is one trip's last predicted delay at one stop, so this counts stop visits, not buses.",
+    "period_none": "No day"
   },
   "capability": {
     "basic": {

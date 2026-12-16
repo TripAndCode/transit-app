@@ -100,7 +100,7 @@ describe("Sidebar", () => {
     renderSidebar("/agencies/1/bus-town");
     const nav = screen.getByRole("navigation", { name: "Destinations" });
     expect(within(nav).queryByRole("link", { name: "Bus Town" })).toBeNull();
-    expect(within(nav).getByRole("link", { name: "Live" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Live" })).toHaveAttribute("aria-current", "true");
     expect(within(nav).getByRole("link", { name: "Pulse" })).not.toHaveAttribute("aria-current");
   });
 

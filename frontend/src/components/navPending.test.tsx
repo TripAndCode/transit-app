@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { Suspense, addTransitionType, lazy } from "react";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
+import { createMemoryRouter, MemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
 import { renderWithProviders } from "../test/renderWithProviders";
 import { NavPendingProvider, PendingNavLink } from "./navPending";
 
@@ -109,10 +109,10 @@ describe("PendingNavLink current", () => {
     renderWithProviders(<RouterProvider router={router} />);
   }
 
-  it("marks a link current on a screen that sits under it", () => {
+  it("marks a link current on a screen that sits under it, not as the page it leads to", () => {
     renderAt("/bus-town", true);
     const link = screen.getByRole("link", { name: "Live" });
-    expect(link).toHaveAttribute("aria-current", "page");
+    expect(link).toHaveAttribute("aria-current", "true");
     expect(link).toHaveClass("station", "active");
     expect(link).toHaveAttribute("href", "/live");
   });
@@ -155,5 +155,16 @@ describe("PendingNavLink current", () => {
     expect(screen.getByRole("link", { name: "Live" })).toBe(link);
     expect(link).toHaveFocus();
     expect(link).toHaveAttribute("aria-current", "page");
+  });
+
+  it("names its own route current in the caller's word, as a NavLink does", () => {
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/live"]}>
+        <PendingNavLink to="/live" current={false} aria-current="location">
+          Live
+        </PendingNavLink>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("link", { name: "Live" })).toHaveAttribute("aria-current", "location");
   });
 });

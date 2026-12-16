@@ -210,6 +210,18 @@ describe("BusTownPage", () => {
     expect(during).toMatch(/1\/4|Jan 4/);
   });
 
+  it("names no period while its first day is still loading, rather than one it does not use", () => {
+    setup(nonEmptyReplay({ date: null, loading: true, loaded: false }));
+    renderBusTown();
+    expect(screen.getByRole("button", { name: /^Period / })).toHaveTextContent("Loading...");
+  });
+
+  it("names no period for an agency with no day to replay", () => {
+    setup(emptyReplay({ date: null, availableDates: [] }));
+    renderBusTown();
+    expect(screen.getByRole("button", { name: /^Period / })).toHaveTextContent("No day");
+  });
+
   it("calls a day with stop events but nothing to draw empty, not unrecorded", () => {
     setup(emptyReplay({ originHour: 4, departuresByHour: [{ hour: 7, departures: 30 }] }));
     renderBusTown();
@@ -249,13 +261,13 @@ describe("BusTownPage", () => {
   it("opens Time on the unreplayable day alone, not on conditions Bus Town never used", () => {
     setup(emptyReplay({ departuresByHour: [{ hour: 7, departures: 30 }] }));
     renderBusTown("?dow=weekday&time_band=am_peak&from=2026-06-01&to=2026-06-07");
-    expect(screen.getByRole("link", { name: "See this day's delay by hour" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open this day on Time" })).toHaveAttribute(
       "href",
       "/agencies/8/time?from=2026-01-05&to=2026-01-05",
     );
   });
 
-  it("says a day with nothing to replay has no record, and offers its delay by hour instead", () => {
+  it("says a day with nothing to replay has no record, and offers its day on Time instead", () => {
     setup(emptyReplay({ departuresByHour: [{ hour: 7, departures: 30 }] }));
     renderBusTown();
     expect(
@@ -266,7 +278,7 @@ describe("BusTownPage", () => {
         "This day's observations per hour are still in the aggregates, but the original records that move each bus stop by stop could not be found.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "See this day's delay by hour" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Open this day on Time" })).toHaveAttribute(
       "href",
       "/agencies/8/time?from=2026-01-05&to=2026-01-05",
     );
@@ -295,7 +307,7 @@ describe("BusTownPage", () => {
       screen.getByText("The original records that move each bus stop by stop could not be found for this day."),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Observations per hour/)).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "See this day's delay by hour" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Open this day on Time" })).not.toBeInTheDocument();
   });
 
   it("shows an error banner when the day fails to load", () => {

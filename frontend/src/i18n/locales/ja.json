@@ -2954,7 +2954,7 @@
     "unreplayable_title": "{{day}}は再生できる記録がありません",
     "unreplayable_body": "この日の時間別の観測数は集計に残っていますが、バスを停留所ごとに動かすための元の記録が見つかりませんでした。",
     "unreplayable_body_no_hours": "この日は、バスを停留所ごとに動かすための元の記録が見つかりませんでした。",
-    "unreplayable_link": "この日の時間別の遅延を見る",
+    "unreplayable_link": "この日を「時間」で開く",
     "observed_hours_title": "{{day}}の時間別の観測数",
     "observed_hours_peak": "観測がいちばん多いのは{{hour}}時台（{{observations}}件）です。",
     "observed_hours_aria": "{{first}}時から{{last}}時までの時間別の観測数の棒グラフ",
@@ -2962,7 +2962,8 @@
     "observed_hours_tick": "{{hour}}時",
     "observed_hours_scope": "{{agency}}、{{day}}の運行日。時間別の集計表にある観測数で、合計{{total}}件です。",
     "observed_hours_scope_no_agency": "{{day}}の運行日。時間別の集計表にある観測数で、合計{{total}}件です。",
-    "observed_hours_unit": "観測1件は、1便が1つの停留所で最後に予測された遅れです。便の数ではなく、停留所を通った回数です。"
+    "observed_hours_unit": "観測1件は、1便が1つの停留所で最後に予測された遅れです。便の数ではなく、停留所を通った回数です。",
+    "period_none": "日付なし"
   },
   "capability": {
     "basic": {

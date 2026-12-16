@@ -196,6 +196,7 @@ function BusTownPageForAgency({ agencyId }: { agencyId: number | null }) {
             routes: [],
           },
           locked: { keys: ["period", "days", "time", "routes"], reason: t("busTown.scope_locked") },
+          labels: shownDay == null ? { period: t(replay.loading ? "common.loading" : "busTown.period_none") } : undefined,
         }}
       />
       <PageHeader
