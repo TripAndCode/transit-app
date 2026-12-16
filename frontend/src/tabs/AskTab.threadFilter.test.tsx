@@ -103,15 +103,13 @@ async function pick(token: string, choice: string) {
 }
 
 function runCard() {
-  const landing = screen.getByText("Pick a ready-made analysis").parentElement!.parentElement!;
-  return landing.querySelectorAll<HTMLButtonElement>("button:not([disabled])")[0];
+  return within(screen.getByRole("region", { name: "Run at once" })).getAllByRole("button", { name: "Run" })[0];
 }
 
 const patchedFilters = () => client.patches.map((p) => p.body.filter_ctx);
 
-async function openHistory() {
-  await userEvent.click(screen.getByText("Your investigations"));
-  return screen.getByRole("button", { name: /Thread one/ });
+function threadInHistory() {
+  return screen.findByRole("button", { name: /Thread one/ });
 }
 
 describe("AskTab thread filter saves", () => {
@@ -133,7 +131,7 @@ describe("AskTab thread filter saves", () => {
   it("shows, after a re-pick of the open thread, the filter the dispatch then saves", async () => {
     renderWithProviders(tree());
     await pick("Days All", "Weekdays");
-    await userEvent.click(await openHistory());
+    await userEvent.click(await threadInHistory());
     expect(screen.getByRole("button", { name: "Days weekdays" })).toBeInTheDocument();
 
     await userEvent.click(runCard());
@@ -148,7 +146,7 @@ describe("AskTab thread filter saves", () => {
     vi.spyOn(window, "confirm").mockReturnValue(true);
     renderWithProviders(tree());
     await pick("Days All", "Weekdays");
-    const history = await openHistory();
+    const history = await threadInHistory();
     await userEvent.click(within(history.parentElement!).getByRole("button", { name: "More options" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
     await act(async () => client.patches[0].reject(new Error("404")));

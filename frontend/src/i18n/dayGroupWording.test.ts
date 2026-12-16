@@ -16,7 +16,6 @@ const DAY_TYPE_STRINGS: Record<string, string> = {
   "reports.dwell_run.compare_day_types": ja.reports.dwell_run.compare_day_types,
   "palette.nav_compare_sublabel": ja.palette.nav_compare_sublabel,
   "ask.col.kyujitsu_min": ja.ask.col.kyujitsu_min,
-  "ask.card.param.service.weekend": ja.ask.card.param.service.weekend,
   "overview.service_split.see_compare": ja.overview.service_split.see_compare,
 };
 
@@ -42,7 +41,6 @@ describe("en day-group wording", () => {
   it("names holidays on the day-type side and leaves them out of the Sat/Sun filter", () => {
     expect(en.reports.type.compare_ranking).toMatch(/holiday/i);
     expect(en.reports.desc.route_delay).toMatch(/holiday/i);
-    expect(en.ask.card.param.service.weekend).toMatch(/holiday/i);
     expect(en.scope.control.weekend).not.toMatch(/holiday/i);
   });
 });

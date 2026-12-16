@@ -25,6 +25,8 @@ type ParamStripProps = {
   busy: boolean;
   /** Names of required params still missing (drives 実行 disabled and `*` markers). */
   missing: string[];
+  /** The scope bar's routes; when non-empty, the route picker offers only these. */
+  scopeRoutes?: readonly string[];
 };
 
 export function ParamStrip({
@@ -35,6 +37,7 @@ export function ParamStrip({
   onSubmit,
   busy,
   missing,
+  scopeRoutes = [],
 }: ParamStripProps) {
   const { t } = useTranslation();
   const canRun = !busy && missing.length === 0;
@@ -59,7 +62,7 @@ export function ParamStrip({
         const isMissing = missing.includes(spec.name);
         return (
           <span key={spec.name} style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
-            {renderPill(spec, values, onChange, agencyId, busy, t)}
+            {renderPill(spec, values, onChange, agencyId, busy, t, scopeRoutes)}
             {isMissing && (
               <span
                 aria-label={t("ask.dock.required_marker")}
@@ -108,6 +111,7 @@ function renderPill(
   agencyId: number,
   busy: boolean,
   t: TFunction,
+  scopeRoutes: readonly string[],
 ) {
   const v = values[spec.name];
   if (spec.kind === "limit") {
@@ -118,21 +122,6 @@ function renderPill(
         min={spec.min}
         max={spec.max}
         onChange={(n) => onChange(spec.name, n)}
-        disabled={busy}
-      />
-    );
-  }
-  if (spec.kind === "service") {
-    return (
-      <SegmentedPill
-        label={t("ask.card.param.service_label")}
-        value={(typeof v === "string" ? v : spec.default) ?? "all"}
-        options={[
-          { value: "all", label: t("ask.card.param.service.all") },
-          { value: "weekday", label: t("ask.card.param.service.weekday") },
-          { value: "weekend", label: t("ask.card.param.service.weekend") },
-        ]}
-        onChange={(s) => onChange(spec.name, s)}
         disabled={busy}
       />
     );
@@ -174,6 +163,7 @@ function renderPill(
         placeholder={t("ask.card.param.route_placeholder")}
         onChange={(rc) => onChange(spec.name, rc)}
         disabled={busy}
+        limitTo={scopeRoutes}
       />
     );
   }

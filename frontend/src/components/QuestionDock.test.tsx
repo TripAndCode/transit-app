@@ -16,11 +16,9 @@ const templates = buildCardTemplates();
 function Harness({
   onSubmit,
   busy = false,
-  showToolbar = true,
 }: {
   onSubmit: (payload: { tool: string; args: Record<string, unknown>; user_summary: string }) => void | Promise<void>;
   busy?: boolean;
-  showToolbar?: boolean;
 }) {
   const [composingId, setComposingId] = useState<string | null>(null);
   const [values, setValues] = useState<Record<string, unknown>>({});
@@ -37,36 +35,23 @@ function Harness({
   }
 
   return (
-    <>
-      {/* Stands in for a landing-area pill (AskLandingCards), which can open
-       *  a chip even while the dock's own toolbar is hidden. */}
-      {!showToolbar && (
-        <button
-          type="button"
-          onClick={() => handleChipTap(templates.find((tpl) => tpl.id === "top_delay")!)}
-        >
-          external-open
-        </button>
-      )}
-      <QuestionDock
-        agencyId={1}
-        busy={busy}
-        onSubmit={onSubmit}
-        composingId={composingId}
-        values={values}
-        onChipTap={handleChipTap}
-        onValueChange={(name, next) => setValues((prev) => ({ ...prev, [name]: next }))}
-        onRunComplete={() => {
-          setComposingId(null);
-          setValues({});
-        }}
-        showToolbar={showToolbar}
-      />
-    </>
+    <QuestionDock
+      agencyId={1}
+      busy={busy}
+      onSubmit={onSubmit}
+      composingId={composingId}
+      values={values}
+      onChipTap={handleChipTap}
+      onValueChange={(name, next) => setValues((prev) => ({ ...prev, [name]: next }))}
+      onRunComplete={() => {
+        setComposingId(null);
+        setValues({});
+      }}
+    />
   );
 }
 
-function setup(overrides: { busy?: boolean; showToolbar?: boolean } = {}) {
+function setup(overrides: { busy?: boolean } = {}) {
   const onSubmit = vi.fn();
   renderWithProviders(<Harness onSubmit={onSubmit} {...overrides} />);
   return { onSubmit };
@@ -134,12 +119,7 @@ describe("QuestionDock", () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     const payload = onSubmit.mock.calls[0][0];
     expect(payload.tool).toBe("top_n");
-    // fixed_args (metric) merged with default values (k, service_type).
-    expect(payload.args).toMatchObject({
-      metric: "avg_delay",
-      k: 5,
-      service_type: "all",
-    });
+    expect(payload.args).toEqual({ metric: "avg_delay", k: 5 });
     expect(typeof payload.user_summary).toBe("string");
     expect(payload.user_summary.length).toBeGreaterThan(0);
   });
@@ -163,7 +143,6 @@ describe("QuestionDock", () => {
         onChipTap={vi.fn()}
         onValueChange={vi.fn()}
         onRunComplete={vi.fn()}
-        showToolbar={false}
       />,
     );
 
@@ -173,6 +152,37 @@ describe("QuestionDock", () => {
     expect(payload.args.route_code).toBe("1001_2345");
     expect(payload.user_summary).toContain("70-3");
     expect(payload.user_summary).not.toContain("1001_2345");
+  });
+
+  it("runs a route analysis on the scope's one route, whatever was picked before the scope changed", async () => {
+    vi.spyOn(hooks, "useRoutes").mockReturnValue({
+      data: [
+        { route_id: "1", route_code: "J20", route_short_name: "J20", route_long_name: null, trip_headsigns: [] },
+        { route_id: "2", route_code: "K01", route_short_name: "K01", route_long_name: null, trip_headsigns: [] },
+      ],
+      isLoading: false,
+    } as never);
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    renderWithProviders(
+      <QuestionDock
+        agencyId={1}
+        busy={false}
+        onSubmit={onSubmit}
+        composingId="route_overview"
+        values={{ route_code: "J20" }}
+        scopeRoutes={["K01"]}
+        onChipTap={vi.fn()}
+        onValueChange={vi.fn()}
+        onRunComplete={vi.fn()}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Route: K01" }));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([expect.stringContaining("K01")]);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: i18n.t("ask.dock.run") }));
+    expect(onSubmit.mock.calls[0][0].args.route_code).toBe("K01");
   });
 
   it("coerces the best_first metric string to a boolean in args", async () => {
@@ -189,26 +199,6 @@ describe("QuestionDock", () => {
     expect(payload.tool).toBe("on_time");
     // default best_first is "false" (string) → coerced to boolean false.
     expect(payload.args.best_first).toBe(false);
-  });
-
-  it("renders nothing when idle and showToolbar is false (landing state)", () => {
-    setup({ showToolbar: false });
-    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("button", { name: i18n.t("ask.dock.run") }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(i18n.t("ask.dock.chip_strip_idle_hint")),
-    ).not.toBeInTheDocument();
-  });
-
-  it("still raises the ParamStrip when composing externally, even with showToolbar false", async () => {
-    const user = userEvent.setup();
-    setup({ showToolbar: false });
-    await user.click(screen.getByText("external-open"));
-    expect(screen.getByRole("button", { name: i18n.t("ask.dock.run") })).toBeInTheDocument();
-    // The chip toolbar itself stays hidden -- only ParamStrip appears.
-    expect(screen.queryByRole("toolbar")).not.toBeInTheDocument();
   });
 
   it("collapses the ParamStrip when the active chip is tapped again", async () => {

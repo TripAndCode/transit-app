@@ -1095,8 +1095,7 @@
       "return_latest": "最新の結果に戻る",
       "saved_result_notice": "取得済みの結果です。開くだけでは再取得しません。上のフィルターは次の分析用で、この結果の条件とは異なる場合があります。",
       "full_log": "会話全文を開く",
-      "new_analysis_first": "分析を始める",
-      "no_questions": "この調査にはまだステップがありません。分析カードを選んで始めましょう。"
+      "no_questions": "この調査にはまだステップがありません。分析を選んで始めましょう。"
     },
     "thinking": "考え中...",
     "dock": {
@@ -1195,7 +1194,6 @@
     "sidebar": {
       "search": "タイトル・系統・期間で検索",
       "no_matches": "一致する調査がありません。検索条件を変えてください。",
-      "new_thread": "新しい調査",
       "pinned": "ピン留め",
       "today": "今日",
       "yesterday": "昨日",
@@ -1228,28 +1226,20 @@
           "day": "日",
           "week": "週",
           "month": "月"
-        },
-        "service_label": "運行種別",
-        "service": {
-          "all": "すべて",
-          "weekday": "平日",
-          "weekend": "土日祝"
         }
       },
       "top_delay": {
         "title": "遅延の大きい系統 Top-N",
-        "summary_all": "遅延の大きい系統：上位{{k}}件",
-        "summary_weekday": "遅延の大きい系統：上位{{k}}件（平日）",
-        "summary_weekend": "遅延の大きい系統：上位{{k}}件（土日祝）",
-        "example_answer": "例: 平均遅延の大きい系統を、大きい順に一覧表示します。"
+        "description": "平均遅延の大きい系統を、大きい順に一覧表示します。",
+        "summary": "遅延の大きい系統：上位{{k}}件"
       },
       "ontime_rank": {
         "title": "定時率ランキング",
         "best": "良い順",
         "worst": "悪い順",
-        "example_answer": "例: 定時率の低い順に、系統と割合を一覧表示します。",
         "summary_worst": "定時率の低い系統：{{k}}件",
-        "summary_best": "定時率の高い系統：{{k}}件"
+        "summary_best": "定時率の高い系統：{{k}}件",
+        "description": "定時率の低い順に、系統と割合を一覧表示します。"
       },
       "route_trend": {
         "title": "系統の遅延推移",
@@ -1268,10 +1258,15 @@
       }
     },
     "landing": {
-      "header_title": "用意された分析から選ぶ",
-      "header_subtitle": "画面と同じ数字を、条件つきの記録として残し、書き出せます",
-      "cards_title": "すぐに実行できる調査",
-      "pills_title": "その他の分析"
+      "cards_title": "すぐに実行できる分析",
+      "question": "どの分析を、いまの条件で実行して記録に残すか。",
+      "conditions": "分析は画面上部の条件で実行します。いまは{{scope}}です。",
+      "condition_separator": "、",
+      "route_title": "系統を選んで実行する分析",
+      "route_hint": "次の{{count}}つは、系統を1つ選ぶと実行できます。",
+      "route_placeholder": "系統を選択してください",
+      "history_hint": "実行した分析は、取得した時点の結果のまま残ります。",
+      "route_hint_scoped": "次の{{count}}つは、上部のバーで絞った系統「{{route}}」で実行します。"
     }
   },
   "reports": {

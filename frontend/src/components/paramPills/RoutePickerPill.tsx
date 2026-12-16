@@ -16,6 +16,7 @@
 import { useState, useRef, useLayoutEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { useRoutes } from "../../api/hooks";
+import type { Route } from "../../api/types";
 import { routesAlike } from "../../api/routeDisplayName";
 import { routeWhereText, useRouteNames } from "../../api/useRouteNames";
 import { RoutePartsLabel } from "../RouteLabel";
@@ -47,6 +48,8 @@ type RoutePickerPillProps = {
   disabled?: boolean;
   /** Optional per-route avg delay (minutes), keyed by route_code; shows a warm-ramp chip. */
   delays?: Record<string, number | null | undefined>;
+  /** When non-empty, only these route codes are offered. */
+  limitTo?: readonly string[];
 };
 
 /** Searchable route picker that filters routes by code/name and emits the selected route code. */
@@ -58,6 +61,7 @@ export function RoutePickerPill({
   onChange,
   disabled,
   delays,
+  limitTo,
 }: RoutePickerPillProps) {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -65,7 +69,8 @@ export function RoutePickerPill({
   const ref = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const { t } = useTranslation();
-  const { data: routes = [], isLoading } = useRoutes(agencyId);
+  const { data: allRoutes = [], isLoading } = useRoutes(agencyId);
+  const routes = limitTo?.length ? scopeRouteRows(allRoutes, limitTo, isLoading) : allRoutes;
   const names = useRouteNames(agencyId);
 
   function close(refocus = true) {
@@ -183,4 +188,16 @@ export function RoutePickerPill({
       )}
     </div>
   );
+}
+
+/** The rows for a scope's routes. A scope route the timetable no longer lists
+ *  still has observations the analyses can read, so it is offered by its code
+ *  rather than dropped. */
+function scopeRouteRows(all: readonly Route[], codes: readonly string[], isLoading: boolean): Route[] {
+  const listed = all.filter((r) => r.route_code != null && codes.includes(r.route_code));
+  if (isLoading) return listed;
+  const unlisted = codes
+    .filter((c) => !all.some((r) => r.route_code === c))
+    .map((c) => ({ route_id: c, route_code: c, route_short_name: null, route_long_name: null, trip_headsigns: [] }));
+  return [...listed, ...unlisted];
 }

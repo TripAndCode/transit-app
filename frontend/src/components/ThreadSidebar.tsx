@@ -75,10 +75,9 @@ type Props = {
   agencyId: number;
   activeId: string | null;
   onSelect: (conversationId: string | null) => void;
-  onNewThread: () => void;
 };
 
-export function ThreadSidebar({ agencyId, activeId, onSelect, onNewThread }: Props) {
+export function ThreadSidebar({ agencyId, activeId, onSelect }: Props) {
   const { t } = useTranslation();
   const { data: conversations = [], isLoading } = useConversations(agencyId);
   const routeNames = useRouteNames(agencyId);
@@ -239,35 +238,6 @@ export function ThreadSidebar({ agencyId, activeId, onSelect, onNewThread }: Pro
         background: "var(--bg-surface)",
       }}
     >
-      {/* New thread button */}
-      <div style={{ padding: "var(--space-3)" }}>
-        <button
-          type="button"
-          onClick={onNewThread}
-          style={{
-            width: "100%",
-            background: "var(--accent)",
-            color: "var(--on-accent)",
-            border: "none",
-            borderRadius: "var(--radius)",
-            padding: "9px var(--space-3)",
-            fontSize: 14,
-            fontWeight: 600,
-            cursor: "pointer",
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--space-2)",
-            justifyContent: "center",
-            transition: "opacity var(--transition)",
-          }}
-          onMouseEnter={(e) => { (e.currentTarget as HTMLButtonElement).style.opacity = "0.85"; }}
-          onMouseLeave={(e) => { (e.currentTarget as HTMLButtonElement).style.opacity = "1"; }}
-        >
-          <span style={{ fontSize: 16, lineHeight: 1 }}>＋</span>
-          {t("ask.sidebar.new_thread")}
-        </button>
-      </div>
-
       {/* Thread list */}
       <div style={{ padding: "0 var(--space-3) var(--space-3)" }}>
         <input

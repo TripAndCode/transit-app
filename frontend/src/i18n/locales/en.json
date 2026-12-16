@@ -1095,8 +1095,7 @@
       "return_latest": "Return to latest",
       "saved_result_notice": "Previously returned results — opening a step does not fetch new data. The filters above apply to your next analysis, not necessarily this result.",
       "full_log": "Full conversation",
-      "new_analysis_first": "Start an analysis",
-      "no_questions": "This investigation has no steps yet. Pick an analysis card to start."
+      "no_questions": "This investigation has no steps yet. Pick an analysis to start."
     },
     "thinking": "Thinking...",
     "dock": {
@@ -1195,7 +1194,6 @@
     "sidebar": {
       "search": "Search title, pattern or period",
       "no_matches": "No matching investigations. Try another search.",
-      "new_thread": "New investigation",
       "pinned": "Pinned",
       "today": "Today",
       "yesterday": "Yesterday",
@@ -1228,28 +1226,20 @@
           "day": "Day",
           "week": "Week",
           "month": "Month"
-        },
-        "service_label": "Service",
-        "service": {
-          "all": "All",
-          "weekday": "Weekday",
-          "weekend": "Weekend/holiday"
         }
       },
       "top_delay": {
         "title": "Top-N delays",
-        "summary_all": "{{k}} most delayed routes",
-        "summary_weekday": "{{k}} most delayed routes on weekdays",
-        "summary_weekend": "{{k}} most delayed routes on weekends and holidays",
-        "example_answer": "e.g., lists the routes with the highest average delay, worst first."
+        "description": "Lists the routes with the highest average delay, worst first.",
+        "summary": "{{k}} most delayed routes"
       },
       "ontime_rank": {
         "title": "On-time rate ranking",
         "best": "Best first",
         "worst": "Worst first",
-        "example_answer": "e.g., lists the least on-time routes first, with each route's on-time rate.",
         "summary_worst": "{{k}} least on-time routes",
-        "summary_best": "{{k}} most on-time routes"
+        "summary_best": "{{k}} most on-time routes",
+        "description": "Lists the least on-time routes first, with each route's on-time rate."
       },
       "route_trend": {
         "title": "Route delay trend",
@@ -1268,10 +1258,15 @@
       }
     },
     "landing": {
-      "header_title": "Pick a ready-made analysis",
-      "header_subtitle": "The screens' figures, kept as a record with their conditions, ready to export",
       "cards_title": "Run at once",
-      "pills_title": "More analyses"
+      "question": "Which analysis to run under the current conditions and keep on record.",
+      "conditions": "Analyses run under the conditions at the top of the screen. Right now: {{scope}}.",
+      "condition_separator": ", ",
+      "route_title": "Analyses for one route",
+      "route_hint": "These {{count}} run once you pick a route.",
+      "route_placeholder": "Select a route",
+      "history_hint": "Each analysis you run stays as it was when fetched.",
+      "route_hint_scoped": "These {{count}} run on {{route}}, the one route the scope bar names."
     }
   },
   "reports": {
