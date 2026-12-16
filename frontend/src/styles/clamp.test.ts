@@ -38,7 +38,7 @@ describe("two-line CJK clamp", () => {
     "components/RouteLabel.tsx",
     "components/paramPills/RoutePickerPill.tsx",
     "components/ThreadSidebar.tsx",
-    "tabs/ask/InvestigationCanvas.tsx",
+    "tabs/ask/ResultProvenance.tsx",
   ])(
     "%s uses .clamp-2 rather than an inline ellipsis",
     (file) => {

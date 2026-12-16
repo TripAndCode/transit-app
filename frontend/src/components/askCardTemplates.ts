@@ -1,7 +1,7 @@
 import { Bus, Clock, MapPin, Rows3, Scale, Target, TrendingUp, type LucideIcon } from "lucide-react";
 import type { TFunction } from "i18next";
 
-export type ParamSpec =
+type ParamSpec =
   | { kind: "route"; name: string; required?: boolean }
   | {
       kind: "metric";
