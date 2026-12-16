@@ -163,14 +163,18 @@ _FEED_SQL = """
 """
 
 
-async def search_places(conn, text: str) -> list[dict[str, Any]]:
-    """The places whose name or whose stops' names hold *text*, each with the
-    operators serving it and its stop count."""
-    rows = await conn.fetch(_SEARCH_SQL, text, SEARCH_LIMIT)
-    return [
-        {"place_id": r["place_id"], "name": r["name_ja"], "agencies": list(r["agencies"]), "stops": r["stops"]}
-        for r in rows
-    ]
+async def search_places(conn, text: str) -> dict[str, Any]:
+    """The first SEARCH_LIMIT places whose name or whose stops' names hold
+    *text*, each with the operators serving it and its stop count, and whether
+    more matched than that."""
+    rows = await conn.fetch(_SEARCH_SQL, text, SEARCH_LIMIT + 1)
+    return {
+        "places": [
+            {"place_id": r["place_id"], "name": r["name_ja"], "agencies": list(r["agencies"]), "stops": r["stops"]}
+            for r in rows[:SEARCH_LIMIT]
+        ],
+        "truncated": len(rows) > SEARCH_LIMIT,
+    }
 
 
 async def place_of_stop(conn, agency_id: int, stop_id: str) -> str | None:

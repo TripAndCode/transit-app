@@ -126,11 +126,17 @@ export const SEARCH_MAX_LENGTH = 64;
 /** Searches for no more of `text` than the API accepts, so a longer text
  *  that arrives through the URL finds what its start finds instead of
  *  failing. */
-export function usePlaceSearch(text: string): UseQueryResult<{ places: PlaceHit[] }> {
+/** The places a search found, and whether more matched than it returns. */
+export interface PlaceSearch {
+  places: PlaceHit[];
+  truncated: boolean;
+}
+
+export function usePlaceSearch(text: string): UseQueryResult<PlaceSearch> {
   const q = [...text.trim()].slice(0, SEARCH_MAX_LENGTH).join("");
   return useQuery({
     queryKey: ["place-search", q],
-    queryFn: ({ signal }) => apiGet<{ places: PlaceHit[] }>(`/api/places?${new URLSearchParams({ q }).toString()}`, { signal }),
+    queryFn: ({ signal }) => apiGet<PlaceSearch>(`/api/places?${new URLSearchParams({ q }).toString()}`, { signal }),
     staleTime: 5 * 60 * 1000,
     placeholderData: keepPreviousData,
     enabled: q.length > 0,
