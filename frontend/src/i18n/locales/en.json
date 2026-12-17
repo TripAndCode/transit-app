@@ -3481,7 +3481,13 @@
       "none_readable": "No operator's timetable here could be read for this date and day type.",
       "operator": "{{name}}: {{trips}} trips, routes {{routes}}",
       "note": "Each trip counts once along the corridor, a loop passing it twice included. Trips come from the timetables and may be added across operators.",
-      "untimed": "({{count}} of them have no time on their stretch and are counted in no hour.)"
+      "untimed": "({{count}} of them have no time on their stretch and are counted in no hour.)",
+      "lead": "{{day}} trips along the corridor",
+      "lead_total_one": "{{total}} trip",
+      "lead_total_other": "{{total}} trips",
+      "lead_basis": "From each operator's timetable in force on {{date}}, on its typical day.",
+      "how_counted": "How trips are counted",
+      "day_type_note": "Trips are counted from this day type's timetable; observed figures cover every day of the period."
     },
     "pairs": {
       "title": "Between neighbouring places",
@@ -3495,7 +3501,17 @@
       "running_operator": "{{name}} {{minutes}} min",
       "note": "Every operator's departures in one direction are set on one timeline. The average interval is sixty minutes over the hour's departures; the longest wait is the longest gap between two of them within the hour.",
       "untimed": "{{count}} of these departures have no time on this stretch and are counted in no hour.",
-      "not_read": "Operators with stops at both places whose timetable could not be read, so their departures here are unknown:"
+      "not_read": "Operators with stops at both places whose timetable could not be read, so their departures here are unknown:",
+      "summary_range_one": "From the {{first}} to the {{last}}, every hour has {{range}} departure.",
+      "summary_range_other": "From the {{first}} to the {{last}}, every hour has {{range}} departures.",
+      "per_hour_range": "{{min}}–{{max}}",
+      "summary_quiet_one": "From the {{first}} to the {{last}}, {{count}} hour has no departure and the others have {{range}} each.",
+      "summary_quiet_other": "From the {{first}} to the {{last}}, {{count}} hours have no departure and the others have {{range}} each.",
+      "summary_single_one": "The {{first}} is the only hour with a departure, and it has {{count}}.",
+      "summary_single_other": "The {{first}} is the only hour with departures, and it has {{count}}.",
+      "summary_longest": "Within an hour, the longest wait is {{minutes}} min, in the {{hour}}.",
+      "basis": "Every operator's departures in this direction, set on one timeline.",
+      "how": "How intervals are counted"
     },
     "observed": {
       "title": "Observed, by place and operator",
@@ -3529,7 +3545,9 @@
       "rule": "A week is slow when the median running time is {{excess}} s or more over the timetable, on a stretch the timetable gives at least {{scheduled}} s, with {{samples}} or more runs that week; a stretch is slow for weeks when its newest {{weeks}} or more weeks in a row were slow. This is the slow-segments map's rule, applied operator by operator.",
       "note": "A stretch is read from the stop pairs of each operator's timetable that run directly between the two places; an operator whose trips call at a stop between them is not read there. The timetable figure here is that of the runs observed, so it can differ from the planned median above, which reads every trip of the typical day.",
       "no_runs_newest_week": "No run observed in the newest week.",
-      "no_observed_runs": "No run observed in these weeks on a stop pair running directly between these places, in this band and on these days."
+      "no_observed_runs": "No run observed in these weeks on a stop pair running directly between these places, in this band and on these days.",
+      "basis": "Estimates from each operator's predicted delays, not observed passages; never added up across operators.",
+      "how": "How stretches are read"
     },
     "trips": {
       "title": "Trips along the corridor on time, by operator",
@@ -3545,7 +3563,15 @@
       "note": "For each trip on each day, the share of its departures at the corridor's places that left on time, averaged over those trip-days: a trip-day counts once however many places it calls at. Only trips calling at {{places}} or more neighbouring places in a row count, and only their departures at those places; a trip that crosses the corridor at one place does not count.",
       "coverage_note": "Coverage is the trip-days observed over the trips along the corridor its timetable plans, counted through the newest day any operator with stops at the corridor's places was observed."
     },
-    "list_places_link": "Find a place"
+    "list_places_link": "Find a place",
+    "chart": {
+      "tip_one": "{{range}} · {{count}} trip",
+      "tip_other": "{{range}} · {{count}} trips",
+      "part": "{{name}} {{value}}",
+      "y_title": "Trips per hour",
+      "aria": "Planned trips per hour along the corridor, {{from}} to {{to}}",
+      "x_title": "Hour the trip leaves its first place on the corridor"
+    }
   },
   "annotations": {
     "kind": {

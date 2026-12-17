@@ -220,7 +220,7 @@ function Planned({ place }: { place: PlaceResponse }) {
               interval: fixedTenth(summary.averageIntervalMin),
             })}
           </p>
-          <PlannedChart place={place} bars={bars} />
+          <PlannedChart source={place} bars={bars} />
           <details style={MUTED}>
             <summary>{t("places.chart.table_view")}</summary>
             <table style={SHARED_TABLE}>

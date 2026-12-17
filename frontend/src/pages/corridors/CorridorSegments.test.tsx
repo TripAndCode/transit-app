@@ -170,4 +170,17 @@ describe("CorridorSegments", () => {
     expect(screen.getByText("No two neighbouring places of the corridor can be read.")).toBeTruthy();
     expect(screen.getByText(/the stretches across it are not read/)).toBeTruthy();
   });
+
+  it("states the figures' basis in one line and keeps how stretches are read in a closed disclosure", () => {
+    stub();
+    render();
+
+    const basis = screen.getByText("Estimates from each operator's predicted delays, not observed passages; never added up across operators.");
+    expect(basis.closest("details")).toBeNull();
+    const how = screen.getByText("How stretches are read").closest("details")!;
+    expect(how).not.toHaveAttribute("open");
+    expect(within(how).getByText(/ranking stretches by minutes lost waits for observed vehicle positions/)).toBeTruthy();
+    expect(within(how).getByText(/newest 3 or more weeks in a row were slow/)).toBeTruthy();
+    expect(within(how).getByText(/is read from the stop pairs of each operator's timetable/)).toBeTruthy();
+  });
 });

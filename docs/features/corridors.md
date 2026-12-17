@@ -235,7 +235,21 @@ Public reads, outside any agency's scope (`api/routers/corridors.py`):
 agency routes, reached from the sidebar's Corridors link and from a place's
 screen. Until an admin defines a corridor, the list says so in one note, says
 why, and links to the place search. The corridor's map is its own chunk
-(`frontend/src/pages/corridors/CorridorMap.tsx`). The running time between
+(`frontend/src/pages/corridors/CorridorMap.tsx`). The scope bar uses the
+period and, as the day type the trips are counted for, the days: as on a
+place's screen, its Days chip opens weekday / Saturday / Sunday & holiday
+(`day_type` in the URL). The screen leads with the day type's trips along the
+corridor, each operator's trips and routes beside the colour the chart draws
+it in (operators beyond the first three share the chart's "Other" colour),
+any operator whose timetable could not be read and so is left out, and the
+date of the timetables they are counted from. Beside it the chart draws the
+trips per hour by operator, its hour table kept behind a "View as a table"
+disclosure. Each stretch and direction opens with one sentence on its
+departures (the hours they span, how many each hour has, any hour with none,
+and the longest wait within one hour) above the median running time, its hour table likewise
+behind a disclosure. The planned trips, the neighbouring stretches and the
+running time between places each keep a one-line basis in view and how their
+figures are counted in one closed disclosure. The running time between
 places (`CorridorSegments.tsx`) reads its own endpoint, with its own day type
 and band in the URL (`segment_days`, `segment_band`), since its weeks and
 day types are slow zones', not the screen's date and supply day type. The per-trip
