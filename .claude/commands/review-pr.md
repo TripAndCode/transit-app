@@ -77,7 +77,7 @@ than the description claims.
 
 Routing is `/review-branch`'s, unchanged. Read `## 2. Route the review` in
 `.claude/commands/review-branch.md` and apply it as written — tiers, per-tier
-dimension groups, the `comments` base-ref rule, and the high-risk overlay all live
+dimension groups, the `comments` base-ref rule, and the overlays all live
 there and are not restated here, so a change to them takes effect in both commands at
 once. Use the manifest's `suggested_tier` as a suggestion and correct it when
 semantics show otherwise.
