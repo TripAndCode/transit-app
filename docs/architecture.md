@@ -3,7 +3,7 @@
 English | [日本語](architecture.ja.md)
 
 How a realtime observation travels from an operator's feed to a figure on a screen,
-and which store holds it on the way. The [README](../README.md#at-a-glance) has the
+and which store holds it on the way. The [README](../README.md#how-it-is-built) has the
 short version. The [methodology](methodology.en.md) defines every figure, and
 [operations](operations.md) covers loading data and configuring a deployment.
 
