@@ -214,8 +214,8 @@ target at another database, pass the variable after the target:
 
 ### Pipeline subcommands
 
-These have no make target. Run them as
-`poetry run python gtfs_pipeline.py <command>`; `--help` lists each one's options.
+Run these as `poetry run python gtfs_pipeline.py <command>`; `--help` lists each
+one's options. Only `migrate` also has make targets, which don't pass its flags.
 
 | Command | Purpose |
 | --- | --- |
@@ -235,10 +235,11 @@ destructive and is not part of the normal reset flow.
 
 ## Configuration
 
-`.env.example` lists every variable with a comment on what it does. Copy it to
-`.env` and set only what your environment needs. Make reads the file as Make syntax
-and docker compose as dotenv, so keep it to plain `NAME=value` lines: no quotes,
-no `$`, and comments on their own lines.
+`.env.example` carries a comment on each variable it lists. Copy it to `.env` and
+set only what your environment needs; the table below also names the variables it
+leaves out. Make reads the file as Make syntax and docker compose as dotenv, so
+keep it to plain `NAME=value` lines: no quotes, no `$`, and comments on their own
+lines.
 
 | Variables | What they set |
 | --- | --- |
