@@ -117,10 +117,23 @@ side, and lists the rest under their one operator. A line under the box says
 how many places it shows, and asks for a little more text when the search
 stopped at its limit. The place's map is its own
 chunk (`frontend/src/pages/places/PlaceMap.tsx`). The scope bar uses the
-period alone; any other condition that differs from its default shows
-greyed. Its list of stops folds one operator's stops that read alike
-into one row, named by their platform codes when each has its own and
-counted otherwise. A place's screen links the corridors with a point there
+period and, as the day type the departures are counted for, the days: its
+Days chip opens weekday / Saturday / Sunday & holiday (`day_type` in the
+URL) in place of a free pick of days. Any other condition that differs from
+its default shows greyed. The planned section leads, beside the chart, with the day
+type's total departures, each operator's departures (operators beyond the
+first three folded into "Other", as in the chart) and the date of the
+timetables they are counted from, names any operator
+whose timetable could not be read and so is left out of the total, and keeps
+how they are counted in one closed disclosure. The observed section says its
+figures cover every day of the period, whatever the day type. Above its
+table, low observation coverage gets one note naming every operator it
+applies to, and any other reason one note per wording, saying whose on-time %
+and delay are withheld and why; their rows show a dash, and with every
+operator withheld the table drops those two columns. The definition stamps
+sit in one closed disclosure below it. The screen's list of stops folds one
+operator's stops that read alike into one row, named by their platform
+codes when each has its own and counted otherwise. A place's screen links the corridors with a point there
 ([corridors.md](corridors.md)), which read each operator's figures at a place
 through `pipeline.reports.places.observed_at`, as this screen does.
 

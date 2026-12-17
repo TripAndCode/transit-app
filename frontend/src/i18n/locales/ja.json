@@ -3380,7 +3380,15 @@
       "gaps_unread": {
         "read_failed": "{{name}}：発車時刻をいま読み込めなかったため、最も長い間隔は表示しません",
         "calendar_missing": "{{name}}：時刻表の運行日の情報が保存されていないため、発車時刻と最も長い間隔がわかりません"
-      }
+      },
+      "day_type_note": "発車本数はこの曜日区分の時刻表から数えます。実績は期間のすべての日です。",
+      "lead": "{{day}}の発車",
+      "lead_total_one": "{{total}}本",
+      "lead_total_other": "{{total}}本",
+      "lead_basis": "{{date}}時点の各事業者の時刻表の、代表日の本数です。",
+      "how_counted": "本数と間隔の数え方",
+      "lead_excluded_one": "時刻表を読めない{{names}}は数えていません。",
+      "lead_excluded_other": "時刻表を読めない{{names}}は数えていません。"
     },
     "observed": {
       "title": "実績（事業者ごと）",
@@ -3393,7 +3401,12 @@
       "interval": "（{{low}}〜{{high}}）",
       "withheld": "この値は出していません。{{why}}。",
       "not_pooled": "事業者は名前の順に並べ、一つの値に合算しません。各値はその事業者のフィードが予測した遅延で、予測と実際の運行とのずれは事業者ごとに異なるためです。",
-      "definition": "{{name}}の値の求め方"
+      "definition": "{{name}}の値の求め方",
+      "withheld_low": "{{names}}は観測カバー率が{{min}}%未満のため、定時率と平均遅延は出していません。",
+      "withheld_for": "{{names}}の定時率と平均遅延は出していません。{{why}}。",
+      "withheld_bare": "{{names}}の定時率と平均遅延は出していません。",
+      "how_made": "値の求め方",
+      "all_days": "これらの値は曜日区分によらず、期間のすべての日を対象にしています。"
     },
     "members": {
       "title": "この場所の停留所",
@@ -3428,7 +3441,7 @@
       "tip_one": "{{range}} · {{count}}本",
       "tip_other": "{{range}} · {{count}}本",
       "tip_split": "{{tip}}（{{split}}）",
-      "part": "{{name}} {{count}}本",
+      "part": "{{name}} {{value}}本",
       "table_view": "表で見る"
     },
     "search_status_one": "「{{text}}」を名前か停留所名に含む場所 {{count}}件です。",

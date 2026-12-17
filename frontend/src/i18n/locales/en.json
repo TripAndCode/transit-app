@@ -3380,7 +3380,15 @@
       "gaps_unread": {
         "read_failed": "{{name}}: its departure times could not be read just now, so no longest wait is shown",
         "calendar_missing": "{{name}}: no calendar is kept for its timetable, so its departure times and the longest wait cannot be told"
-      }
+      },
+      "day_type_note": "Departures are counted from this day type's timetable; observed figures cover every day of the period.",
+      "lead": "{{day}} departures",
+      "lead_total_one": "{{total}} departure",
+      "lead_total_other": "{{total}} departures",
+      "lead_basis": "From each operator's timetable in force on {{date}}, on its typical day.",
+      "how_counted": "How departures and intervals are counted",
+      "lead_excluded_one": "{{names}} is not counted, as its timetable could not be read.",
+      "lead_excluded_other": "{{names}} are not counted, as their timetables could not be read."
     },
     "observed": {
       "title": "Observed, by operator",
@@ -3393,7 +3401,12 @@
       "interval": "({{low}}–{{high}})",
       "withheld": "Not shown. {{why}}.",
       "not_pooled": "Operators are listed by name and not combined into one figure: each figure is the delay that operator's feed predicted, and how far a feed's predictions differ from its buses' actual running differs by operator.",
-      "definition": "How {{name}}'s figures were made"
+      "definition": "How {{name}}'s figures were made",
+      "withheld_low": "On-time % and mean delay are not shown for {{names}}, as observation coverage is below {{min}}%.",
+      "withheld_for": "On-time % and mean delay are not shown for {{names}}. {{why}}.",
+      "withheld_bare": "On-time % and mean delay are not shown for {{names}}.",
+      "how_made": "How the figures were made",
+      "all_days": "These figures cover every day of the period, whatever the day type."
     },
     "members": {
       "title": "Stops at this place",
@@ -3428,7 +3441,7 @@
       "tip_one": "{{range}} · {{count}} departure",
       "tip_other": "{{range}} · {{count}} departures",
       "tip_split": "{{tip}} ({{split}})",
-      "part": "{{name}} {{count}}",
+      "part": "{{name}} {{value}}",
       "table_view": "View as a table"
     },
     "search_status_one": "{{count}} place with “{{text}}” in its name or a stop's name.",
