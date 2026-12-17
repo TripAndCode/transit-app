@@ -251,7 +251,7 @@ The **Why** screen shows where the time goes. Use the switch at the top to choos
 
 ![Why, for a feed whose arrival times can’t be taken in](./09-why.en.png)
 
-**Dwell/running time** shows, for each route, the average time spent at stops (“Dwell avg”) and running between them (“Running avg”), in seconds. These are the times actually taken, not delays (13-2).
+**Dwell/running time** shows, for each route, the average time spent at stops (“Dwell avg”) and running between them (“Running avg”), in seconds. They are time at stops and between stops, not delays, and they rest on the feed’s predictions (13-1, 13-2).
 
 - Under it come “Rain vs. dry average delay” and “Headway quality”.
 - A feed that doesn’t send arrival times can’t separate dwell from running. The screen then reads “(agency)’s feed can’t separate dwell from running time”, and “See when delay happens” takes you to **Time**. The screenshot above shows this case.
@@ -288,7 +288,8 @@ This page splits weekdays from weekends and holidays itself, so it doesn’t use
 One table of every agency. The only condition it uses is the period.
 
 - Agencies with enough data to compare are ranked, highest average delay first.
-- The other agencies follow under “Not ranked” in name order, each with the first condition it misses.
+- An agency is ranked when its observation coverage is at least 70%, its on-time rate’s 95% confidence interval is within ±3 points, and outliers are at most 5%.
+- The other agencies follow under “Not ranked” in name order, each with the first condition it misses and its number, such as “Observation coverage 41.0% (below 70%)”.
 - Agencies with no observations in the period are named on one last line, “No observations in this period (n agencies):”.
 - Each row shows the average delay, on-time rate, “Observation coverage”, “Planned trips”, “Service delivered %” and more. “How to read this” explains each one.
 - “Behind” means the agency’s figures haven’t caught up with its latest data yet.
