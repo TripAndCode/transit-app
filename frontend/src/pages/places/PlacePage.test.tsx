@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { renderWithProviders } from "../../test/renderWithProviders";
@@ -163,19 +164,28 @@ describe("PlacePage", () => {
     expect(within(screen.getByTestId("place-gaps-unread")).getByText("B電鉄: its departure times could not be read just now, so no longest wait is shown")).toBeInTheDocument();
   });
 
-  it("lists each operator's own figures by name and withholds those a check fails", () => {
+  it("lists each operator's own figures by name and says once, above the table, whose are withheld and why", () => {
     stubPlace();
     renderPage();
+    const notes = screen.getByTestId("place-withheld");
+    expect(within(notes).getAllByRole("note").map((n) => n.textContent)).toEqual([
+      "On-time % and mean delay are not shown for B電鉄. Observation coverage can't be measured (this feed's trips can't be matched to the timetable).",
+      "On-time % and mean delay are not shown for C観光. No observations in the period.",
+    ]);
     const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
+    expect(notes.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const [, a, b, c] = within(table).getAllByRole("row");
     expect(a).toHaveTextContent("A交通1,08080.0% (77.5–82.4)1.0 min100.0%");
-    expect(b).toHaveTextContent("Not shown. Observation coverage can't be measured (this feed's trips can't be matched to the timetable).");
-    expect(b).not.toHaveTextContent("%");
-    expect(c).toHaveTextContent("Not shown. No observations in the period.");
+    expect(b).toHaveTextContent("B電鉄1,080———");
+    expect(c).toHaveTextContent("C観光0———");
+    expect(table).not.toHaveTextContent(/Not shown|%.*%.*%.*%/);
     // Three operators, three rows: nothing pools them.
     expect(within(table).getAllByRole("row")).toHaveLength(4);
     expect(screen.getByText(/not combined into one figure/)).toBeInTheDocument();
-    expect(screen.getByText("How A交通's figures were made")).toBeInTheDocument();
+    const how = screen.getAllByText("How the figures were made");
+    expect(how).toHaveLength(1);
+    expect(how[0].closest("details")).not.toHaveAttribute("open");
+    expect(within(how[0].closest("details")!).getByRole("heading", { level: 3, name: "A交通" })).toBeInTheDocument();
   });
 
   it("quotes the width of an interval too wide to show beside the others", () => {
@@ -183,9 +193,8 @@ describe("PlacePage", () => {
     const wide = { ...b, observed: { ...b.observed, reason: "ci_wide" as const, ci_half_width: 4.2, coverage_pct: 91 } };
     stubPlace({ ...place, operators: [a, wide, c] });
     renderPage();
-    const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
-    expect(within(table).getAllByRole("row")[2]).toHaveTextContent(
-      "Not shown. On-time % interval ±4.2 points (wider than ±3).",
+    expect(within(screen.getByTestId("place-withheld")).getAllByRole("note").map((n) => n.textContent)).toContain(
+      "On-time % and mean delay are not shown for B電鉄. On-time % interval ±4.2 points (wider than ±3).",
     );
   });
 
@@ -236,12 +245,16 @@ describe("PlacePage", () => {
     const later = { ...c, observed: { ...withheld, coverage_planned_trips: 0, planned_trips: 300 } };
     stubPlace({ ...place, operators: [unreadable, b, later] });
     renderPage();
+    expect(within(screen.getByTestId("place-withheld")).getAllByRole("note").map((n) => n.textContent)).toEqual([
+      "On-time % and mean delay are not shown for A交通. Observation coverage can't be measured (the plan could not be read).",
+      "On-time % and mean delay are not shown for B電鉄. Observation coverage can't be measured (this feed's trips can't be matched to the timetable).",
+      "On-time % and mean delay are not shown for C観光. Observation coverage can't be measured (no timetable plans the days observed).",
+    ]);
+    // No operator's on-time % or delay is shown, so the table has no column for them.
     const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
-    const rows = within(table).getAllByRole("row");
-    expect(rows[1]).toHaveTextContent("Not shown. Observation coverage can't be measured (the plan could not be read).");
-    expect(rows[3]).toHaveTextContent(
-      "Not shown. Observation coverage can't be measured (no timetable plans the days observed).",
-    );
+    expect(within(table).getAllByRole("row")[0]).toHaveTextContent(/^OperatorDepartures observedCoverage$/);
+    // The counts still rest on the stamp's sources and dedup rule.
+    expect(screen.getByText("How the figures were made")).toBeInTheDocument();
   });
 
   it("links the corridors through the place, carrying the reader's conditions", () => {
@@ -310,9 +323,125 @@ describe("PlacePage", () => {
     const bars = screen.getAllByTestId("place-bar");
     expect(bars.map((b) => b.getAttribute("data-hour"))).toEqual(["6", "7"]);
     expect(bars[1]).toHaveAccessibleName("07:00–08:00 · 6 departures (A交通 4, B電鉄 2)");
-    // Two operators read: a legend names them, in the fixed order.
-    const legend = screen.getByRole("list", { name: "Operators" });
-    expect(within(legend).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["A交通", "B電鉄"]);
+  });
+
+  it("leads with the day type's departures, each operator's share and what they are counted from", () => {
+    stubPlace();
+    renderPage();
+    const lead = screen.getByRole("region", { name: "Weekday departures" });
+    expect(within(lead).getByTestId("place-lead-total")).toHaveTextContent(/^10 departures$/);
+    // Two operators read: the lead names them with their departures, in the chart's fixed order.
+    const legend = within(lead).getByRole("list", { name: "Operators" });
+    expect(within(legend).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["A交通 8", "B電鉄 2"]);
+    expect(within(lead).getByText("From each operator's timetable in force on Feb 10, 2026, on its typical day.")).toBeInTheDocument();
+    expect(lead.compareDocumentPosition(screen.getByTestId("place-summary")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("names the lead's day from the place it shows, not a day type still loading", () => {
+    stubPlace({ ...place, day_type: "saturday" }, { isPlaceholderData: true });
+    renderPage();
+    expect(screen.getByRole("region", { name: "Saturday departures" })).toBeInTheDocument();
+  });
+
+  it("keeps the lead's day, date and left-out operators when the timetables read plan no departure", () => {
+    stubPlace({ ...place, day_type: "saturday", combined: { hours: [], excluded: [3], gaps_unread: [] } }, { isPlaceholderData: true });
+    renderPage();
+    const lead = screen.getByRole("region", { name: "Saturday departures" });
+    expect(within(lead).getByTestId("place-lead-total")).toHaveTextContent(/^0 departures$/);
+    expect(within(lead).queryByRole("listitem")).not.toBeInTheDocument();
+    expect(within(lead).getByText("C観光 is not counted, as its timetable could not be read.")).toBeInTheDocument();
+    expect(within(lead).getByText("From each operator's timetable in force on Feb 10, 2026, on its typical day.")).toBeInTheDocument();
+  });
+
+  it("gives the lead no total when no operator's timetable could be read", () => {
+    const unread = place.operators.map((o) => ({
+      ...o,
+      planned: { status: "no_timetable" as const, static_version_id: null, typical_day: null, departures: null, hours: null },
+    }));
+    stubPlace({ ...place, operators: unread, combined: { hours: [], excluded: [1, 2, 3], gaps_unread: [] } });
+    renderPage();
+    const lead = screen.getByRole("region", { name: "Weekday departures" });
+    expect(within(lead).queryByTestId("place-lead-total")).not.toBeInTheDocument();
+    expect(within(lead).getByText(/A交通.*B電鉄.*C観光/)).toBeInTheDocument();
+  });
+
+  it("groups the digits of each operator's departures in the lead", () => {
+    const [a, b, c] = place.operators;
+    const busy = { ...a, planned: { ...a.planned, departures: 1200, hours: [{ hour: 6, departures: 1200 }] } };
+    stubPlace({
+      ...place,
+      operators: [busy, b, c],
+      combined: { ...place.combined, hours: [{ hour: 6, departures: 1200, interval_min: 0.05, longest_gap_min: 1 }, { hour: 7, departures: 2, interval_min: 30, longest_gap_min: 30 }] },
+    });
+    renderPage();
+    const lead = screen.getByRole("region", { name: "Weekday departures" });
+    expect(within(lead).getByText("A交通 1,200")).toBeInTheDocument();
+  });
+
+  it("says in the lead whose timetables its total leaves out", () => {
+    stubPlace();
+    renderPage();
+    const lead = screen.getByRole("region", { name: "Weekday departures" });
+    expect(within(lead).getByText("C観光 is not counted, as its timetable could not be read.")).toBeInTheDocument();
+  });
+
+  it("says nothing left out when every operator's timetable was read", () => {
+    stubPlace(soloPlace());
+    renderPage();
+    expect(screen.queryByText(/not counted/)).not.toBeInTheDocument();
+  });
+
+  it("names each operator a lone folded series draws, with its own departures", () => {
+    const base = place.operators[0];
+    const unread = { ...base.planned, status: "not_built" as const, departures: null, hours: null };
+    const many = [1, 2, 3, 4, 5].map((id) => ({
+      ...base,
+      agency_id: id,
+      agency_name: `O${id}`,
+      planned: id <= 3 ? unread : { ...base.planned, hours: [{ hour: 7, departures: id }] },
+    }));
+    stubPlace({ ...place, operators: many, combined: { hours: [{ hour: 7, departures: 9, interval_min: 7, longest_gap_min: 9 }], excluded: [1, 2, 3], gaps_unread: [] } });
+    renderPage();
+    const lead = screen.getByRole("region", { name: "Weekday departures" });
+    const items = within(within(lead).getByRole("list", { name: "Operators" })).getAllByRole("listitem");
+    expect(items.map((li) => li.textContent)).toEqual(["O4 4", "O5 5"]);
+    expect(lead.querySelector(".place-chart__swatch")).toBeNull();
+  });
+
+  it("says the observed figures cover every day of the period, whatever the day type", () => {
+    stubPlace();
+    renderPage();
+    const observed = screen.getByRole("heading", { name: "Observed, by operator" }).closest("section")!;
+    expect(within(observed).getByText("These figures cover every day of the period, whatever the day type.")).toBeInTheDocument();
+  });
+
+  it("keeps how departures and intervals are counted in one closed disclosure", () => {
+    stubPlace();
+    renderPage();
+    const how = screen.getByText("How departures and intervals are counted").closest("details")!;
+    expect(how).not.toHaveAttribute("open");
+    expect(within(how).getByText(/counts only the hours with a departure/)).toBeInTheDocument();
+    expect(within(how).getByText(/Planned departures come from the timetables/)).toBeInTheDocument();
+    expect(within(how).getByText("A交通: gtfs_a, typical day 2026-02-02")).toBeInTheDocument();
+    // What could not be read stays in view.
+    expect(within(how).queryByText("C観光: this timetable has not been computed yet")).not.toBeInTheDocument();
+  });
+
+  it("sets the day type from the scope bar's days, not from a control of its own", async () => {
+    const hook = stubPlace();
+    renderPage();
+    expect(screen.queryByRole("combobox", { name: "Day type" })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Days Weekday" }));
+    await userEvent.click(within(screen.getByRole("radiogroup", { name: "Day type" })).getByRole("radio", { name: "Saturday" }));
+    expect(hook).toHaveBeenLastCalledWith("86319b5721cea2b6", expect.objectContaining({ dayType: "saturday" }));
+    expect(screen.getByRole("button", { name: "Days Saturday" })).toBeInTheDocument();
+  });
+
+  it("reads the day type from the URL and ignores the days another screen set", () => {
+    const hook = stubPlace();
+    renderPage("/places/86319b5721cea2b6?from=2026-02-02&to=2026-02-27&day_type=sunday_holiday&dow=sat");
+    expect(screen.getByRole("button", { name: "Days Sunday & holiday" })).toBeInTheDocument();
+    expect(hook).toHaveBeenLastCalledWith("86319b5721cea2b6", expect.objectContaining({ dayType: "sunday_holiday" }));
   });
 
   it("fills the hours between the first and last departure so a gap in service shows", () => {
@@ -341,10 +470,13 @@ describe("PlacePage", () => {
     expect(within(summary.closest("details")!).getByRole("table")).toBeInTheDocument();
   });
 
-  it("with one operator, draws a single neutral fill, no legend and no all-operators column", () => {
+  it("with one operator, draws a single neutral fill, no swatch and no all-operators column", () => {
     stubPlace(soloPlace());
     renderPage();
-    expect(screen.queryByRole("list", { name: "Operators" })).not.toBeInTheDocument();
+    const lead = screen.getByRole("region", { name: "Weekday departures" });
+    expect(within(lead).getByTestId("place-lead-total")).toHaveTextContent(/^8 departures$/);
+    expect(within(lead).getByRole("listitem")).toHaveTextContent(/^A交通 8$/);
+    expect(lead.querySelector(".place-chart__swatch")).toBeNull();
     expect(screen.getAllByTestId("place-bar")[0].querySelector(".place-seg--single")).not.toBeNull();
     const table = screen.getByRole("table", { name: /Planned departures on a typical day/ });
     expect(within(table).getAllByRole("row")[0]).toHaveTextContent("HourA交通Average interval (min)Longest wait (min)");
@@ -364,17 +496,16 @@ describe("PlacePage", () => {
     stubPlace({ ...place, operators: many, combined: { hours: [{ hour: 7, departures: 15, interval_min: 4, longest_gap_min: 9 }], excluded: [], gaps_unread: [] } });
     renderPage();
     const items = within(screen.getByRole("list", { name: "Operators" })).getAllByRole("listitem");
-    expect(items.map((li) => li.textContent)).toEqual(["O1", "O2", "O3", "Other (2 operators)"]);
+    expect(items.map((li) => li.textContent)).toEqual(["O1 1", "O2 2", "O3 3", "Other (2 operators) 9"]);
     expect(screen.getByTestId("place-bar")).toHaveAccessibleName("07:00–08:00 · 15 departures (O1 1, O2 2, O3 3, Other (2 operators) 9)");
   });
 
   it("says why figures are withheld in one sentence with no nested colon", () => {
     stubPlace();
     renderPage();
-    const table = screen.getByRole("table", { name: /Each operator's departures at this place/ });
-    const rows = within(table).getAllByRole("row");
-    expect(rows[2].textContent).toContain("Not shown. Observation coverage can't be measured (this feed's trips can't be matched to the timetable).");
-    expect(rows[2].textContent).not.toMatch(/:/);
+    for (const note of within(screen.getByTestId("place-withheld")).getAllByRole("note")) {
+      expect(note.textContent).not.toMatch(/:/);
+    }
   });
 
   it("puts the map after the chart and before the tables", async () => {

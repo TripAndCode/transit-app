@@ -1,6 +1,4 @@
 .place-chart { margin: 0; display: grid; gap: 10px; }
-.place-chart__legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--text-base); color: var(--text-primary); }
-.place-chart__legend-item { display: inline-flex; align-items: center; gap: 8px; }
 .place-chart__swatch { display: inline-block; width: 12px; height: 12px; border-radius: 2px; }
 
 /* The frame is a grid so the y axis, the plot and the hour labels share the
@@ -32,3 +30,17 @@
 .place-seg--3 { background: var(--series-3); }
 .place-seg--0 { background: var(--text-tertiary); }
 .place-seg--single { background: var(--text-tertiary); }
+
+/* The day's total sits beside the chart it sums, and drops above it when the
+   pane is too narrow for both. */
+.place-overview { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-4); }
+.place-lead { flex: 0 1 240px; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--card-border); border-radius: var(--card-radius); background: var(--bg-surface); }
+.place-lead__title { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
+.place-lead__value { margin: 0; font-size: var(--text-2xl); font-weight: 600; line-height: 1.1; color: var(--text-primary); }
+.place-lead__operators { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-primary); }
+.place-lead__operator { display: inline-flex; align-items: center; gap: var(--space-2); }
+.place-planned__how p { margin: var(--space-1) 0 0; }
+.place-planned__how ul { margin: 2px 0 0; padding-inline-start: 18px; }
+.place-withheld { display: flex; flex-direction: column; gap: var(--space-1); }
+.place-observed__definition h3 { margin: var(--space-2) 0 var(--space-1); font-size: var(--text-sm); font-weight: 600; }
+.place-planned { flex: 1 1 420px; min-width: 0; }

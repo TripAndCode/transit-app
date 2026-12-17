@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import type { PlaceOperator, PlaceResponse } from "./placesApi";
 
 /** Operators that get a colour of their own, in the fixed order of the
@@ -53,6 +54,17 @@ export function legendSeries(place: PlaceResponse): Series[] {
   return drawnSeries(place.operators);
 }
 
+export function seriesName(series: Series, t: TFunction): string {
+  return series.agencyId == null ? t("places.chart.other", { count: series.operators.length }) : series.operators[0].agency_name;
+}
+
+/** Each series' departures over the day, keyed by slot. */
+export function seriesTotals(bars: readonly HourBar[]): Map<number, number> {
+  const totals = new Map<number, number>();
+  for (const bar of bars) for (const s of bar.segments) totals.set(s.slot, (totals.get(s.slot) ?? 0) + s.departures);
+  return totals;
+}
+
 /** One bar per hour from the first to the last hour with a departure, the
  *  hours between them kept at zero so a gap in service shows as a gap. */
 export function hourBars(place: PlaceResponse): HourBar[] {
@@ -81,6 +93,7 @@ export interface ServiceSummary {
   busiestDepartures: number;
   /** 60 minutes divided by the mean departures of the hours that have any. */
   averageIntervalMin: number;
+  totalDepartures: number;
 }
 
 /** The day's service in one line's figures. The first and last are hours,
@@ -98,6 +111,7 @@ export function serviceSummary(bars: readonly HourBar[]): ServiceSummary | null 
     busiestHour: busiest.hour,
     busiestDepartures: busiest.departures,
     averageIntervalMin: (60 * served.length) / total,
+    totalDepartures: total,
   };
 }
 
