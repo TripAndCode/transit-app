@@ -18,8 +18,13 @@ Railway では、このリポジトリのイメージからアプリと 2 つの
     実行し、ClickHouse のスキーマを適用し、Railway が `RAILWAY_GIT_COMMIT_SHA` に入れる
     コミットとともにリリースを記録します。記録は管理画面の運用ページに表示されます。何度
     実行しても結果は変わりません。
-- 各サービスは、**Settings → Source** で選んだブランチからデプロイします。そのブランチへの
-  プッシュのたびにデプロイとマイグレーションが走るので、意図してプッシュするブランチを選びます。
+- すべてのサービスを、**Settings → Source → Branch** で `main` ではなく `production` ブランチに
+  向けます。エージェントのセッションは、レビュー済みの PR を、人の別の承認なしに `main` へ
+  スカッシュマージすることがあります（AGENTS.md、"Git and pull requests"）。`main` を見ている
+  サービスは、そのマージのたびに、誰も試さないうちにデプロイしてマイグレーションを流します。
+  `production` が動くのは、人がマージ済みのコミットをそこへ昇格するときだけです
+  （[手順 7](#7-更新)）。この昇格がデプロイ前の最後の人によるチェックで、そのプッシュがデプロイの
+  引き金になります。
 - Postgres はマネージドのアドオンではなく、`db/Dockerfile` から動かします。マイグレーションは
   `postgis`、`vector`、`pg_trgm` の拡張を作りますが、3 つすべてを使えるマネージドの Postgres
   ばかりではないからです。
@@ -111,7 +116,8 @@ GTFS-RT の生の観測（`updates`）は ClickHouse に入ります。独自の
 
 3. `app` → **Settings → Networking → Generate Domain**。Railway が TLS 付きの
    `https://<name>.up.railway.app` のアドレスを発行します。
-4. デプロイします。デプロイログに、マイグレーション、続いて uvicorn の起動が出ます。
+4. `main` を `production` に昇格してデプロイします（[手順 7](#7-更新)）。デプロイログに
+   `Applied N migration(s).`、続いて uvicorn の起動が出ます。
 
 変数について：
 
@@ -122,7 +128,8 @@ GTFS-RT の生の観測（`updates`）は ClickHouse に入ります。独自の
   要り、ないとアプリは起動しません。
 - Google や GitHub でのログインは任意です。4 つのクライアント変数すべてと `ADMIN_EMAILS`、
   `PUBLIC_BASE_URL` が要ります。一部だけだと、アプリは起動時に止まります
-  （[運用 ▸ 設定](operations.ja.md#設定)）。
+  （[運用 ▸ 設定](operations.ja.md#設定)）。各プロバイダーには、リダイレクト URI として
+  `https://<domain>/api/auth/{google,github}/callback` を登録します。
 - 画面と API は同じオリジンなので、`CORS_ORIGINS` は空のままにします。
 - Ask の自由文の質問には、`GEMINI_API_KEY` などの LLM のキーが要ります。キーがなくても
   アプリは動き、自由文の質問だけが使えなくなります。
@@ -137,7 +144,7 @@ curl -fsS https://<your-app>.up.railway.app/health
 
 独自ドメインを使うなら、`app` → **Settings → Networking → Custom Domain** で追加し、Railway が
 示す CNAME レコードを作り、TLS が出るのを待ちます。SSO を使っているなら、`PUBLIC_BASE_URL`
-と、プロバイダー側のコールバック URL を更新します。
+と、各プロバイダーのリダイレクト URI を更新します。
 
 ## 4. データを読み込む
 
@@ -171,10 +178,11 @@ Agencies ページから読み込み直すか、`python gtfs_pipeline.py refresh
 
 ## 5. 毎日のポークを設定する
 
-`updates_live` から履歴へ入る経路は `POST /internal/cron/ingest` だけです。事業者ごとに
-フィードを取得し、締まった JST の日をすべて `updates` に昇格し、analyze を実行します。
-ClickHouse は取得から 3 日たった日を `updates_live` から消すので、その間に昇格しなかった日は
-失われます。アプリの中に、この呼び出しを予定するものはありません。
+`POST /internal/cron/ingest` は `updates_live` を履歴に移します。事業者ごとにフィードを取得し、
+締まった JST の日をすべて `updates` に昇格し、analyze を実行します。管理画面の取り込みも、
+必要なときに同じことをします。ClickHouse は取得から 3 日たった日を `updates_live` から消すので、
+その間に昇格しなかった日は失われます。アプリの中に、この呼び出しを予定するものはありません。
+デプロイに頼る前に、スケジューラーが本当に呼んでいるかを確かめます。
 
 少なくとも 1 日 2 回ポークします：
 
@@ -255,7 +263,9 @@ exit "$failed"
 - `ingest` は事業者ごとに 1 回、`analyze_all` はループの後に 1 回だけ実行します。終了コード
   75 は、取り込みのロックが使用中だったか、ある日の扱いが決まらなかったことを示します。どちらも
   同じファイルでやり直せば解けます。ファイルはジョブが終わると消えるので、ループは次の事業者に
-  進む前にやり直します。
+  進む前にやり直します。やり直しを使い切ると、その日は両方のソースを持ったままになり、
+  `analyze_all` はその日を二重に数えます。あとで、その日を含むフォルダーで ingest が走ると
+  解消します。
 - 終了コード 78 は、その事業者に時刻表がないことを示します。時刻表を読み込んでから
   （[手順 4](#4-データを読み込む)）、その日を手で取得し直して取り込みます。
 - どこかの手順が失敗すると、ジョブは 0 以外で終了します。Railway はその実行を失敗として
@@ -276,8 +286,36 @@ exit "$failed"
 
 ## 7. 更新
 
-デプロイ用のブランチにプッシュすると、`app` をビルドし直し、デプロイ前コマンドを実行し、
-`/health` が通ったところで切り替えます。ボリュームはデプロイをまたいで残ります。
+`main` にプッシュしても、何もデプロイされません。デプロイが起きるのは、レビュー済みの `main` の
+コミットを `production` に昇格したときだけです：
+
+```bash
+# 1. Review what's new since the last promotion.
+git fetch origin --tags
+git diff "$(git describe --tags --match 'deploy-*' --abbrev=0 origin/main)"..origin/main
+
+# 2. If it looks good, promote — this push is what actually triggers the
+#    Railway deploy. Tag only once it succeeds: the tag is the durable
+#    "reviewed up to here" marker step 1 diffs from.
+PROMOTION=$(git commit-tree 'origin/main^{tree}' -p origin/production -p origin/main \
+  -m "Promote main to production")
+git push origin "$PROMOTION:production"
+TAG="deploy-$(date -u +%Y-%m-%dT%H%M%SZ)"
+git tag "$TAG" origin/main
+git push origin "$TAG"
+```
+
+- 昇格は、それ自体が 1 つのコミットで、`main` のツリーと、`production` と `main` の 2 つの親を
+  持ちます。`origin/main` をそのまま `production` にプッシュすると拒否されます。`production` は、
+  `main` にない過去の昇格コミットを持っているからです。
+- 昇格をスカッシュしないでください。スカッシュすると `production` の親が古い `main` のコミット
+  1 つだけになり、次の昇格で、どちらの側も変えていないファイルの競合が報告されます。
+- 最初の昇格では `deploy-*` タグがまだありません。`git diff` は飛ばして `git log` で `main` の
+  履歴を読み、`git push origin origin/main:production` でブランチを作ります。
+
+そのあと Railway は `app` をビルドし直し、デプロイ前コマンドを実行し、`/health` が通ったところで
+切り替えます。`db` がデプロイし直されるのは、`db/Dockerfile` が変わったときだけです。ボリュームは
+デプロイをまたいで残ります。
 
 - **大きなテーブルへの新しいインデックス。** `migrate up` はインデックスをトランザクションの
   中で作り、作り終えるまでそのテーブルへの書き込みを止めます。そのようなマイグレーションを
@@ -324,4 +362,5 @@ ClickHouse の `updates` は、R2 のアーカイブがあればそこから作�
 | `POST /internal/cron/ingest` が 401 か 503 を返す | 401：`X-Cron-Secret` ヘッダーが `app` の `CRON_SECRET` と一致しない。503：`app` に `CRON_SECRET` が設定されていない。 |
 | レポートがある日で止まっている | JST の 0 時を過ぎたポークが動いていない。cron サービスの実行履歴を確かめる。 |
 | Ask が「No AI provider is configured.」と答える | `CHAT_PROVIDERS` のどのプロバイダーにもキーがない。アプリのほかの部分は動く。 |
+| 再デプロイの後、最初の起動が遅い、または `/health` がタイムアウトする | まずデプロイの `PUBLISH_IMAGE` と `CREATE_CONTAINER` の所要時間を見る。大きなイメージは、アプリが始まる前にホストへ取得するのに時間がかかる。 |
 | 誰も Google や GitHub でログインできない | 閲覧者には影響しない。`/login` からローカルの管理者アカウントでログインする。 |

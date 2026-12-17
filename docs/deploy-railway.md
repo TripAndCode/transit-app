@@ -20,9 +20,13 @@ daily work.
     `migrate up`, applies the ClickHouse schema, and records the release for
     the admin ops page, with the commit Railway sets in
     `RAILWAY_GIT_COMMIT_SHA`. Running it again changes nothing.
-- Each service deploys from the branch set in its **Settings → Source**. Every
-  push to that branch deploys and migrates, so pick a branch you push to on
-  purpose.
+- Point every service at the `production` branch, not `main`, under
+  **Settings → Source → Branch**. An agent session may squash-merge a reviewed
+  PR into `main` without a separate human go-ahead (AGENTS.md, "Git and pull
+  requests"). A service watching `main` would deploy, and migrate, each of
+  those merges before anyone tried it. `production` moves only when a person
+  promotes a merged commit to it ([step 7](#7-updates)). That promotion is the
+  last human check before a deploy, and its push triggers the deploy.
 - Postgres runs from `db/Dockerfile`, not a managed add-on. The migrations
   create the `postgis`, `vector` and `pg_trgm` extensions, and not every
   managed Postgres offers all three.
@@ -119,7 +123,8 @@ its tables.
 
 3. `app` → **Settings → Networking → Generate Domain**. Railway issues an
    `https://<name>.up.railway.app` address with TLS.
-4. Deploy. The deploy logs show the migrations, then uvicorn starting.
+4. Deploy by promoting `main` to `production` ([step 7](#7-updates)). The
+   deploy logs show `Applied N migration(s).`, then uvicorn starting.
 
 About the variables:
 
@@ -130,7 +135,9 @@ About the variables:
   real `SESSION_SIGNING_KEY`; the app refuses to start without one.
 - Google or GitHub sign-in is optional. It takes all four client variables,
   `ADMIN_EMAILS` and `PUBLIC_BASE_URL`; a partial set stops the app at startup
-  ([Operations ▸ Configuration](operations.md#configuration)).
+  ([Operations ▸ Configuration](operations.md#configuration)). Register
+  `https://<domain>/api/auth/{google,github}/callback` as the redirect URI at
+  each provider.
 - `CORS_ORIGINS` stays empty, because the pages and the API share one origin.
 - Ask's free-text questions need an LLM key, such as `GEMINI_API_KEY`. Without
   one the app runs and those questions are off.
@@ -146,7 +153,7 @@ curl -fsS https://<your-app>.up.railway.app/health
 
 For a domain of your own, add it under `app` → **Settings → Networking →
 Custom Domain**, create the CNAME record Railway shows, and wait for TLS. If
-SSO is on, update `PUBLIC_BASE_URL` and the callback URLs at the provider.
+SSO is on, update `PUBLIC_BASE_URL` and the redirect URIs at each provider.
 
 ## 4. Load data
 
@@ -183,11 +190,12 @@ already have, use `load_static <zip-or-dir> --agency-id <id>`.
 
 ## 5. Schedule the daily poke
 
-`POST /internal/cron/ingest` is the only path from `updates_live` into history.
-For each agency it polls the feed, promotes every closed JST day into
-`updates`, and runs analyze. ClickHouse drops each day from `updates_live`
-three days after capture, so a day nobody promotes in time is lost. Nothing
-in the app schedules this call.
+`POST /internal/cron/ingest` moves `updates_live` into history. For each
+agency it polls the feed, promotes every closed JST day into `updates`, and
+runs analyze. The admin console's ingest runs do the same on demand.
+ClickHouse drops each day from `updates_live` three days after capture, so a
+day nobody promotes in time is lost. Nothing in the app schedules this call:
+before you rely on the deploy, confirm that a scheduler really calls it.
 
 Poke it at least twice a day:
 
@@ -271,7 +279,9 @@ Why it looks like this:
 - `ingest` runs once per agency and `analyze_all` once after the loop. Exit 75
   means the ingest lock was busy or a day was left unsettled. Both clear on a
   retry over the same files, which are gone once the job ends, so the loop
-  retries before moving on.
+  retries before moving on. Once the retries run out, the day keeps both
+  sources, and `analyze_all` counts it twice until a later ingest whose folder
+  covers that day settles it.
 - Exit 78 means the agency has no timetable loaded. Load it
   ([step 4](#4-load-data)), then pull and ingest those days again by hand.
 - The job exits nonzero when any step failed, so Railway shows the run as
@@ -293,8 +303,39 @@ and `oracle_cloud/v3/bin/prune-r2.sh` already bounds it at the horizons in
 
 ## 7. Updates
 
-A push to the deploy branch rebuilds `app`, runs the pre-deploy command, and
-switches over once `/health` passes. The volumes persist across deploys.
+A push to `main` deploys nothing. A deploy happens only when you promote a
+reviewed `main` commit to `production`:
+
+```bash
+# 1. Review what's new since the last promotion.
+git fetch origin --tags
+git diff "$(git describe --tags --match 'deploy-*' --abbrev=0 origin/main)"..origin/main
+
+# 2. If it looks good, promote — this push is what actually triggers the
+#    Railway deploy. Tag only once it succeeds: the tag is the durable
+#    "reviewed up to here" marker step 1 diffs from.
+PROMOTION=$(git commit-tree 'origin/main^{tree}' -p origin/production -p origin/main \
+  -m "Promote main to production")
+git push origin "$PROMOTION:production"
+TAG="deploy-$(date -u +%Y-%m-%dT%H%M%SZ)"
+git tag "$TAG" origin/main
+git push origin "$TAG"
+```
+
+- The promotion is a commit of its own, with `main`'s tree and two parents,
+  `production` and `main`. Pushing `origin/main` to `production` directly is
+  refused, because `production` holds earlier promotion commits that `main`
+  does not.
+- Never squash a promotion. A squash leaves `production` with one parent, an
+  older `main` commit, and the next promotion reports conflicts on files
+  neither side changed.
+- The first time, there is no `deploy-*` tag yet. Skip the `git diff`, read
+  `main`'s history with `git log`, and create the branch with
+  `git push origin origin/main:production`.
+
+Railway then rebuilds `app`, runs the pre-deploy command, and switches over
+once `/health` passes. `db` redeploys only when `db/Dockerfile` changed. The
+volumes persist across deploys.
 
 - **New index on a large table.** `migrate up` builds an index inside a
   transaction that blocks writes to the table until it finishes. Before
@@ -344,4 +385,5 @@ one.
 | `POST /internal/cron/ingest` returns 401 or 503 | 401: the `X-Cron-Secret` header does not match `CRON_SECRET` on `app`. 503: `CRON_SECRET` is unset on `app`. |
 | Reports stop at some day | The poke did not run after JST midnight. Check the cron service's runs. |
 | Ask answers "No AI provider is configured." | No key is set for any provider in `CHAT_PROVIDERS`. The rest of the app works. |
+| Slow first boot, or `/health` times out after a redeploy | Check the deploy's `PUBLISH_IMAGE` and `CREATE_CONTAINER` timing first. A large image takes time to pull onto the host before the app starts. |
 | Nobody can sign in with Google or GitHub | Readers are unaffected. Sign in at `/login` with the local admin account. |

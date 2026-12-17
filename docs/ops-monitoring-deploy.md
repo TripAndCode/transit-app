@@ -466,8 +466,17 @@ runs it. `migrate down` refuses such a down migration, marked or not, without
 
 A live report never returns or caches an answer that is missing rows a drop
 took mid-read. Each live read checks the floor before it scans and again after
-its last scan (`pipeline.retained_reads`), and recomputes or refuses if the
-floor moved past its start.
+its last scan (`pipeline.retained_reads`). A drop always comes after its
+floor is recorded, so a read that still sees the old floor finished before
+any rows went. One that sees the floor moved past its start does not answer:
+
+- A cached report, an Ask tool, and the map's day check for an undated route
+  view check before they keep or return the answer. On a refusal they compute
+  once more, so a window they derived starts at the new floor. A requested
+  period that now starts before the floor is refused.
+- A snapshot checks before it is stored.
+- Any other API request checks before its response is sent, and is refused
+  like any read before the floor.
 
 A run that drops a month records the new floors, then waits
 `pipeline.retention.LIVE_REQUEST_DRAIN_SECONDS` before the first drop, so
