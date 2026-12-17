@@ -100,7 +100,8 @@ Each trip-day weighs once, however many places it calls at.
 
 `corridor_segments.read_corridor_segments` reads each stretch and direction for every operator with
 stops at both places. It reads `agg_route_segment_runtime` over slow zones' window
-(`slow_zones.week_window`) and pools an operator's direct stop pairs (`stretch_pairs`).
+(`slow_zones.week_window`: the newest `WINDOW_WEEKS` complete weeks, in one time band, weekdays or
+土日祝) and pools an operator's direct stop pairs (`stretch_pairs`).
 
 - **Direct pairs only.** The aggregate keeps runs per stop pair, not per trip. Two pairs' runs cannot
   be joined into one run, and a sum of medians is not a median. So a trip that calls between the two

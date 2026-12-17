@@ -97,7 +97,8 @@
 ## 場所の間の走行時間
 
 `corridor_segments.read_corridor_segments` は、両方の場所に停留所を持つ事業者ごとに、区間と向きごとの
-走行時間を読みます。遅い区間と同じ期間（`slow_zones.week_window`）で `agg_route_segment_runtime` を
+走行時間を読みます。遅い区間と同じ期間（`slow_zones.week_window`。終わった直近の `WINDOW_WEEKS` 週、
+1 つの時間帯、平日か土日祝）で `agg_route_segment_runtime` を
 読み、事業者の直接結ぶ停留所の組（`stretch_pairs`）をまとめます。
 
 - **直接結ぶ組だけを読みます。** 集計は走行を便ではなく停留所の組ごとに持ちます。二つの組の走行を一つの

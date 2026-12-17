@@ -56,6 +56,9 @@ One `snapshots` row (`db/migrations/0092_snapshots.up.sql`):
 - **A route's page**, in place of `report`: the agency's route lists the summary card ranks from, and
   per language the route's targets and its delay by stop on its variant, with the line geometry dropped.
   The same 409 rule applies between languages.
+  - The route lists (`ranking`, `on_time`, `worst_5min`) are stored at the length the live page asks
+    for, the client's `REPORT_ROWS_MAX`, so the card's rank and figures match the live page. Their
+    figures are the same in every language, so each is computed and stored once, without `text`.
 
 The server computes every payload itself, through the same function the screen's endpoint runs, such
 as `render_report`. A create request names only the screen, the agency and the query, and any other
