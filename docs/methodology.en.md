@@ -259,7 +259,7 @@ Each day is judged by the timetable in force that day, not the one loaded now (f
 - A day whose timetable headways were not stored is not judged by another timetable. It is left out, and the number of days left out is shown.
 - Some days past the retention period, which are not rebuilt, were aggregated with a timetable stored before `2026.11.10` and have no total scheduled gap time. They are still classified and their gaps counted, but excess waiting time is not shown for a route whose period includes them, and the number of such days is shown.
 
-The timetable headways for a day are computed stop by stop from every trip that the timetable's service calendar (`calendar` and `calendar_dates`) runs that day (from method `2026.12.0`).
+The timetable headways for a day are computed stop by stop from every trip that the timetable's service calendar (`calendar` and `calendar_dates`) runs that day (from method `2026.12.0`). Versions before `2026.12.0` and `2026.12.1` defined high frequency, excess wait and long gaps differently. The differences are in [DELAY_ANALYSIS.md's "Method versions"](../DELAY_ANALYSIS.md#method-versions).
 
 - Each trip's last stop is left out: no one boards there, and feeds do not report a departure there.
 - Whether a stop is the last one is decided by its position in the trip. A stop that ends one trip but is mid-route for another still counts the other trip's departure.
@@ -373,7 +373,7 @@ For each timetable revision, each route's timetable change is shown beside how i
   - the days on which the timetable before the revision was in force and the operator has aggregates
   - the days with aggregates while the timetable after the revision is in force
 - When the timetable's validity period or the start of the operator's aggregates keeps the comparison under four weeks, the number of weeks that can be compared and the reason are shown, with no suggestion that more weeks will come. When the comparable weeks have not been aggregated yet, the date they will be complete is shown.
-- **On-time rate and average delay**: from that period's aggregates (observations per stop departure), the number of observations, on-time departures and the sum of delays are added up per route over the days of the day type compared. The on-time definition is always the industry standard (`standard_m1_p5`).
+- **On-time rate and average delay**: from that period's aggregates (observations per stop departure), the number of observations, on-time departures and the sum of delays are added up per route over the days of the day type compared. The on-time definition is always the industry standard (`standard_m1_p5`). The values are the feed's predicted delays, and each day is aggregated under the timetable in force that day, so a revision inside the compared weeks is handled day by day.
 - A route's on-time rate and average delay show "—" when that side has fewer than 100 observations. A shown on-time rate whose 95% Wilson interval has a half-width over 5 points is marked "wide margin".
 - **Per change**: for "Fewer trips", "More trips" and "Same trips" routes observed both before and after, the observations, on-time departures and sum of delays are added up. It is not an average of route rates. "New route" and "No trips left" are not compared.
 
