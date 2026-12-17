@@ -6,7 +6,7 @@ The Live map shows each trip's latest reported stop and delay, and whether the f
 to trust. A day playback replays one service day on the same map. Trends and comparisons stay on
 the other screens. Read this page before you change Live's data path, its empty states or its layers.
 
-MapLibre conventions (lazy loading, re-attaching layers after a style change, layer order) live in
+MapLibre conventions (lazy loading, re-attaching layers after a style change) live in
 `.claude/skills/maplibre-map/SKILL.md`, and this page does not repeat them.
 
 ## What a marker means
