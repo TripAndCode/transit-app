@@ -42,7 +42,7 @@
 - `GET /api/places?q=` は、場所の名前か、いずれかの停留所の名前にその文字列を含む場所を、最大 20 件返します。停まる事業者が多い場所から並べます。`operators` は各場所の事業者の数です。2 つの事業者が同じ名前だと、`agencies` の名前の数はこれより少なくなります。`truncated` は、ほかにも一致した場所があることを示します。
 - `GET /api/places/of-stop?agency_id=&stop_id=` は、ある事業者の停留所が属する場所を返します。なければ 404 です。運行本数の地図と系統ページは、これを使って停留所から場所へリンクします。
 - `GET /api/places/{place_id}?date=&day_type=&from=&to=` は、1 つの場所を読みます（`pipeline/reports/places.py` の `read_place`）。
-  - `operators`: 事業者の名前順です。各事業者について、`date` に有効な時刻表で `day_type` の代表的な日の時間ごとの予定本数と、`from`–`to` の観測値を返します。判定と定義の刻印は事業者ごとに付けます。
+  - `operators`: 事業者の名前順です。予定本数は `agg_stop_supply_hourly`、観測値は `agg_stop_hour_daily` から読みます。各事業者について、`date` に有効な時刻表で `day_type` の代表的な日の時間ごとの予定本数と、`from`–`to` の観測値を返します。判定と定義の刻印は事業者ごとに付けます。
   - `combined`: 読める事業者の予定本数を時間ごとに足したもの、平均間隔、全事業者の時刻を合わせたときの最長の待ち時間（`longest_gap_min`）です。発車時刻を読めない事業者は、理由とともに `gaps_unread` に入り、そのときはすべての時間の `longest_gap_min` が null になります。
   - `members`: 場所の各停留所と、その事業者、名前、位置、`platform_code` です。
   - 事業者をまたいで合算した観測値はありません。
@@ -50,7 +50,7 @@
 
 どの事業者にも、次の決まりがあります。
 
-- 期間のどの日も予定を読めない事業者は `delivered_missing: "unreadable"` になり、予定本数を持ちません。0 にはしません。
+- 期間のどの日も予定を読めない事業者は `delivered_missing: "unreadable"` になり、予定本数を持ちません。0 にはしません。`planned_trips` は期間全体で読める予定本数で、カバー率の計算に使う予定（`coverage_planned_trips`）と並べて返します。
 - 事業者自身のデータが比較可能性の条件を満たさないときは、数値を出しません（`shown: false`、`reason`。`figures_shown`）。予測値の条件では何も伏せません。この画面では順位を付けないためです。
 
 ## 画面
@@ -66,7 +66,7 @@
 
 ## 要モニタリング地点
 
-`GET /api/network/supply/monitoring` は、ある時間帯の予定本数が足りない場所を返します（`pipeline/reports/monitoring.py`）。定義は算出方法の[要モニタリング地点一覧](../methodology.md#要モニタリング地点一覧)にあります。運行本数の地図から、地図の日付、日種別、時間帯で Excel と CSV をダウンロードできます。
+`GET /api/network/supply/monitoring` は、ある時間帯の予定本数が足りない場所を返します（`pipeline/reports/monitoring.py`）。定義は算出方法の[要モニタリング地点一覧](../methodology.md#要モニタリング地点一覧)にあります。クエリは `date`、`day_type`、`from_hour`、`to_hour`、`max_gap_min`、`min_departures`、`compare`、`format`（`json`、`csv`、`xlsx`）、`lang` です。運行本数の地図から、地図の日付、日種別、時間帯で Excel と CSV をダウンロードできます。
 
 - **1 日 1 回の読み取り**: `read_supply_day` は、時間帯やしきい値にかかわらず、各事業者の有効な時刻表から全メンバー停留所の時間ごとの本数を 1 つのクエリで読みます。時間帯やしきい値を変えても読み直しません。キャッシュのキーには `stop_place_builds.built_at` も入れます。場所の再構築はどの集計も動かさず、別のプロセスで走ることもあるためです。比較する日付は、同じ形でもう 1 回読みます。
 - **数える停留所**: いずれかの日種別で発車がある停留所だけです。終点からは発車しません。

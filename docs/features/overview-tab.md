@@ -44,6 +44,8 @@ Rules the layout keeps:
   the screen's question instead. A card names its window only when the headline's
   last day with data falls short of the period's end. Then the basis sentence,
   the late-routes fact and the Routes to check title say which window they cover.
+  Days a scope filter leaves out inside that window are counted in the basis
+  sentence, never shown as a range.
 - **No feed status on Pulse.** The shell's `DataFreshness` strip is the one place
   the app says how fresh the data is.
 - **Calm colours.** Fact values print in ink. The concentration bars use one
@@ -115,8 +117,9 @@ links to Compare (`compare?by=periods`) for the route-by-route answer.
 
 - Each date is filed under the timetable its agency's calendar runs that day,
   never under the observation's own `service_type`. `pipeline/day_types.py`
-  decides by a majority of trips. Where the calendar is silent, the weekday
-  rule applies.
+  decides by a majority of trips. Where the calendar is silent, Sunday or a public holiday is 日祝, Saturday is
+  土曜, and any other day is 平日 (土日祝 and 平日 for a feed with one
+  Saturday-and-Sunday timetable).
 - A feed with one Saturday-and-Sunday timetable splits into 平日 and 土日祝.
   Every other feed splits into 平日, 土曜 and 日祝.
 - A day type with under 3 days or 1,000 observations is `insufficient` and left

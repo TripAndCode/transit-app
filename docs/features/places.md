@@ -80,7 +80,8 @@ in `api/routers/places.py`, the annotations read in
   place, or 404. The supply map and the route page link stops through it.
 - `GET /api/places/{place_id}?date=&day_type=&from=&to=` reads one place
   (`read_place` in `pipeline/reports/places.py`):
-  - `operators`, by name. Each has its planned departures per hour, from its
+  - `operators`, by name. Planned departures come from `agg_stop_supply_hourly`
+    and observed figures from `agg_stop_hour_daily`. Each has its planned departures per hour, from its
     timetable version in force on `date` on its typical day of `day_type`, and
     its observed figures over `from`–`to`. Each is gated and stamped on its own.
   - `combined`: the readable operators' planned departures added per hour, the
@@ -96,7 +97,8 @@ in `api/routers/places.py`, the annotations read in
 Two contracts hold for every operator:
 
 - An operator whose plan cannot be read on any day of the period has
-  `delivered_missing: "unreadable"` and no planned count, never zero.
+  `delivered_missing: "unreadable"` and no planned count, never zero. `planned_trips` is the whole period's readable
+  plan, beside the coverage plan (`coverage_planned_trips`).
 - An operator's figures are withheld (`shown: false`, `reason`) when a
   comparability check on its own data fails (`figures_shown`). The
   predicted-basis check withholds nothing, because nothing here is ranked.
@@ -128,7 +130,9 @@ opened from the sidebar's Places link. The place's map is a separate chunk
 ## Places to monitor
 
 `GET /api/network/supply/monitoring` lists the places whose planned departures
-fall short over a band of hours (`pipeline/reports/monitoring.py`). The
+fall short over a band of hours (`pipeline/reports/monitoring.py`). Its query is
+`date`, `day_type`, `from_hour`, `to_hour`, `max_gap_min`, `min_departures`,
+`compare`, `format` (`json`, `csv` or `xlsx`) and `lang`. The
 definition is the methodology's
 [Places to monitor](../methodology.en.md#places-to-monitor). The supply map
 links its Excel and CSV downloads for the map's date, day type and band.

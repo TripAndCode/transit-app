@@ -20,7 +20,8 @@ Every grade is for admins only, like the feed-quality grade. The endpoints take
 
 - **The card** is on the route's own page (`RouteReportCard.tsx`). It shows one
   closed month (`card_month`, the newest by default) with each figure's letter
-  and 95% interval, the last three months and the definition stamp.
+  and 95% interval, the last three months and the definition stamp. It also
+  says what would raise the grade, and "Print card" prints it alone.
 - **The list** is under Routes → "Report cards" (`by=report_cards`): one row per
   route, with a CSV. Admins issue and withdraw months here.
 - **The council report's route grades** sit under the live council report
@@ -55,17 +56,20 @@ version changes none of them.
 
 - Reads serve a month's current issue, re-validated against the response
   models, and compute any other month on read. An issue that no longer validates
-  is refused with 422 `issue_unreadable`; withdrawing it lets the month be computed
+  is refused with 422 `issue_unreadable`, which carries its `issue_id`; the screens
+  name that issue and offer no retry. Withdrawing it lets the month be computed
   again.
 - Issuing is refused for an open month (422 `month_not_closed`), while
   `agg_route_daily` stops short of the month's last day (409
-  `aggregates_behind`), and for a month already issued (409 `already_issued`).
+  `aggregates_behind`), and for a month already issued (409 `already_issued`, which returns the existing
+  issue).
 - The definition is stamped before the cards are computed, so the stamp never
   names a build newer than the cards.
 - An issue records `live_sourced_days`, the days whose observations came mostly
-  from the live path rather than the archive. It is shown, never enforced.
+  from the live path rather than the archive. Days on or before the retention
+  floor are not counted, since they are final. It is shown, never enforced.
 - An issue is never edited. Withdrawing needs a reason and keeps the row, and the
-  month can be issued anew. Both actions are audited and need the admin's
+  month can be issued anew, with the withdrawn issue kept beside the new one. Both actions are audited and need the admin's
   session and CSRF origin.
 
 ## The council report's route grades
@@ -130,8 +134,11 @@ each figure is judged as printed, to a tenth.
   letters. Service delivered then caps the letter.
 - The observation floor is 100 (`RANKING_MIN_SAMPLES`), the performance
   standards' floor, not the ranking report's 21.
-- Comparability is the agencies board's check on the route's own trips. A route
-  with a few hundred trips a month can fail it and show N/A.
+- Comparability is the agencies board's check on the route's own trips: coverage
+  of at least 70% of planned trips (`MIN_COVERAGE_PCT`), and an on-time interval
+  at most 3.0 points either side (`MAX_CI_HALF_WIDTH_PP`), both in
+  `pipeline/reports/comparability.py`. A route with a few hundred trips a month
+  can fail it and show N/A.
 - The clamp and value-basis checks judge agencies, not routes, so a route on
   predicted delays is still graded.
 

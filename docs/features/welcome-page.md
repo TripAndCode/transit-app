@@ -26,7 +26,8 @@ The page is written for the reader `audience.md` names. It has four parts:
   Snapshots are named but not linked, since a snapshot is reached from the
   figure it saves.
 - **How the figures are made.** Three steps, collect, match and publish, say what
-  an observation is. Under them come the default on-time sentence, the current
+  an observation is: the delay prediction each feed last sent for each stop,
+  compared with the timetable, not an observed passing time. Under them come the default on-time sentence, the current
   method version and a link to the methodology and corrections policy in the
   reader's language. The version line is left out when the server sends none.
 - **Footer.** The disclaimer, the legal links, the data-source credits and the
