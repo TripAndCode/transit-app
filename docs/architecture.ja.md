@@ -7,146 +7,181 @@
 [算出方法](methodology.md)に、データの読み込みとデプロイの設定は[運用](operations.ja.md)に
 あります。
 
+要点はこうです。常時動くコレクターがすべてのフィードを取得し、取得ごとにアプリへ送り、日ごとの
+アーカイブを Cloudflare R2 に保存します。生の観測は ClickHouse に入ります。毎日の `analyze` が
+それを Postgres の集計に変え、FastAPI がその集計とビルド済みの React アプリを同じオリジンから
+配信します。各部分をなぜそう作ったか、その代わりに何を払っているかは、下の
+[設計判断](#設計判断)にあります。
+
 ## データの流れ
 
 ```text
 GTFS-RT feeds
     |
     v
-Oracle collector -- daily archives --> Cloudflare R2 (history)
-    |
-    | pushed polls
-    v
-ClickHouse updates_live (today) --cron: promote closed JST days--> updates (history)
-    |                                                                  |
-    |                                                    analyze --> Postgres agg_*
-    v                                                                  |
-FastAPI + React SPA  <-------------------------------------------------+
+Oracle collector ---------- daily archives ---------> Cloudflare R2
+    |                                                     |
+    | polls, via the API                                  | archive ingest
+    v                                                     v
+ClickHouse updates_live ---- promote closed days ---> ClickHouse updates
+    |                                                     |
+    | live and today                                      | analyze
+    v                                                     v
+FastAPI + React SPA <--------- aggregates ----------- Postgres agg_*
 ```
 
-- API は通常、事前に計算した `agg_*` テーブルを読みます。時間帯を狭く絞った問い合わせは、
-  ClickHouse を直接読むことがあります。
-- Postgres には、集計、静的 GTFS（PostGIS）、アプリケーションのデータを置きます。FastAPI は
-  API とビルド済みの SPA を同じオリジンから配信します。
+- レポートは前もって計算した `agg_*` テーブルを読みます。時間帯のように集計表が当てはめられない
+  絞り込みは、代わりに ClickHouse の `updates` を走査します。
+- 1つの FastAPI のプロセスが、API とビルド済みの SPA を同じオリジンから配信します。
 
-主な入口：
+## 設計判断
 
-- `gtfs_pipeline.py`：コマンドラインのパイプラインの入口。
-- `pipeline/ingest.py`：GTFS-Realtime の解析。
-- `pipeline/static_loader.py`：静的 GTFS の読み込み。
-- `pipeline/analyze.py`：集計の作り直し。
-- `api/main.py`：FastAPI アプリケーション。
-- `frontend/src/`：React アプリケーション。
+### 生の観測は ClickHouse に、数値は Postgres に
 
-## ライブと履歴
+ClickHouse は生の報告（`updates`、`updates_live`）と時刻表のアーカイブを持ちます。Postgres は
+リクエストが読むものを持ちます。集計、PostGIS に入れた静的 GTFS、アカウント、セッション、保存
+した調査、フラグ、監査ログといったアプリ自身のデータです。
 
-- 本番のコレクターは Oracle です。ポーリングの結果を API へ送り、API はそれを `updates_live`
-  に持ちます。コレクターは日次のアーカイブも R2 へアップロードします。
-- 毎日の cron ポークが、締まった JST の日をそれぞれ `updates`（履歴）へ昇格させ、集計を
-  作り直します。スタンドアロンのデプロイでは、ポーラーがこれを行います。後からその日の完全な
-  アーカイブを読むアーカイブ取り込みは、送られてきたポーリングだけを持つこの昇格済みの写しを
-  置き換えます。
-- コレクターからのストリーミングがない場合、`ingest_live` はポークごとにライブのポーリングを
-  1 回行います。
-- 事業者の GTFS-RT 運行情報（Service Alerts、任意の `alerts_url`）は Postgres の
-  `service_alerts` に入ります。スタンドアロンのポーラーからは 5 分ごと、cron ポークでは
-  1 回ごと、手作業では `gtfs_pipeline.py ingest_alerts` で取り込みます。詳しくは
-  [annotations.ja.md](features/annotations.ja.md#サービスアラート)にあります。
+- **理由。** 生のテーブルは増える一方で、数億行に達します。集計はそのうち数列ずつを読みます。
+  月ごとに分け、事業者と取得時刻の順に並べた列指向のストアが、これに向いています。リクエストが
+  求めるのは、索引を使う小さな読み出し、空間の問い合わせ、トランザクションです。これは Postgres
+  が得意とすることです。
+- **リクエストが読むのは1つのストア。** 一部の集計は、行のある ClickHouse の中で計算し、
+  Postgres の同じ名前のテーブルへ写します（`pipeline/ch_aggregates.py` の `COPIED_TABLES`）。
+  どちらの場合も、API は Postgres を読みます。
+- **代わりに払うもの。** 動かすストアが2つになります。ClickHouse にはマイグレーションの連なりが
+  ありません。スキーマは `CREATE … IF NOT EXISTS` の文の集まり（`db/clickhouse/schema.sql`）で、
+  `make ch-bootstrap` かデプロイのスキーマ手順が当てはめます。ClickHouse の新しいテーブルは、
+  それを必要とする次の実行の前に当てはめておく必要があります。
 
-各テーブルをどのコマンドが埋めるか、まだライブの写しのままの日をどうするかは、
-[運用 ▸ データの読み込み](operations.ja.md#データの読み込み)にあります。
+### 変わったところだけを作り直す analyze と、定義が変わったときの全体の作り直し
 
-## 集計と有効な時刻表
+`analyze` は変わったところだけを作り直します（`pipeline/analyze.py`）。
 
-`analyze` は、`pipeline/ch_aggregates.py` の `COPIED_TABLES` にあるテーブルを ClickHouse で計算して
-そこに保存し、Postgres へ写します。全期間のテーブルは、遅延の件数と、各日に観測された停留所と
-系統の組を持つ ClickHouse だけのテーブルから仕上げます。
+- **時間の窓ではなく台帳。** `agg_feed_health` は、各運行日が作成時に何行あったかを記録します。
+  次の実行はその数を ClickHouse の数と比べ、動いた日だけを作り直します。いつではなく何が変わった
+  かを問うのは、コレクターの停止のあとにたまった分を取り込むと、何週間も前の日に行が入るため
+  です。「直近 N 日」の窓では、それを見逃します。
+- **テーブルごとの指紋。** `agg_table_state` は各テーブルの指紋を持ちます。ロジックの版、妥当な
+  範囲による除外、事業者の取り込み方式、そして読み込み中の時刻表から作るテーブルではその時刻表の
+  内容です。どれかが変われば、そのテーブルとそこから作るテーブルを、次の実行ですべて作り直します。
+  リリースのあとに作り直しを覚えておく必要はありません。
+- **1つのトランザクション。** 1回の実行は、すべてのテーブルをまとめてコミットします。再実行しても
+  結果は同じで、途中で落ちれば前の状態に戻ります。
+- **代わりに払うもの。** 台帳は行の数を比べます。そのため、行が同じ数だけ入れ替わった日は、
+  変わっていないように見えます。これを直せるのは、意図して行う `analyze --full`
+  （`make analyze-all FULL=1`）だけです。`make check-aggs` は読むだけで、各事業者の最新の日を
+  元データと比べます。
 
-各行は、その運行日に有効な時刻表（`pipeline/timetable_in_force.py`）と結び付けて読みます。
-有効な時刻表とは、読み込んだ時刻表のうち、フィードの日付が（なければカレンダーが）その日を
-含む最新のものです。
+### 各日を、その日の時刻表で判断する
 
-- 別の時刻表に対して、あるいはどの時刻表にも対さずに取り込まれた行は、下で述べるアーカイブから
-  有効な時刻表の予定時刻と日種別を取ります。系統を取るのは、フィードが系統を示さなかった場合
-  だけです。
-- 記録されたどの時刻表もカバーしない日は、その行を取り込んだときの時刻表を保ちます。その
-  バージョン名でアーカイブされたもの、名前がどれにも対応しないときは読み込み済みのものです。
-- 静的な時刻表と結合する行は、同じ時刻表の停留所と結合します。
+事業者は時刻表を差し替えます。過去の日をいまの時刻表で判断すると、便、予定時刻、運転間隔を
+取り違えます。そのため、各報告はその運行日に有効な時刻表と結びつけます
+（`pipeline/timetable_in_force.py`）。読み込んだ時刻表のうち、フィードの日付か、なければ
+カレンダーがその日を含む最新のものです。
 
-残りは `analyze` が Postgres で作ります。そのうち滞留と走行時間は、各停留所の訪問の予定時刻を
-同じアーカイブから取り、到着と出発を組にする ClickHouse の走査を通します。これらのテーブルより
-古い ClickHouse は、次の `analyze` の前にスキーマの適用（`make ch-bootstrap`。デプロイの
-スキーマの手順でも適用されます）が必要です。
+- **すべての時刻表のアーカイブ。** 事業者が読み込んだ時刻表はすべて、内容ハッシュのもとで
+  ClickHouse に保存します。停車時刻、ダイヤ、カレンダーです（`static_stop_times_archive`、
+  `static_schedule_archive`、`static_calendar_archive`）。`static_version_map` は各版の名前が
+  どの内容だったかを、`static_version_spans` は各名前が含む日を記録します。Postgres はこの対応を
+  `static_version_contents` に写します。そのため、定義の刻印は ClickHouse を読まずに時刻表の
+  内容を示せます。
+- **アーカイブの保存。** `analyze` は、読み込み中の時刻表の内容か期間が記録にないとき、それを
+  アーカイブします。`load_static` は、入ってくる時刻表の期間を記録します。カレンダーだけを取り
+  直した時刻表が同じ版の名前で届いたときは、`static_calendar_archive` が最初のカレンダーを
+  保ちます。
+- **付け替えた行。** ある日に有効な時刻表が、その日の行を取り込んだときの時刻表と違う場合、
+  `analyze` はその日の行を正しい時刻表のもとに振り分け、`updates_filed` に書きます
+  （`pipeline/refiled.py`）。`updates_filed_dates` が振り分けを変わっていないと示す間は、
+  analyze 自身の読み出しとその場の走査が、そこから読みます。
+- **計画便は保存し、計算し直さない。** `planned_trips_daily` は、各日を計画する時刻表が読み込まれ
+  ている間に、その日の計画便を保存します（`pipeline/planned_trips.py`）。`load_static` は新しい
+  時刻表に置き換える前に、出ていく時刻表の日を保存します。そのため、時刻表を読み込み直しても、
+  運行率から過去の日は落ちません。最初の保存より前の日は、何も作り直せません。`analyze` は毎回、読み込み中の時刻表が含む過去の
+  日のうち、まだ保存した数がない日も保存します。進行中の日は、その日に読み込んだ最新の時刻表に
+  従います。
+- **代わりに払うもの。** アーカイブが持つのは、保存を始めたあとに読み込んだものだけです。記録
+  した時刻表のどれも含まない日は、その行を取り込んだときの時刻表のままです。運行間隔の質のように
+  その日自身のカレンダーが必要な数値は、アーカイブにそれがない日を除き、その日数を示します。
+  埋め戻しのスクリプトと、各テーブルに必要なスキーマの手順は
+  [運用 ▸ データの読み込み](operations.ja.md#データの読み込み)にあります。
 
-## 時刻表アーカイブ
+### 停留所の発着ごとに報告を1つ、除外のあとで
 
-事業者が読み込む時刻表は、すべて内容のハッシュのもとで ClickHouse に保存します。停留所の時刻は
-`static_stop_times_archive` に、取り込みが付けるとおりの予定は `static_schedule_archive` に
-入ります。`static_version_map` は各バージョン名がどの内容を持っていたかを、
-`static_version_spans` は各名前がカバーする日を記録します。`load_static` は入ってくる時刻表の
-期間を記録し、出ていく時刻表を置き換える前にアーカイブします。`analyze` は、読み込み済みの
-時刻表の内容か期間が欠けているとき、それをアーカイブします。
+停留所の発着（1つの便の、1つの停留所での、1つの運行日の発着）は、何度も取得されます。取得の
+たびに数えると、便の重みが取得の回数で変わってしまいます。そのため、各発着は妥当な範囲の最新の
+報告、つまりフィードの最後の言葉だけを残します。その前に、120分を超えて早い、または遅い報告を
+捨てます（`pipeline/db.py` の `MAX_PLAUSIBLE_DELAY_SEC`）。こうした報告は止まったフィードや
+古いフィードから来ます。残しておくと、発着の最後の言葉になりかねません。
 
-- `scripts/backfill_timetable_archive.py` は、アーカイブが保存を始める前に読み込まれた名前の分を、
-  保存してある zip から埋めます。`--headways` を付けると、現在の `agg_route_headway` の
-  バージョンで保存されていないアーカイブ済みの時刻表の運行間隔を、同じ zip から記録し直します。
-  古いバージョンで保存されていた場合も、一度も保存されていない場合も対象です。
-- `static_calendar_archive` は各時刻表のカレンダーを、バージョン名と内容のもとで保存します
-  （同じ名前でカレンダーだけを取り直した場合は、最初のカレンダーを保ちます）。`--calendars`
-  は、カレンダーが保存されるようになる前にアーカイブされた時刻表の分を、同じ zip から保存します。
-- これらのテーブルより古い ClickHouse は、次の `load_static` または `analyze` の前にスキーマの
-  適用（`make ch-bootstrap`。デプロイのスキーマの手順でも適用されます）が必要です。
+- **場所。** 重複の排除は、集計の SQL（`pipeline/agg_sql.py`）で取得時刻についての `argMax`
+  として行います。
+- **代わりに払うもの。** 最新の報告も、フィードの予測であって、観測した発車ではありません。
+  算出方法の[値の根拠](methodology.md#値の根拠と検証の状況)がどの数値にもそう添えます。各決まり
+  は算出方法の[処理](methodology.md#処理)の節にあります。
 
-Postgres はこの対応を `static_version_contents` に写します。各名前を最新の内容で持ち、対応の
-各行の直後に書くので、定義のスタンプは ClickHouse を読まずに各時刻表の内容を示せます。
-`scripts/fill_version_contents.py` は、写しができる前に書かれた対応を写します。写しのない
-Postgres は、次の `load_static` または `analyze` の前に `make migrate` が必要です。
-
-## 付け替えた履歴
-
-ある日に有効なバージョンの内容が、その日の行を取り込んだときのものと異なる場合、`analyze` は
-そのバージョンのもとに付け替えたその日の行を `updates_filed`（`pipeline/refiled.py`）に書きます。
-`analyze` 自身の読み取りとライブの走査は、`updates_filed_dates` がその日の付け替えを変わらない
-ものとして示す間、アーカイブと結合する代わりにそこから行を取ります。`analyze` の作り直しの範囲の
-外にある付け替えの日は、`scripts/write_refiled_history.py --apply` が書くまで有効な書き込みを
-持ちません。そのため、付け替えの規則（`pipeline.refiled.RULES`）が変わったら、このスクリプトを
-もう一度実行します。
-
-## 計画便
-
-各日の計画便は、その日を計画する時刻表が読み込まれている間に `planned_trips_daily` へ保存します。
-`analyze` は実行のたびに、読み込み済みの時刻表がカバーする今日より前の日のうち、件数がまだ
-保存されていない日をそれぞれ保存します。`load_static` は、入ってくる時刻表が始まる前に、出ていく
-時刻表の日（今日以降の日も含む）をまず保存します。進行中の日は、その日が終わるまで、その日に
-最後に読み込まれた時刻表に従います。運行率は、読み込み済みの時刻表より先に保存済みの日を読むので、
-時刻表を読み込み直しても過去の日が運行率から抜けることはありません。最初の保存より前の日を
-作り直す手段はありません。
-
-停留所のイベントが便と並べて保存されるようになる前に保存された日は、
-`scripts/fill_planned_stop_events.py` がその日に有効だったアーカイブ済みの時刻表から計算するまで、
-停留所のイベントを不明のまま保ちます。計算するのは、その時刻表のカレンダーがアーカイブされて
-いて、その計画便がその日の保存済みの件数と等しい場合だけです。
-
-## 調査ノートと LLM
+### 調査ノートと LLM
 
 調査ノートは、カードから既製の分析を実行します。カードはツールと引数を指定するので、決定的な
 SQL ツール（`pipeline.query.tools.dispatch`）へそのまま進み、モデルは関わりません。ログインした
-読者のカードは `POST /api/{agency_id}/conversations/{cid}/messages` を通って調査に保存され、
-ログインしていない読者のカードは `POST /api/{agency_id}/ask/card` を通って何も保存されません。
+読者のカードは `POST /api/{agency_id}/conversations/{cid}/messages` を通り、調査に保存されます。
+ログインしていない読者のカードは `POST /api/{agency_id}/ask/card` を通り、何も保存されません。
 
-自由記述の質問は `POST /api/{agency_id}/ask` に送られます。まず固定のルールが答え、ルールで
-答えられないものだけが LLM に届きます。LLM も同じ決定的なツールを通して答えます。保存した
-カードへの追加質問（`POST /api/{agency_id}/conversations/{cid}/followup`）は、そのカードの結果
-だけについて LLM に尋ね、ツールを再び実行することはありません。どちらの LLM の段階も、次の
-すべてを満たすときだけ動きます。
+自由記述の質問は `POST /api/{agency_id}/ask` に送られ、2段階で答えます。
 
-- キルスイッチが許している（`ask_llm_enabled`、追加質問ではさらに `ask_followup_enabled`）。
-- プロバイダーのキーが設定されている（`/api/config` は、キーと `ask_llm_enabled` の両方を
-  `llm_enabled` としてまとめて報告します）。
-- 呼び出し元が、管理者が承認したアカウントでログインしている。
+1. **まずルール。** 固定のルール（`pipeline/query/router.py` の `match_rules`）が、見分けられる
+   質問にモデルなしで答えます。
+2. **残りを LLM に。** モデルの仕事は、同じツールの1つとその引数を選ぶか、断ることです
+   （`pipeline/query/chat.py` の `chat_with_tools`）。数値はモデルではなく、ツールから来ます。
+
+保存したカードへの追加質問（`POST /api/{agency_id}/conversations/{cid}/followup`）は、そのカード
+の結果だけについて LLM に尋ね、ツールを再び実行することはありません。答えの中のすべての数値は
+その結果までたどれる必要があり、たどれなければ答えを差し替えます
+（`pipeline/query/hallucination_guard.py`）。
+
+- **理由。** アプリが示す数値は、再現できなければなりません。決定的なツールは毎回同じ答えを返す
+  ため、モデルには振り分けだけを任せます。
+- **条件。** どちらの LLM の段階も、次のすべてを満たすときだけ動きます。
+  - キルスイッチが許している（`ask_llm_enabled`、追加質問ではさらに `ask_followup_enabled`）。
+  - プロバイダーのキーが設定されている（`/api/config` は、キーと `ask_llm_enabled` の両方を
+    `llm_enabled` としてまとめて報告します）。
+  - 呼び出し元が、管理者が承認したアカウントでログインしている。
 
 リクエストの経路とファイル単位の詳細は、[調査ノートの手引き](features/ask-tab.ja.md)に
 あります。
+
+### フラグ、監査、実行の記録
+
+アプリは1人で運用します。そのため、自分が何をしたかを記録し、デプロイなしで機能を止められる
+ようにしています。
+
+- **フラグ。** どのキルスイッチも、読む道は `pipeline/flags.py` の1つだけです。管理画面から設定
+  した `feature_flags` の行が、環境変数の既定を上書きします。読み出しは各プロセスで30秒キャッシュ
+  し、テーブルやデータベースがなければ環境変数の既定に戻ります。フラグの一覧は
+  [運用](operations.ja.md#機能のキルスイッチ)にあります。
+- **監査。** `api/admin_audit.py` は、管理者のすべての変更を、変更前と変更後の値とともに
+  `admin_audit` に記録します。記録は変更と一緒にコミットされ、書けなくても、終わった変更を
+  エラーにすることはありません。
+- **実行の記録。** `pipeline/runs.py` は、すべてのパイプラインのジョブを `pipeline_runs` に記録
+  します。ほかのプロセスがロックを持っていたために飛ばした実行も含みます。各行は単独でコミット
+  するため、失敗したジョブも行を残し、記録の失敗がジョブを止めることはありません。
+
+## ライブと履歴
+
+- 本番のコレクターは Oracle です。取得の結果を API へ送り、API はそれを `updates_live` に
+  持ちます。コレクターは日ごとのアーカイブも R2 へアップロードします。
+- 毎日の cron ポークが、締まった JST の日を `updates`（履歴）へ昇格させ、集計を作り直します。
+  スタンドアロンのデプロイでは、ポーラーがこれを行います。昇格した写しは送られてきた取得だけを
+  持ち、後からその日の完全なアーカイブを読む取り込みがそれを置き換えます。
+- コレクターからのストリーミングがない場合、`ingest_live` はポークごとにライブの取得を1回
+  行います。
+- 事業者の GTFS-RT 運行情報（Service Alerts、任意の `alerts_url`）は Postgres の
+  `service_alerts` に入ります。スタンドアロンのポーラーからは5分ごと、cron ポークでは1回ごと、
+  手作業では `gtfs_pipeline.py ingest_alerts` で取り込みます
+  （[annotations.ja.md](features/annotations.ja.md#サービスアラート)）。
+
+各テーブルをどのコマンドが埋めるか、まだライブの写しのままの日をどうするかは、
+[運用 ▸ データの読み込み](operations.ja.md#データの読み込み)にあります。
 
 ## API
 
@@ -180,8 +215,8 @@ SQL ツール（`pipeline.query.tools.dispatch`）へそのまま進み、モデ
 | `/api/admin/architecture/*` | 製品内のアーキテクチャのページに `docs/features/*.md` を配信 |
 
 ほとんどのデータのエンドポイントは、`from`、`to`、`dow`、`time_band`、`service`、`routes` の
-絞り込みを受け付けます。サーバーの実行中に `OPENAPI_DOCS_ENABLED` がオンなら、FastAPI の
-`/docs` で API の文書を読めます（[機能のキルスイッチ](operations.ja.md#機能のキルスイッチ)）。
+絞り込みを受け付けます。`OPENAPI_DOCS_ENABLED` がオンの間は、FastAPI が `/docs` で API の文書を
+配信します（[機能のキルスイッチ](operations.ja.md#機能のキルスイッチ)）。
 
 例：
 
@@ -194,3 +229,20 @@ curl -X POST http://localhost:8000/api/1/ask \
   -H 'Cookie: sid=<your session cookie>' \
   -d '{"question":"系統5の遅延は？"}'
 ```
+
+## コードの場所
+
+| パス | 役割 |
+| --- | --- |
+| `gtfs_pipeline.py` | すべてのパイプラインのジョブのコマンドラインの入口 |
+| `pipeline/ingest.py` | GTFS-Realtime の取得結果を行に変える |
+| `pipeline/static_loader.py`, `pipeline/static_archive.py` | 静的 GTFS の時刻表を読み込み、それぞれを内容ハッシュで保存する |
+| `pipeline/analyze.py` | 集計の作り直しを計画し、実行する |
+| `pipeline/ch_aggregates.py` | ClickHouse で計算して Postgres へ写す集計 |
+| `pipeline/agg_sql.py` | 集計の SQL。重複の排除と除外を含む |
+| `pipeline/timetable_in_force.py`, `pipeline/refiled.py` | 運行日ごとに有効な時刻表と、付け替えた行 |
+| `pipeline/query/` | 調査ノートのルール、ツール、LLM の段階 |
+| `pipeline/flags.py`, `pipeline/runs.py`, `api/admin_audit.py` | キルスイッチ、実行の記録、管理者の監査 |
+| `db/clickhouse/schema.sql`, `db/migrations/` | ClickHouse のスキーマと Postgres のマイグレーション |
+| `api/main.py` | FastAPI アプリケーション |
+| `frontend/src/` | React アプリケーション |
