@@ -145,7 +145,7 @@ Make は `.env` を自分で読み、その値はシェルの環境変数より�
 
 | コマンド | 用途 |
 | --- | --- |
-| `make bootstrap` | 初回の準備（繰り返しても安全）。依存関係を入れ、`.env` がなければ `.env.example` から作り、`make db` と `make seed-agencies` を実行し、SPA をビルドして組み込み、gitleaks フックをインストールする。データは読み込まない |
+| `make bootstrap` | 初回の準備（繰り返しても安全）。依存関係を入れ、`.env` がなければ `.env.example` から作り、`DATABASE_URL` が空のままなら止まり、`make db` と `make seed-agencies` を実行し、SPA をビルドして組み込み、gitleaks フックをインストールする。データは読み込まない |
 | `make doctor` | 環境、ポート、データベース、ビルド済みの SPA を確かめる |
 | `make serve` | 組み込んだ SPA を配信する API を、`PORT`（既定 8000）で自動再読み込み付きで動かす。`LOCAL_RT_POLL=1` なら、全事業者の `ingest_live` も 30 秒ごとに実行する（`LOCAL_RT_POLL_INTERVAL_SEC`） |
 | `make bake` | Vite のビルドを `api/static` へ写し、本番のイメージと同じく、API が SPA を同じオリジンから配信できるようにする |
@@ -232,7 +232,7 @@ Make の構文として、docker compose が dotenv として読むので、`NAM
 
 | 変数 | 設定するもの |
 | --- | --- |
-| `DATABASE_URL`、`CLICKHOUSE_*` | データベースへの接続 |
+| `DATABASE_URL`、`CLICKHOUSE_*` | データベースへの接続。`DATABASE_URL` には既定値がないので、データベースを使うコマンドはどれも必要とする。`.env.example` に手元の値がコメントアウトして書いてある |
 | `POSTGRES_PASSWORD` | 手元の compose の Postgres と、デプロイした Postgres のパスワード。外部に公開する前に既定値から変える |
 | `CHAT_PROVIDERS`、`GEMINI_*`、`OPENAI_*` | Ask のプロバイダーの順番（回数制限、接続エラー、タイムアウトのときに次へ移る）と、各プロバイダーのキー、モデル、ベース URL |
 | `ASK_CHAT_ALLOWED_PROVIDERS` | Ask のモデルの段で使えるプロバイダーの厳密な許可リスト。未設定なら、順番に並ぶどのプロバイダーも答えられる |
@@ -254,7 +254,7 @@ Make の構文として、docker compose が dotenv として読むので、`NAM
 | `GOOGLE_CLIENT_*`、`GITHUB_CLIENT_*`、`ADMIN_EMAILS`、`DEFAULT_ADMIN_*` | 管理者のログイン（下記） |
 | `OPS_STATUS_REPO` | 管理画面の状態ボードの `github` コレクターが読むチェックアウト（下記） |
 | `FEEDBACK_URL` | サイドバーのフィードバックのリンク。`https://` のフォームか `mailto:` のアドレス。それ以外ならリンクを出さない |
-| `VITE_API_BASE_URL`、`VITE_MAP_STYLE_URL` | ビルド時のフロントエンドの設定。別のオリジンにある API と、既定の OSM ラスター以外の背景地図のスタイル |
+| `VITE_API_BASE_URL`、`VITE_MAP_STYLE_URL` | ビルド時のフロントエンドの設定。別のオリジンにある API と、組み込みの背景地図（地理院地図と OSM）の代わりに使う MapLibre のスタイル URL |
 | `LOG_LEVEL`、`PERF_SLOW_MS` | ログのレベル（既定 `INFO`）と、計測した処理が遅い処理の警告を記録するしきい値（既定 500 ミリ秒） |
 | キルスイッチの環境変数 | その既定値。[機能のキルスイッチ](#機能のキルスイッチ)を参照 |
 

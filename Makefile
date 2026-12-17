@@ -44,7 +44,8 @@ bootstrap:
 	@command -v poetry >/dev/null || { echo "ERROR: poetry not installed. https://python-poetry.org/"; exit 1; }
 	@command -v docker >/dev/null || { echo "ERROR: docker not installed. https://www.docker.com/"; exit 1; }
 	@command -v npm    >/dev/null || { echo "ERROR: npm not installed. brew install node"; exit 1; }
-	@test -f .env || { cp .env.example .env && echo "→ created .env from .env.example — edit it before \`make serve\`"; }
+	@test -f .env || { cp .env.example .env && echo "→ created .env from .env.example"; }
+	@test -n "$(DATABASE_URL)" || { echo "ERROR: DATABASE_URL is not set. Uncomment it in .env (its Databases section), or pass DATABASE_URL= to make bootstrap."; exit 1; }
 	@echo "→ installing python deps"
 	@poetry install
 	@echo "→ installing npm deps"
