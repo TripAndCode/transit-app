@@ -2,44 +2,49 @@
 
 [English](prediction-validation.md) | 日本語
 
-アプリが報告する遅延の数値はすべて、フィードの予測です。停留所での各出来事について、時宜にかなった最新の TripUpdates の読み取り値（`pipeline.db.build_dedup_ch_sql`）で、すべてのレポートに値の基準 `feed_prediction`（`pipeline/reports/definition.py: VALUE_BASIS`）として記されます。ベンダーの予測器は、バスが実際にしたことよりも早め、または遅めに出ることがあり、その差はフィードごとに異なります。`scripts/validate_vp_predictions.py` は、収集基盤のアーカイブだけを使って、1つの事業者について、運行日の範囲でその差を測ります。フィードの予測が、その車両の実際の動きからどれだけずれているかを知る必要のある運用担当者向けです。
+アプリが出す遅延の数値は、すべてフィードの予測で、刻印には値の基準 `feed_prediction` と記されます。ベンダーの予測は、バスの実際の動きより早めにも遅めにも外れることがあり、外れ方はフィードごとに違います。このページでは、そのずれをアーカイブした車両位置と比べて測る方法と、結果の扱いを書きます。
 
 ## 何を比べるか
 
-収集基盤は、`etc/vehicle_positions.tsv`（収集基盤側のファイル。雛形は `oracle_cloud/v3/etc/vehicle_positions.tsv.example`。[VehiclePositions のアーカイブ](../ops-monitoring-deploy.ja.md#vehiclepositions-のアーカイブ)）に挙げたフィードの GTFS-RT VehiclePositions をアーカイブします。R2 の `rt/` の TripUpdates と `static/` の時刻表も並べて保管されています。スクリプトは、車両の軌跡から各便の停留所の通過を再構成し、停留所での各出来事について採用した読み取り値を、それに対して観測した通過と突き合わせます。どの読み取り値を採用するか、通過をどう時刻づけて停留所に対応づけるか、停留所での出来事に通過がないのはなぜかは、モジュールの docstring が手法を述べています。
+`scripts/validate_vp_predictions.py` は、車両の軌跡から各便が停留所を通過した時刻を組み立て、停留所での出来事ごとにアプリが採用した値と突き合わせます。手法はモジュールの docstring に書いてあります。読むのは R2 の `rt/`、`vp/`、`static/` で、データベースは読みません。
 
-データベースは読まず、書きもしません。レポートが示すのは次のものです。
+TripUpdates の読み方は static_join 方式と同じです。そのため、使えるのは、収集基盤が VehiclePositions をアーカイブしている static_join のフィードだけです。対象のフィードは収集ホスト上の `etc/vehicle_positions.tsv` に並んでいて、ひな形は `oracle_cloud/v3/etc/vehicle_positions.tsv.example` です（[VehiclePositions のアーカイブ](../ops-monitoring-deploy.ja.md#vehiclepositions-のアーカイブ)）。
 
-- 誤差（採用した遅延から観測した遅延を引いたもの）を、MAE、バイアス、90パーセンタイルで。全体のほか、通過の何分前に採用した読み取り値が来たか、時間帯、タイムポイントごとに示します。
-- 採用した停留所での出来事のうち、観測した通過があったものの数と、残りにない理由。
-- 事業者一覧の定義による定時率を2通り。採用した遅延からのものと、観測した遅延からのものです。この2つの差が、フィードの予測がプロダクトの報告する数値をどれだけ動かすかを示します。
+レポートには、誤差（採用した遅延から観測した遅延を引いた値）の MAE、偏り、90 パーセンタイルと、観測した通過があった出来事の数が出ます。定時率も 2 通り出ます。採用した遅延からのものと、観測した遅延からのものです。この差が、予測によってプロダクトの数値がどれだけ動くかを示します。
 
 ## 実行する
 
-メインのチェックアウトから、transit-archives の読み取り用の認証情報を、スクリプトの docstring が名指しする形で環境変数に設定して実行します（`--fetch` のときだけ）。
+`--fetch` を使うときは、R2 の読み取り用の認証情報を環境変数に設定します。`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY`、`OBJECT_STORE_BUCKET`、`OBJECT_STORE_ENDPOINT` です。
 
-    poetry run python scripts/validate_vp_predictions.py --agency ID \
-        --from YYYY-MM-DD --to YYYY-MM-DD --archives DIR --fetch
+```bash
+poetry run python scripts/validate_vp_predictions.py --agency <id> \
+    --from YYYY-MM-DD --to YYYY-MM-DD --archives <dir> --fetch
+```
 
-`--archives` は R2 の `rt/`、`vp/`、`static/` のローカルのミラーです。`--fetch` は、足りないものを先にダウンロードします。レポートは `~/.cache/transit-app/vp-validation/<id>/<FROM>_<TO>.json` に出力され、その横に Markdown の表ができます。R2 は `vp/` を `R2_VP_RETENTION_DAYS`（`oracle_cloud/v3/bin/prune-r2.sh`）の期間だけ保持するので、検証できるのはその期間さかのぼれる範囲だけです。
+- `--archives` は R2 と同じ構成のローカルのミラーで、`--fetch` は足りないものをダウンロードします。
+- レポートは `~/.cache/transit-app/vp-validation/<id>/<FROM>_<TO>.json` に出力され、隣に Markdown の表もできます。
+- R2 は `vp/` を `R2_VP_RETENTION_DAYS` の間だけ残します（`oracle_cloud/v3/bin/prune-r2.sh`）。それより古い日は検証できません。
 
-測ったずれは、日付つきの所見であって定数ではありません。日付とともに `prediction_validations`（後述）に記録し、コードやこのガイドには書きません。フィードがベンダーや予測器を変えたとき、または別のフィードが VehiclePositions のアーカイブを始めたときは、検証をやり直します。
+ずれは測った時期の結果で、定数ではありません。コードやドキュメントには書きません。フィードのベンダーや予測の仕組みが変わったとき、別のフィードで VehiclePositions のアーカイブが始まったときは、検証をやり直してください。
 
 ## 記録する
 
-`scripts/record_prediction_validation.py` は、レポートの件数を `prediction_validations` に書き込みます。運行日、定時の範囲、採用した停留所での出来事の数、観測した通過があったものの数、そのうち採用した遅延で定時だったものの数と、観測した遅延で定時だったものの数です。割合ではなく件数を保存するので、どの読み手も、1つの出どころから率とその差を計算できます。レポートは、チェックアウトのものと異なる `SCHEMA` で作られたとき、必要なアーカイブや時刻表が欠けていたとき、観測した通過のある停留所での出来事が1つもなかったときは、拒まれます。同じ事業者・同じ日付のレポートが2つあるときも、どちらか一方しか記録できないため、実行を拒みます。
+`scripts/record_prediction_validation.py` は、レポートの件数を `prediction_validations` に書き込みます。割合ではなく件数で持つので、どこで読んでも同じ元データから率を計算できます。
 
-    poetry run python scripts/record_prediction_validation.py \
-        ~/.cache/transit-app/vp-validation/<id>/<FROM>_<TO>.json [...] [--apply]
+```bash
+poetry run python scripts/record_prediction_validation.py \
+    ~/.cache/transit-app/vp-validation/<id>/<FROM>_<TO>.json [...] [--apply]
+```
 
-対象は `DATABASE_URL` で、スクリプトは `.env` から読み込みません。ドライランは各行を表示し、同じ事業者・日付で記録済みの行を置き換えるかどうかも示します。`--apply` は、1つのトランザクションで書き込みます。
+- 書き込み先は `DATABASE_URL` が指すデータベースで、`.env` は読みません。運用者の作業です。`--apply` を付けない限りドライランです。
+- 次のものは受け付けません。チェックアウトと違う `SCHEMA` で作ったレポート、必要なアーカイブや時刻表が欠けていたレポート、観測した通過が 1 つもないレポート、同じ事業者と期間のレポートが 2 つある場合です。
 
-## 定義の印が示すこと
+## 定義の刻印に出ること
 
-定義の印が、その条件の時刻表と出どころを述べるとき（`stamp_build`）、その条件の事業者のうち検証を記録済みのものについて、それぞれ最新の検証も示します。その運行日、定時の範囲、そして、採用した遅延による定時率が、観測した通過による定時率より何ポイント上か下かです。数値がどの日付を対象にしていても最新のものなので、印は常に測った日付を名指しし、記録のない事業者には行が出ません。印の項目は [analysis-tab.ja.md](analysis-tab.ja.md)にあります。
+対象範囲の時刻表を示す定義の刻印（`stamp_build`）には、事業者ごとに最新の検証が付きます。期間、定時の範囲、採用した遅延による定時率が観測した値より何ポイント高いか低いかです。刻印の項目は [analysis-tab.ja.md](analysis-tab.ja.md) にあります。
 
-## 事業者一覧はこれをどう使うか
+## 事業者比較での扱い
 
-採用した読み取り値と観測値のずれはフィードごとに違い、フィード自身のデータを調べるどの確認でも見えません。そのため、予測遅延で事業者を順位づけると、サービスではなく、各フィードの予測のバイアスを順位づけることになります。比較可能性の判定は、値の基準が `PREDICTED_VALUE_BASES`（`pipeline/reports/comparability.py`）に入っている数値を順位づけず、理由 `predicted_basis` を示します（[network-tab.ja.md](network-tab.ja.md#比較可能性の判定)）。協議会レポートも同じ判定を述べます。系統の成績表は、事業者を順位づけないので、基準にかかわらず、系統を基準に照らして評価します。
+ずれの大きさはフィードごとに違い、フィード自身のデータをいくら確かめても見えません。予測の遅延で事業者を順位づけると、運行の良し悪しではなく、各フィードの予測の偏りを並べることになります。そのため比較可能性の判定は、値の基準が `PREDICTED_VALUE_BASES` に入っている数値を順位づけず、理由として `predicted_basis` を返します（[network-tab.ja.md](network-tab.ja.md#比較可能性の判定)）。協議会レポートも同じ判定です。系統の成績表は事業者を並べないので、系統の評価を続けます。
 
-観測した通過から作る値の基準はその集合に入らないので、事業者のデータの確認に通れば、事業者一覧はすぐにその基準で事業者を順位づけます。そのような基準を支えるため、VehiclePositions の取得は動かし続けます。その[停止の手順](../ops-monitoring-deploy.ja.md#止める)は、基準を断念したときにだけ適用します。
+観測した通過から作る基準なら、この集合には入りません。そうした基準のために VehiclePositions の取得は続けていて、取得の[止め方](../ops-monitoring-deploy.ja.md#止める)は、その基準をあきらめたときにだけ使います。
