@@ -73,8 +73,8 @@ remote clone must already contain `scripts/cleanup_git_state.py`; if it does not
 - Delete only entries marked `DELETE` by `cleanup_git_state.py` or by
   `daily_git_hygiene.py --venvs-only`. Of the first, delete only this session's own
   branches unless the owner asked for a full sweep (Step 3). The owner's scheduled
-  `daily_git_hygiene.py` run is such a sweep, configured by the owner. This rule binds
-  the applies that an agent runs.
+  `daily_git_hygiene.py` run is such a sweep, configured by the owner. Every `--apply`
+  an agent runs is bound by this rule.
 - Never delete remote/GitHub branches, push, force-push, reset, stash, or discard files.
 - `main`, `production`, the invoking and primary worktrees, a branch checked out in
   more than one worktree, `/review-pr` worktrees (`.worktrees/review-*`), open PRs,

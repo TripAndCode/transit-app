@@ -8,11 +8,12 @@ This page is a map. No command loads it, so the rule is always the file it point
 | `commands/` | Workflows you start yourself, as `/name`. |
 | `agents/` | Subagents those workflows dispatch. |
 | `skills/` | Background knowledge a session loads when the task needs it. |
-| `hooks/` | Guards that run on every tool call and refuse unsafe commands. |
+| `hooks/` | Guards that run before Bash commands and refuse unsafe ones. |
 
 ## Commands
 
-Pick a command by whose code it touches. Only your own branch can be fixed in place.
+Pick a command by whose code it touches. Only your own branch can be fixed in place. No command
+commits or pushes without an explicit go-ahead.
 
 ### Your own branch or PR
 
