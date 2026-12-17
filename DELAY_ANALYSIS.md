@@ -2,158 +2,155 @@
 
 English | [日本語](DELAY_ANALYSIS.ja.md)
 
-Where the code turns the feeds' delays into the app's figures, and what only a developer
-needs to know about it. The figures and the rules a reader needs are defined once, in the
-methodology ([en](docs/methodology.en.md), [ja](docs/methodology.md)); this file points
-there rather than restating them. For the architecture see `docs/architecture.md`; for
-agent conventions see `AGENTS.md`.
+The developer's map from the methodology to the code: where each rule lives, and what the
+code adds that a reader never sees. Read it before you change ingest, analyze, an aggregate
+or a figure. The methodology ([en](docs/methodology.en.md), [ja](docs/methodology.md))
+defines every figure, so this file links there instead of restating it.
+[Architecture](docs/architecture.md) covers the data path and the design decisions behind it.
 
 ## The raw data
 
-We poll each agency's real-time feed (GTFS-RT) on a schedule. The readings the app
-receives land in `updates_live`, and each closed day is promoted into the `updates`
-table. One row is one poll's report on one trip at one stop: mostly **"this trip, at this
-stop, is N seconds late"**, otherwise that the trip was cancelled or the stop skipped.
+The collector polls each agency's realtime feed (GTFS-RT). The readings land in
+`updates_live`, and each closed day is promoted into the `updates` table. One row is one
+poll's report on one trip at one stop. Mostly it says **"this trip, at this stop, is N
+seconds late"**; otherwise it says the trip was cancelled or the stop skipped.
 
-That number, `dep_delay` (seconds), is the delay the feed predicted for the stop's
-departure as of that poll, not a departure anyone saw: see the methodology's
+That number, `dep_delay` in seconds, is the delay the feed predicted for the stop's
+departure as of that poll. It is not a departure anyone saw: see the methodology's
 [value basis](docs/methodology.en.md#value-basis-and-validation-status). **We don't
 compute the delay; the feed gives it to us. We collect and summarize it.**
 
 ## The processing (`pipeline/analyze.py`)
 
-After ingest, `analyze` turns the raw readings into summary tables. The rules each step
-applies are the methodology's [Processing](docs/methodology.en.md#processing); below is
-where they live in code and what the code adds.
+After ingest, `analyze` turns the raw readings into summary tables. The methodology's
+[Processing](docs/methodology.en.md#processing) states each rule. Below is where each rule
+lives and what the code adds.
 
-1. **clamp**: drop impossible values, more than 120 minutes early or late
-   (`MAX_PLAUSIBLE_DELAY_SEC` in `pipeline/db.py`), before dedup picks a reading. They
-   come from frozen or stale feeds re-sending the same stuck estimate, not from real
-   delays ([Excluding implausible values](docs/methodology.en.md#excluding-implausible-values)).
+1. **clamp**: a reading more than 120 minutes early or late is dropped before dedup picks
+   one (`MAX_PLAUSIBLE_DELAY_SEC` in `pipeline/db.py`). The methodology's
+   [Excluding implausible values](docs/methodology.en.md#excluding-implausible-values)
+   says why.
 2. **dedup**: the same trip + stop + day is observed many times; keep only the latest
-   reading per trip-stop-day. When a cancellation or skip withdraws a departure, which
-   service day a reading is filed under, and when a reading comes too late to count are
-   the methodology's
+   reading per trip-stop-day. Withdrawal, the service day a reading is filed under, and
+   reports that come too late are the methodology's
    [Deduplication and withdrawal](docs/methodology.en.md#deduplication-and-withdrawal),
    [Service day and time](docs/methodology.en.md#service-day-and-time) and
    [Reports received after the departure](docs/methodology.en.md#reports-received-after-the-departure).
    What the code adds:
-   - **A cancellation listing no stop** is stored as a cancellation of each stop its
-     timetable schedules the trip at whose scheduled departure is still to come when it
-     arrives. A trip with no stop still to come, or with no stops in the timetable, is
-     stored as one trip-level row: it counts as not run, and is not a stop. Days ingested
-     before method `2026.11.6` store every such cancellation as that one row, unless they
-     are ingested again from the archive.
+   - **A cancellation listing no stop.** Ingest stores it as a cancellation of each stop
+     the timetable schedules the trip at whose scheduled departure is still to come when
+     it arrives. A trip with no stop still to come, or with no stops in the timetable,
+     gets one trip-level row instead: it counts as not run, and is not a stop. Days
+     ingested before method `2026.11.6` hold only that row until they are ingested again
+     from the archive.
    - **Its route.** Each stop's cancellation takes the route the feed's cancellation
-     names, or the timetable's when it names none, so it replaces a prediction filed under
-     the same route. A feed that names one route on its predictions and a different one on
+     names, or the timetable's when it names none, so it replaces a prediction filed
+     under the same route. A feed that names one route on its predictions and another on
      the cancellation files the two apart, and the predictions keep counting.
-   - **Counts of readings as such.** The feed-health rows and the implausible share keep
-     each reading on its capture's service day, and they and message age count every
-     reading, however late it came.
-   - **The `aomori_regex` feed** stores no `scheduled_sec`, and its `scheduled_time` is the
-     trip's first departure rather than the stop's, so, like a trip the timetable did not
-     match, its readings are never ignored for their lateness.
-3. **aggregate**: precompute averages and p90 sliced different ways into `agg_*` tables:
-   - `agg_route_hour` — route × service type (weekday / Saturday / Sunday-holiday) ×
-     scheduled departure time → average delay
-   - `agg_route_hour_dow` — route × day-of-week × scheduled hour → average delay
-   - `agg_route_daily` — route × day → average delay
-   - `agg_route_stats` — route overall (avg, p50, p90, on-time %)
-   - `agg_route_headway` — route → scheduled headway median of the timetable loaded now,
-     over the gaps between consecutive departures at each stop but each trip's last of the
-     timetable's dominant service, and the high-frequency class those gaps give
-     (`pipeline.headways.is_high_frequency`, below)
-   - `agg_route_headway_daily` — route × day → actual headway median, the gaps longer
+   - **Counts of readings.** The feed-health rows and the implausible share keep each
+     reading on its capture's service day. They and message age count every reading,
+     however late it came.
+   - **The `aomori_regex` feed** stores no `scheduled_sec`, and its `scheduled_time` is
+     the trip's first departure, not the stop's. Like a trip the timetable did not match,
+     its readings are never ignored for coming late.
+3. **aggregate**: precompute averages and percentiles, sliced different ways, into
+   `agg_*` tables. The docstring of `pipeline/analyze.py` lists every table. The main
+   ones:
+   - `agg_route_hour`: route × service type (weekday, Saturday, Sunday-holiday) ×
+     scheduled departure time;
+   - `agg_route_hour_dow`: route × day of week × scheduled hour;
+   - `agg_route_daily`: route × day;
+   - `agg_route_stats`: each route overall (average, p50, p90, on-time share);
+   - `agg_route_headway`: each route's scheduled headway median under the loaded
+     timetable's dominant service, leaving out each trip's last stop, and the
+     high-frequency class it gives;
+   - `agg_route_headway_daily`: route × day: the actual headway median, the gaps longer
      than 1.75 times the scheduled median, and that day's own scheduled median,
-     high-frequency test and scheduled gap sums
-   - …and per-stop / per-hour / feed-health variants
+     high-frequency test and scheduled gap sums.
 
-   A headway median, scheduled or actual, is the middle gap, or the mean of the two middle
-   gaps for an even count (`PERCENTILE_CONT(0.5)` on the scheduled side,
+   A headway median, scheduled or actual, is the middle gap, or the mean of the two
+   middle gaps for an even count (`PERCENTILE_CONT(0.5)` on the scheduled side,
    `statistics.median` on the actual one).
 
-   The headway rules (which timetable and calendar judge a day, which gaps count, the
-   high-frequency test, excess waiting time, and why a route is classed as a whole) are
-   the methodology's "Headway metrics", under
+   The headway rules are the methodology's "Headway metrics", under
    [Main metrics](docs/methodology.en.md#main-metrics). In code:
    - A day's scheduled gaps come from `pipeline/scheduled_headways.py`, over the services
      its archived calendar runs that day (`calendar.txt` and `calendar_dates.txt`). A
-     terminus is found by stop_sequence, so a stop that ends one trip and lies mid-route
-     on another keeps the other's departures.
+     terminus is found by `stop_sequence`, so a stop that ends one trip and lies
+     mid-route on another keeps the other's departures.
    - One classifier, `pipeline.headways.is_high_frequency`, classes a route on a day.
-     Either engine's SQL yields only its inputs (each stop's departures); the thresholds
+     Both engines' SQL yields only its inputs, each stop's departures; the thresholds
      live in Python.
-   - The day's scheduled median sets the long-gap and bunching thresholds, and the sum
-     and sum of squares of its scheduled gaps give the scheduled mean wait, so headway
+   - The day's scheduled median sets the long-gap and bunching thresholds. The sum and
+     sum of squares of its scheduled gaps give the scheduled mean wait, so headway
      quality can pool a route's high-frequency days across timetables.
    - A day whose timetable, calendar or schedule the archive does not keep is judged by
      no other timetable: headway quality leaves it out and counts it. A calendar archived
      later (`scripts/backfill_timetable_archive.py --calendars`) reaches its days at the
      next analyze.
    - Whether the agency has a high-frequency route at all, which an empty panel says, is
-     judged by the class each timetable keeps (`pipeline/static_headways.py`,
-     `route_headway_by_content.is_high_frequency`, each route's dominant service) over
-     the period, for every route they plan. The loaded timetable stands in only for a day
-     no recorded timetable covers, or whose timetable kept no class at the current
-     version: a timetable recorded before method `2026.12.1` kept none, until it is
-     recorded again from its kept zip (`scripts/backfill_timetable_archive.py --headways`).
-   - The day type a route's days are pooled by comes from the timetable loaded now.
+     judged by the class each timetable keeps (`route_headway_by_content.is_high_frequency`
+     in `pipeline/static_headways.py`), over the period, for every route they plan. The
+     loaded timetable stands in only for a day no recorded timetable covers, or whose
+     timetable kept no class at the current version. A timetable recorded before method
+     `2026.12.1` keeps none until it is recorded again from its kept zip
+     (`scripts/backfill_timetable_archive.py --headways`).
+   - The day type a route's days are pooled by comes from the loaded timetable.
 
 ## Method versions
 
 Every report, CSV export and council document names the method version its figures were
-made with, and the day their aggregates last changed: a run that rebuilds nothing leaves
-that day alone. Figures from a live scan of the observations, such as a time-band view or
-the delay record, name the version but no build day. What the stamp states and how to
-read it are the methodology's [Definition stamp](docs/methodology.en.md#definition-stamp).
+made with. Figures read from aggregates also name the day those last changed, and a run
+that rebuilds nothing leaves that day alone. A live scan of the observations, such as a
+time-band view or the delay record, names the version but no build day. The methodology's
+[Definition stamp](docs/methodology.en.md#definition-stamp) says what the stamp states.
 
-The version covers every `agg_*` table's logic version and the plausibility clamp. A
-change to any of them is a new version: `METHOD_VERSIONS` in `pipeline/agg_registry.py`
-records what each version set, `tests/unit/method_versions.json` pins each released one,
-and `tests/unit/test_method_version.py` keeps them, the registry, this table and its
-Japanese copy's in step. What a rebuild does to earlier exports, and the headline it
-records on the admin board's run timeline, are the methodology's
-[Rebuild record](docs/methodology.en.md#rebuild-record); `pipeline/rebuild_headline.py`
-records it.
+The version covers every `agg_*` table's logic version and the plausibility clamp, so a
+change to any of them is a new version:
 
-The stamp's timetable hash is the first eight hex digits of the content hash the
-timetable archive maps the version name to (`static_version_map`), read from its Postgres
-mirror `static_version_contents` rather than from ClickHouse. When a hash is shown, and
-when it is not, is the methodology's
-[Matching the timetable](docs/methodology.en.md#matching-the-timetable). A live scan shows
-the content of the join that filed its rows, which can lag a remap made in another process
-for as long as that join stays cached.
+- `METHOD_VERSIONS` in `pipeline/agg_registry.py` records what each version set;
+- `tests/unit/method_versions.json` pins each released one;
+- `tests/unit/test_method_version.py` keeps them, the registry and the table below in
+  both languages in step.
 
-The stamp also states the period's realtime completeness and clamp share for the whole
-agency, whatever filter narrows the figures beside it, by the comparability gate's own
-rules (`pipeline/reports/comparability.py`). The agencies board and a footnote over the
-same days state the same figure by construction, and the feed-quality scorecard states
-it for a month the aggregates have reached the end of, as it counts both the same way (see "Feed-quality scorecard" below):
+What a rebuild does to earlier exports, and the headline it records on the admin run
+timeline, are the methodology's [Rebuild record](docs/methodology.en.md#rebuild-record).
+`pipeline/rebuild_headline.py` records it.
 
-- **Completeness** is the board's observation coverage: trips the feed reported of the
-  trips the timetable planned, over the planned days through the newest day any listed
-  agency has observations for (`pipeline/reports/network.py`'s
-  `compute_agency_feed_quality`).
-- **The clamp share** is the board's share of implausible readings, from `agg_feed_health`,
-  over the whole period, wherever its coverage stops.
-- **Flags.** A figure the gate flags (coverage under 70%, or implausible readings over 5%
-  as printed to a tenth) is stated in the gate's own caveat words.
-- **Missing figures.** A figure the gate cannot compute is empty beside the board's
-  reason, never 0: no analyzed observation in the period (`no_data`), trip IDs not
-  matched to the timetable (`unmatched`), no plan for the period (`no_plan`) or for the
-  days observed (`no_plan_observed`), or a plan that could not be read (`unreadable`).
-  The figures read the aggregates, so a live scan such as the delay record can list
-  readings analyze has not reached yet while its figures read `no_data`.
-- **Where they come from.** Both are read from Postgres aggregates, never from
-  ClickHouse, beside a live scan too. A council report states the figures its comparison
-  verdict judges, from the board's cached row, and states its clamp share only there.
-  The board states each agency's from its own rows.
-- **Caching.** One agency's figures are cached for five minutes, like the compute
-  functions. Beside aggregates they are read after the build check, so a rebuild clears
-  them first; a live stamp's figures can trail a rebuild by up to those five minutes.
+**The timetable hash** on the stamp is the first eight hex digits of the content hash that
+the timetable archive maps the version name to (`static_version_map`). It is read from the
+Postgres mirror `static_version_contents`, not from ClickHouse. When a hash is shown is the
+methodology's [Matching the timetable](docs/methodology.en.md#matching-the-timetable). A
+live scan shows the content of the join that filed its rows, which can lag a remap made in
+another process while that join stays cached.
+
+**Completeness and the clamp share.** The stamp also states both for the whole agency over
+the period, whatever filter narrows the figures beside it. They follow the comparability
+gate's rules (`pipeline/reports/comparability.py`). So the agencies board and a footnote over
+the same days state the same figure, and so does the feed-quality scorecard for any month
+the aggregates reach the end of.
+
+- **Completeness** is the board's observation coverage: trips the feed reported, of the
+  trips the timetable planned, through the newest day any listed agency has observations
+  for (`compute_agency_feed_quality` in `pipeline/reports/network.py`).
+- **The clamp share** is the board's share of implausible readings, from
+  `agg_feed_health`, over the whole period, wherever coverage stops.
+- **Thresholds.** The gate flags a figure when coverage is under 70% (`MIN_COVERAGE_PCT`)
+  or implausible readings exceed 5% (`MAX_CLAMP_PCT`), each compared as printed to a tenth.
+- **Flags and gaps.** A figure the gate flags is stated in the gate's own caveat words. A
+  figure the gate cannot compute is empty beside the board's reason, never 0: `no_data`,
+  `unmatched`, `no_plan`, `no_plan_observed` or `unreadable`. The figures read the
+  aggregates, so a live scan can list readings analyze has not reached while its figures
+  read `no_data`.
+- **Source.** Both are read from Postgres aggregates, never from ClickHouse, even beside a
+  live scan. A council report states the figures its comparison verdict judges, from the
+  board's cached row, and states its clamp share only there.
+- **Caching.** One agency's figures are cached for five minutes. Beside aggregates they are
+  read after the build check, so a rebuild clears them; a live stamp's figures can trail a
+  rebuild by up to five minutes.
 
 Stating them changes no aggregate, so it is not a method version.
+
 
 | Version | What changed | Tables |
 |---|---|---|
@@ -188,206 +185,201 @@ Stating them changes no aggregate, so it is not a method version.
 ## What counts as on time
 
 The on-time windows, the default `standard_m1_p5` preset and the legacy one, are the
-methodology's [On-time definition](docs/methodology.en.md#on-time-definition). Every
-on-time figure uses the default unless its request names another: the reports, the Routes
-table, the council report, the scope summary's tolerance curve, the performance standards,
-the agencies board and its comparability gate, and the Ask tools. `DEFAULT_PRESET` in
-`pipeline/reports/rankings.py` is the one place that says so;
-`frontend/src/api/onTimeDefault.json` mirrors it for the screens, and
-`tests/unit/test_on_time_default.py` keeps the two in step.
+methodology's [On-time definition](docs/methodology.en.md#on-time-definition). In code:
 
-- **The legacy definition**, `legacy_60s`, counts every early departure as on time and
-  allows up to 1 minute late. Ask for it with `preset=legacy_60s`, with the scope's
-  `early=any&late=60`, or on screen with 「早発も定時に含める」 and the 1-minute pill.
-- **Other tolerances.** A request may name its own `late` and `early`, in seconds. Each
-  one it leaves out is the default's (300 s late, 60 s early), and `early=any` counts
-  every early departure. A window is named by its preset whenever it equals one, however
-  the request spelt it, and `custom` otherwise.
-- **Exact and estimated windows.** Both presets are read exactly from analyze's columns
-  (`on_time_count`, `late5_count` and the delay histogram's leading buckets), as is any
-  window with a late tolerance of 1 or 5 minutes and an early tolerance on a whole minute
-  up to 5. Any other window is estimated from the delay histogram, within one minute,
-  except a late tolerance of 30 minutes or more or an early tolerance over 5 minutes:
-  those bounds fall in the histogram's open end buckets, so the window is scanned live
-  from the raw observations. A time-band filter is scanned live too.
+- **One default.** `DEFAULT_PRESET` in `pipeline/reports/rankings.py` is the one place
+  that names it. `frontend/src/api/onTimeDefault.json` mirrors it for the screens, and
+  `tests/unit/test_on_time_default.py` keeps the two in step. Every on-time figure uses it
+  unless its request names another: the reports, the Routes table, the council report,
+  the scope summary's tolerance curve, the performance standards, the agencies board and
+  its gate, and the Ask tools.
+- **Another window.** `preset=legacy_60s`, or the scope's `early=any&late=60`, asks for
+  the legacy one; on screen it is 「早発も定時に含める」 with the 1-minute pill. A request
+  may name its own `late` and `early` in seconds. Each one it leaves out is the default's
+  (300 s late, 60 s early), and `early=any` counts every early departure. A window equal
+  to a preset takes the preset's name however it was spelt, and `custom` otherwise.
+- **Exact or estimated.** Both presets are read exactly from analyze's columns
+  (`on_time_count`, `late5_count` and the delay histogram's leading buckets). So is any
+  window with a late tolerance of 1 or 5 minutes and an early tolerance of a whole minute
+  up to 5. Any other window is estimated from the delay histogram, within one minute.
+  A late tolerance of 30 minutes or more, or an early tolerance over 5 minutes, falls in
+  the histogram's open end buckets, so that window is scanned live from the raw
+  observations. A time-band filter is scanned live too.
 - **The early-departure rate** counts departures more than the early tolerance early, or
-  more than 1 minute early when every early departure is on time, so its threshold is 1
-  minute under either preset. The count of departures more than 5 minutes late does not
-  depend on the preset.
+  more than 1 minute early when every early departure is on time. Its threshold is
+  therefore 1 minute under either preset. The count of departures more than 5 minutes
+  late does not depend on the preset.
 - **Ask's on-time ranking** uses the default unless the question names how late counts
-  (「5分以内の定時率」); with such a threshold, every early departure counts as on time.
+  (「5分以内の定時率」). With such a threshold, every early departure counts as on time.
 
 Choosing a preset changes no aggregate, so it is not a method version. A figure is
-identified by its method version and its preset together, and the stamp shows both: the
-CSV preamble's `プリセット=` (with the preset's plain name, such as
-`standard_m1_p5（業界標準）`) and `算出方法=`, and the footnotes' on-time definition
-(「定時の定義（業界標準）：…」) and method line.
+identified by its method version and its preset together, and the stamp shows both. The
+CSV preamble has `プリセット=` (with the preset's plain name, such as
+`standard_m1_p5（業界標準）`) and `算出方法=`. The footnotes have the on-time definition
+(「定時の定義（業界標準）：…」) and the method line.
 
 ## Feed-quality scorecard
 
-Each analyze run keeps `feed_quality_monthly`, one row per agency and calendar month of
-service date (`pipeline/feed_quality.py`). A month's window runs from the 1st through its
-last day, or, for the month in progress, through the last closed service day, and never
-past the newest day any listed agency's aggregates reach (`window_days` counts it). Its
-figures are counted the way the agencies board counts a range:
+Each analyze run keeps `feed_quality_monthly`: one row per agency and calendar month of
+service date (`pipeline/feed_quality.py`). The methodology summarizes these figures and
+defers to the table below for their full definitions.
 
-- **Against the plan, through the coverage day.** Trips and stop events reported count
-  the planned days only through the newest day of the window that any listed agency has
-  observations for (`through_date`; `pipeline/reports/network.py`'s `coverage_through`).
-  A later day is a lag or an outage every feed shares, not trips one feed missed. A
-  window no listed agency observed counts them through its end, as the board's coverage
-  then does.
-- **Everything else, over the whole window.** The implausible share, message age and
-  field coverage count every reading in the window, and `covered_days` every planned day.
+A month's window runs from the 1st through its last day, or through the last closed service
+day for the month in progress. It never runs past the newest day any listed agency's
+aggregates reach (`window_days` counts its days). Its figures are counted the way the
+agencies board counts a range:
 
-A month is rebuilt when a day of its window changed, or when its window or its coverage
-day has moved since it was built, so a feed that stops reporting still has its planned
-days counted against it once other feeds' days move past it. It is also rebuilt when a
-validator summary of its window arrived or changed since then, since each day's summary
-is published the next morning, or when the other listed agencies' rows around its
-window changed, which the split of its outages was read against. An agency analyzed before
-the others in the same run counts the days they reached by its turn, and its next run
-catches up.
+- **Against the plan, through the coverage day.** Trips and stop events reported count the
+  planned days only through the newest day of the window that any listed agency has
+  observations for (`through_date`; `coverage_through` in `pipeline/reports/network.py`).
+  A later day is a lag or an outage every feed shares, not trips one feed missed. A window
+  no listed agency observed counts them through its end, as the board's coverage does.
+- **Everything else, over the whole window.** The implausible share, message age and field
+  coverage count every reading in the window, and `covered_days` every planned day.
+
+A month is rebuilt when any of these has moved since it was built:
+
+- a day of its window;
+- its window or its coverage day, so a feed that stops reporting still has its planned
+  days counted against it once other feeds' days move past it;
+- a validator summary of its window, since each day's summary is published the next
+  morning;
+- the other listed agencies' rows around its window, which the split of its outages was
+  read against.
+
+An agency analyzed before the others in the same run counts the days they reached by its
+turn, and its next run catches up.
 
 | Figure | Definition |
 |---|---|
-| Trips reported (RT completeness) | Trips the feed reported a plausible departure for, of the trips the timetable planned, over the month's planned days through `through_date`. The agencies board's coverage, by the same rules and SQL (`pipeline/reports/comparability.py`, `pipeline/reports/service_delivered.py`), so a month reads what the board and a report's stamp read over it. |
-| Stop events | Stop events the feed reported, counted once per trip, stop and service date however often reported, under the service date the departure figures file the stop event under (its trip's), of the stop times the planned trips call at, through `through_date`. A stop event is reported when any poll of it carries a plausible departure or arrival delay, or reports its trip CANCELED or its stop SKIPPED. This is reporting coverage, not the service-delivered rate: a cancellation is something the feed said about the stop, so it counts here, where the departure figures let the feed's last report decide whether the stop departed. Only the planned days whose stop events are known count (`stop_plan_days`): the day's capture saves them beside its planned trips, and a day saved before it did keeps them unknown until `scripts/fill_planned_stop_events.py` fills them from the archived timetable in force that day, only where that timetable's calendar is archived and its planned trips equal the day's saved count. |
-| Message age | Per poll, the instant it was captured minus its FeedHeader timestamp: the median and 95th percentile, interpolated linearly between the closest ranks (ClickHouse's `quantilesExactInclusive`, the rule of numpy's default), with the number of polls measured. A live poll was captured at its stored capture time. An archived poll's stored time is its own header (or, where the header is far from its name, its name read as JST), so its capture instant is read from its file name instead: `YYYYMMDD/TripUpdate_HHMMSS.pb`, the UTC day and time of day the collector (`oracle_cloud/v3/bin/rt-poller.sh`) names it by as its fetch begins. A name of any other shape, or one naming no real day and time, gives no instant: the poll is left out of the ages and counted (`message_age_undated_polls`), its zone never guessed. A header frozen for hours reads as hours of age on every poll that received it. A message generated during a slow fetch is newer than the name and reads a small negative age, which stands as measured. |
-| Polls over 65 s | Of the polls measured for message age, those whose message was more than 65 s old when captured (`message_age_stale_polls`), and their share, to two decimals (`message_age_stale_pct`). 65 s is Cal-ITP's freshness threshold and the MobilityData GTFS-RT validator's W008 (`STALE_MESSAGE_AGE_SEC`). A poll exactly 65 s old does not count, nor one reading a negative age. A header frozen for a run too short to move the 95th percentile shows here. Both are empty exactly when message age is, beside its reason. |
-| Implausible readings | The board's clamp share: readings beyond the plausibility clamp, of the readings that carried a delay (`agg_feed_health`), over the whole window, so a day whose every reading was implausible counts even after `through_date`. |
-| Field coverage | For each of `stop_id`, `arr_delay`, the trip's and the stop's `schedule_relationship`, the share of stored stop_time_updates carrying it: the unit the RT field-coverage probe measures one poll in. The rows ingest writes from the timetable for a trip cancelled without listing any stop are no stop_time_update the feed sent, so they count here neither way, while each still reports its stop event. They are told apart by their shape alone (trip CANCELED, no delay, no stop status), so a stop update the feed sends for a cancelled trip in that same shape is left out with them. |
+| Trips reported (RT completeness) | Trips the feed reported a plausible departure for, of the trips the timetable planned, over the month's planned days through `through_date`. It is the agencies board's coverage, by the same rules and SQL (`pipeline/reports/comparability.py`, `pipeline/reports/service_delivered.py`), so a month reads what the board and a report's stamp read over it. |
+| Stop events | Stop events the feed reported, of the stop times the planned trips call at, through `through_date`. A stop event counts once per trip, stop and service date however often reported, under the service date the departure figures file it under (its trip's). It is reported when any poll of it carries a plausible departure or arrival delay, or reports its trip CANCELED or its stop SKIPPED. This is reporting coverage, not the service-delivered rate: a cancellation is something the feed said about the stop, so it counts here. Only planned days whose stop events are known count (`stop_plan_days`). Each day's capture saves them beside its planned trips. A day saved before that keeps them unknown until `scripts/fill_planned_stop_events.py` fills them from the archived timetable in force that day, and only where that timetable's calendar is archived and its planned trips equal the day's saved count. |
+| Message age | Per poll, the instant it was captured minus its FeedHeader timestamp: the median and 95th percentile, interpolated linearly between the closest ranks (ClickHouse's `quantilesExactInclusive`, numpy's default rule), with the number of polls measured. A live poll was captured at its stored capture time. An archived poll's stored time is its own header (or, where the header is far from its name, its name read as JST), so its capture instant is read from its file name: `YYYYMMDD/TripUpdate_HHMMSS.pb`, the UTC day and time at which the collector (`oracle_cloud/v3/bin/rt-poller.sh`) began the fetch. A name of any other shape, or one naming no real day and time, gives no instant: the poll is left out of the ages and counted (`message_age_undated_polls`), and its zone is never guessed. A header frozen for hours reads as hours of age on every poll that received it. A message generated during a slow fetch is newer than the name, so it reads a small negative age, which stands as measured. |
+| Polls over 65 s | Of the polls measured for message age, those whose message was more than 65 s old when captured (`message_age_stale_polls`), and their share to two decimals (`message_age_stale_pct`). 65 s is Cal-ITP's freshness threshold and the MobilityData GTFS-RT validator's W008 (`STALE_MESSAGE_AGE_SEC`). A poll exactly 65 s old does not count, nor one with a negative age. A header frozen for too short a run to move the 95th percentile shows here. Both are empty exactly when message age is, beside its reason. |
+| Implausible readings | The board's clamp share: readings beyond the plausibility clamp, of the readings that carried a delay (`agg_feed_health`), over the whole window. A day whose every reading was implausible counts even after `through_date`. |
+| Field coverage | For each of `stop_id`, `arr_delay`, the trip's `schedule_relationship` and the stop's, the share of stored stop_time_updates carrying it. A stop_time_update is the unit the RT field-coverage probe measures one poll in. The rows ingest writes from the timetable for a trip cancelled without listing any stop are not stop_time_updates the feed sent, so they count here neither way, while each still reports its stop event. They are told apart by shape alone (trip CANCELED, no delay, no stop status), so a stop update the feed sends for a cancelled trip in that same shape is left out with them. |
 | Poll success and outages | Defined in [the methodology's "Feed quality"](docs/methodology.en.md#feed-quality) (`pipeline/poll_outages.py`): `poll_days`, `in_service_min`, `poll_interval_sec`, `polls_in_service`, `polls_expected`, `poll_success_pct`, `feed_outage_min` and `collector_outage_min` with their longest, empty beside `polls_missing` or `outage_missing`. `peer_rows` stamps the other listed agencies' rows the split was read against, and a month is rebuilt when it moves. The service hours come from the timetable in force each day, read from the archive (`in_force_hours`). |
 | VehiclePositions | Not recorded: nothing the app reads says which feeds publish them. |
-| GTFS-RT validator | MobilityData's gtfs-realtime-validator, run daily on the VPS over one sampled hour (09:00–09:59 JST) of each agency's archived TripUpdates, against the timetable in force that day (`scripts/rt_validate_sample.py`). Each day's summary is read from R2 into `rt_validation_daily` (`pipeline/rt_validation_ingest.py`). Over the window's days: the days validated (`validator_ok_days`), the days whose summary says the validator could not run, for lack of an archive or a timetable or by failing (`validator_failed_days`), the polls validated (`validator_files_validated`), and per rule its severity, title, occurrences, polls and days fired (`validator_rules`). A day with no summary was not validated, and neither was one whose validator could not run: neither is a day of zero findings, and a window without a validated day leaves the polls and rules empty beside `not_validated`. The counts are recorded, not graded: the shared vendor platform fires some rules on every feed it serves. |
+| GTFS-RT validator | MobilityData's gtfs-realtime-validator runs daily on the VPS over one sampled hour (09:00–09:59 JST) of each agency's archived TripUpdates, against the timetable in force that day (`scripts/rt_validate_sample.py`). Each day's summary is read from R2 into `rt_validation_daily` (`pipeline/rt_validation_ingest.py`). Over the window's days it states the days validated (`validator_ok_days`), the days whose validator could not run for lack of an archive or a timetable, or by failing (`validator_failed_days`), the polls validated (`validator_files_validated`), and per rule its severity, title, occurrences, polls and days fired (`validator_rules`). A day with no summary was not validated, and neither was one whose validator could not run; neither is a day of zero findings. A window with no validated day leaves the polls and rules empty beside `not_validated`. The counts are recorded, not graded: the shared vendor platform fires some rules on every feed it serves. |
 
-A figure the feed or the app cannot supply is empty beside a reason, never 0. Trips and
-stop events reported leave both their counts empty too, as the stamp does. They need, in
-the gate's order:
+A figure the feed or the app cannot supply is empty beside a reason, never 0. Trips and stop
+events reported leave both their counts empty too, as the stamp does. They need, in the
+gate's order:
 
-1. an analyzed observation of the agency in the window (`no_data` otherwise, the gate's
-   first check, so a planned month the feed was never observed in reads no data rather
-   than 0%);
-2. trip IDs matched to the timetable (`coverage_unknown`, the gate's reason);
-3. a plan through `through_date` (`no_plan_observed` when the window plans trips only
-   after it, the board's reason, and `no_plan` when it plans none).
+1. an analyzed observation of the agency in the window, or `no_data`. This is the gate's
+   first check, so a planned month the feed was never observed in reads no data, not 0%;
+2. trip IDs matched to the timetable, or `coverage_unknown`, the gate's reason;
+3. a plan through `through_date`: `no_plan_observed` when the window plans trips only
+   after it, the board's reason, and `no_plan` when it plans none.
 
-Stop events also need a known stop plan (`no_stop_plan`). Message age needs a poll whose
-capture instant is known, live or under an archive name that gives one
-(`archive_stamped`), with a header (`no_header`). Field coverage needs an ingest
-strategy that stores the fields (`feed_cannot_report`), and every figure needs an
-observation (`no_data`). The admin agency drawer shows the newest month and the five
-before it. Every report's stamp states the trips reported
-and the implausible share over its own period, by the same rules (see "Method versions"
-above).
+The other figures need these:
+
+- stop events, a known stop plan (`no_stop_plan`);
+- message age, a poll with a header (`no_header`) whose capture instant is known: live, or
+  under an archive name that gives one (`archive_stamped`);
+- field coverage, an ingest strategy that stores the fields (`feed_cannot_report`);
+- every figure, an observation (`no_data`).
+
+The admin agency drawer shows the newest month and the five before it. Every report's stamp
+states the trips reported and the implausible share over its own period, by the same rules
+(see "Method versions" above).
 
 **Grade.** The admin drawer grades each month A to F from its stored figures alone
-(`pipeline/feed_quality_grade.py`). The criteria, their thresholds and why each was
-chosen are stated once, in the methodology's "Feed quality" section
-([en](docs/methodology.en.md#feed-quality), [ja](docs/methodology.md#フィードの品質)).
-In code terms: implausible readings reuse
-the comparability gate's `clamp_is_high`, and field coverage reuses the RT
-field-coverage probe's `assess_field_coverage`, so the grade, the gate and the probe
-cannot disagree. The drawer names each criterion a month fails with the figure it was
-judged on, and for field coverage each field that fell short (`grade_failing_fields`).
-A month without the figure a criterion needs has no grade and names each such
-criterion with the figure's reason. A month built before the share of polls over 65 s
-was stored reads `not_recorded` for it until analyze rebuilds it. Stop-event
-completeness and the message-age quantiles are shown beside the grade but decide none of
-it: stop events count only the days whose stop plan was saved, and a quantile hides a
-frozen run shorter than its tail. The grade is recomputed under the current thresholds
-whenever it is read, so it is not part of the method version. It is shown to admins
-only.
+(`pipeline/feed_quality_grade.py`). The methodology's "Feed quality" section states the
+criteria, their thresholds and why each was chosen
+([en](docs/methodology.en.md#feed-quality), [ja](docs/methodology.md#フィードの品質)). In
+code:
+
+- Implausible readings reuse the comparability gate's `clamp_is_high`, and field coverage
+  reuses the RT field-coverage probe's `assess_field_coverage`, so the grade, the gate and
+  the probe cannot disagree.
+- The drawer names each criterion a month fails with the figure it was judged on, and for
+  field coverage each field that fell short (`grade_failing_fields`).
+- A month without a figure a criterion needs has no grade, and names each such criterion
+  with the figure's reason. A month built before the share of polls over 65 s was stored
+  reads `not_recorded` for it until analyze rebuilds it.
+- Stop-event completeness and the message-age quantiles are shown beside the grade but
+  decide none of it. Stop events count only the days whose stop plan was saved, and a
+  quantile hides a frozen run shorter than its tail.
+- The grade is recomputed under the current thresholds whenever it is read, so it is not
+  part of the method version. Only admins see it.
 
 ## Service delivered per route
 
-A route's service-delivered rate is the agency's ratio on the route's own trips: its
-planned trips, less the trips the feed reported as not run under it, of its planned
-trips (`pipeline/reports/service_delivered.py`). Not run means what it means for the
-agency: the trip's latest status is CANCELED, or every stop it reports with a
-plausible delay or a status was last reported SKIPPED.
+A route's service-delivered rate is the agency's ratio on the route's own trips: its planned
+trips, less the trips the feed reported as not run under it, of its planned trips
+(`pipeline/reports/service_delivered.py`). Not run means what it means for the agency: the
+trip's latest status is CANCELED, or every stop it reports with a plausible delay or a
+status was last reported SKIPPED.
 
-- **Trips not run.** `agg_service_delivered_daily` counts them per service date and
-  route (`pipeline/agg_sql.py`). Each trip-day counts once, under the route its latest
-  report naming a route names, or under no route (`''`) where none does, so an
-  agency's day is the sum of its routes. It is rebuilt per changed date, as the other
-  dated tables are.
-- **Planned trips.** Each day's capture (`pipeline/planned_trips.py`) saves the plan
-  split by route beside its count, from the same timetable, so a day's routes sum to
-  its planned trips. A route is keyed by the code its static `route_id` maps to, and
-  a trip naming no route by `''`. A day the capture has not saved is split by the
-  loaded timetable. A day saved before the split was saved keeps it unknown: its
-  timetable may be gone.
-- **Which days count.** The days the agency's rate counts. A route's figure is read
-  only when every one of those days is split, so it covers the same days as the
-  agency's, and the routes' planned trips and trips not run then sum to the agency's.
+- **Trips not run.** `agg_service_delivered_daily` counts them per service date and route
+  (`pipeline/agg_sql.py`). Each trip-day counts once, under the route its latest report
+  naming a route names, or under no route (`''`) where none does, so an agency's day is the
+  sum of its routes. It is rebuilt per changed date, like the other dated tables.
+- **Planned trips.** Each day's capture (`pipeline/planned_trips.py`) saves the plan split
+  by route beside its count, from the same timetable, so a day's routes sum to its planned
+  trips. A route is keyed by the code its static `route_id` maps to, and a trip naming no
+  route by `''`. A day the capture has not saved is split by the loaded timetable. A day
+  saved before the split was saved keeps it unknown, because its timetable may be gone.
+- **Which days count.** A route's figure is read only when every day the agency's rate
+  counts is split. It then covers the same days as the agency's, and the routes' planned
+  trips and trips not run sum to the agency's.
 
-A performance standard on `service_delivered_pct` is judged on this rate over the
-request's dates (`pipeline/reports/performance_standard.py`), and a
-`vehicle_km_delivered_pct` standard on the same rate where the timetable has route
-shapes, the proxy `pipeline/reports/supply.py` applies. A route is judged only where
-the agency's own rate exists and every counted day is split, at the on-time
-standard's floor: at least `RANKING_MIN_SAMPLES` (100) planned trips and as many
-observations. A route the feed barely reports has no trip reported not run, and a
-route whose feed reports zero delay only echoes the timetable; either would read 100%.
-Each row that is not judged says why.
+A performance standard on `service_delivered_pct` is judged on this rate over the request's
+dates (`pipeline/reports/performance_standard.py`). A `vehicle_km_delivered_pct` standard
+uses the same rate where the timetable has route shapes, the proxy `pipeline/reports/supply.py`
+applies. A route is judged only where the agency's own rate exists and every counted day is
+split, at the on-time standard's floor: at least `RANKING_MIN_SAMPLES` (100) planned trips
+and as many observations. Below that floor, a route the feed barely reports has no trip
+reported not run, and a route whose feed reports zero delay only echoes the timetable;
+either would read 100%. Each row that is not judged says why.
 
 ## Serving
 
-By default a report endpoint just **reads** an `agg_*` table rather than scanning the raw
-`updates` table. That is why the default views stay fast regardless of how much raw data
-has piled up. A request narrowed by a filter an aggregate cannot apply (such as a time
-band) falls back to a live ClickHouse scan of `updates`, and the live/today views read
-ClickHouse's `updates_live` directly. A few reads have no aggregate behind them and always
-scan `updates`, such as a route page's stop-by-stop shape (`/route-shape`) and several
-Ask tools (see `docs/features/ask-tab.md`). After a fresh ingest, `make analyze` (or
-`make analyze-all`) rebuilds these tables.
+By default a report endpoint **reads** an `agg_*` table rather than scanning the raw
+`updates` table, so the default views stay fast however much raw data piles up.
 
-## What "forecasting" would mean here
+- A request narrowed by a filter an aggregate cannot apply, such as a time band, falls back
+  to a live ClickHouse scan of `updates`.
+- The live and today views read ClickHouse's `updates_live` directly.
+- A few reads have no aggregate behind them and always scan `updates`: a route page's
+  stop-by-stop shape (`/route-shape`) and several Ask tools (see
+  `docs/features/ask-tab.md`).
 
-The baseline is **not** prediction with a trained model. It is **looking up an average we
-already computed**:
+After a fresh ingest, `make analyze` or `make analyze-all` rebuilds these tables.
+
+## The "expected delay" endpoints
+
+The route forecast's baseline is **not** prediction with a trained model. It **looks up an
+average already computed**:
 
 > "Route X, on weekdays, in the 5 p.m. hour → historically +8 min on average"
 > is that route's hour-17 rows for Monday–Friday in `agg_route_hour_dow`,
 > pooled by sample count.
 
-This is a *seasonal-naive baseline* (a.k.a. climatology): the future is assumed to
-resemble the historical pattern for that route at that time. It is honest to call it
-**"expected" / "typical" delay**, not a prediction — it cannot see disruptions, trend
-drift, weather, or special events. The only fiddly parts are mapping a calendar date to
-its service type (weekday / Saturday / Sunday-holiday) and bucketing a clock time into an
-hour; the core is "look up one average."
+This is a *seasonal-naive baseline* (also called climatology): it assumes the future
+resembles the past pattern for that route at that time. Call it **"expected" or "typical"
+delay**, not a prediction: it cannot see disruptions, trend drift, weather or special
+events. Two read endpoints serve it, both pooled from `agg_route_hour_dow` (route × service
+type × day of week × scheduled hour):
 
-A trained model's forecast can be laid over that baseline, but only behind the
-`ml_forecast` flag (off by default): see "The 'expected delay' endpoints" below and
-`docs/features/ml-forecast.md`.
+- `GET /api/{agency_id}/forecast/heatmap?route=…`: the full day-of-week × hour grid for one
+  route, the `route_forecast` report's per-route view.
+- `GET /api/{agency_id}/forecast/overview`: all routes pooled into a day × time-band grid,
+  with the worst window and a delay-ranked route list, the report's agency-wide view.
 
-## The "expected delay" endpoints
+Both report the sample-weighted mean, which is the exact pooled mean, never a percentile: a
+weighted mean of per-bucket percentiles is not the pooled percentile. A **sample** is one run
+of a scheduled departure, measured at one stop on one day. A busy route accumulates
+thousands; it is not a count of trips.
 
-Two read endpoints are the concrete version of "look up an average", both computing their
-baseline from the precomputed `agg_route_hour_dow` table (per route × service_type ×
-day-of-week × scheduled hour):
-
-- `GET /api/{agency_id}/forecast/heatmap?route=…` — the full day-of-week × hour grid for one
-  route (the `route_forecast` report's per-route view).
-- `GET /api/{agency_id}/forecast/overview` — pooled across all routes into a day × time-band
-  grid, plus the worst window and a delay-ranked route list (the `route_forecast` report's
-  agency-wide view).
-
-Both report the sample-weighted mean (the exact pooled mean), never a percentile (a weighted
-mean of per-bucket percentiles is not the pooled percentile).
-
-When the `ml_forecast` flag is on, both also overlay the published ML forecast from
-`agg_route_forecast_ml` on the cells it covers: each cell carries `source: "ml"` where the
-forecast supplied its value and `source: "baseline"` elsewhere.
+With the `ml_forecast` flag on (off by default), both also overlay the published ML forecast
+from `agg_route_forecast_ml` on the cells it covers. Each cell carries `source: "ml"` where
+the forecast supplied its value and `source: "baseline"` elsewhere.
 `docs/features/ml-forecast.md` covers how that forecast is trained and published.
 
-**A "sample" (delay measurement)** = one run of a scheduled departure, measured at one stop,
-on one day. A busy route accumulates thousands; it is not a count of trips.
-
-The response always includes a `disclaimer` written for non-experts (no statistics jargon),
-stating what the figure is drawn from and that it cannot see incidents, weather, or today's
-conditions. When any cell comes from the ML forecast, the disclaimer says instead that some
-cells are a forecast model's estimate and the rest are historical averages. **Any
-visualization of this number must show that disclaimer.**
+The response always includes a `disclaimer` for non-experts, with no statistics jargon. It
+says what the figure is drawn from and that it cannot see incidents, weather or today's
+conditions. When any cell comes from the ML forecast, it says instead that some cells are a
+forecast model's estimate and the rest are historical averages. **Any visualization of this
+number must show that disclaimer.**

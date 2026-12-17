@@ -7,158 +7,192 @@ and which store holds it on the way. The [README](../README.md#how-it-is-built) 
 short version. The [methodology](methodology.en.md) defines every figure, and
 [operations](operations.md) covers loading data and configuring a deployment.
 
+In short: an always-on collector polls every feed, forwards each poll to the app and
+files a daily archive in Cloudflare R2. Raw observations land in ClickHouse. A daily
+`analyze` turns them into aggregates in Postgres, and FastAPI serves those and the built
+React app from one origin. The [design decisions](#design-decisions) below say why each
+part is built the way it is, and what it costs.
+
 ## Data path
 
 ```text
 GTFS-RT feeds
     |
     v
-Oracle collector -- daily archives --> Cloudflare R2 (history)
-    |
-    | pushed polls
-    v
-ClickHouse updates_live (today) --cron: promote closed JST days--> updates (history)
-    |                                                                  |
-    |                                                    analyze --> Postgres agg_*
-    v                                                                  |
-FastAPI + React SPA  <-------------------------------------------------+
+Oracle collector ---------- daily archives ---------> Cloudflare R2
+    |                                                     |
+    | polls, via the API                                  | archive ingest
+    v                                                     v
+ClickHouse updates_live ---- promote closed days ---> ClickHouse updates
+    |                                                     |
+    | live and today                                      | analyze
+    v                                                     v
+FastAPI + React SPA <--------- aggregates ----------- Postgres agg_*
 ```
 
-- The API normally reads precomputed `agg_*` tables; narrow time-band queries
-  may read ClickHouse directly.
-- Postgres holds the aggregates, the static GTFS (PostGIS) and application
-  data. FastAPI serves the API and the built SPA from one origin.
+- Reports read the precomputed `agg_*` tables. A filter no aggregate can apply, such as
+  a time band, scans `updates` in ClickHouse instead.
+- One FastAPI process serves the API and the built SPA from one origin.
 
-Useful entry points:
+## Design decisions
 
-- `gtfs_pipeline.py`: command-line pipeline entry point.
-- `pipeline/ingest.py`: GTFS-Realtime parsing.
-- `pipeline/static_loader.py`: static GTFS loading.
-- `pipeline/analyze.py`: aggregate rebuilding.
-- `api/main.py`: FastAPI application.
-- `frontend/src/`: React application.
+### Raw observations in ClickHouse, figures in Postgres
 
-## Live and history
+ClickHouse holds the raw readings (`updates`, `updates_live`) and the timetable archive.
+Postgres holds what a request reads: the aggregates, the static GTFS in PostGIS, and the
+app's own data, such as accounts, sessions, saved investigations, flags and the audit log.
 
-- Oracle is the production collector. It pushes polls to the API, which keeps
-  them in `updates_live`, and it uploads daily archives to R2.
-- A daily cron poke promotes each closed JST day into `updates` (history) and
-  rebuilds aggregates; in a standalone deployment the poller does this. An
-  archive ingest that reads a day's complete archive later replaces that
-  promoted copy, which holds only the pushed polls.
-- Without collector streaming, `ingest_live` takes one live sample per poke.
-- An agency's GTFS-RT Service Alerts (its optional `alerts_url`) go to Postgres
-  `service_alerts`: every 5 minutes from the standalone poller, once per cron
-  poke, or by hand with `gtfs_pipeline.py ingest_alerts`
-  ([annotations.md](features/annotations.md#service-alerts)).
+- **Why.** The raw table only grows, to hundreds of millions of rows, and an aggregate
+  reads a few columns of it at a time. A columnar store partitioned by month and ordered
+  by agency and capture time suits that. A request wants small indexed reads, spatial
+  queries and transactions, which Postgres does well.
+- **One store per request.** Some aggregates are computed inside ClickHouse, where the
+  rows are, and copied into the Postgres table of the same name
+  (`COPIED_TABLES` in `pipeline/ch_aggregates.py`). The API reads Postgres either way.
+- **Cost.** There are two stores to run. ClickHouse has no migration chain: its schema
+  is a set of `CREATE … IF NOT EXISTS` statements (`db/clickhouse/schema.sql`) that
+  `make ch-bootstrap` or a deploy's schema step applies. A new ClickHouse table must be
+  applied before the next run that needs it.
 
-[Operations ▸ Load data](operations.md#load-data) says which command fills each
-table, and what to do about a day that is still held from the live copy.
+### Incremental analyze, with a full rebuild when a definition changes
 
-## Aggregates and timetables in force
+`analyze` rebuilds only what changed (`pipeline/analyze.py`).
 
-`analyze` computes the tables in `pipeline/ch_aggregates.py`'s `COPIED_TABLES` in
-ClickHouse, stores them there and copies them into Postgres; the whole-history
-ones are finalized from ClickHouse-only tables of delay counts and of the
-stop-route pairs each date observed.
+- **A ledger, not a time window.** `agg_feed_health` records how many rows each service
+  date held when it was built. The next run compares those counts with ClickHouse's and
+  rebuilds exactly the dates that moved. It asks what changed rather than when, because a
+  backlog ingest after a collector outage writes dates weeks old, which any "last N
+  days" window would miss.
+- **A fingerprint per table.** `agg_table_state` keeps each table's fingerprint: its
+  logic version, the plausibility clamp, the agency's ingest strategy and, for a table
+  built from the loaded timetable, that timetable's content. When any of those changes,
+  the table and the tables built from it rebuild in full on the next run. No one has to
+  remember to rebuild after a release.
+- **One transaction.** A run commits all of its tables at once. Re-running is
+  idempotent, and a crash rolls back to the previous snapshot.
+- **Cost.** The ledger compares counts, so a date whose rows were replaced one for one
+  reads as unchanged. Only a deliberate `analyze --full` (`make analyze-all FULL=1`)
+  recovers it. `make check-aggs` only reads, and compares each agency's newest day with
+  its source.
 
-Each row is read as joined to the timetable in force on its service date
-(`pipeline/timetable_in_force.py`): the newest loaded timetable whose feed dates,
-or else calendar, cover that day.
+### Each day judged by its own timetable
 
-- A row ingested against another timetable, or against none, takes the in-force
-  timetable's scheduled time and day type from the archive below, and its route
-  only where the feed named none.
-- A day no recorded timetable covers keeps the timetable its rows were ingested
-  against: its version name's archived one, or the loaded one when the name maps
-  to none.
-- Those that join the static schedule join the same timetable's stops.
+Agencies replace their timetables. A past day judged against today's timetable would
+match the wrong trips, scheduled times and headways. So each reading is joined to the
+timetable in force on its service day (`pipeline/timetable_in_force.py`): the newest
+loaded timetable whose feed dates, or else calendar, cover that day.
 
-`analyze` builds the rest in Postgres; of those, dwell and running time take each
-stop visit's scheduled times from the same archive, through the ClickHouse scan
-that pairs its arrival with its departure. A ClickHouse that predates one of those
-tables needs its schema applied (`make ch-bootstrap`; a deploy's schema step
-applies it) before the next `analyze`.
+- **An archive of every timetable.** Every timetable an agency loads is kept in
+  ClickHouse under its content hash: stop times, schedule and calendar
+  (`static_stop_times_archive`, `static_schedule_archive`, `static_calendar_archive`).
+  `static_version_map` records which content each version name carried, and
+  `static_version_spans` the days each name covers. Postgres mirrors the map in
+  `static_version_contents`, so the definition stamp names a timetable's content without
+  reading ClickHouse.
+- **Archiving.** `analyze` archives the loaded timetable when its content or span is
+  missing, and `load_static` records the incoming timetable's span. When a calendar-only
+  refetch arrives under the same version name, `static_calendar_archive` keeps the first
+  calendar.
+- **Refiled rows.** Where the timetable in force on a date differs from the one its rows
+  were ingested against, `analyze` writes that date's rows, filed under the right one,
+  to `updates_filed` (`pipeline/refiled.py`). Its reads and the live scans take them from
+  there while `updates_filed_dates` shows the filing unchanged.
+- **Planned trips are saved, not recomputed.** `planned_trips_daily` saves each day's
+  planned trips while the timetable that plans it is loaded (`pipeline/planned_trips.py`).
+  `load_static` saves the outgoing timetable's days before the new one replaces it, so
+  reloading a timetable drops no past day from the service-delivered rate. Nothing
+  reconstructs the days before the first save. Each `analyze` also saves every past day
+  the loaded timetable covers that has no saved count yet; the day in progress follows
+  the latest timetable loaded that day.
+- **Cost.** The archive keeps only what was loaded after it began. A day no recorded
+  timetable covers keeps the timetable its rows were ingested against. A figure that
+  needs a day's own calendar, such as headway quality, leaves out a day the archive
+  lacks it for, and counts it. The backfill scripts and the schema steps each table
+  needs are under [Operations ▸ Load data](operations.md#load-data).
 
-## Timetable archive
+### One reading per stop event, after the clamp
 
-Every timetable an agency loads is kept in ClickHouse under its content hash: its
-stop times in `static_stop_times_archive` and its schedule as ingest stamps it in
-`static_schedule_archive`. `static_version_map` records which content each version
-name carried, and `static_version_spans` the days each name covers. `load_static`
-records the incoming timetable's span and archives the outgoing timetable before
-it replaces it, and `analyze` archives the loaded one when its content or span is
-missing.
+A stop event, one trip at one stop on one service day, is seen by many polls. Counting
+every poll would weight a trip by how often it was polled. So each stop event keeps only
+its latest plausible reading: the feed's last word on it. Before that, a reading more than
+120 minutes early or late is dropped (`MAX_PLAUSIBLE_DELAY_SEC` in `pipeline/db.py`).
+Such readings come from a frozen or stale feed, and left in they could become a stop
+event's last word.
 
-- `scripts/backfill_timetable_archive.py` fills the archive for names loaded
-  before it kept them, from the kept zips; with `--headways` it records again,
-  from the same zips, the headways of archived timetables not kept at the
-  current `agg_route_headway` version, whether kept at an older one or never
-  kept.
-- `static_calendar_archive` keeps each timetable's calendar under its version
-  name and content (a calendar-only refetch under the same name keeps the first
-  calendar), and `--calendars` keeps it, from the same zips, for timetables
-  archived before it was.
-- A ClickHouse that predates these tables needs its schema applied
-  (`make ch-bootstrap`; a deploy's schema step applies it) before the next
-  `load_static` or `analyze`.
+- **Where.** The dedup is an `argMax` over capture time in the aggregate SQL
+  (`pipeline/agg_sql.py`).
+- **Cost.** The latest reading is still the feed's prediction, not an observed
+  departure. The methodology's
+  [value basis](methodology.en.md#value-basis-and-validation-status) says so on every
+  figure, and its [Processing](methodology.en.md#processing) section states each rule.
 
-Postgres mirrors the map in `static_version_contents`, each name at its latest
-content, written right after each map row, so the definition stamp names each
-timetable's content without reading ClickHouse. `scripts/fill_version_contents.py`
-copies the mappings written before the mirror existed; a Postgres without the
-mirror needs `make migrate` before the next `load_static` or `analyze`.
+### Notebook and the LLM
 
-## Refiled history
+The notebook runs ready-made analyses from cards. A card names its tool and arguments,
+so it goes straight to the deterministic SQL tools (`pipeline.query.tools.dispatch`) and
+no model is involved. A signed-in reader's card goes through
+`POST /api/{agency_id}/conversations/{cid}/messages`, which saves it in the
+investigation. A signed-out reader's goes through `POST /api/{agency_id}/ask/card`, which
+stores nothing.
 
-Where the version in force on a date has other content than the one its rows were
-ingested against, `analyze` writes that date's rows filed under it to
-`updates_filed` (`pipeline/refiled.py`), and its own reads and the live scans take
-them from there instead of joining the archive, for as long as
-`updates_filed_dates` shows the date's filing unchanged. A refiled date outside
-analyze's rebuild scope has no valid write until
-`scripts/write_refiled_history.py --apply` writes it, so it is run again after the
-filing rules (`pipeline.refiled.RULES`) change.
+Free text goes to `POST /api/{agency_id}/ask`, in two stages:
 
-## Planned trips
+1. **Rules first.** Fixed rules (`match_rules` in `pipeline/query/router.py`) answer
+   what they recognise, with no model.
+2. **Then the LLM, for what is left.** The model's job is to pick one of the same tools
+   and its arguments, or to decline (`chat_with_tools` in `pipeline/query/chat.py`). The
+   figures come from the tool, not the model.
 
-Each day's planned trips are saved into `planned_trips_daily` while the timetable
-that plans the day is loaded: every `analyze` run saves each day before today the
-loaded timetable covers that has no saved count yet, and `load_static` first saves
-the outgoing timetable's days before the incoming one starts, today and later days
-included. The day in progress follows the latest timetable loaded that day until
-it is over. The service-delivered rate reads a saved day before the loaded
-timetable, so reloading a timetable does not drop past days from it. Nothing reconstructs the
-days before the first save.
+A follow-up on a saved card (`POST /api/{agency_id}/conversations/{cid}/followup`) asks
+an LLM about that card's result alone and never runs a tool again. Every number in its
+answer must trace back to that result, or the answer is replaced
+(`pipeline/query/hallucination_guard.py`).
 
-A day saved before its stop events were saved beside its trips keeps them unknown
-until `scripts/fill_planned_stop_events.py` computes them from the archived
-timetable in force that day, only where that timetable's calendar is archived and
-its planned trips equal the day's saved count.
-
-## Notebook and the LLM
-
-The notebook runs ready-made analyses from cards. A card names its
-tool and arguments, so it goes straight to the deterministic SQL tools
-(`pipeline.query.tools.dispatch`) and no model is involved: a signed-in reader's
-card through `POST /api/{agency_id}/conversations/{cid}/messages`, which saves it
-in the investigation, and a signed-out reader's through
-`POST /api/{agency_id}/ask/card`, which stores nothing.
-
-Free text goes to `POST /api/{agency_id}/ask`. Fixed rules answer first; only what
-they cannot answer reaches an LLM, which works through the same deterministic
-tools. A follow-up on a saved card
-(`POST /api/{agency_id}/conversations/{cid}/followup`) asks an LLM about that
-card's result alone and never runs a tool again. Both LLM steps run only when:
-
-- the kill switches allow it (`ask_llm_enabled`, and `ask_followup_enabled` for the
-  follow-up);
-- a provider key is set (`/api/config` reports a key and `ask_llm_enabled`
-  together as `llm_enabled`);
-- the caller is signed in to an account an admin approved for it.
+- **Why.** A figure the app states has to be reproducible. Deterministic tools give the
+  same answer every time, so the model only routes.
+- **Gates.** Both LLM steps run only when:
+  - the kill switches allow it (`ask_llm_enabled`, and `ask_followup_enabled` for the
+    follow-up);
+  - a provider key is set (`/api/config` reports a key and `ask_llm_enabled` together as
+    `llm_enabled`);
+  - the caller is signed in to an account an admin approved for it.
 
 [The notebook guide](features/ask-tab.md) has the request paths and the file-level
 detail.
+
+### Flags, audit and run records
+
+One person runs the app, so it records what it did and can switch a feature off without
+a deploy.
+
+- **Flags.** `pipeline/flags.py` is the one read path for every kill switch. A
+  `feature_flags` row set from the admin control room overrides the environment default.
+  Reads are cached in each process for 30 s, and a missing table or database falls back
+  to the environment default. [Operations](operations.md#feature-kill-switches) lists
+  the flags.
+- **Audit.** `api/admin_audit.py` records every admin change in `admin_audit`, with
+  before and after values. The entry commits with the change, and a failure to write it
+  never turns a completed change into an error.
+- **Run records.** `pipeline/runs.py` records every pipeline job in `pipeline_runs`,
+  including a run skipped because another held its lock. Each row commits on its own,
+  so a failed job still leaves its row, and a bookkeeping failure never breaks the job.
+
+## Live and history
+
+- Oracle is the production collector. It pushes polls to the API, which keeps them in
+  `updates_live`, and it uploads daily archives to R2.
+- A daily cron poke promotes each closed JST day into `updates` (history) and rebuilds
+  the aggregates; in a standalone deployment the poller does this. An archive ingest that
+  reads a day's complete archive later replaces that promoted copy, which holds only the
+  pushed polls.
+- Without collector streaming, `ingest_live` takes one live sample per poke.
+- An agency's GTFS-RT Service Alerts (its optional `alerts_url`) go to Postgres
+  `service_alerts`: every 5 minutes from the standalone poller, once per cron poke, or
+  by hand with `gtfs_pipeline.py ingest_alerts`
+  ([annotations.md](features/annotations.md#service-alerts)).
+
+[Operations ▸ Load data](operations.md#load-data) says which command fills each table,
+and what to do about a day that is still held from the live copy.
 
 ## API
 
@@ -191,10 +225,9 @@ The main endpoints are:
 | `/api/admin/ask/*` | Ask query log and funnel |
 | `/api/admin/architecture/*` | Serves `docs/features/*.md` to the in-product architecture page |
 
-Most data endpoints accept `from`, `to`, `dow`, `time_band`, `service`, and
-`routes` filters. API documentation is available from FastAPI at `/docs` while the
-server is running and `OPENAPI_DOCS_ENABLED` is on
-([feature kill switches](operations.md#feature-kill-switches)).
+Most data endpoints accept `from`, `to`, `dow`, `time_band`, `service` and `routes`
+filters. FastAPI serves the API documentation at `/docs` while `OPENAPI_DOCS_ENABLED` is
+on ([feature kill switches](operations.md#feature-kill-switches)).
 
 Example:
 
@@ -207,3 +240,20 @@ curl -X POST http://localhost:8000/api/1/ask \
   -H 'Cookie: sid=<your session cookie>' \
   -d '{"question":"系統5の遅延は？"}'
 ```
+
+## Where the code lives
+
+| Path | What it does |
+| --- | --- |
+| `gtfs_pipeline.py` | The command-line entry point for every pipeline job |
+| `pipeline/ingest.py` | Parses GTFS-Realtime polls into rows |
+| `pipeline/static_loader.py`, `pipeline/static_archive.py` | Loads a static GTFS timetable, and archives each one by content hash |
+| `pipeline/analyze.py` | Plans and runs each aggregate rebuild |
+| `pipeline/ch_aggregates.py` | The aggregates computed in ClickHouse and copied to Postgres |
+| `pipeline/agg_sql.py` | Aggregate SQL, including the dedup and the clamp |
+| `pipeline/timetable_in_force.py`, `pipeline/refiled.py` | The timetable in force per service day, and refiled rows |
+| `pipeline/query/` | The notebook's rules, tools and LLM stage |
+| `pipeline/flags.py`, `pipeline/runs.py`, `api/admin_audit.py` | Kill switches, run records and the admin audit trail |
+| `db/clickhouse/schema.sql`, `db/migrations/` | The ClickHouse schema and the Postgres migrations |
+| `api/main.py` | The FastAPI application |
+| `frontend/src/` | The React application |
