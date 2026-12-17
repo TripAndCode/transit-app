@@ -16,7 +16,7 @@ and a strip under the heading links to each.
 | none | Period summary / 期間のまとめ | The printable period summary (the default) |
 | `saved` | Saved analyses / 保存した分析 | This browser's saved analyses |
 | `council` or `certificate` | Council report & delay record / 協議会向け報告・遅延の記録 | The two export documents, `council_summary` and `delay_certificate` |
-| `revisions` | Timetable revisions / 時刻表の改正 | Timetable revisions compared stop by stop ([annotations.md](annotations.md)) |
+| `revisions` | Timetable revisions / 時刻表の改正 | Timetable revisions compared stop by stop (`RevisionsView`) |
 
 - A `report` parameter naming `council_summary` or `delay_certificate` also opens the
   export documents.

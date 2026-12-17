@@ -2,31 +2,23 @@
 
 English | [日本語](weather-station-runbook.ja.md)
 
-Operator runbook for turning on the rain-vs-dry delay comparison
-(`/weather_delay`, see `pipeline/reports/weather.py`) for one agency. This is a
-manual, doc-only procedure: `agency_weather_stations` is deliberately
-hand-populated by an operator, the same convention as `ridership_weights`
-(migration 0035) and `route_performance_standards` (migration 0041) — see the
-rationale in `db/migrations/0042_weather_observations.up.sql`. No agent or
-automated pipeline writes this table, and this document does not either; it
-only describes the SQL an operator runs by hand against the operator's own
-target database. The dev databases are read-only for agents (see `AGENTS.md`
-▸ Hard rules).
+How an operator turns on the rain-vs-dry delay comparison for one agency. Read it when you give an agency its
+weather station, or when the rain panel on Why stays empty.
 
-## Why this is a manual step
+## Why a person picks the station
 
-Picking the station that represents an agency's service area is a judgement
-call about geography and station siting, not something derivable from GTFS —
-an agency spanning a mountain pass may want the inland station even though its
-depot sits nearer a coastal one. An agency with no row in
-`agency_weather_stations` gets no weather metric at all (`/weather_delay`
-returns `available: false`), never a silently guessed nearest station.
+The station that stands for a service area is a judgement about geography, and GTFS cannot supply it. An agency
+that crosses a mountain pass may want the inland station even though its depot is nearer the coast.
 
-## Step 1 — find the JMA AMeDAS station id
+- An operator fills `agency_weather_stations` by hand, like `ridership_weights` and `route_performance_standards`.
+  No agent or pipeline writes it, and the dev databases stay read-only for agents.
+- An agency with no row gets no weather figure. `/weather_delay` returns `available: false`, and the app never
+  guesses the nearest station.
 
-JMA (気象庁) publishes the full AMeDAS station list at
-`https://www.jma.go.jp/bosai/amedas/const/amedastable.json`. It is a single
-JSON object keyed by 5-digit station id; each entry looks like:
+## Step 1: find the station id
+
+JMA (気象庁) publishes the AMeDAS station list at `https://www.jma.go.jp/bosai/amedas/const/amedastable.json`. It
+is one JSON object keyed by five-digit station id:
 
 ```json
 "31312": {
@@ -41,63 +33,35 @@ JSON object keyed by 5-digit station id; each entry looks like:
 }
 ```
 
-To find the right station:
+- Search `kjName` for the town nearest the service area. The key, here `31312`, is the station id.
+- The id must be exactly five digits. `_STATION_ID_RE` in `pipeline/weather.py` refuses anything else before it
+  builds a URL.
+- Any station type that reports precipitation works. Ingest reads precipitation and temperature only. A station
+  without temperature still gives rows, with the temperature columns left NULL.
+- Use `kjName` as the station name.
 
-1. Fetch the JSON and search it by `kjName` (the station's kanji name) for
-   the city/town nearest the agency's service area.
-2. The matching object's top-level key (e.g. `31312`) is the station id —
-   this is what goes in `agency_weather_stations.station_id`, and it must be
-   exactly 5 digits (`pipeline/weather.py`'s `_STATION_ID_RE` rejects
-   anything else before it ever builds a fetch URL).
-3. Note the `type` field. A four-parameter station (type `A`) reports
-   precipitation, temperature, wind, and sunshine; other types report a
-   narrower subset. `pipeline/weather.py` only reads precipitation and
-   temperature, so any type that reports at least precipitation is usable —
-   but a station that reports precipitation without temperature still yields
-   rows with `temp_avg_c`/`temp_max_c`/`temp_min_c` left `NULL` rather than
-   being rejected.
-4. Use `kjName` as `agency_weather_stations.station_name` — it is what the
-   rest of the pipeline (and this runbook's worked example) treats as the
-   station's canonical name.
+## Step 2: find the agency_id
 
-## Step 2 — find the agency_id
-
-Run this read-only query yourself against the real Postgres (the dev database
-`DATABASE_URL` names, or the production database) — do not run it as an
-automated step. It is a `SELECT` only:
+This is a plain `SELECT`. Run it yourself against the target database.
 
 ```sql
 SELECT agency_id, agency_name FROM agencies WHERE agency_name ILIKE '%<name>%';
 ```
 
-Note the `agency_id` from the result; it is the primary key
-`agency_weather_stations` is keyed on.
-
-## Step 3 — insert the mapping row
-
-With the station id/name from Step 1 and the agency_id from Step 2, run:
+## Step 3: insert the row
 
 ```sql
 INSERT INTO agency_weather_stations (agency_id, station_id, station_name, source, note)
 VALUES (<agency_id>, '<station_id>', '<station_name>', 'jma_amedas', '<note>');
 ```
 
-Notes on the columns:
-
-- `source` should be `'jma_amedas'` — the only source `pipeline/weather.py`
-  currently ingests (`WEATHER_SOURCE` in that module). Leaving it out also
-  works since the column defaults to `'jma_amedas'`.
-- `note` is **public**: `/weather_delay` returns it verbatim to every caller,
-  authenticated or not. Write it as operator-facing prose explaining *why*
-  this station represents this agency's service area (geography, siting) —
-  never internal-only content such as contract terms, contact details, or
-  staff names. It may be left `NULL`, but a station mapping without an
-  explanation of what it's keyed to is harder for a reader to trust.
-- `agency_id` is the primary key, so an agency can have only one
-  representative station at a time. Several agencies may point at the same
-  `station_id` — that's expected for operators covering the same city. To
-  re-point an agency that already has a row, use `UPDATE` instead of
-  `INSERT` (or the INSERT will fail on the primary key):
+- `note` is public. `/weather_delay` returns it word for word to every caller, signed in or not. Say why this
+  station stands for the service area. Never put contract terms, contact details or staff names in it.
+- An example note, for 青森市バス on station `31312`:
+  「青森市バスの運行区域は青森市街地に集中しており、青森地方気象台（AMeDAS 31312・青森）が最も近い代表観測点のため採用。」
+- `source` defaults to `'jma_amedas'`, the only source ingest knows (`WEATHER_SOURCE`).
+- `agency_id` is the primary key, so an agency has one station. Several agencies may share a station.
+- To move an agency to another station, update its row instead:
 
   ```sql
   UPDATE agency_weather_stations
@@ -105,101 +69,62 @@ Notes on the columns:
   WHERE agency_id = <agency_id>;
   ```
 
-## Step 4 — enable the ingest kill switch
+On a standalone install, run the SQL through
+`docker compose --profile standalone exec standalone-db psql -U transit transit`.
 
-`WEATHER_INGEST_ENABLED` (documented in `.env.example` and `docs/operations.md`) is a
-single global boolean, default `false`, gating every outbound fetch in
-`pipeline/weather.py` — it is not per-agency. Scoping to specific agencies
-happens naturally because the ingest pass only pulls the distinct
-`station_id`s that already have a row in `agency_weather_stations`
-(`pipeline/weather.py`'s `_STATIONS_SQL`); an agency with no row is simply
-never fetched for, regardless of this switch.
+## Step 4: turn on ingest
 
-Set in the deployment's environment (e.g. `.env` for local/dev, or the
-production environment's variable store):
+The `weather_ingest_enabled` flag is off by default. It gates every fetch from JMA, and also the "Rain vs. dry
+average delay" panel on Why. It is one switch for the whole fleet. Ingest only fetches the stations that a row of a
+non-deleted agency points at, so the flag needs no per-agency scope.
 
-```
-WEATHER_INGEST_ENABLED=true
-```
+- Turn it on at `/admin/flags`. No restart is needed.
+- Or set `WEATHER_INGEST_ENABLED=true` in the environment and restart. An override on the flags page wins over the
+  env var, and the page's Source column shows which one is in force.
 
-This requires restarting the app process (or redeploying) so the new value is
-read. The switch is also a registered feature flag (`weather_ingest_enabled`),
-so an admin can turn it on from the flags page (`/admin/flags`) instead, with
-no restart. An override set there wins over the env var: if one already says
-off, setting the env var and restarting changes nothing until the override is
-changed or cleared. The flags page's source column shows which of the two is
-in force. Once enabled:
+Turning the flag off stops the fetches and hides the panel. Stored rows stay.
 
-- The cron path (`api/routers/internal.py`'s `_run_weather_ingest`) picks up
-  every configured station automatically on its normal schedule, bounded by
-  `CRON_INGEST_BUDGET_SEC`.
-- An operator can also backfill immediately with
-  `make ingest-weather` (optionally `DAYS=<n>`, clamped to
-  `pipeline.weather.PUBLICATION_WINDOW_DAYS` — JMA does not publish
-  observations older than that window, so a larger backfill request is
-  silently clamped rather than erroring). It writes to the database
-  `DATABASE_URL` names, so it is an operator step.
+## Step 5: keep it fetched
 
-Turning the switch off again is a graceful no-op everywhere: both the cron
-path and `make ingest-weather` log and skip, and `/weather_delay` keeps
-reading whatever rows are already stored (it does not delete history).
+JMA keeps only the last five days (`PUBLICATION_WINDOW_DAYS`). A day that leaves that window before ingest fetches
+it is gone for good, so ingest has to run at least once every five days. It never fetches today; it walks whole days ending
+yesterday.
 
-## Worked example — 青森市バス pilot agency
+- **Full deployment:** the scheduled `POST /internal/cron/ingest` runs the weather pass after the feed ingest,
+  within `CRON_INGEST_BUDGET_SEC`. Only the fleet-wide call does. A run scoped to agencies, an analyze-only run, or
+  a run started from the admin board skips weather.
+- **Standalone:** nothing schedules it. Add a daily line to the host's crontab, with this checkout's path:
 
-1. **Station lookup**: `amedastable.json`'s `31312` entry has
-   `"kjName": "青森"`, `"type": "A"` (reports precipitation, temperature,
-   wind, and sunshine) — this is Aomori city's station, the right pick for
-   an agency operating within Aomori city.
-2. **Agency lookup**: an operator runs
-   `SELECT agency_id, agency_name FROM agencies WHERE agency_name ILIKE '%青森市バス%';`
-   against the real database and notes the returned `agency_id` (call it
-   `<agency_id>` below — substitute the actual value from that query's
-   result).
-3. **Insert**:
+  ```cron
+  30 6 * * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin docker compose --profile standalone exec -T app python gtfs_pipeline.py ingest_weather >>"$HOME/transit-weather.log" 2>&1
+  ```
 
-   ```sql
-   INSERT INTO agency_weather_stations (agency_id, station_id, station_name, source, note)
-   VALUES (
-       <agency_id>,
-       '31312',
-       '青森',
-       'jma_amedas',
-       '青森市バスの運行区域は青森市街地に集中しており、青森地方気象台（AMeDAS 31312・青森）が最も近い代表観測点のため採用。'
-   );
-   ```
+- **Backfill now:** run `make ingest-weather`. It writes, so it is an operator step. Put the variables after the
+  target, because the Makefile's `.env` outranks an env prefix:
 
-4. **Enable ingest**: set `WEATHER_INGEST_ENABLED=true` and restart, or turn
-   `weather_ingest_enabled` on from `/admin/flags` with no restart (Step 4
-   above says which one wins). Then run `make ingest-weather` for an
-   immediate backfill of the last `PUBLICATION_WINDOW_DAYS` days.
+  ```bash
+  make ingest-weather DAYS=5 DATABASE_URL=<target database URL>
+  ```
+
+`DAYS` above five is clamped to the window. Each run records a `weather` row in `pipeline_runs`, and the command
+exits 1 when any station failed.
 
 ## Confirming it worked
 
-All read-only:
+All of these only read.
 
-- `SELECT * FROM weather_daily_observations WHERE station_id = '31312' ORDER BY obs_date DESC LIMIT 5;`
-  should show rows appearing after the next cron tick or `make
-  ingest-weather` run.
-- `GET /api/{agency_id}/weather_delay` should return `available: true` (true
-  once at least one in-range service day is matched to an observation)
-  instead of `available: false`. Until enough days accumulate on both the
-  wet and dry side (`MIN_DAYS_PER_GROUP` in `pipeline/reports/weather.py`),
-  the response also carries `low_confidence: true` — expected right after
-  enabling ingest, not a sign anything is broken.
-- Application logs show `weather: wrote N of M station-days examined` (info
-  level, from `pipeline/weather.py`'s `ingest_weather`) rather than `weather:
-  ingest disabled (source=...); skipping weather ingest`, whose `source` names
-  the control that switched ingest off: `override` (the admin flag) or
+- Rows arrive in `weather_daily_observations` for the station after the next scheduled run or backfill.
+- The log says `weather: wrote N of M station-days examined`. If it says
+  `weather: ingest disabled (source=...); skipping weather ingest`, the source is `override` (the flags page) or
   `env (WEATHER_INGEST_ENABLED)`.
+- `GET /api/{agency_id}/weather_delay` returns `available: true` once one service day in range matches an
+  observation. Expect `low_confidence: true` at first. It clears when both the wet and the dry side have enough
+  days and observations (`pipeline/reports/weather.py`).
 
-## Key files
+## Where the code lives
 
-| File | Role |
-|---|---|
-| `db/migrations/0042_weather_observations.up.sql` | `agency_weather_stations` / `weather_daily_observations` schema |
-| `pipeline/weather.py` | Fetch/aggregate logic, `weather_ingest_enabled()` kill switch, `ingest_weather()` |
-| `pipeline/reports/weather.py` | `/weather_delay`'s rain-vs-dry comparison read side |
-| `api/routers/reports.py` | `GET /weather_delay` endpoint, `WeatherStation`/`WeatherDelayResponse` models |
-| `api/routers/internal.py` | `_run_weather_ingest` — the cron path that calls `ingest_weather` |
-| `gtfs_pipeline.py` | `cmd_ingest_weather` — the `ingest_weather` CLI subcommand behind `make ingest-weather` |
-| `.env.example`, `docs/operations.md` | `WEATHER_INGEST_ENABLED` documentation |
+- `db/migrations/0042_weather_observations.up.sql`: the two tables, and why the station table is hand-filled.
+- `pipeline/weather.py`: the fetch, the flag check and `ingest_weather()`.
+- `pipeline/reports/weather.py`: the rain-vs-dry comparison behind `/weather_delay`.
+- `api/routers/internal.py`: `_run_weather_ingest`, the scheduled pass.
+- `gtfs_pipeline.py`: `cmd_ingest_weather`, the CLI behind `make ingest-weather`.
