@@ -3507,8 +3507,8 @@
       "per_hour_range": "{{min}}〜{{max}}",
       "summary_quiet_one": "{{first}}から{{last}}までのうち、{{count}}時間は発車がなく、ほかの時間は1時間に{{range}}本です。",
       "summary_quiet_other": "{{first}}から{{last}}までのうち、{{count}}時間は発車がなく、ほかの時間は1時間に{{range}}本です。",
-      "summary_single_one": "発車は{{first}}の{{count}}本だけです。",
-      "summary_single_other": "発車はすべて{{first}}の{{count}}本です。",
+      "summary_single_one": "発車のある時間帯は{{first}}だけで、{{count}}本です。",
+      "summary_single_other": "発車のある時間帯は{{first}}だけで、{{count}}本です。",
       "summary_longest": "1時間の中で最も長く空くのは、{{hour}}の{{minutes}}分です。",
       "basis": "この向きの全事業者の発車を、一つの時刻の並びにしたものです。",
       "how": "間隔の数え方"

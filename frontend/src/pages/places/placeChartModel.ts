@@ -3,8 +3,8 @@ import type { TFunction } from "i18next";
 type HourCounts = readonly { hour: number; departures: number }[];
 
 /** What the chart reads of an operator: its name and its planned hours, null
- *  when its timetable cannot be read. A place's operators and a corridor's
- *  (trips read as departures) both fit it. */
+ *  when its timetable cannot be read. A place's operators fit it as they
+ *  are; a corridor's through `corridorChartSource`. */
 export interface ChartOperator {
   agency_id: number;
   agency_name: string;
@@ -43,10 +43,11 @@ export interface Series {
   operators: ChartOperator[];
 }
 
-/** A slot belongs to an operator for as long as the place has it: it follows
- *  the agency id, never the operator's rank by departures and never whether
- *  its timetable could be read on the chosen day type, so a change of
- *  filter does not repaint the operators that remain. */
+/** A slot belongs to an operator for as long as the screen's operators
+ *  include it: it follows the agency id, never the operator's rank by
+ *  departures and never whether its timetable could be read on the chosen
+ *  day type, so a change of filter does not repaint the operators that
+ *  remain. */
 export function operatorSeries(operators: readonly ChartOperator[]): Series[] {
   const ordered = [...operators].sort((a, b) => a.agency_id - b.agency_id);
   const series: Series[] = ordered

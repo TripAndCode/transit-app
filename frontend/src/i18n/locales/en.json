@@ -3507,8 +3507,8 @@
       "per_hour_range": "{{min}}–{{max}}",
       "summary_quiet_one": "From the {{first}} to the {{last}}, {{count}} hour has no departure and the others have {{range}} each.",
       "summary_quiet_other": "From the {{first}} to the {{last}}, {{count}} hours have no departure and the others have {{range}} each.",
-      "summary_single_one": "The one departure is in the {{first}}.",
-      "summary_single_other": "All {{count}} departures are in the {{first}}.",
+      "summary_single_one": "The {{first}} is the only hour with a departure, and it has {{count}}.",
+      "summary_single_other": "The {{first}} is the only hour with departures, and it has {{count}}.",
       "summary_longest": "Within an hour, the longest wait is {{minutes}} min, in the {{hour}}.",
       "basis": "Every operator's departures in this direction, set on one timeline.",
       "how": "How intervals are counted"

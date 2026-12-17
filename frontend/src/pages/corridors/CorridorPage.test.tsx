@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -119,10 +119,10 @@ function renderPage(entry = "/corridors/3?from=2026-02-02&to=2026-02-27") {
   );
 }
 
-function stubCorridor(data: CorridorResponse = corridor) {
+function stubCorridor(data: CorridorResponse = corridor, over: Partial<UseQueryResult<CorridorResponse>> = {}) {
   return vi
     .spyOn(corridorsApi, "useCorridor")
-    .mockReturnValue({ data, error: null, refetch: vi.fn() } as unknown as UseQueryResult<CorridorResponse>);
+    .mockReturnValue({ data, error: null, refetch: vi.fn(), ...over } as unknown as UseQueryResult<CorridorResponse>);
 }
 
 describe("CorridorPage", () => {
@@ -285,7 +285,12 @@ describe("CorridorPage", () => {
     expect(screen.getByText("八丁堀 — B電鉄: its timetable could not be read just now")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Stretch and direction"), { target: { value: "1:forward" } });
     expect(screen.queryByText(/plan no departure/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Operators with stops at both places whose timetable could not be read/)).toBeInTheDocument();
+    const notRead = screen.getByText(/Operators with stops at both places whose timetable could not be read/);
+    // Why the stretch has no count comes before who it leaves out.
+    const unreadable = within(screen.getByRole("region", { name: "Between neighbouring places" })).getByText(
+      "No operator's timetable here could be read for this date and day type.",
+    );
+    expect(unreadable.compareDocumentPosition(notRead) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("leads with the day's trips along the corridor, each operator's own count and its colour", () => {
@@ -299,6 +304,22 @@ describe("CorridorPage", () => {
     expect(items[0].querySelector(".place-seg--1")).not.toBeNull();
     expect(items[1].querySelector(".place-seg--2")).not.toBeNull();
     expect(screen.getByText("C観光: no timetable in force on this date")).toBeInTheDocument();
+  });
+
+  it("names a lone operator without a swatch, its count written as a number", () => {
+    const [a, , c] = corridor.operators;
+    const many = { ...a, planned: { ...a.planned, trips: 1200, hours: [{ hour: 7, trips: 600 }, { hour: 8, trips: 600 }] } };
+    stubCorridor({ ...corridor, operators: [many, c], combined: { hours: [{ hour: 7, trips: 600 }, { hour: 8, trips: 600 }], trips: 1200, excluded: [3] } });
+    renderPage();
+    const items = within(screen.getByRole("list", { name: "Operators" })).getAllByRole("listitem");
+    expect(items.map((i) => i.textContent)).toEqual(["A交通: 1,200 trips, routes R1"]);
+    expect(items[0].querySelector(".place-chart__swatch")).toBeNull();
+  });
+
+  it("dims the figures while another day type loads", () => {
+    stubCorridor(corridor, { isPlaceholderData: true });
+    renderPage();
+    expect(screen.getByRole("heading", { name: "Weekday trips along the corridor" }).closest("[aria-busy]")).toHaveAttribute("aria-busy", "true");
   });
 
   it("draws the trips per hour as bars, each operator's share named", () => {
@@ -359,15 +380,24 @@ describe("CorridorPage", () => {
     );
   });
 
-  it("says a stretch served in one hour without a wait to name", () => {
+  it("says a stretch served in one hour without a wait to name, never claiming it holds every departure", async () => {
     const [first, second] = corridor.pairs;
     const lone: PairDirection = {
       ...forward,
       hours: [{ hour: 9, departures: 1, interval_min: 60, longest_gap_min: null }],
     };
-    stubCorridor({ ...corridor, pairs: [{ ...first, directions: { forward: lone, reverse } }, second] });
+    const three: PairDirection = {
+      ...reverse,
+      hours: [{ hour: 9, departures: 3, interval_min: 20, longest_gap_min: null }],
+    };
+    stubCorridor({ ...corridor, pairs: [{ ...first, directions: { forward: lone, reverse: three } }, second] });
     renderPage();
-    expect(screen.getByTestId("corridor-pair-summary")).toHaveTextContent(/^The one departure is in the 9:00 hour\.$/);
+    const summary = () => screen.getByTestId("corridor-pair-summary");
+    expect(summary()).toHaveTextContent(/^The 9:00 hour is the only hour with a departure, and it has 1\.$/);
+    fireEvent.change(screen.getByLabelText("Stretch and direction"), { target: { value: "0:reverse" } });
+    expect(summary()).toHaveTextContent(/^The 9:00 hour is the only hour with departures, and it has 3\.$/);
+    await act(() => i18n.changeLanguage("ja"));
+    expect(summary()).toHaveTextContent(/^発車のある時間帯は9時台だけで、3本です。$/);
   });
 
   it("sets the day type from the scope bar's days and keeps the chosen stretch", async () => {

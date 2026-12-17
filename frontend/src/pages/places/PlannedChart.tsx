@@ -26,10 +26,10 @@ function barLabel(
   return t("places.chart.tip_split", { tip, split });
 }
 
-/** Planned departures per hour as one bar per hour, stacked by operator only
- *  when more than one operator's timetable was read. Each bar is its own
- *  hover and focus target; the table view beside it carries every figure,
- *  and the page's lead names each series beside its swatch. */
+/** Planned departures, or a corridor's trips, per hour as one bar per hour,
+ *  stacked only when more than one series is drawn. Each bar is its own hover
+ *  and focus target; the table view beside it carries every figure, and the
+ *  page's lead names each operator or series beside its swatch. */
 export function PlannedChart({ source, bars, keys = "places.chart" }: { source: ChartSource; bars: HourBar[]; keys?: ChartKeys }) {
   const { t } = useTranslation();
   const series = legendSeries(source);

@@ -14,10 +14,10 @@ import { SHARED_TABLE, td, th } from "../../components/tableStyles";
 import { PageHeader } from "../../components/ui/PageHeader";
 import { SUPPLY_DAY_TYPES, type SupplyDayType } from "../../tabs/supply/supplyApi";
 import { hourLabel } from "../../tabs/supply/supplyModel";
-import { EM_DASH, fixedTenth, formatDate, formatDateRange, formatNumber } from "../../utils/format";
+import { EM_DASH, fixedTenth, formatDate, formatDateRange, formatNumber, roundTenth } from "../../utils/format";
 import { ObservedRow } from "../places/ObservedRow";
 import { PlannedChart } from "../places/PlannedChart";
-import { hourBars, legendSeries } from "../places/placeChartModel";
+import { hourBars, legendSeries, type ChartSource } from "../places/placeChartModel";
 import { placeDow, placeScopePatch } from "../places/placeDays";
 import { placeHref } from "../places/placesApi";
 import "../places/placeChart.css";
@@ -94,7 +94,7 @@ export function CorridorPage() {
       </p>
       {query.error ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
       {corridor && (
-        <>
+        <div aria-busy={query.isPlaceholderData} style={{ opacity: query.isPlaceholderData ? 0.6 : 1 }}>
           <Points corridor={corridor} context={context} />
           <Planned corridor={corridor} />
           <Pairs corridor={corridor} />
@@ -102,7 +102,7 @@ export function CorridorPage() {
           <CorridorTrips corridorId={corridorId} from={scope.from} to={scope.to} />
           <Observed corridor={corridor} />
           <ScopedAnnotations kind="corridor" id={corridorId} from={scope.from} to={scope.to} />
-        </>
+        </div>
       )}
     </div>
   );
@@ -134,17 +134,16 @@ function Points({ corridor, context }: { corridor: CorridorResponse; context: Re
   );
 }
 
-/** The day's trips along the corridor, each operator's own count beside the
- *  colour it is drawn in, the operators whose timetables it leaves out, and
- *  the timetable date they are counted from. */
-function Lead({ corridor }: { corridor: CorridorResponse }) {
+/** The day's trips along the corridor, each operator's own count (with its
+ *  swatch when the chart stacks), the operators whose timetables it leaves
+ *  out, and the timetable date they are counted from. */
+function Lead({ corridor, source }: { corridor: CorridorResponse; source: ChartSource }) {
   const { t } = useTranslation();
-  const source = corridorChartSource(corridor);
   const series = legendSeries(source);
-  // One series is drawn in a neutral fill, which a swatch would mislabel.
+  // A swatch names a stacked colour; one series, or no hour drawn, stacks none.
   const swatches = series.length > 1 && corridor.combined.hours.length > 0;
-  const byId = new Map(corridor.operators.map((o) => [o.agency_id, o]));
-  const items = series.flatMap((s) => s.operators.map((o) => ({ slot: s.slot, operator: byId.get(o.agency_id)! })));
+  const slotOf = new Map(series.flatMap((s) => s.operators.map((o) => [o.agency_id, s.slot] as const)));
+  const items = corridor.operators.filter((o) => slotOf.has(o.agency_id)).sort((a, b) => a.agency_id - b.agency_id);
   const excluded = corridor.operators.filter((o) => corridor.combined.excluded.includes(o.agency_id));
   const total = corridor.combined.trips;
   return (
@@ -159,16 +158,16 @@ function Lead({ corridor }: { corridor: CorridorResponse }) {
       )}
       {items.length > 0 && (
         <ul aria-label={t("places.chart.legend")} className="place-lead__operators">
-          {items.map(({ slot, operator: o }) => {
+          {items.map((o) => {
             const untimed = o.planned.untimed ?? 0;
             const text = t("corridors.planned.operator", {
               name: o.agency_name,
-              trips: o.planned.trips,
+              trips: formatNumber(o.planned.trips ?? 0),
               routes: o.planned.routes?.length ? o.planned.routes.join(t("places.list_separator")) : EM_DASH,
             });
             return (
               <li key={o.agency_id} className="place-lead__operator">
-                {swatches && <i className={`place-chart__swatch place-seg--${slot}`} aria-hidden />}
+                {swatches && <i className={`place-chart__swatch place-seg--${slotOf.get(o.agency_id) ?? 0}`} aria-hidden />}
                 {untimed > 0 ? `${text} ${t("corridors.planned.untimed", { count: untimed })}` : text}
               </li>
             );
@@ -194,7 +193,7 @@ function Planned({ corridor }: { corridor: CorridorResponse }) {
   const source = corridorChartSource(corridor);
   return (
     <div className="place-overview" style={{ marginTop: 20 }}>
-      <Lead corridor={corridor} />
+      <Lead corridor={corridor} source={source} />
       <section aria-labelledby="corridor-planned" className="place-planned" style={STACK}>
         <h2 id="corridor-planned">{t("corridors.planned.title")}</h2>
         {/* "No trip" is said only on a count of trips read as zero: a trip with
@@ -279,7 +278,7 @@ function summaryText(summary: PairSummary, t: TFunction): string {
   return (
     spread +
     t("definitionMeta.sentence_separator") +
-    t("corridors.pairs.summary_longest", { minutes: formatNumber(Math.round(summary.longest.minutes * 10) / 10), hour: band(summary.longest.hour) })
+    t("corridors.pairs.summary_longest", { minutes: formatNumber(roundTenth(summary.longest.minutes)), hour: band(summary.longest.hour) })
   );
 }
 
@@ -325,10 +324,18 @@ function Pairs({ corridor }: { corridor: CorridorResponse }) {
           )}
         </select>
       </label>
-      {summary != null && (
-        <p data-testid="corridor-pair-summary" style={{ margin: 0 }}>
-          {summaryText(summary, t)}
-        </p>
+      {/* An operator whose timetable cannot be read plans nothing known, so
+          "no departure" is said only of a count read as zero. */}
+      {plan.departures == null ? (
+        <p style={MUTED}>{t("corridors.planned.none_readable")}</p>
+      ) : plan.departures === 0 ? (
+        <p style={MUTED}>{t("corridors.pairs.empty")}</p>
+      ) : (
+        summary != null && (
+          <p data-testid="corridor-pair-summary" style={{ margin: 0 }}>
+            {summaryText(summary, t)}
+          </p>
+        )
       )}
       {untimedPasses > 0 && <p style={MUTED}>{t("corridors.pairs.untimed", { count: untimedPasses })}</p>}
       {plan.not_read.length > 0 && (
@@ -352,13 +359,7 @@ function Pairs({ corridor }: { corridor: CorridorResponse }) {
           })}
         </p>
       )}
-      {/* An operator whose timetable cannot be read plans nothing known, so
-          "no departure" is said only of a count read as zero. */}
-      {plan.departures == null ? (
-        <p style={MUTED}>{t("corridors.planned.none_readable")}</p>
-      ) : plan.departures === 0 ? (
-        <p style={MUTED}>{t("corridors.pairs.empty")}</p>
-      ) : plan.hours.length === 0 ? null : (
+      {plan.hours.length > 0 && (
         <details style={MUTED}>
           <summary>{t("places.chart.table_view")}</summary>
           <table style={SHARED_TABLE}>

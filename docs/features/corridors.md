@@ -247,7 +247,8 @@ trips per hour by operator, its hour table kept behind a "View as a table"
 disclosure. Each stretch and direction opens with one sentence on its
 departures (the hours they span, how many each hour has, any hour with none,
 and the longest wait within one hour) above the median running time, its hour table likewise
-behind a disclosure. Each section keeps a one-line basis in view and how its
+behind a disclosure. The planned trips, the neighbouring stretches and the
+running time between places each keep a one-line basis in view and how their
 figures are counted in one closed disclosure. The running time between
 places (`CorridorSegments.tsx`) reads its own endpoint, with its own day type
 and band in the URL (`segment_days`, `segment_band`), since its weeks and
