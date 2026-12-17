@@ -3,7 +3,6 @@ import { useTranslation } from "react-i18next";
 import type { RouteListsPayload, RoutePagePayload } from "../api/snapshots";
 import type { TierState } from "../api/useCapabilityTier";
 import type { RouteNames } from "../api/useRouteNames";
-import { DefinitionMetaBlock } from "../components/DefinitionMetaBlock";
 import { EmptyState } from "../components/EmptyState";
 import { PerformanceStandardView } from "../components/PerformanceStandardPanel";
 import { RouteSummaryFigures } from "../components/analysis/RouteSummaryStrip";
@@ -30,7 +29,6 @@ export function RoutePageSnapshot({
   timeBand,
   names,
   tier,
-  tiers,
 }: {
   page: RoutePagePayload;
   lists: RouteListsPayload;
@@ -41,7 +39,6 @@ export function RoutePageSnapshot({
   timeBand: string;
   names: RouteNames;
   tier: TierState;
-  tiers: ReadonlyMap<number, TierState>;
 }) {
   const { t } = useTranslation();
   const { t: td } = useTranslation("design");
@@ -52,7 +49,6 @@ export function RoutePageSnapshot({
   const [rise, nextRise] = largestRises(shape.segments, stops);
   return (
     <section>
-      <DefinitionMetaBlock definition={lists.on_time.definition} tiers={tiers} />
       <RouteSummaryFigures
         route={route}
         timeBand={timeBand}

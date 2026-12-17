@@ -102,17 +102,36 @@ Payloads over 1 MiB serialized are refused with 413.
 ## The page
 
 `/s/{id}` draws the stored responses with the live screens' own components
-(`CouncilSummaryBlock`, `ReportTable`, `DefinitionMetaBlock`), under a banner
-「スナップショット（2026-11-09 14:05 JST 作成、手法 2026.11.0）」 / "Snapshot
-(created 2026-11-09 14:05 JST, method 2026.11.0)". Beneath it the scope states
-every condition the figures were computed under, since it records what was
-asked: a condition the screen's data did not use is struck through, where
-the live screens' scope bar greys it once it differs from its default; a
-Routes table also states its observation floor and the routes it left out,
-as disabled toggles.
-Route rows are not links, since a route's live page would show today's
-figures. The table's observation counts follow the reader's statistics
-setting, as on the live screen (`analysis-tab.md` ▸ The Routes table).
+(`CouncilSummaryBlock`, `ReportTable`, `DefinitionMetaBlock`). Its header
+names what is cited (the snapshot's own title, or its screen's) and says what
+the page answers: when, by which method and under which conditions the cited
+figures were computed. Its share menu copies the page's link, on every screen;
+the council report's also offers its office files ([Office files](#office-files)).
+
+A conditions panel answers that before any figure, in a calm register rather
+than as a warning:
+
+- the stamp, 「スナップショット　2026-11-09 14:05 JST 作成、手法 2026.11.0」 /
+  "Snapshot  Created 2026-11-09 14:05 JST, method 2026.11.0", and one line
+  saying later re-analysis does not change the figures;
+- every condition the figures were computed under, as a list of each
+  condition's name and value, the operator named first. It records what was
+  asked, so a condition the screen's data did not use is struck through,
+  where the live screens' scope bar greys it once it differs from its default;
+- the basis in sentences: the method, the on-time window and what the values
+  are, and for a Routes table its observation floor (or that it includes the
+  routes observed fewer times) and how many routes it left out or kept;
+- a link to the methodology, and the definition block, folded.
+
+The observed days are not stored, so the panel does not state them.
+
+A Routes table is headed by what its sort ranks (「平均遅延が大きい系統」 /
+"Routes with the largest average delay"), with how many routes met the
+conditions and, when the snapshot stored fewer, how many it stored. It shows
+the top ten, with a button that shows every stored route. Route rows are not
+links, since a route's live page would show today's figures. The table leaves
+out the statistics columns (observations, early-departure rate) and offers no
+statistics or coverage toggles: the panel above states the coverage once.
 
 A Routes table's snapshot also freezes the two panels the screen draws
 beside its table, which come from endpoints of their own (see
@@ -130,7 +149,7 @@ panels, and stores none.
 `/s/{id}` draws a route's page with the live page's own parts, from the
 stored responses in the reader's language
 (`frontend/src/pages/RoutePageSnapshot.tsx`): the route's name as its title,
-the definition block, the summary card (`RouteSummaryFigures`), the
+the conditions panel with its definition block, the summary card (`RouteSummaryFigures`), the
 performance targets (`PerformanceStandardView`), and the delay by stop
 (`RiseHeadline`, `StopSamplesNote`, `StopDelayBars`, `SelectedStopAside`).
 The live page fetches through hooks and hands the same parts its responses.
@@ -151,7 +170,7 @@ The live page fetches through hooks and hands the same parts its responses.
 - **No live links.** The card's links on to the route's reports are left
   out, and the variant is named in a disabled picker with no other-direction
   button.
-- **The scope statement** strikes nothing through: the panels each honour
+- **The conditions list** strikes nothing through: the panels each honour
   their own part of the scope, so no one panel's `scope_applied` speaks for
   the page.
 
@@ -228,10 +247,14 @@ holding the id may download them, as anyone may read the snapshot.
 
 ## Compared with today
 
-The page asks the API for the snapshot alone until the reader turns on
-「今日の数値と比較」 / "Compare with today's figures" (off on every visit).
-Then it asks `GET /api/snapshots/{id}/today` once, and marks the stored
-figures against today's; the stored figures themselves never change.
+A Routes table's and a council report's page puts its figures under two tabs,
+「スナップショット」 / "Snapshot" and 「今日の数値と比較」 / "Compare with
+today's figures". The page asks the API for the snapshot alone until the
+reader opens the second tab (the first is open on every visit); moving focus
+onto it with the arrow keys asks nothing. Then it asks
+`GET /api/snapshots/{id}/today` once, and draws the stored table in full, marked
+against today's; the stored figures themselves never change. The side panels
+stay with the first tab.
 
 A route's page offers no comparison, and its `/today` answers
 `not_computable`: the endpoint answers one screen's report
@@ -251,7 +274,8 @@ figures, while a route's page is several responses, not all of them reports.
   difference, and only what the snapshot's own screen shows
   (`frontend/src/components/snapshotCompare.ts`). An early-departure rate a
   snapshot never showed (its definition names no threshold) is not compared.
-  - the Routes table's figure columns, rows matched by route. A moved
+  - the Routes table's figure columns it prints (mean delay, on-time rate,
+    and the share and count over five minutes late), rows matched by route. A moved
     figure shows today's value beside the stored one (「今日 15.0%」 /
     "today 15.0%"); a route only one side lists is marked
     「スナップショットのみ」 / "only in the snapshot" or 「今日のみ」 / "only

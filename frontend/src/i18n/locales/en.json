@@ -1708,7 +1708,6 @@
   },
   "snapshot": {
     "page_title": "Snapshot",
-    "banner": "Snapshot (created {{created}} JST, method {{method}})",
     "frozen_note": "These are the figures as they stood when the snapshot was taken. Later re-analysis does not change them.",
     "not_found": {
       "title": "Snapshot not found",
@@ -1748,8 +1747,36 @@
       "not_frozen": "Not part of this snapshot: the map, the day's trips and the comparison with the previous period. They read live data, so the snapshot leaves them out."
     },
     "route_table": {
-      "panels_not_frozen": "Not part of this snapshot: the panels the Routes screen shows beside its table (the agency's performance standards, and headway quality under the on-time sort). This snapshot was taken before they were stored."
-    }
+      "panels_not_frozen": "Not part of this snapshot: the panels the Routes screen shows beside its table (the agency's performance standards, and headway quality under the on-time sort). This snapshot was taken before they were stored.",
+      "sparse_included": "Routes observed fewer than {{floor}} times are included.",
+      "left_out_retired_one": "{{count}} route code the current timetable no longer runs is left out.",
+      "left_out_retired_other": "{{count}} route codes the current timetable no longer runs are left out.",
+      "left_out_zero_delay_one": "{{count}} route whose feed always reports zero delay is left out.",
+      "left_out_zero_delay_other": "{{count}} routes whose feeds always report zero delay are left out.",
+      "kept_retired_one": "{{count}} route code the current timetable no longer runs is included.",
+      "kept_retired_other": "{{count}} route codes the current timetable no longer runs are included.",
+      "kept_zero_delay_one": "{{count}} route whose feed always reports zero delay is included.",
+      "kept_zero_delay_other": "{{count}} routes whose feeds always report zero delay are included.",
+      "heading": {
+        "avg_worst": "Routes with the largest average delay",
+        "avg_best": "Routes with the smallest average delay",
+        "on_time_worst": "Routes with the lowest on-time rate",
+        "on_time_best": "Routes with the highest on-time rate",
+        "late5_share_worst": "Routes with the largest share over 5 min",
+        "late5_share_best": "Routes with the smallest share over 5 min",
+        "late5_count_worst": "Routes with the most departures over 5 min",
+        "late5_count_best": "Routes with the fewest departures over 5 min"
+      },
+      "lead_one": "{{count}} route met these conditions.",
+      "lead_other": "{{count}} routes met these conditions.",
+      "stored_one": "The snapshot stored the first route.",
+      "stored_other": "The snapshot stored the first {{count}}."
+    },
+    "subtitle": "When, by which method and under which conditions the cited figures were computed.",
+    "conditions_label": "This snapshot's conditions and method",
+    "stamp": "Created {{created}} JST, method {{method}}",
+    "scope_agency": "Operator",
+    "tabs_label": "Snapshot or today's comparison"
   },
   "errors": {
     "rate_limited": "High traffic right now. Please wait a moment and retry.",

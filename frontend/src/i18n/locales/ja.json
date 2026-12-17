@@ -1708,7 +1708,6 @@
   },
   "snapshot": {
     "page_title": "スナップショット",
-    "banner": "スナップショット（{{created}} JST 作成、手法 {{method}}）",
     "frozen_note": "作成した時点の数値をそのまま保存しています。その後の再集計で値が変わることはありません。",
     "not_found": {
       "title": "スナップショットが見つかりません",
@@ -1748,8 +1747,36 @@
       "not_frozen": "このスナップショットに含まれないもの：地図、1日の運行（ダイヤ図）、前の期間との比較。これらは最新のデータを読むため、保存していません。"
     },
     "route_table": {
-      "panels_not_frozen": "このスナップショットに含まれないもの：路線一覧の横に表示するパネル（事業者の運行基準、定時性の並べ替え時の運行間隔の品質）。このスナップショットは、これらを保存する前に作成されたものです。"
-    }
+      "panels_not_frozen": "このスナップショットに含まれないもの：路線一覧の横に表示するパネル（事業者の運行基準、定時性の並べ替え時の運行間隔の品質）。このスナップショットは、これらを保存する前に作成されたものです。",
+      "sparse_included": "観測{{floor}}回未満の系統も含みます。",
+      "left_out_retired_one": "時刻表にない運行終了の系統コード{{count}}件を除いています。",
+      "left_out_retired_other": "時刻表にない運行終了の系統コード{{count}}件を除いています。",
+      "left_out_zero_delay_one": "遅れが常に0と報告される系統{{count}}件を除いています。",
+      "left_out_zero_delay_other": "遅れが常に0と報告される系統{{count}}件を除いています。",
+      "kept_retired_one": "時刻表にない運行終了の系統コード{{count}}件も含みます。",
+      "kept_retired_other": "時刻表にない運行終了の系統コード{{count}}件も含みます。",
+      "kept_zero_delay_one": "遅れが常に0と報告される系統{{count}}件も含みます。",
+      "kept_zero_delay_other": "遅れが常に0と報告される系統{{count}}件も含みます。",
+      "heading": {
+        "avg_worst": "平均遅延が大きい系統",
+        "avg_best": "平均遅延が小さい系統",
+        "on_time_worst": "定時率が低い系統",
+        "on_time_best": "定時率が高い系統",
+        "late5_share_worst": "5分超の割合が高い系統",
+        "late5_share_best": "5分超の割合が低い系統",
+        "late5_count_worst": "5分超の遅れが多い系統",
+        "late5_count_best": "5分超の遅れが少ない系統"
+      },
+      "lead_one": "条件に合う系統は{{count}}件です。",
+      "lead_other": "条件に合う系統は{{count}}件です。",
+      "stored_one": "スナップショットには上位{{count}}系統を保存しています。",
+      "stored_other": "スナップショットには上位{{count}}系統を保存しています。"
+    },
+    "subtitle": "引用した数字は、いつ、どの手法で、どの条件で計算されたものか。",
+    "conditions_label": "このスナップショットの条件と手法",
+    "stamp": "{{created}} JST 作成、手法 {{method}}",
+    "scope_agency": "事業者",
+    "tabs_label": "スナップショットと今日の比較"
   },
   "errors": {
     "rate_limited": "アクセスが集中しています。少し待って再試行してください。",
