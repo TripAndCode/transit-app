@@ -3,9 +3,8 @@
 English | [日本語](audience.ja.md)
 
 Who the app is for, the one job it does for them, and what that means for each
-screen. Read it before proposing, building or reviewing anything a reader sees. A
-screen, a default or a new feature that serves no one here needs a reason before it
-is built.
+screen. A screen, a default or a new feature that serves no one here needs a reason
+before it is built.
 
 ## What the app is
 
