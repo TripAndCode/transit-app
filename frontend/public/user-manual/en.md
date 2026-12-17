@@ -137,7 +137,7 @@ Pulse is the first screen you see after choosing an agency. It sums up the perio
 The first time you open it, a short tour explains what delay and on time mean here. “Later” closes it. Finish it with “Got it” and it won’t appear again in this browser.
 
 - **The opening sentence**: compares the period’s average delay with the past 90 days, as in “The average was … min, … longer than the past 90 days”. It is left out when there is no past 90 days to compare with. When the latest day ran especially late for the period, the sentence also gives that day’s average and its place.
-- **Average delay**: the period’s average delay in minutes. The line under it says how many days and observations it rests on.
+- **Average delay**: the period’s average delay in minutes, from the feed’s predictions (13-2). The line under it says how many days and observations it rests on.
 - **Past 90 days**: the average over the 90 days up to the day before the period starts, a guide to the agency’s usual level. It carries a tag: “Better than the past 90 days”, “About the same as the past 90 days” or “Worse than the past 90 days”. When there isn’t enough data, it says why instead of giving a figure.
 - **Average delay by day**: a line of each day’s average over the period. “See the trend on Time →” opens **Time** (section 6) with the same conditions.
 - **Heaviest hour**, **Averaging … min or more late**, **By service day** and **Delay concentration**: the peak of the delay, how many routes run that late on average, the average for each day type such as weekdays or weekends/holidays, and whether the delay sits on a few routes. Click one for a closer look.
@@ -466,7 +466,7 @@ What the words on screen and in this manual mean. The full definitions are in �
 
 ### 13-1. Units of data
 
-- **Feed**: the data an agency publishes. Delay is the departure delay the real-time feed (GTFS-Realtime) reports at each stop, used as it is; this service does not work out delay from vehicle positions. Route names, scheduled times and planned trips come from the timetable feed (GTFS).
+- **Feed**: the data an agency publishes. Delay is the departure delay the real-time feed (GTFS-Realtime) reports at each stop, used as it is. It is the feed’s prediction, not a measured departure time, and this service does not work out delay from vehicle positions. Route names, scheduled times and planned trips come from the timetable feed (GTFS).
 - **Observation** and **Observations**: one trip leaving one stop counts as one observation. When the same trip and stop are reported more than once, the last value is used. A trip gives as many observations as the stops it calls at.
 - **Implausible reading**: a report more than two hours late or early is treated as a feed fault and left out.
 - **Missing data**: a day or hour with no observations is never counted as on time; it is left out.
@@ -476,7 +476,7 @@ What the words on screen and in this manual mean. The full definitions are in �
 
 ### 13-2. Delay figures
 
-- **Average delay**: the average departure delay across observations, in minutes. Early departures count as negative.
+- **Average delay**: the average departure delay across observations, in minutes. Each departure uses the last delay the real-time feed reported for it, a prediction rather than a measured time. Early departures count as negative.
 - **Early**: an observation that left before its scheduled time.
 - **On time** and **On-time rate**: a departure is on time when it is no later than the on-time window and no earlier than the early window. The default is the industry standard: up to 5 minutes late and up to 1 minute early. The on-time rate is the share of observations that were on time.
 - **Early rate**: the share of observations that left more than 1 minute early.
