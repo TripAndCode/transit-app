@@ -86,7 +86,7 @@ export function CorridorSegments({ corridorId }: { corridorId: string }) {
           </select>
         </label>
       </div>
-      <p style={MUTED}>{t("corridors.segments.estimate_note")}</p>
+      <p style={MUTED}>{t("corridors.segments.basis")}</p>
       {query.error ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
       {data && data.stretches.length === 0 && <p style={MUTED}>{t("corridors.pairs.none")}</p>}
       {data && data.stretches.length > 0 && (
@@ -134,17 +134,21 @@ export function CorridorSegments({ corridorId }: { corridorId: string }) {
         </table>
       )}
       {broken && <p style={MUTED}>{t("corridors.segments.broken")}</p>}
-      {data && (
-        <p style={MUTED}>
-          {t("corridors.segments.rule", {
-            excess: data.thresholds.excess_sec,
-            scheduled: data.thresholds.min_scheduled_sec,
-            samples: data.thresholds.min_samples,
-            weeks: data.thresholds.min_weeks,
-          })}
-        </p>
-      )}
-      <p style={MUTED}>{t("corridors.segments.note")}</p>
+      <details style={MUTED}>
+        <summary>{t("corridors.segments.how")}</summary>
+        <p>{t("corridors.segments.estimate_note")}</p>
+        {data && (
+          <p>
+            {t("corridors.segments.rule", {
+              excess: data.thresholds.excess_sec,
+              scheduled: data.thresholds.min_scheduled_sec,
+              samples: data.thresholds.min_samples,
+              weeks: data.thresholds.min_weeks,
+            })}
+          </p>
+        )}
+        <p>{t("corridors.segments.note")}</p>
+      </details>
     </section>
   );
 }

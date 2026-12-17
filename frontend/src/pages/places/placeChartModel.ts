@@ -1,5 +1,20 @@
 import type { TFunction } from "i18next";
-import type { PlaceOperator, PlaceResponse } from "./placesApi";
+
+type HourCounts = readonly { hour: number; departures: number }[];
+
+/** What the chart reads of an operator: its name and its planned hours, null
+ *  when its timetable cannot be read. A place's operators and a corridor's
+ *  (trips read as departures) both fit it. */
+export interface ChartOperator {
+  agency_id: number;
+  agency_name: string;
+  planned: { hours: HourCounts | null };
+}
+
+export interface ChartSource {
+  operators: readonly ChartOperator[];
+  combined: { hours: HourCounts };
+}
 
 /** Operators that get a colour of their own, in the fixed order of the
  *  categorical palette's validated slots; any further operator is folded into
@@ -25,14 +40,14 @@ export interface Series {
   agencyId: number | null;
   slot: number;
   /** Operators drawn in this series (more than one only for the folded one). */
-  operators: PlaceOperator[];
+  operators: ChartOperator[];
 }
 
 /** A slot belongs to an operator for as long as the place has it: it follows
  *  the agency id, never the operator's rank by departures and never whether
  *  its timetable could be read on the chosen day type, so a change of
  *  filter does not repaint the operators that remain. */
-export function operatorSeries(operators: readonly PlaceOperator[]): Series[] {
+export function operatorSeries(operators: readonly ChartOperator[]): Series[] {
   const ordered = [...operators].sort((a, b) => a.agency_id - b.agency_id);
   const series: Series[] = ordered
     .slice(0, OPERATOR_SLOTS)
@@ -44,14 +59,14 @@ export function operatorSeries(operators: readonly PlaceOperator[]): Series[] {
 
 /** The series that have a timetable to draw: the legend and the stacking
  *  list only these, keeping each one's slot. */
-function drawnSeries(operators: readonly PlaceOperator[]): Series[] {
+function drawnSeries(operators: readonly ChartOperator[]): Series[] {
   return operatorSeries(operators)
     .map((s) => ({ ...s, operators: s.operators.filter((o) => o.planned.hours != null) }))
     .filter((s) => s.operators.length > 0);
 }
 
-export function legendSeries(place: PlaceResponse): Series[] {
-  return drawnSeries(place.operators);
+export function legendSeries(source: ChartSource): Series[] {
+  return drawnSeries(source.operators);
 }
 
 export function seriesName(series: Series, t: TFunction): string {
@@ -67,11 +82,11 @@ export function seriesTotals(bars: readonly HourBar[]): Map<number, number> {
 
 /** One bar per hour from the first to the last hour with a departure, the
  *  hours between them kept at zero so a gap in service shows as a gap. */
-export function hourBars(place: PlaceResponse): HourBar[] {
-  const hours = place.combined.hours.filter((h) => h.departures > 0).map((h) => h.hour);
+export function hourBars(source: ChartSource): HourBar[] {
+  const hours = source.combined.hours.filter((h) => h.departures > 0).map((h) => h.hour);
   if (hours.length === 0) return [];
-  const series = drawnSeries(place.operators);
-  const perOperator = new Map(place.operators.map((o) => [o.agency_id, new Map(o.planned.hours?.map((h) => [h.hour, h.departures]))]));
+  const series = drawnSeries(source.operators);
+  const perOperator = new Map(source.operators.map((o) => [o.agency_id, new Map(o.planned.hours?.map((h) => [h.hour, h.departures]))]));
   const bars: HourBar[] = [];
   for (let hour = Math.min(...hours); hour <= Math.max(...hours); hour++) {
     const segments = series

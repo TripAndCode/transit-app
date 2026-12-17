@@ -3,16 +3,25 @@ import { useTranslation } from "react-i18next";
 import { Tooltip } from "../../components/Tooltip";
 import { hourLabel } from "../../tabs/supply/supplyModel";
 import { formatHourRange, formatNumber } from "../../utils/format";
-import { departureAxis, legendSeries, seriesName, type HourBar } from "./placeChartModel";
-import type { PlaceResponse } from "./placesApi";
+import { departureAxis, legendSeries, seriesName, type ChartSource, type HourBar } from "./placeChartModel";
 import "./placeChart.css";
 
+/** The locale group naming what is counted: a place's departures or a
+ *  corridor's trips. */
+type ChartKeys = "places.chart" | "corridors.chart";
+
 /** The label a bar reads as, for the tooltip and for assistive technology. */
-function barLabel(bar: HourBar, names: Map<number | null, string>, stacked: boolean, t: ReturnType<typeof useTranslation>["t"]): string {
-  const tip = t("places.chart.tip", { range: formatHourRange(bar.hour), count: bar.departures });
+function barLabel(
+  bar: HourBar,
+  names: Map<number | null, string>,
+  stacked: boolean,
+  keys: ChartKeys,
+  t: ReturnType<typeof useTranslation>["t"],
+): string {
+  const tip = t(`${keys}.tip`, { range: formatHourRange(bar.hour), count: bar.departures });
   if (!stacked || bar.segments.length === 0) return tip;
   const split = bar.segments
-    .map((s) => t("places.chart.part", { name: names.get(s.agencyId), value: formatNumber(s.departures) }))
+    .map((s) => t(`${keys}.part`, { name: names.get(s.agencyId), value: formatNumber(s.departures) }))
     .join(t("places.list_separator"));
   return t("places.chart.tip_split", { tip, split });
 }
@@ -21,9 +30,9 @@ function barLabel(bar: HourBar, names: Map<number | null, string>, stacked: bool
  *  when more than one operator's timetable was read. Each bar is its own
  *  hover and focus target; the table view beside it carries every figure,
  *  and the page's lead names each series beside its swatch. */
-export function PlannedChart({ place, bars }: { place: PlaceResponse; bars: HourBar[] }) {
+export function PlannedChart({ source, bars, keys = "places.chart" }: { source: ChartSource; bars: HourBar[]; keys?: ChartKeys }) {
   const { t } = useTranslation();
-  const series = legendSeries(place);
+  const series = legendSeries(source);
   const stacked = series.length > 1;
   const names = new Map(series.map((s) => [s.agencyId, seriesName(s, t)]));
   const axis = departureAxis(Math.max(...bars.map((b) => b.departures)));
@@ -31,7 +40,7 @@ export function PlannedChart({ place, bars }: { place: PlaceResponse; bars: Hour
   return (
     <figure className="place-chart" style={{ "--place-hours": bars.length } as CSSProperties}>
       <div className="place-chart__frame">
-        <span className="place-chart__y-title">{t("places.chart.y_title")}</span>
+        <span className="place-chart__y-title">{t(`${keys}.y_title`)}</span>
         <div className="place-chart__y" aria-hidden="true">
           {axis.ticks.map((tick) => (
             <span key={tick} className="place-chart__tick num" style={{ bottom: `${(tick / axis.top) * 100}%` }}>
@@ -39,13 +48,13 @@ export function PlannedChart({ place, bars }: { place: PlaceResponse; bars: Hour
             </span>
           ))}
         </div>
-        <div className="place-chart__plot" role="group" aria-label={t("places.chart.aria", { from: hourLabel(bars[0].hour), to: hourLabel(bars[bars.length - 1].hour) })}>
+        <div className="place-chart__plot" role="group" aria-label={t(`${keys}.aria`, { from: hourLabel(bars[0].hour), to: hourLabel(bars[bars.length - 1].hour) })}>
           {axis.ticks.map((tick) => (
             <i key={tick} className="place-chart__grid" aria-hidden="true" style={{ bottom: `${(tick / axis.top) * 100}%` }} />
           ))}
           <div className="place-chart__bars">
             {bars.map((bar) => {
-              const label = barLabel(bar, names, stacked, t);
+              const label = barLabel(bar, names, stacked, keys, t);
               return (
                 <Tooltip key={bar.hour} label={label}>
                   <button type="button" className="place-chart__col" aria-label={label} data-testid="place-bar" data-hour={bar.hour}>
@@ -71,7 +80,7 @@ export function PlannedChart({ place, bars }: { place: PlaceResponse; bars: Hour
             </span>
           ))}
         </div>
-        <span className="place-chart__x-title">{t("places.chart.x_title")}</span>
+        <span className="place-chart__x-title">{t(`${keys}.x_title`)}</span>
       </div>
     </figure>
   );
