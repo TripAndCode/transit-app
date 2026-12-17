@@ -145,7 +145,7 @@ Make は `.env` を自分で読み、その値はシェルの環境変数より�
 
 | コマンド | 用途 |
 | --- | --- |
-| `make bootstrap` | 初回の準備（繰り返しても安全）。依存関係を入れ、`.env` がなければ `.env.example` から作り、`make db` と `make seed-agencies` を実行し、SPA をビルドして組み込み、gitleaks フックをインストールする。データは読み込まない |
+| `make bootstrap` | 初回の準備（繰り返しても安全）。依存関係を入れ、`.env` がなければ `.env.example` から作り、`DATABASE_URL` が空のままなら止まり、`make db` と `make seed-agencies` を実行し、SPA をビルドして組み込み、gitleaks フックをインストールする。データは読み込まない |
 | `make doctor` | 環境、ポート、データベース、ビルド済みの SPA を確かめる |
 | `make serve` | 組み込んだ SPA を配信する API を、`PORT`（既定 8000）で自動再読み込み付きで動かす。`LOCAL_RT_POLL=1` なら、全事業者の `ingest_live` も 30 秒ごとに実行する（`LOCAL_RT_POLL_INTERVAL_SEC`） |
 | `make bake` | Vite のビルドを `api/static` へ写し、本番のイメージと同じく、API が SPA を同じオリジンから配信できるようにする |

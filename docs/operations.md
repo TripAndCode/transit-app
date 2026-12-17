@@ -156,7 +156,7 @@ target at another database, pass the variable after the target:
 
 | Command | Purpose |
 | --- | --- |
-| `make bootstrap` | First run, safe to repeat: install dependencies, create `.env` from `.env.example` when missing, run `make db` and `make seed-agencies`, build and bake the SPA, install the gitleaks hook. It loads no data |
+| `make bootstrap` | First run, safe to repeat: install dependencies, create `.env` from `.env.example` when missing, stop if `DATABASE_URL` is still empty, run `make db` and `make seed-agencies`, build and bake the SPA, install the gitleaks hook. It loads no data |
 | `make doctor` | Check environment, ports, databases, and baked SPA |
 | `make serve` | Run the API with reload on `PORT` (default 8000), serving the baked SPA. `LOCAL_RT_POLL=1` also runs `ingest_live` for every agency every 30 seconds (`LOCAL_RT_POLL_INTERVAL_SEC`) |
 | `make bake` | Copy the Vite build into `api/static`, so the API serves the SPA from one origin as the production image does |
