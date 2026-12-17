@@ -135,6 +135,8 @@ the aggregates reach the end of.
   for (`compute_agency_feed_quality` in `pipeline/reports/network.py`).
 - **The clamp share** is the board's share of implausible readings, from
   `agg_feed_health`, over the whole period, wherever coverage stops.
+- **Thresholds.** The gate flags a figure when coverage is under 70% (`MIN_COVERAGE_PCT`)
+  or implausible readings exceed 5% (`MAX_CLAMP_PCT`), each compared as printed to a tenth.
 - **Flags and gaps.** A figure the gate flags is stated in the gate's own caveat words. A
   figure the gate cannot compute is empty beside the board's reason, never 0: `no_data`,
   `unmatched`, `no_plan`, `no_plan_observed` or `unreadable`. The figures read the

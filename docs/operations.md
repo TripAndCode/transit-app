@@ -215,7 +215,7 @@ target at another database, pass the variable after the target:
 ### Pipeline subcommands
 
 Run these as `poetry run python gtfs_pipeline.py <command>`; `--help` lists each
-one's options. Only `migrate` also has make targets, which don't pass its flags.
+one's options. Some also have make targets, which don't pass every flag.
 
 | Command | Purpose |
 | --- | --- |

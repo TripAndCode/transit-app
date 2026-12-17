@@ -89,6 +89,10 @@ loaded timetable whose feed dates, or else calendar, cover that day.
   `static_version_spans` the days each name covers. Postgres mirrors the map in
   `static_version_contents`, so the definition stamp names a timetable's content without
   reading ClickHouse.
+- **Archiving.** `analyze` archives the loaded timetable when its content or span is
+  missing, and `load_static` records the incoming timetable's span. When a calendar-only
+  refetch arrives under the same version name, `static_calendar_archive` keeps the first
+  calendar.
 - **Refiled rows.** Where the timetable in force on a date differs from the one its rows
   were ingested against, `analyze` writes that date's rows, filed under the right one,
   to `updates_filed` (`pipeline/refiled.py`). Its reads and the live scans take them from
@@ -97,7 +101,9 @@ loaded timetable whose feed dates, or else calendar, cover that day.
   planned trips while the timetable that plans it is loaded (`pipeline/planned_trips.py`).
   `load_static` saves the outgoing timetable's days before the new one replaces it, so
   reloading a timetable drops no past day from the service-delivered rate. Nothing
-  reconstructs the days before the first save.
+  reconstructs the days before the first save. Each `analyze` also saves every past day
+  the loaded timetable covers that has no saved count yet; the day in progress follows
+  the latest timetable loaded that day.
 - **Cost.** The archive keeps only what was loaded after it began. A day no recorded
   timetable covers keeps the timetable its rows were ingested against. A figure that
   needs a day's own calendar, such as headway quality, leaves out a day the archive

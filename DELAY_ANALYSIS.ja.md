@@ -119,6 +119,8 @@
   （`pipeline/reports/network.py` の `compute_agency_feed_quality`）。
 - **除外の割合**は「事業者比較」の不自然な値の割合です。`agg_feed_health` から、網羅率がどこで
   止まっても期間全体について求めます。
+- **しきい値。** 比較の条件は、網羅率が70%未満（`MIN_COVERAGE_PCT`）、または不自然な値が5%を
+  超える（`MAX_CLAMP_PCT`）数値に注意をつけます。どちらも表示どおりの小数第1位で比べます。
 - **注意と欠け。** 比較の条件が注意をつける数値は、条件自身の注意書きの言葉で示します。計算
   できない数値は0にせず、「事業者比較」と同じ理由を添えて空欄にします。理由は `no_data`、
   `unmatched`、`no_plan`、`no_plan_observed`、`unreadable` のいずれかです。数値は集計表を読む
