@@ -24,7 +24,7 @@ agent can read:
 
 `.agents/skills/review-branch/SKILL.md` is the one Codex-specific entry, not a link.
 It carries only the Codex steps and defers to `.claude/commands/review-branch.md` for
-tier routing, the high-risk overlay and the fix cap.
+tier routing, overlays and the fix cap.
 
 ## Hard rules
 
