@@ -13,7 +13,7 @@
 | なし | 期間のまとめ / Period summary | 印刷できる期間のまとめ（既定） |
 | `saved` | 保存した分析 / Saved analyses | このブラウザに保存した分析 |
 | `council` または `certificate` | 協議会向け報告・遅延の記録 / Council report & delay record | 2つの書き出し文書、`council_summary` と `delay_certificate` |
-| `revisions` | 時刻表の改正 / Timetable revisions | 時刻表の改正を停留所ごとに比べるビュー（[annotations.ja.md](annotations.ja.md)） |
+| `revisions` | 時刻表の改正 / Timetable revisions | 時刻表の改正を停留所ごとに比べるビュー（`RevisionsView`） |
 
 - `report` パラメータに `council_summary` か `delay_certificate` を指定しても、書き出し文書が開きます。
 - 古い `view` パラメータと `/saved` のパスは、ここへリダイレクトします。対応表は `frontend/src/routes/destinations.ts` の `savedTarget` にあります。
@@ -34,7 +34,7 @@
 - **確認したい系統**: 最も遅い10系統を、路線の表と同じ行（`route_table`、平均遅延の順）で表示します。そのため棒や観測不足の印が路線の表と一致します。
   - 各行は、同じスコープのまま系統のページへリンクします。
   - 一覧の下のリンクは、平均遅延の順に並べた路線の表を開きます。その先頭の行がこの一覧です。
-  - 系統ごとの観測数は、読者の統計表示がオンのときだけ表示します（`analysis-tab.md` ▸ The Routes table）。CSV には常に入ります。
+  - 系統ごとの観測数は、読者の統計表示がオンのときだけ表示します（`analysis-tab.ja.md` の「路線の表」）。CSV には常に入ります。
 - 推移のレポートの `definition` から作る、折りたたみの定義ブロック。
 
 印刷では、リンクと切り替えボタンが消えます。印刷用スタイルシートが統計の切り替えと `.print-hide` のリンクを隠し、その他のリンクは普通の文字として印刷します。グラフと一覧は残ります。この画面が、印刷用の期間の文書だからです。
