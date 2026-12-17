@@ -124,8 +124,9 @@ GTFS-RT の生の観測（`updates`）は ClickHouse に入ります。独自の
 - `PORT` は Railway が自分で設定します。設定しないでおきます。
 - `CRON_SECRET` は毎日のポーク（[手順 5](#5-毎日のポークを設定する)）を守ります。
 - 管理画面にはログインが要ります。`DEFAULT_ADMIN_USERNAME` と `DEFAULT_ADMIN_PASSWORD` で、
-  ローカルの管理者アカウントが 1 つできます。どのログインにも本物の `SESSION_SIGNING_KEY` が
-  要り、ないとアプリは起動しません。
+  ローカルの管理者アカウントが 1 つできます。Google や GitHub でログインできるようになっても、
+  この 2 つは残してください。それらが止まったときの入り口になります。どのログインにも本物の
+  `SESSION_SIGNING_KEY` が要り、ないとアプリは起動しません。
 - Google や GitHub でのログインは任意です。4 つのクライアント変数すべてと `ADMIN_EMAILS`、
   `PUBLIC_BASE_URL` が要ります。一部だけだと、アプリは起動時に止まります
   （[運用 ▸ 設定](operations.ja.md#設定)）。各プロバイダーには、リダイレクト URI として

@@ -131,8 +131,10 @@ About the variables:
 - Railway sets `PORT` itself. Leave it unset.
 - `CRON_SECRET` guards the daily poke ([step 5](#5-schedule-the-daily-poke)).
 - The admin pages need a sign-in. `DEFAULT_ADMIN_USERNAME` and
-  `DEFAULT_ADMIN_PASSWORD` give one local admin account. Any sign-in needs a
-  real `SESSION_SIGNING_KEY`; the app refuses to start without one.
+  `DEFAULT_ADMIN_PASSWORD` give one local admin account. Keep both set even
+  after Google or GitHub sign-in works: this account is the way in when they
+  are down. Any sign-in needs a real `SESSION_SIGNING_KEY`; the app refuses to
+  start without one.
 - Google or GitHub sign-in is optional. It takes all four client variables,
   `ADMIN_EMAILS` and `PUBLIC_BASE_URL`; a partial set stops the app at startup
   ([Operations ▸ Configuration](operations.md#configuration)). Register
