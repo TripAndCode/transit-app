@@ -335,11 +335,11 @@ describe("CorridorPage", () => {
     stubCorridor();
     renderPage();
     expect(screen.getByTestId("corridor-pair-summary")).toHaveTextContent(
-      "From the 7:00 hour to the 8:00 hour, every hour has 4–6 departures. The longest wait is 15 min, in the 7:00 hour.",
+      "From the 7:00 hour to the 8:00 hour, every hour has 4–6 departures. Within an hour, the longest wait is 15 min, in the 7:00 hour.",
     );
     fireEvent.change(screen.getByLabelText("Stretch and direction"), { target: { value: "0:reverse" } });
     expect(screen.getByTestId("corridor-pair-summary")).toHaveTextContent(
-      "From the 7:00 hour to the 8:00 hour, every hour has 2 departures. The longest wait is 30 min, in the 7:00 hour.",
+      "From the 7:00 hour to the 8:00 hour, every hour has 2 departures. Within an hour, the longest wait is 30 min, in the 7:00 hour.",
     );
   });
 
@@ -355,7 +355,7 @@ describe("CorridorPage", () => {
     stubCorridor({ ...corridor, pairs: [{ ...first, directions: { forward: gap, reverse } }, second] });
     renderPage();
     expect(screen.getByTestId("corridor-pair-summary")).toHaveTextContent(
-      "From the 7:00 hour to the 9:00 hour, 1 hour has no departure and the others have 1–3 each. The longest wait is 25 min, in the 7:00 hour.",
+      "From the 7:00 hour to the 9:00 hour, 1 hour has no departure and the others have 1–3 each. Within an hour, the longest wait is 25 min, in the 7:00 hour.",
     );
   });
 
