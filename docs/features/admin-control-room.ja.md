@@ -29,7 +29,7 @@
 - ヒートマップの行は、リアルタイムフィードのホスト（`api.admin_board.upstream_host`）ごとにまとめます。同じホストの
   全事業者で最新の日が欠けているときは、ホストの欠落として 1 回だけ示します。
 - 遅れのアラートは `pipeline.health.aggregate_freshness` から作ります。運用状況のページと同じチェックなので、
-  2 つのページは遅れている事業者として同じ事業者を挙げます。
+  2 つのページは遅れている事業者として同じ事業者を挙げます。一度も分析していない事業者は、まとめて 1 つのアラートにします。
 - 管制盤は、このチェックの結果をプロセスごとに 5 分間キャッシュします。遅れは日単位でしか動かず、ページは 10 秒ごとに
   ポーリングするからです。運用状況のページは毎回読みます。
 - `github` のコレクター（`scripts/ops_status_page.py`）は、時間の上限つきでワーカースレッドで動きます。読むのは
@@ -344,6 +344,9 @@
 | `PATCH /api/admin/annotations/{id}` | 注記の内容をまるごと置き換えます。事業者は変わりません。 |
 | `DELETE /api/admin/annotations/{id}` | 注記を消します。 |
 
+注記の範囲は `agency` か `route` で、`route` のときは `scope_id` に系統コードが入ります。各項目の長さの上限は
+[annotations.ja.md](annotations.ja.md) にあります。
+
 テーブル：`annotations`。書き込みはそれぞれ専用のトランザクションで、変更前後の行とともに `annotation.create`、
 `.update`、`.delete` として監査します。
 
@@ -375,8 +378,8 @@
 
 | エンドポイント | 内容 |
 |---|---|
-| `POST /api/admin/agencies/{agency_id}/report-card-issues` | 締まった月の成績表、定義、評価のルールを、その時点のまま保存します。`month` と任意の `note` を受け取ります。監査の操作名は `report_card.issue` です。 |
-| `POST /api/admin/agencies/{agency_id}/report-card-issues/{issue_id}/withdraw` | 発行を取り下げます。`reason` は必須です。取り下げた月は、もう一度発行できます。監査の操作名は `report_card.withdraw` です。 |
+| `POST /api/admin/agencies/{agency_id}/report-card-issues` | 締まった月の成績表、定義、評価のルールを、その時点のまま保存します。`month` と任意の `note` を受け取ります。監査の操作名は `report_card.issue` で、月、系統の数、評価ごとの数を記録します。 |
+| `POST /api/admin/agencies/{agency_id}/report-card-issues/{issue_id}/withdraw` | 発行を取り下げます。`reason` は必須です。取り下げた月は、もう一度発行できます。監査の操作名は `report_card.withdraw` で、理由を記録します。 |
 
 テーブル：`report_card_issues`、`route_report_cards`。発行した成績表を書き換えることも、行を消すこともありません。
 

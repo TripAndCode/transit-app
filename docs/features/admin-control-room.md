@@ -29,7 +29,7 @@ Tables: `agencies`, `agg_meta`, `agg_feed_health`, `pipeline_runs`, `users` (acc
 - Heatmap rows are grouped by their realtime feed's host (`api.admin_board.upstream_host`). A newest day missing
   for every agency on one host is stated once, as the host's.
 - Staleness alerts come from `pipeline.health.aggregate_freshness`, the check Ops reads. Both pages therefore
-  name the same agencies as behind.
+  name the same agencies as behind. Agencies never analyzed share one alert.
 - The board caches that check for 5 minutes per process, because staleness moves by whole days and the page
   polls every 10 seconds. Ops reads it live.
 - The `github` collector (`scripts/ops_status_page.py`) runs in a worker thread under a time budget. It reads
@@ -354,6 +354,9 @@ day's notes. There they add, edit or delete one ([annotations.md](annotations.md
 | `PATCH /api/admin/annotations/{id}` | Replace a note's whole content. It stays with its agency. |
 | `DELETE /api/admin/annotations/{id}` | Delete a note. |
 
+A note's scope is `agency`, or `route` with the route code in `scope_id`. [annotations.md](annotations.md)
+gives the field limits.
+
 Tables: `annotations`. Each write is audited in its own transaction as `annotation.create`, `.update` or
 `.delete`, with the row before and after.
 
@@ -385,8 +388,8 @@ No page of its own. An admin issues or withdraws a month's route report cards fr
 
 | Endpoint | What it does |
 |---|---|
-| `POST /api/admin/agencies/{agency_id}/report-card-issues` | Store a closed month's cards, definition and grading rules as they stand. Takes `month` and an optional `note`. Audited as `report_card.issue`. |
-| `POST /api/admin/agencies/{agency_id}/report-card-issues/{issue_id}/withdraw` | Mark an issue withdrawn, with a required `reason`. The month can then be issued again. Audited as `report_card.withdraw`. |
+| `POST /api/admin/agencies/{agency_id}/report-card-issues` | Store a closed month's cards, definition and grading rules as they stand. Takes `month` and an optional `note`. Audited as `report_card.issue`, with the month, route count and grade counts. |
+| `POST /api/admin/agencies/{agency_id}/report-card-issues/{issue_id}/withdraw` | Mark an issue withdrawn, with a required `reason`. The month can then be issued again. Audited as `report_card.withdraw`, with the reason. |
 
 Tables: `report_card_issues` and `route_report_cards`. Nothing updates an issue's cards or deletes a row.
 
