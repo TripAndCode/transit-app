@@ -2,14 +2,15 @@
 
 English | [日本語](README.ja.md)
 
-Transit Delay App measures how punctually Japan's buses run. It reads the GTFS and
-GTFS-Realtime feeds that operators publish, and turns them into delay figures, maps and
-a dashboard in Japanese and English.
+Transit Delay App measures how punctually Japan's buses run, using the GTFS and
+GTFS-Realtime feeds that operators publish. A collector polls the feeds around the clock.
+A pipeline turns hundreds of millions of observations into daily aggregates. A dashboard
+in Japanese and English then shows where and when buses run late, with the definition
+and sample size behind every number.
 
-It is for people curious about transit or data, such as researchers, students,
-journalists and enthusiasts, who want to compare feeds and regions and find where and
-when buses run late. It needs only the public feeds, nothing from the operators. It is a
-personal project, built to be genuinely usable.
+One developer designed, built and runs the whole stack: the collector, the data
+pipeline, the API, the frontend and the deployment. It is a personal project, built to
+be genuinely usable by anyone curious about transit or data.
 
 ![Planned departures per hour at every stop in Hiroshima, from the operators' published timetables](docs/images/readme/supply.webp)
 
@@ -23,27 +24,19 @@ blurred.
 
 ## What it does
 
-- Punctuality, delay and cancellations by route, stop, hour and day type, from feeds
-  collected around the clock.
+- Punctuality, delay and cancellations by route, stop, hour and day type.
 - Planned service from the timetables: departures per hour at every stop, gaps in
   service, and what each timetable revision changed.
-- Agency comparisons. A ranking appears only where coverage, data volume and comparable
-  service make it fair, and the board says why the rest are unranked.
+- Agency comparisons, with a ranking only where the comparison is fair.
 - Places and corridors: one stop, or a run of stops, across every operator that serves it.
 - Bunching, and how reliable connections are at transfer hubs.
-- Feed-quality checks, including each feed's predicted times against the stop passages
-  its vehicles' positions record.
-- A live delay map, and a replay of how delay moved through a whole service day.
-- A notebook of ready-made analyses run from cards. Free-text questions go to fixed
-  rules first. An optional LLM, behind kill switches and an admin's approval, answers
-  the rest.
-- An admin control room for agencies, users, feature flags and pipeline runs.
+- Feed-quality checks, including each feed's predicted times against what its vehicles'
+  positions record.
+- A live delay map, and a replay of how delay moved through a service day.
+- A notebook of ready-made analyses, with optional LLM answers to free-text questions.
 
-Every figure carries its definition, period, source and how much data it rests on.
-Results export as CSV with that definition, as chart images, or as a snapshot link that
-lets anyone who cites a figure reproduce it. The [methodology](docs/methodology.en.md)
-([日本語](docs/methodology.md)) explains how each figure is computed, what is never
-computed, and how errors are corrected. [Audience and job](docs/features/audience.md)
+Results export as CSV with their definitions, as chart images, or as a snapshot link
+that lets anyone who cites a figure reproduce it. [Audience and job](docs/features/audience.md)
 says who the app serves and what each screen answers.
 
 Route report cards, the council report with its Excel and PowerPoint files, pilot
@@ -67,26 +60,43 @@ flowchart LR
   api --> spa["React SPA<br/>(ja / en)"]
 ```
 
-- An always-on collector on an Oracle Cloud VM polls every feed. It forwards each poll
-  to the app and files a daily archive in Cloudflare R2.
-- The raw observations, hundreds of millions of rows, live in ClickHouse. A daily
-  `analyze` step turns them into per-day aggregates, so reports read those instead of
-  scanning the raw history.
-- Each observation is judged against the timetable in force on its service day. Loading
-  a new timetable never re-judges past days.
-- Postgres holds the aggregates, the static GTFS (PostGIS) and the app's own data.
-  FastAPI serves the API and the built React app from one origin.
-
-[Architecture](docs/architecture.md) follows the data path in detail.
+An always-on collector on an Oracle Cloud VM polls every feed. It forwards each poll to
+the app and files a daily archive in Cloudflare R2. Raw observations land in ClickHouse.
+A daily `analyze` step turns them into aggregates in Postgres. FastAPI serves those, and
+the built React app, from one origin. [Architecture](docs/architecture.md) follows the
+data path in detail.
 
 **Stack:** Python, FastAPI, asyncpg, ClickHouse, Postgres with PostGIS and pgvector,
 Cloudflare R2 · React 19 with the React Compiler, TanStack Query, React Router,
 MapLibre GL, i18next · Docker, GitHub Actions.
 
-**Quality gates:** CI runs the backend tests in parallel against real Postgres and
-ClickHouse. It also gates frontend coverage, translation-key parity, entry-chunk size
-and React Compiler coverage. Every feature can be switched off, every admin action is
-audited, every pipeline run is recorded, and secret scanning covers the full history.
+## Engineering highlights
+
+- **Two stores, each for what it does well.** Hundreds of millions of raw rows live in
+  ClickHouse. Postgres holds the daily aggregates, the timetables in PostGIS and the
+  app's own data. Reports read the aggregates, and only narrow filters scan raw rows.
+- **An incremental pipeline.** A ledger of per-day row counts decides which days
+  `analyze` rebuilds, and a table whose definition changes rebuilds in full on the next
+  run. A read-only check compares each agency's newest day of aggregates with its source.
+- **Numbers that state their basis.** Each observation is judged against the timetable
+  in force on its service day. Each stop event keeps only its latest poll, and
+  implausible delays, such as a frozen feed's, are excluded. Every figure ships with its
+  definition, period and sample size. The [methodology](docs/methodology.en.md) documents each rule,
+  including what is never computed.
+- **The LLM goes last.** Notebook cards run fixed SQL tools. Free-text questions go to
+  deterministic rules first. Only what those can't answer reaches a model, behind kill
+  switches and an admin's approval.
+- **Operable by one person.** Feature flags with a database override, an audit log of
+  every admin action, a record of every pipeline run, and an admin control room to see
+  them all. Production runs on a single host with one Compose profile.
+- **Tested against real databases.** CI runs the backend suite in parallel shards
+  against real Postgres and ClickHouse. One test drives a synthetic feed end to end and
+  checks hand-computed results. CI also gates frontend coverage, translation-key parity,
+  entry-chunk size and React Compiler coverage, and scans the whole history for secrets.
+- **Built with coding agents, under enforced rules.** [`AGENTS.md`](AGENTS.md) holds the
+  rules. In Claude Code sessions, hooks refuse writes to the dev databases and pushes to
+  `main`. The workflow requires an independent review pass and green CI before any pull
+  request merges.
 
 ## Try it locally
 
