@@ -33,39 +33,36 @@ export type RowMark =
   | { side: "snapshot" }
   | { side: "today" };
 
-// The Routes table's figure columns and the decimals each prints with
-// (ReportTable's route_table schema), and whether the column is the
-// early-departure rate, which the table shows only beside the threshold it
-// counts past. The trailing confidence pair is derived from the on-time rate
-// and the samples, so it moves only with them.
-const ROUTE_TABLE_FIGURES: readonly { index: number; digits: number; early?: true }[] = [
+// The Routes table's figure columns a snapshot shows, and the decimals each
+// prints with (ReportTable's route_table schema). The snapshot draws its
+// table without the statistics columns, so a moved observation count or
+// early-departure rate would be a difference no reader could see. The
+// trailing confidence pair prints no figure of its own, only a mark on the
+// snapshot's own row, so it is not compared either.
+export const ROUTE_TABLE_FIGURES: readonly { index: number; digits: number }[] = [
   { index: 1, digits: 1 },
   { index: 2, digits: 1 },
   { index: 3, digits: 1 },
   { index: 4, digits: 0 },
-  { index: 5, digits: 0 },
-  { index: 6, digits: 1, early: true },
 ];
 
 /** The snapshot's Routes table rows in their stored order, then the routes
  *  only today's lists, in today's order, each with its mark. Rows match by
- *  route, and only the columns the snapshot's table shows are compared: an
- *  early-departure rate it never showed is no difference. `capped` says
- *  whether either side's row limit left routes out, the one case where a
- *  route listed on one side only may still be on the other beyond it. */
+ *  route, and only the columns the snapshot's table shows are compared.
+ *  `capped` says whether either side's row limit left routes out, the one
+ *  case where a route listed on one side only may still be on the other
+ *  beyond it. */
 export function compareRouteTables(
   snapshot: RouteTableReport,
   today: RouteTableReport,
 ): { rows: RouteTableRow[]; marks: RowMark[]; capped: boolean } {
-  const shown = snapshot.definition.early_departure_sec != null;
-  const figures = ROUTE_TABLE_FIGURES.filter((f) => shown || !f.early);
   const todayByRoute = new Map(today.rows.map((r) => [r[0], r]));
   const stored = new Set(snapshot.rows.map((r) => r[0]));
   const marks: RowMark[] = snapshot.rows.map((r) => {
     const now = todayByRoute.get(r[0]);
     if (now == null) return { side: "snapshot" };
     const moved = new Map<number, unknown>();
-    for (const { index, digits } of figures) {
+    for (const { index, digits } of ROUTE_TABLE_FIGURES) {
       if (!sameFigure(r[index], now[index], digits)) moved.set(index, now[index]);
     }
     return { side: "both", today: moved };

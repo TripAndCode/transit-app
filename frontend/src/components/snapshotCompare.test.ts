@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DefinitionMeta, ReportResponse } from "../api/types";
-import { compareCouncilTiles, compareRouteTables, differenceCount, sameFigure, sameOnTimeWindow } from "./snapshotCompare";
+import { SCHEMAS } from "./reportTableSchemas";
+import { compareCouncilTiles, compareRouteTables, differenceCount, ROUTE_TABLE_FIGURES, sameFigure, sameOnTimeWindow } from "./snapshotCompare";
 
 type RouteTableReport = Extract<ReportResponse, { report_type: "route_table" }>;
 type RouteTableRow = RouteTableReport["rows"][number];
@@ -82,8 +83,8 @@ describe("compareRouteTables", () => {
   it("carries today's figure for each column whose figure changed, keeping the snapshot's row", () => {
     const { rows, marks } = compareRouteTables(table([row("42", "10.60", "12.3", 1236)]), table([row("42", "11.20", "12.3", 1301)]));
     expect(rows[0]).toEqual(row("42", "10.60", "12.3", 1236));
-    expect(marks[0]).toEqual({ side: "both", today: new Map<number, unknown>([[1, "11.20"], [5, 1301]]) });
-    expect(differenceCount(marks)).toBe(2);
+    expect(marks[0]).toEqual({ side: "both", today: new Map<number, unknown>([[1, "11.20"]]) });
+    expect(differenceCount(marks)).toBe(1);
   });
 
   it("marks a route only one side lists, keeping the snapshot's order and adding today's routes after it", () => {
@@ -104,12 +105,15 @@ describe("compareRouteTables", () => {
     expect(compareRouteTables(table([row("42", "10.6", "12.3")]), stored).capped).toBe(true);
   });
 
-  it("compares no early-departure rate the snapshot's table never showed", () => {
-    const stored = table([row("42", "10.6", "12.3", 1236, "3.5")], { definition: { ...DEFINITION, early_departure_sec: null } });
-    const { marks } = compareRouteTables(stored, table([row("42", "10.6", "12.3", 1236, "9.9")]));
+  it("compares no figure the snapshot's table keeps out of view: neither the observation count nor the early-departure rate", () => {
+    const { marks } = compareRouteTables(table([row("42", "10.6", "12.3", 1236, "3.5")]), table([row("42", "10.6", "12.3", 1301, "9.9")]));
+    expect(marks[0]).toEqual({ side: "both", today: new Map() });
     expect(differenceCount(marks)).toBe(0);
-    const shown = compareRouteTables(table([row("42", "10.6", "12.3", 1236, "3.5")]), table([row("42", "10.6", "12.3", 1236, "9.9")]));
-    expect(shown.marks[0]).toEqual({ side: "both", today: new Map<number, unknown>([[6, "9.9"]]) });
+  });
+
+  it("compares exactly the Routes table's columns shown without statistics", () => {
+    const shown = SCHEMAS.route_table.filter((c) => !c.stat && !c.route).map((c) => c.index);
+    expect(ROUTE_TABLE_FIGURES.map((f) => f.index).sort()).toEqual([...shown].sort());
   });
 });
 

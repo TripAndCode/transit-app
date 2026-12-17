@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import i18n from "../i18n";
@@ -167,7 +167,7 @@ describe("SnapshotPage", () => {
   it("states when it was taken, in JST, and the method the figures were made with", async () => {
     stubFetch(200, snapshot());
     renderPage();
-    expect(await screen.findByText("Snapshot (created 2026-11-09 14:05 JST, method 2026.11.0)")).toBeInTheDocument();
+    expect(await screen.findByText("Created 2026-11-09 14:05 JST, method 2026.11.0")).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Delays by route" })).toBeInTheDocument();
   });
 
@@ -299,12 +299,11 @@ describe("SnapshotPage", () => {
     const report = { ...routeTable("Route table"), retired_rows: 3, zero_delay_rows: 0 } as ReportResponse;
     stubFetch(200, snapshot({ params, payloads: { report: { en: report }, routes: ROUTES, credit: {} } }));
     renderPage();
-    const sparse = await screen.findByRole("checkbox", { name: "Include routes observed fewer than 100 times" });
-    expect(sparse).toBeChecked();
-    expect(sparse).toBeDisabled();
-    const retired = screen.getByRole("checkbox", { name: "Include 3 route codes the current timetable no longer runs" });
-    expect(retired).not.toBeChecked();
-    expect(retired).toBeDisabled();
+    const basis = await screen.findByTestId("snapshot-basis");
+    expect(basis).toHaveTextContent("Routes observed fewer than 100 times are included.");
+    expect(basis).toHaveTextContent("3 route codes the current timetable no longer runs are left out.");
+    expect(basis).not.toHaveTextContent("are not ranked");
+    expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
   it("offers a council snapshot's Excel and PowerPoint files, written from the snapshot itself", async () => {
@@ -321,11 +320,15 @@ describe("SnapshotPage", () => {
     );
   });
 
-  it("offers no office files for a snapshot of another screen", async () => {
+  it("offers a share link but no office files or print for a snapshot of another screen", async () => {
     stubFetch(200, snapshot());
     renderPage();
     await screen.findByRole("table");
-    expect(screen.queryByRole("button", { name: "Export" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(screen.getByRole("menuitem", { name: "Create share link" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /excel/i })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /powerpoint/i })).toBeNull();
+    expect(screen.queryByRole("menuitem", { name: /print/i })).toBeNull();
   });
 
   it("shows the snapshot's own title and note when it has them", async () => {
@@ -343,6 +346,69 @@ describe("SnapshotPage", () => {
   });
 });
 
+describe("SnapshotPage, the conditions it was taken under", () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    await i18n.changeLanguage("en");
+  });
+
+  function manyRows(count: number): ReportResponse {
+    const rows = Array.from({ length: count }, (_, i) => tableRow(String(100 + i), "1.00", `${50 + i}.0`));
+    return { ...withRows(routeTable("Route table"), rows), rows_total: count } as ReportResponse;
+  }
+
+  it("says what a snapshot is for, and gathers its stamp, conditions and method in one panel", async () => {
+    stubFetch(200, snapshot());
+    renderPage();
+    expect(await screen.findByText("When, by which method and under which conditions the cited figures were computed.")).toBeInTheDocument();
+    const panel = screen.getByRole("region", { name: "This snapshot's conditions and method" });
+    expect(within(panel).getByText("Snapshot")).toBeInTheDocument();
+    expect(within(panel).getByText("Created 2026-11-09 14:05 JST, method 2026.11.0")).toBeInTheDocument();
+    const scope = within(panel).getByTestId("snapshot-scope");
+    expect(within(scope).getByText("Operator")).toBeInTheDocument();
+    expect(scope).toHaveTextContent("Hill Transit");
+    const basis = within(panel).getByTestId("snapshot-basis");
+    expect(basis).toHaveTextContent("Method version 2026.11.0");
+    expect(basis).toHaveTextContent("On time (industry standard)");
+    expect(basis).toHaveTextContent("not from observed passing times.");
+    expect(basis).toHaveTextContent("Routes observed fewer than 100 times are not ranked.");
+    expect(within(panel).getByRole("link", { name: "Methodology" })).toHaveAttribute("target", "_blank");
+  });
+
+  it("names the stored table by its order and says how many routes met the conditions", async () => {
+    stubFetch(200, snapshot());
+    renderPage();
+    expect(await screen.findByRole("heading", { level: 2, name: "Routes with the lowest on-time rate" })).toBeInTheDocument();
+    expect(screen.getByText("174 routes met these conditions. The snapshot stored the first route.")).toBeInTheDocument();
+  });
+
+  it("shows the top ten stored routes, with the rest a click away", async () => {
+    stubFetch(200, snapshot({ payloads: { report: { en: manyRows(12), ja: manyRows(12) }, routes: ROUTES, credit: {} } }));
+    renderPage();
+    const bodyRows = () => within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(1);
+    await screen.findByRole("table");
+    expect(screen.getByText("12 routes met these conditions.")).toBeInTheDocument();
+    expect(bodyRows()).toHaveLength(10);
+    await userEvent.click(screen.getByRole("button", { name: "Show all 12 routes" }));
+    expect(bodyRows()).toHaveLength(12);
+    await userEvent.click(screen.getByRole("button", { name: "Show the top 10 routes" }));
+    expect(bodyRows()).toHaveLength(10);
+  });
+
+  it("compares every stored route, not only the top ten", async () => {
+    stubApi(snapshot({ payloads: { report: { en: manyRows(12), ja: manyRows(12) }, routes: ROUTES, credit: {} } }), {
+      status: 200,
+      body: { report: manyRows(12), unavailable: null },
+    });
+    renderPage();
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
+    expect(await screen.findByText("Every figure matches today's.")).toBeInTheDocument();
+    expect(within(screen.getAllByRole("table")[0]).getAllByRole("row").slice(1)).toHaveLength(12);
+    expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+  });
+});
+
 describe("SnapshotPage compared with today", () => {
   afterEach(async () => {
     vi.unstubAllGlobals();
@@ -355,8 +421,8 @@ describe("SnapshotPage compared with today", () => {
   it("keeps the comparison off until the reader turns it on, asking nothing of today meanwhile", async () => {
     const fetchMock = stubApi(storedSnapshot, { status: 200, body: { report: stored, unavailable: null } });
     renderPage();
-    const toggle = await screen.findByRole("checkbox", { name: "Compare with today's figures" });
-    expect(toggle).not.toBeChecked();
+    const toggle = await screen.findByRole("tab", { name: "Compare with today's figures" });
+    expect(toggle).toHaveAttribute("aria-selected", "false");
     expect(screen.queryByText(/^today /)).toBeNull();
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([expect.stringMatching(new RegExp(`/api/snapshots/${ID}$`))]);
   });
@@ -365,7 +431,7 @@ describe("SnapshotPage compared with today", () => {
     const today = withRows(routeTable("Route table"), [tableRow("42", "10.64", "15.0"), tableRow("7", "4.00", "70.0")]);
     const fetchMock = stubApi(storedSnapshot, { status: 200, body: { report: today, unavailable: null } });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
 
     const table = await screen.findByRole("table");
     const moved = await within(table).findByText("today 15.0%");
@@ -392,10 +458,10 @@ describe("SnapshotPage compared with today", () => {
     });
     renderPage();
     const fill = (row: HTMLElement) => (row.querySelector('[data-testid="bar-track"] > div') as HTMLElement).style.width;
-    const first = () => within(screen.getByRole("table")).getAllByRole("row")[1];
+    const first = () => within(screen.getAllByRole("table")[0]).getAllByRole("row")[1];
     await screen.findByRole("table");
     const before = fill(first());
-    await userEvent.click(screen.getByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Compare with today's figures" }));
     await screen.findByText("only today");
     expect(fill(first())).toBe(before);
   });
@@ -404,7 +470,7 @@ describe("SnapshotPage compared with today", () => {
     const today = withRows(stored, stored.rows as unknown[][], { method_version: "2026.12.0", built_at: "2026-12-01T03:00:00Z" });
     stubApi(storedSnapshot, { status: 200, body: { report: today, unavailable: null } });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
 
     const sides = await screen.findByTestId("snapshot-compare-sides");
     expect(sides).toHaveTextContent("Method 2026.11.0, aggregates built 2026-11-06 00:30 JST.");
@@ -416,10 +482,54 @@ describe("SnapshotPage compared with today", () => {
     expect(screen.getByText("Every figure matches today's.")).toBeInTheDocument();
   });
 
+  it("moves between the snapshot and the comparison with the arrow keys, selecting only on Enter", async () => {
+    const fetchMock = stubApi(storedSnapshot, { status: 200, body: { report: stored, unavailable: null } });
+    renderPage();
+    const own = await screen.findByRole("tab", { name: "Snapshot" });
+    expect(screen.getByRole("tablist", { name: "Snapshot or today's comparison" })).toBeInTheDocument();
+    expect(own).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("tabpanel", { name: "Snapshot" })).toContainElement(screen.getByRole("table"));
+    expect(screen.getAllByRole("tabpanel")).toHaveLength(1);
+    own.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const compare = screen.getByRole("tab", { name: "Compare with today's figures" });
+    expect(compare).toHaveFocus();
+    expect(compare).toHaveAttribute("aria-selected", "false");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await userEvent.keyboard("{Enter}");
+    expect(compare).toHaveAttribute("aria-selected", "true");
+    expect(own).toHaveAttribute("tabindex", "-1");
+    const panel = screen.getByRole("tabpanel", { name: "Compare with today's figures" });
+    expect(await within(panel).findByText("Every figure matches today's.")).toBeInTheDocument();
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(own).toHaveFocus();
+  });
+
+  it("keeps the tab stop on the selected tab while the arrow keys move focus", async () => {
+    stubApi(storedSnapshot, { status: 200, body: { report: stored, unavailable: null } });
+    renderPage();
+    const own = await screen.findByRole("tab", { name: "Snapshot" });
+    own.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const compare = screen.getByRole("tab", { name: "Compare with today's figures" });
+    expect(compare).toHaveFocus();
+    expect(own).toHaveAttribute("tabindex", "0");
+    expect(compare).toHaveAttribute("tabindex", "-1");
+  });
+
+  it("counts no difference in an observation count the snapshot does not show", async () => {
+    const today = withRows(routeTable("Route table"), [tableRow("42", "10.60", "12.3", 2000), tableRow("9", "3.00", "80.0", 999)]);
+    stubApi(storedSnapshot, { status: 200, body: { report: today, unavailable: null } });
+    renderPage();
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
+    expect(await screen.findByText("Every figure matches today's.")).toBeInTheDocument();
+    expect(screen.queryByText(/^today /)).toBeNull();
+  });
+
   it("says calmly that today's figures are unavailable when the agency is gone", async () => {
     stubApi(storedSnapshot, { status: 200, body: { report: null, unavailable: "agency_removed" } });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     expect(await screen.findByText("Today's figures are unavailable: this agency is no longer in the app.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByText(/^today /)).toBeNull();
@@ -433,7 +543,7 @@ describe("SnapshotPage compared with today", () => {
       body: { report: after, unavailable: null },
     });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     expect(await screen.findByText("Every figure matches today's.")).toBeInTheDocument();
     expect(screen.queryByText(/^today /)).toBeNull();
   });
@@ -446,7 +556,7 @@ describe("SnapshotPage compared with today", () => {
       body: { report: after, unavailable: null },
     });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     expect(await screen.findByText("Every figure matches today's.")).toBeInTheDocument();
     expect(screen.queryByText(/^today /)).toBeNull();
     expect(screen.queryByText(/Early departures/)).toBeNull();
@@ -473,7 +583,7 @@ describe("SnapshotPage compared with today", () => {
       body: { report: after, unavailable: null },
     });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     const figures = await screen.findByRole("list", { name: "Headline figures" });
     const verdict = (await within(figures).findByText(/^today Not comparable/)).closest("li");
     expect(verdict).toHaveTextContent("Observation coverage 45.0% (below 50%)");
@@ -489,7 +599,7 @@ describe("SnapshotPage compared with today", () => {
       body: { report: after, unavailable: null },
     });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     expect(await screen.findByText("A route marked as on one side only is listed in that side's figures alone.")).toBeInTheDocument();
     expect(screen.queryByText(/row limit/)).toBeNull();
   });
@@ -498,7 +608,7 @@ describe("SnapshotPage compared with today", () => {
     const today = withRows(routeTable("Route table"), [tableRow("42", "10.60", "12.3")]);
     stubApi(storedSnapshot, { status: 200, body: { report: today, unavailable: null } });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     expect(
       await screen.findByText(
         "Each side lists only the routes within its row limit, in this order, so a route on one side only may have moved past that limit rather than left the data.",
@@ -509,7 +619,7 @@ describe("SnapshotPage compared with today", () => {
   it("says calmly to wait when today's figures are rate-limited, offering no retry that would hit the limit again", async () => {
     stubApi(storedSnapshot, { status: 429, body: { detail: "Rate limit exceeded" } });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     expect(await screen.findByText("High traffic right now. Please wait a moment and retry.")).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
@@ -523,7 +633,7 @@ describe("SnapshotPage compared with today", () => {
       body: { report: after, unavailable: null },
     });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     const figures = await screen.findByRole("list", { name: "Headline figures" });
     const onTime = (await within(figures).findByText("today 25.0%")).closest("li");
     expect(onTime).toHaveTextContent("22.6%");
@@ -541,7 +651,7 @@ describe("SnapshotPage compared with today", () => {
     renderPage();
     await screen.findByText("14");
     expect(screen.queryByText("Today's corridor figures")).toBeNull();
-    await userEvent.click(screen.getByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(screen.getByRole("tab", { name: "Compare with today's figures" }));
     const storedSection = screen.getByRole("region", { name: "Corridors this operator runs along" });
     expect(await within(storedSection).findByText("Changed since the snapshot")).toBeInTheDocument();
     expect(screen.getByText("1 difference from today's figures.")).toBeInTheDocument();
@@ -563,7 +673,7 @@ describe("SnapshotPage compared with today", () => {
       status: 200, body: { report: after, unavailable: null },
     });
     renderPage();
-    await userEvent.click(await screen.findByRole("checkbox", { name: "Compare with today's figures" }));
+    await userEvent.click(await screen.findByRole("tab", { name: "Compare with today's figures" }));
     expect(await screen.findByText("Some corridor figures could not be compared with today's.")).toBeInTheDocument();
     expect(screen.getByText("The figures that could be compared match today's.")).toBeInTheDocument();
     expect(screen.queryByText("Every figure matches today's.")).toBeNull();
@@ -686,7 +796,9 @@ describe("SnapshotPage, a route's page", () => {
     await screen.findByRole("region", { name: "Delay by stop" });
     const urls = fetchMock.mock.calls.map(([url]) => String(url));
     expect(urls).toEqual([expect.stringMatching(new RegExp(`/api/snapshots/${ID}$`))]);
-    expect(screen.queryAllByRole("link")).toEqual([]);
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["Methodology"]);
+    expect(links[0]).toHaveAttribute("target", "_blank");
   });
 
   it("says plainly what it does not hold, and offers no comparison with today", async () => {
@@ -694,7 +806,7 @@ describe("SnapshotPage, a route's page", () => {
     renderPage();
     expect(await screen.findByText(/the map, the day's trips and the comparison with the previous period/)).toBeInTheDocument();
     expect(screen.queryByRole("tab")).toBeNull();
-    expect(screen.queryByRole("checkbox", { name: "Compare with today's figures" })).toBeNull();
+    expect(screen.queryByRole("tab", { name: "Compare with today's figures" })).toBeNull();
   });
 
   it("follows the reader's language with the language's own stored responses", async () => {
@@ -754,14 +866,24 @@ describe("SnapshotPage, a Routes table's side panels", () => {
     expect(await screen.findByText("A simulation, as stored")).toBeInTheDocument();
     const headway = screen.getByText("Headway quality").closest("div")!;
     expect(within(headway).getByText("+2 min")).toBeInTheDocument();
-    // The gap count is a statistic, shown on request as on the live screen.
+    // The gap count is a statistic, which a snapshot does not show.
     expect(within(headway).queryByText("80")).toBeNull();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Show statistics" }));
-    expect(within(headway).getByText("80")).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: "Show statistics" })).toBeNull();
     expect(screen.getByText("Minimum performance standard")).toBeInTheDocument();
     expect(screen.queryByText(/before they were stored/)).toBeNull();
     const urls = fetchMock.mock.calls.map(([url]) => String(url));
     expect(urls).toEqual([expect.stringMatching(new RegExp(`/api/snapshots/${ID}$`))]);
+  });
+
+  it("leaves the statistics out even where the reader shows them on the live screens", async () => {
+    localStorage.setItem("transit.showStatistics", "1");
+    resetShowStatisticsForTests();
+    stubFetch(200, withPanels());
+    renderPage();
+    const headway = (await screen.findByText("Headway quality")).closest("div")!;
+    expect(within(headway).queryByText("80")).toBeNull();
+    expect(within(screen.getAllByRole("table")[0]).queryByText("1,236")).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "Show statistics" })).toBeNull();
   });
 
   it("follows the reader's language with the language's own stored targets", async () => {

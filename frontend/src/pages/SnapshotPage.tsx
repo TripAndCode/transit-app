@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -11,6 +11,8 @@ import type { TierState } from "../api/useCapabilityTier";
 import { useStopNames } from "../api/usePlaceLabels";
 import { buildRouteNames, type RouteNames } from "../api/useRouteNames";
 import { DefinitionMetaBlock, OnTimeDefinition } from "../components/DefinitionMetaBlock";
+import { methodSentence, onTimeSentence, valueBasisSentence } from "../components/definitionSentences";
+import METHODOLOGY from "../components/methodology.json";
 import { HeadwayQualityView } from "../components/HeadwayQualityPanel";
 import { PerformanceStandardView } from "../components/PerformanceStandardPanel";
 import { EmptyState } from "../components/EmptyState";
@@ -21,11 +23,9 @@ import { RouteLabel } from "../components/RouteLabel";
 import { ReportTable } from "../components/ReportTable";
 import { SkeletonTable } from "../components/Skeleton";
 import { CouncilSummaryBlock } from "../components/analysis/CouncilSummaryBlock";
-import { LeftOutLine, RowsShown, SparseToggle } from "../components/analysis/RankingCoverage";
 import { reportLabel } from "../components/analysis/reportGroups";
-import { StatisticsToggle } from "../components/analysis/StatisticsToggle";
-import { useShowStatistics } from "../api/statisticsPref";
 import { isScopeConditionOff, scopeTokens } from "../components/scope/scopePhrases";
+import { PageHeader } from "../components/ui/PageHeader";
 import type { CouncilTile } from "../components/analysis/councilTiles";
 import {
   compareCouncilTiles,
@@ -40,7 +40,7 @@ import {
 import { contentLocale } from "../i18n/contentLocale";
 import { useDocumentLocale } from "../i18n/useDocumentLocale";
 import { routeTableSortDirection, type RouteTableView } from "../routes/destinations";
-import { formatDuration } from "../utils/format";
+import { formatNumber } from "../utils/format";
 import { RoutePageSnapshot } from "./RoutePageSnapshot";
 import "./SnapshotPage.css";
 
@@ -135,85 +135,82 @@ function SnapshotBody({ snapshot }: { snapshot: Snapshot }) {
   const credit = snapshot.payloads.credit?.[locale] ?? null;
   const names = buildRouteNames(snapshot.payloads.routes ?? [], t, { agencyName: snapshot.agency_name });
   const comparable = report?.report_type === "route_table" || report?.report_type === "council_summary";
-  const [comparing, setComparing] = useState(false);
-  const today = useSnapshotToday(snapshot.snapshot_id, comparing && comparable);
+  const [view, setView] = useState<SnapshotView>("snapshot");
+  const comparing = comparable && view === "compare";
+  const today = useSnapshotToday(snapshot.snapshot_id, comparing);
   const comparison = comparing ? compareWithToday(report, today.data?.report, t) : null;
   // The read carries the tier, since a signed-out reader can't reach the
   // agency catalogue.
   const tier: TierState = snapshot.capability_tier;
-  const tiers = new Map([[snapshot.agency_id, tier]]);
+  const definition = routePage ? routeLists?.on_time.definition : report?.definition;
+  const status = comparing && report && (
+    <TodayStatus
+      report={report}
+      today={today.data}
+      loading={today.isLoading}
+      error={today.error}
+      onRetry={() => void today.refetch()}
+      comparison={comparison}
+    />
+  );
+  const screen =
+    routePage && routeLists && pageRoute != null ? (
+      <RoutePageSnapshot
+        page={routePage}
+        lists={routeLists}
+        agencyName={snapshot.agency_name}
+        route={pageRoute}
+        from={String(snapshot.params.from ?? "")}
+        to={String(snapshot.params.to ?? "")}
+        timeBand={String(snapshot.params.time_band ?? "all")}
+        names={names}
+        tier={tier}
+      />
+    ) : report?.report_type === "route_table" ? (
+      <RouteTableSnapshot
+        report={report}
+        names={names}
+        tier={tier}
+        headway={snapshot.payloads.headway}
+        standards={snapshot.payloads.standards?.[locale] ?? snapshot.payloads.standards?.ja ?? snapshot.payloads.standards?.en}
+        comparing={comparing}
+        comparison={comparison?.report_type === "route_table" ? comparison : undefined}
+        status={status}
+      />
+    ) : report?.report_type === "council_summary" ? (
+      <CouncilSnapshot
+        report={report}
+        comparison={comparison?.report_type === "council_summary" ? comparison : undefined}
+        tier={tier}
+        status={status}
+      />
+    ) : (
+      <EmptyState title={t("snapshot.unsupported")} />
+    );
   return (
     <>
-      <div className="snapshot-banner" role="note">
-        <p className="snapshot-banner__stamp">
-          {t("snapshot.banner", { created: jstStamp(snapshot.created_at), method: snapshot.method_version })}
-        </p>
-        <p>{t("snapshot.frozen_note")}</p>
-      </div>
-      <h1 className="snapshot-page__title">
-        {snapshot.title ?? (pageRoute != null ? <RouteLabel code={pageRoute} names={names} /> : screenTitle(snapshot.screen, t))}
-      </h1>
-      {/* The files are written from the frozen payload and carry its id. */}
-      {snapshot.screen === "council_report" && (
-        <ExportMenu
-          csv={null}
-          showPrint={false}
-          officeHref={apiUrl(`/api/snapshots/${encodeURIComponent(snapshot.snapshot_id)}/export`)}
-        />
-      )}
-      <ScopeStatement snapshot={snapshot} report={report} names={names} />
+      <PageHeader
+        title={snapshot.title ?? (pageRoute != null ? <RouteLabel code={pageRoute} names={names} /> : screenTitle(snapshot.screen, t))}
+        subtitle={t("snapshot.subtitle")}
+        actions={
+          // The council's files are written from the frozen payload and carry its id.
+          <ExportMenu
+            csv={null}
+            showPrint={false}
+            officeHref={
+              snapshot.screen === "council_report" ? apiUrl(`/api/snapshots/${encodeURIComponent(snapshot.snapshot_id)}/export`) : undefined
+            }
+          />
+        }
+      />
       {snapshot.note && <p className="snapshot-page__note">{snapshot.note}</p>}
-      {comparable && (
-        <section className="snapshot-compare">
-          <label className="snapshot-compare__toggle">
-            <input type="checkbox" checked={comparing} onChange={(e) => setComparing(e.target.checked)} />
-            {t("snapshot.compare.toggle")}
-          </label>
-          {comparing && report && (
-            <TodayStatus
-              report={report}
-              today={today.data}
-              loading={today.isLoading}
-              error={today.error}
-              onRetry={() => void today.refetch()}
-              comparison={comparison}
-            />
-          )}
-        </section>
-      )}
-      {routePage && routeLists && pageRoute != null ? (
-        <RoutePageSnapshot
-          page={routePage}
-          lists={routeLists}
-          agencyName={snapshot.agency_name}
-          route={pageRoute}
-          from={String(snapshot.params.from ?? "")}
-          to={String(snapshot.params.to ?? "")}
-          timeBand={String(snapshot.params.time_band ?? "all")}
-          names={names}
-          tier={tier}
-          tiers={tiers}
-        />
-      ) : report?.report_type === "route_table" ? (
-        <RouteTableSnapshot
-          report={report}
-          names={names}
-          params={snapshot.params}
-          tiers={tiers}
-          tier={tier}
-          headway={snapshot.payloads.headway}
-          standards={snapshot.payloads.standards?.[locale] ?? snapshot.payloads.standards?.ja ?? snapshot.payloads.standards?.en}
-          comparison={comparison?.report_type === "route_table" ? comparison : undefined}
-        />
-      ) : report?.report_type === "council_summary" ? (
-        <CouncilSnapshot
-          report={report}
-          comparison={comparison?.report_type === "council_summary" ? comparison : undefined}
-          tiers={tiers}
-          tier={snapshot.capability_tier}
-        />
+      <ConditionsPanel snapshot={snapshot} report={report} names={names} definition={definition} tier={tier} />
+      {comparable ? (
+        <SnapshotTabs view={view} onView={setView}>
+          {screen}
+        </SnapshotTabs>
       ) : (
-        <EmptyState title={t("snapshot.unsupported")} />
+        screen
       )}
       {credit && (
         <section className="snapshot-page__credit">
@@ -225,19 +222,77 @@ function SnapshotBody({ snapshot }: { snapshot: Snapshot }) {
   );
 }
 
+type SnapshotView = "snapshot" | "compare";
+const VIEWS: readonly SnapshotView[] = ["snapshot", "compare"];
+
+/** The stored figures, or the same figures beside today's: two tabs the
+ *  arrow keys move between and Enter or Space select, so moving focus asks
+ *  the API for nothing. */
+function SnapshotTabs({ view, onView, children }: { view: SnapshotView; onView: (view: SnapshotView) => void; children: ReactNode }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const label = (v: SnapshotView) => t(v === "snapshot" ? "snapshot.page_title" : "snapshot.compare.toggle");
+  const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, at: SnapshotView) => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    const step = e.key === "ArrowRight" ? 1 : -1;
+    const next = VIEWS[(VIEWS.indexOf(at) + step + VIEWS.length) % VIEWS.length];
+    document.getElementById(`${id}-tab-${next}`)?.focus();
+  };
+  return (
+    <>
+      <div className="snapshot-tabs" role="tablist" aria-label={t("snapshot.tabs_label")}>
+        {VIEWS.map((v) => (
+          <button
+            key={v}
+            id={`${id}-tab-${v}`}
+            type="button"
+            role="tab"
+            className="snapshot-tabs__tab"
+            aria-selected={view === v}
+            aria-controls={`${id}-panel-${v}`}
+            tabIndex={v === view ? 0 : -1}
+            onKeyDown={(e) => onKeyDown(e, v)}
+            onClick={() => onView(v)}
+          >
+            {label(v)}
+          </button>
+        ))}
+      </div>
+      {VIEWS.map((v) => (
+        <div key={v} id={`${id}-panel-${v}`} role="tabpanel" aria-labelledby={`${id}-tab-${v}`} hidden={v !== view} className="snapshot-tabs__panel">
+          {v === view && children}
+        </div>
+      ))}
+    </>
+  );
+}
+
 /** The one route a route page's stored scope names. */
 function storedRoute(params: Record<string, unknown>): string | null {
   const routes = params.routes;
   return Array.isArray(routes) && routes.length === 1 ? String(routes[0]) : null;
 }
 
-/** The snapshot's scope as a read-only statement: every condition the
- *  figures were computed under, since a snapshot records what was asked, and
- *  one the screen's data did not use struck through. A route page's panels
- *  each honour their own part of the scope, so its statement strikes nothing
- *  through. */
-function ScopeStatement({ snapshot, report, names }: { snapshot: Snapshot; report: ReportResponse | undefined; names: RouteNames }) {
-  const { t } = useTranslation();
+/** When, by which method and under which conditions the figures were
+ *  computed, ahead of the figures themselves: every condition the screen was
+ *  asked for, since a snapshot records what was asked, with one its data did
+ *  not use struck through. A route page's panels each honour their own part
+ *  of the scope, so its conditions strike nothing through. */
+function ConditionsPanel({
+  snapshot,
+  report,
+  names,
+  definition,
+  tier,
+}: {
+  snapshot: Snapshot;
+  report: ReportResponse | undefined;
+  names: RouteNames;
+  definition: DefinitionMeta | undefined;
+  tier: TierState;
+}) {
+  const { t, i18n } = useTranslation();
   const scope = storedScope(snapshot.params, report);
   const { stopName } = useStopNames(snapshot.agency_id, scope.stop != null);
   const tokens = scopeTokens(scope, {
@@ -247,19 +302,56 @@ function ScopeStatement({ snapshot, report, names }: { snapshot: Snapshot; repor
     routeLabel: names.format,
     routeGroup: (code) => names.data.get(code),
   });
+  const basis = [
+    definition && methodSentence(definition, t),
+    definition && onTimeSentence(definition, t),
+    definition && valueBasisSentence(definition, t),
+    ...(report?.report_type === "route_table" ? routeTableBasis(report, snapshot.params, t) : []),
+  ].filter((sentence): sentence is string => sentence != null);
   return (
-    <p className="snapshot-page__scope" data-testid="snapshot-scope">
-      {tokens.map((tok, i) => {
-        const off = isScopeConditionOff(tok, scope, report?.scope_applied);
-        return (
-          <span key={tok.key}>
-            {i > 0 && t("common.list_separator")}
-            {off ? <s title={t("scope.unapplied")}>{tok.label}</s> : tok.label}
-          </span>
-        );
-      })}
-    </p>
+    <section className="snapshot-conditions" aria-label={t("snapshot.conditions_label")}>
+      <p className="snapshot-conditions__stamp">
+        <span className="snapshot-conditions__chip">{t("snapshot.page_title")}</span>
+        <strong>{t("snapshot.stamp", { created: jstStamp(snapshot.created_at), method: snapshot.method_version })}</strong>
+      </p>
+      <p className="snapshot-conditions__frozen">{t("snapshot.frozen_note")}</p>
+      <dl className="snapshot-conditions__scope" data-testid="snapshot-scope">
+        {tokens.map((tok) => (
+          <div key={tok.key}>
+            <dt>{tok.key === "agency" ? t("snapshot.scope_agency") : t(`scope.bar.${tok.key}`)}</dt>
+            <dd>{isScopeConditionOff(tok, scope, report?.scope_applied) ? <s title={t("scope.unapplied")}>{tok.label}</s> : tok.label}</dd>
+          </div>
+        ))}
+      </dl>
+      {basis.length > 0 && (
+        <p className="snapshot-conditions__basis" data-testid="snapshot-basis">
+          {basis.join(t("definitionMeta.sentence_separator"))}
+        </p>
+      )}
+      <a className="snapshot-conditions__method" href={METHODOLOGY[contentLocale(i18n)]} target="_blank" rel="noreferrer">
+        {t("legal.methodology")}
+      </a>
+      {definition && <DefinitionMetaBlock definition={definition} tiers={new Map([[snapshot.agency_id, tier]])} />}
+    </section>
   );
+}
+
+/** Which routes the stored table ranks: whether routes under the sample floor
+ *  were let in, and the routes the request left out or kept. */
+function routeTableBasis(report: RouteTableReport, params: Record<string, unknown>, t: TFunction): string[] {
+  const sentences: string[] = [];
+  if (report.reliable_min_samples != null) {
+    const floor = formatNumber(report.reliable_min_samples);
+    sentences.push(params.include_sparse === true ? t("snapshot.route_table.sparse_included", { floor }) : t("routeTable.floor", { floor }));
+  }
+  const counts = { retired: report.retired_rows, zero_delay: report.zero_delay_rows };
+  for (const reason of ["retired", "zero_delay"] as const) {
+    const count = counts[reason];
+    if (count == null || count <= 0) continue;
+    const kept = params[`include_${reason}`] === true;
+    sentences.push(t(`snapshot.route_table.${kept ? "kept" : "left_out"}_${reason}`, { count }));
+  }
+  return sentences;
 }
 
 /** What the comparison with today rests on: each side's method, build and
@@ -352,75 +444,85 @@ function screenTitle(screen: string, t: TFunction): string {
   return t("snapshot.page_title");
 }
 
-/** The Routes table as the live screen draws it, in the sort it was in,
- *  with no control to change what was stored; compared with today, its rows
- *  carry their marks and the routes only today lists follow them. The panels
- *  beside it are drawn from their stored responses; a snapshot taken before
- *  they were stored has none, and says so rather than reading live data. */
+const TOP_ROWS = 10;
+
+/** The Routes table as the live screen draws it, in the sort it was in, with
+ *  no control to change what was stored: its first ten rows, the rest a
+ *  button away. Compared with today, every row carries its mark and the
+ *  routes only today lists follow them. The panels beside it are drawn from
+ *  their stored responses; a snapshot taken before they were stored has
+ *  none, and says so rather than reading live data. */
 function RouteTableSnapshot({
   report,
   names,
-  params,
-  comparison,
-  tiers,
   tier,
   headway,
   standards,
+  comparing,
+  comparison,
+  status,
 }: {
   report: RouteTableReport;
   names: RouteNames;
-  params: Record<string, unknown>;
-  tiers: ReadonlyMap<number, TierState>;
   tier: TierState;
   headway: HeadwayQualityResponse | undefined;
   standards: PerformanceStandardsResponse | undefined;
-  comparison?: Extract<Comparison, { report_type: "route_table" }>;
+  comparing: boolean;
+  comparison: Extract<Comparison, { report_type: "route_table" }> | undefined;
+  status: ReactNode;
 }) {
   const { t } = useTranslation();
+  const [showAll, setShowAll] = useState(false);
   const view: RouteTableView = { sort: report.sort ?? "avg", order: report.order ?? "worst" };
-  const early = report.definition.early_departure_sec;
-  const kept = { retired: params.include_retired === true, zero_delay: params.include_zero_delay === true };
-  const [showStatistics] = useShowStatistics();
+  const stored = report.rows.length;
+  const total = report.rows_total ?? stored;
+  const lead = [t("snapshot.route_table.lead", { count: total })];
+  if (total > stored) lead.push(t("snapshot.route_table.stored", { count: stored }));
+  const pageable = !comparing && stored > TOP_ROWS;
   return (
     <section>
-      <DefinitionMetaBlock definition={report.definition} tiers={tiers} />
-      <div className="snapshot-page__coverage">
-        {report.reliable_min_samples != null && (
-          <SparseToggle checked={params.include_sparse === true} floor={report.reliable_min_samples} />
-        )}
-        <LeftOutLine counts={{ retired: report.retired_rows, zero_delay: report.zero_delay_rows }} kept={kept} />
-        {(report.rows.length > 0 || (headway?.rows.length ?? 0) > 0) && <StatisticsToggle />}
-      </div>
-      {report.rows.length > 0 ? (
+      <h2 className="snapshot-route-table__heading">{t(`snapshot.route_table.heading.${view.sort}_${view.order}`)}</h2>
+      <p className="snapshot-route-table__lead">{lead.join(t("definitionMeta.sentence_separator"))}</p>
+      {status}
+      {stored > 0 ? (
         <>
           <ReportTable
             reportType="route_table"
             rows={comparison?.rows ?? report.rows}
             marks={comparison?.marks}
+            range={comparing ? undefined : { start: 0, end: showAll ? stored : TOP_ROWS }}
             minSamples={report.reliable_min_samples}
             sortBy={view.sort}
             sortDirection={routeTableSortDirection(view)}
-            earlyDepartureSec={early}
+            earlyDepartureSec={report.definition.early_departure_sec}
             names={names}
-            showStatistics={showStatistics}
+            showStatistics={false}
           />
-          {report.rows_total != null && report.rows_total > report.rows.length && (
-            <RowsShown shown={report.rows.length} total={report.rows_total} />
+          {pageable && (
+            <div className="snapshot-route-table__pager">
+              <button type="button" className="btn btn--ghost btn--sm" onClick={() => setShowAll(!showAll)}>
+                {showAll
+                  ? t("routeTable.pager.show_top", { count: TOP_ROWS })
+                  : t(total > stored ? "routeTable.pager.show_top" : "routeTable.pager.show_all", { count: stored })}
+              </button>
+            </div>
           )}
           <div className="snapshot-page__notes">
-            <OnTimeDefinition definition={report.definition} />
-            {early != null && <p>{t("routeTable.early_note", { early: formatDuration(early) })}</p>}
             <p>{t("routeTable.late5_note")}</p>
           </div>
         </>
       ) : (
         <EmptyState title={t("reports.no_data.title")} />
       )}
-      {headway && <HeadwayQualityView data={headway} routeNames={names} tier={tier} showStatistics={showStatistics} />}
-      {standards ? (
-        <PerformanceStandardView data={standards} routeNames={names} tier={tier} />
-      ) : (
-        <p className="snapshot-page__note snapshot-route__absent">{t("snapshot.route_table.panels_not_frozen")}</p>
+      {!comparing && (
+        <>
+          {headway && <HeadwayQualityView data={headway} routeNames={names} tier={tier} showStatistics={false} />}
+          {standards ? (
+            <PerformanceStandardView data={standards} routeNames={names} tier={tier} />
+          ) : (
+            <p className="snapshot-page__note snapshot-route__absent">{t("snapshot.route_table.panels_not_frozen")}</p>
+          )}
+        </>
       )}
     </section>
   );
@@ -429,19 +531,19 @@ function RouteTableSnapshot({
 function CouncilSnapshot({
   report,
   comparison,
-  tiers,
   tier,
+  status,
 }: {
   report: CouncilReport;
-  comparison?: Extract<Comparison, { report_type: "council_summary" }>;
-  tiers: ReadonlyMap<number, TierState>;
+  comparison: Extract<Comparison, { report_type: "council_summary" }> | undefined;
   tier: TierState;
+  status: ReactNode;
 }) {
   const { t } = useTranslation();
   const compare = comparison && { today: comparison.today, marks: comparison.marks, corridors: comparison.corridors };
   return (
     <section>
-      <DefinitionMetaBlock definition={report.definition} tiers={tiers} />
+      {status}
       {report.rows.length > 0 ? (
         <CouncilSummaryBlock report={report} compare={compare} tier={tier} />
       ) : (
