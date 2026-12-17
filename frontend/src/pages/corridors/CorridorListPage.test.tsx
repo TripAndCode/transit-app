@@ -58,16 +58,12 @@ describe("CorridorListPage", () => {
     expect(screen.getByRole("link", { name: "Find a place" })).toHaveAttribute("href", "/places");
   });
 
-  it("leaves pilot evaluations to the sidebar", () => {
-    stub([]);
-    renderPage();
-    expect(screen.queryByRole("link", { name: /pilot/i })).not.toBeInTheDocument();
-  });
-
-  it("lists corridors without the empty note or the place search", () => {
+  it("lists corridors with no link but their own: no empty note, place search or pilot evaluations", () => {
     stub([{ id: 1, name: "A–B", points: [] }]);
     renderPage();
     expect(screen.queryByRole("note")).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Find a place" })).not.toBeInTheDocument();
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/corridors/1");
   });
 });

@@ -39,7 +39,7 @@ hub_place_id, active, created_at, updated_at)`、`experiment_routes
 
 ## 画面
 
-`/experiments`（一覧）と `/experiments/:experimentId` は、事業者のルートの外にある、遅延読み込みのページで、サイドバーと路線軸の一覧から開きます。ページはA4の1枚に印刷でき（`experiment.css`）、定義と注意書きを脚注にします。管理者は `/admin/experiments` で実験を定義します。
+`/experiments`（一覧）と `/experiments/:experimentId` は、事業者のルートの外にある、遅延読み込みのページで、サイドバーから開きます。ページはA4の1枚に印刷でき（`experiment.css`）、定義と注意書きを脚注にします。管理者は `/admin/experiments` で実験を定義します。
 
 ## 未対応
 

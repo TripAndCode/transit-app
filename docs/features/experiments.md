@@ -103,7 +103,7 @@ Public reads (`api/routers/experiments.py`):
 ## Screens
 
 `/experiments` (list) and `/experiments/:experimentId` are lazy pages outside
-the agency routes, reached from the sidebar and from the corridor list. The
+the agency routes, reached from the sidebar. The
 page prints on one A4 sheet (`experiment.css`) with its definitions and
 caveats as footnotes. Admins define experiments at `/admin/experiments`.
 
