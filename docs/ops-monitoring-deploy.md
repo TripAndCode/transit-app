@@ -259,7 +259,7 @@ also feed a value basis built from observed passages, which the agencies board
 could rank where it ranks no feed's predictions. Collection therefore goes on;
 run the [Stop](#stop) steps only if that basis is abandoned.
 
-Nothing in the app ingests these samples. `make fetch` copies only `rt/` and
+Nothing in the app ingests these archives. `make fetch` copies only `rt/` and
 `static/`, and `ml/sync.py` and `scripts/catch_up_from_r2.py` list only those
 two prefixes.
 
@@ -382,7 +382,7 @@ The privacy policy's periods for personal data and logs are in
   timetable version before those days.
 - **R2 VehiclePositions** exist to check the feeds' predicted delays against
   observed passages ([prediction validation](features/prediction-validation.md)).
-  180 days covers one validation and a rerun. The samples carry vehicle
+  180 days covers one validation and a rerun. The archives carry vehicle
   descriptors, so no day is kept longer. A value basis built from observed
   passages could reach back only that far, so revisit this horizon if you
   build one.

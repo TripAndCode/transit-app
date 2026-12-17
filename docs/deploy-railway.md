@@ -215,7 +215,7 @@ curl -fsS -X POST "https://<your-app>.up.railway.app/internal/cron/ingest" -H "X
 ```
 
 Without a collector, these pokes are the only source of realtime data: each
-one takes one sample per agency, and those samples are all the history a day
+one takes one sample per agency, and those are all the history a day
 gets. Poke more often for denser days, or stream from a collector (next step).
 
 ## 6. If a collector archives your feeds to R2

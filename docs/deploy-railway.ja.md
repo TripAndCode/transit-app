@@ -117,10 +117,10 @@ GTFS-RT の生の観測（`updates`）は ClickHouse に入ります。独自の
 
 - `PORT` は Railway が自分で設定します。設定しないでおきます。
 - `CRON_SECRET` は毎日のポーク（[手順 5](#5-毎日のポークを設定する)）を守ります。
-- 管理画面にはサインインが要ります。`DEFAULT_ADMIN_USERNAME` と `DEFAULT_ADMIN_PASSWORD` で、
-  ローカルの管理者アカウントが 1 つできます。どのサインインにも本物の `SESSION_SIGNING_KEY` が
+- 管理画面にはログインが要ります。`DEFAULT_ADMIN_USERNAME` と `DEFAULT_ADMIN_PASSWORD` で、
+  ローカルの管理者アカウントが 1 つできます。どのログインにも本物の `SESSION_SIGNING_KEY` が
   要り、ないとアプリは起動しません。
-- Google や GitHub でのサインインは任意です。4 つのクライアント変数すべてと `ADMIN_EMAILS`、
+- Google や GitHub でのログインは任意です。4 つのクライアント変数すべてと `ADMIN_EMAILS`、
   `PUBLIC_BASE_URL` が要ります。一部だけだと、アプリは起動時に止まります
   （[運用 ▸ 設定](operations.ja.md#設定)）。
 - 画面と API は同じオリジンなので、`CORS_ORIGINS` は空のままにします。
@@ -320,8 +320,8 @@ ClickHouse の `updates` は、R2 のアーカイブがあればそこから作�
 | `/health` が失敗する | デプロイのログ。たいてい `DATABASE_URL` の誤りで、`${{db.RAILWAY_PRIVATE_DOMAIN}}` とポート 5432 を使う必要がある。 |
 | `db` に `connection refused` | `db` が最初の起動を終えていないか、URL が公開のアドレスを使っている。 |
 | マイグレーションが動かなかった | `railway.json` の `preDeployCommand` がサービスに届いているか（**Settings → Deploy**）。 |
-| アプリが起動しない | ログに原因が出る。サインインを設定したのに `SESSION_SIGNING_KEY` がないか、SSO の変数が一部しかない。 |
+| アプリが起動しない | ログに原因が出る。ログインを設定したのに `SESSION_SIGNING_KEY` がないか、SSO の変数が一部しかない。 |
 | `POST /internal/cron/ingest` が 401 か 503 を返す | 401：`X-Cron-Secret` ヘッダーが `app` の `CRON_SECRET` と一致しない。503：`app` に `CRON_SECRET` が設定されていない。 |
 | レポートがある日で止まっている | JST の 0 時を過ぎたポークが動いていない。cron サービスの実行履歴を確かめる。 |
 | Ask が「No AI provider is configured.」と答える | `CHAT_PROVIDERS` のどのプロバイダーにもキーがない。アプリのほかの部分は動く。 |
-| 誰も Google や GitHub でサインインできない | 閲覧者には影響しない。`/login` からローカルの管理者アカウントでサインインする。 |
+| 誰も Google や GitHub でログインできない | 閲覧者には影響しない。`/login` からローカルの管理者アカウントでログインする。 |
