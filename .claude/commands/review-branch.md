@@ -52,6 +52,12 @@ A Markdown-only process-doc diff gives `comment_lint.py` nothing to read, so `co
 runs there on its empty-list fallback; a `.claude/hooks/*.py` change is linted
 normally. The agent file owns what that fallback is.
 
+**Prose-rewrite overlay:** when the diff rewrites existing prose rather than adding
+to it, the review compares the base text with the new and lists each rule, threshold,
+caveat or contract the new text no longer states. `tests/unit/test_doc_translations.py`
+checks that the two languages match, never that old and new do, so only this
+comparison catches a dropped rule. For a dispatched reviewer, the objective says so.
+
 **API-contract overlay:** when the diff changes an endpoint's request or response
 shape, fold `api-contract` into the first group rather than adding a call. Both sides
 live in this repository, so the reviewer needs the whole prepared diff, not a slice.
