@@ -158,8 +158,9 @@ Every path ends in `dispatch()` and a `_tool_*` handler. Whether that handler re
 `agg_*` tables or scans `updates` in ClickHouse depends on the tool:
 
 - **The ranking family**, `top_n`, `on_time`, `trend` and `compare_segments` with
-  `dimension="dow"` (`cmp_service`), reads `agg_*` by default and scans ClickHouse
-  live for a time-band request. These are the report functions in
+  `dimension="dow"` (`cmp_service`), reads `agg_*` by default. It scans ClickHouse
+  live for a time-band request, and `on_time` also does for a threshold the
+  aggregates don't cover. These are the report functions in
   `pipeline/reports/rankings.py`, such as `compute_ranking` and
   `compute_trend_series`.
 - `route_stats`, `compare_segments` with `dimension="service_type"`,

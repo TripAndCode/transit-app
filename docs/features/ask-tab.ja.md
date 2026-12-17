@@ -92,7 +92,7 @@
 
 どの経路も最後は `dispatch()` と `_tool_*` のハンドラーに行き着きます。ハンドラーが `agg_*` テーブルを読むか、ClickHouse の `updates` をスキャンするかは、ツールによって決まります。
 
-- **ランキング系**は `top_n`、`on_time`、`trend` と、`dimension="dow"` の `compare_segments`、つまり `cmp_service` です。既定では `agg_*` を読み、時間帯で絞ると ClickHouse をライブでスキャンします。中身は `pipeline/reports/rankings.py` のレポート関数で、`compute_ranking` や `compute_trend_series` などです。
+- **ランキング系**は `top_n`、`on_time`、`trend` と、`dimension="dow"` の `compare_segments`、つまり `cmp_service` です。既定では `agg_*` を読み、時間帯で絞ると ClickHouse をライブでスキャンします。`on_time` は、集計が対応していない許容幅を指定したときもライブでスキャンします。中身は `pipeline/reports/rankings.py` のレポート関数で、`compute_ranking` や `compute_trend_series` などです。
 - `route_stats`、`dimension="service_type"` の `compare_segments`、`segment_hotspots`、`schedule_realism_segments` には集計がありません。常に `updates` をスキャンします（`pipeline/query/tool_queries.py`）。
 - `schedule_realism` は、到着を送ると確認できた事業者では `agg_route_segment_runtime` を読み、ほかの事業者では `schedule_realism_segments` のスキャンに戻ります。
 
