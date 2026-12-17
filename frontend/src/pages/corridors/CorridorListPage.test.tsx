@@ -47,9 +47,23 @@ describe("CorridorListPage", () => {
     expect(screen.getByText("広島駅 → A place that can no longer be found → 紙屋町")).toBeInTheDocument();
   });
 
-  it("says when no corridor is defined", () => {
+  it("says why the list is empty and offers the place search as the one way on", () => {
     stub([]);
     renderPage();
-    expect(screen.getByText("No corridor has been defined yet.")).toBeInTheDocument();
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "No corridor has been defined yet. Once an admin sets out a run of places in order, it is listed here.",
+    );
+    expect(screen.queryByRole("heading", { name: /No corridor/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Find a place" })).toHaveAttribute("href", "/places");
+  });
+
+  it("lists corridors with no link but their own: no empty note, place search or pilot evaluations", () => {
+    stub([{ id: 1, name: "A–B", points: [] }]);
+    renderPage();
+    expect(screen.queryByRole("note")).not.toBeInTheDocument();
+    const links = screen.getAllByRole("link");
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/corridors/1");
   });
 });
