@@ -2,28 +2,25 @@ import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import { Tooltip } from "../../components/Tooltip";
 import { hourLabel } from "../../tabs/supply/supplyModel";
-import { formatHourRange } from "../../utils/format";
-import { departureAxis, legendSeries, type HourBar, type Series } from "./placeChartModel";
+import { formatHourRange, formatNumber } from "../../utils/format";
+import { departureAxis, legendSeries, seriesName, type HourBar } from "./placeChartModel";
 import type { PlaceResponse } from "./placesApi";
 import "./placeChart.css";
-
-function seriesName(series: Series, t: ReturnType<typeof useTranslation>["t"]): string {
-  return series.agencyId == null ? t("places.chart.other", { count: series.operators.length }) : series.operators[0].agency_name;
-}
 
 /** The label a bar reads as, for the tooltip and for assistive technology. */
 function barLabel(bar: HourBar, names: Map<number | null, string>, stacked: boolean, t: ReturnType<typeof useTranslation>["t"]): string {
   const tip = t("places.chart.tip", { range: formatHourRange(bar.hour), count: bar.departures });
   if (!stacked || bar.segments.length === 0) return tip;
   const split = bar.segments
-    .map((s) => t("places.chart.part", { name: names.get(s.agencyId), count: s.departures }))
+    .map((s) => t("places.chart.part", { name: names.get(s.agencyId), value: formatNumber(s.departures) }))
     .join(t("places.list_separator"));
   return t("places.chart.tip_split", { tip, split });
 }
 
 /** Planned departures per hour as one bar per hour, stacked by operator only
  *  when more than one operator's timetable was read. Each bar is its own
- *  hover and focus target; the table view beside it carries every figure. */
+ *  hover and focus target; the table view beside it carries every figure,
+ *  and the page's lead names each series beside its swatch. */
 export function PlannedChart({ place, bars }: { place: PlaceResponse; bars: HourBar[] }) {
   const { t } = useTranslation();
   const series = legendSeries(place);
@@ -33,16 +30,6 @@ export function PlannedChart({ place, bars }: { place: PlaceResponse; bars: Hour
   const labelEvery = bars.length > 16 ? 2 : 1;
   return (
     <figure className="place-chart" style={{ "--place-hours": bars.length } as CSSProperties}>
-      {stacked && (
-        <ul className="place-chart__legend" aria-label={t("places.chart.legend")}>
-          {series.map((s) => (
-            <li key={s.slot} className="place-chart__legend-item">
-              <i className={`place-chart__swatch place-seg--${s.slot}`} aria-hidden="true" />
-              {names.get(s.agencyId)}
-            </li>
-          ))}
-        </ul>
-      )}
       <div className="place-chart__frame">
         <span className="place-chart__y-title">{t("places.chart.y_title")}</span>
         <div className="place-chart__y" aria-hidden="true">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { departureAxis, hourBars, legendSeries, operatorSeries, serviceSummary } from "./placeChartModel";
+import { departureAxis, hourBars, legendSeries, operatorSeries, seriesTotals, serviceSummary } from "./placeChartModel";
 import type { PlaceOperator, PlaceResponse } from "./placesApi";
 
 function operator(id: number, hours: [number, number][] | null): PlaceOperator {
@@ -60,11 +60,22 @@ describe("hourBars", () => {
   });
 });
 
+describe("seriesTotals", () => {
+  it("sums each series' departures over the day by slot, the folded operators together", () => {
+    const bars = hourBars(placeOf([operator(1, [[6, 4], [9, 2]]), operator(2, [[9, 1]]), operator(3, [[7, 1]]), operator(4, [[7, 2]]), operator(5, [[8, 5]])]));
+    expect(seriesTotals(bars)).toEqual(new Map([[1, 6], [2, 1], [3, 1], [0, 7]]));
+  });
+
+  it("leaves out a series with no departure", () => {
+    expect(seriesTotals(hourBars(placeOf([operator(1, [[6, 4]]), operator(2, [])])))).toEqual(new Map([[1, 4]]));
+  });
+});
+
 describe("serviceSummary", () => {
   it("gives the first and last hour, the earliest busiest hour on a tie, and the interval of the hours served", () => {
     const bars = hourBars(placeOf([operator(1, [[6, 4], [9, 4], [10, 2]])]));
     // 10 departures in 3 served hours: 60 * 3 / 10 = 18 minutes; hours 7 and 8 are not counted.
-    expect(serviceSummary(bars)).toEqual({ firstHour: 6, lastHour: 10, busiestHour: 6, busiestDepartures: 4, averageIntervalMin: 18 });
+    expect(serviceSummary(bars)).toEqual({ firstHour: 6, lastHour: 10, busiestHour: 6, busiestDepartures: 4, averageIntervalMin: 18, totalDepartures: 10 });
   });
 
   it("is null without a departure", () => {

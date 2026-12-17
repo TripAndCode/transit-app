@@ -542,7 +542,8 @@ the same bar and controls:
 | A route's page | The URL's; the page's route is its routes baseline, never marked changed and never reset | What any of its sections used (`mergeScopeApplied` over the stop delays, the summary card's on-time list and the performance standard) | Yes; the menu ends with "Pin to My routes" |
 | Live | The URL's; a routes change also drops the map selection | `LIVE_SCOPE_APPLIED` (`tabs/map/liveScope.ts`): routes and the on-time window | No |
 | Compare ▸ Agencies | The URL's | The endpoint's `scope_applied`, and `BOARD_SCOPE_APPLIED` (the period alone) until it answers | No |
-| Places, Corridors | The URL's, outside any agency | The period alone | No |
+| Places | The URL's, outside any agency; its Days control reads and writes the day type (`day_type`, `pages/places/placeDays.ts`) and leaves the shared `dow` as it is | The period, and the days as the timetable day type | No |
+| Corridors | The URL's, outside any agency | The period alone | No |
 | Notebook | The open thread's `filter_ctx` (`source`), seeded from the URL's for a new thread | `THREAD_SCOPE_APPLIED` (`tabs/ask/filterCtx.ts`): the period, days, time band, timetable and routes, the conditions a thread stores | No |
 | Why ▸ slow segments | Its own (`slowZoneScope` in `tabs/segments/slowZoneScope.ts`): the day type and departure band the URL's days and time read as, every route, and the latest complete weeks once they arrive | `SLOW_ZONE_APPLIED`: the days and time band | No |
 
