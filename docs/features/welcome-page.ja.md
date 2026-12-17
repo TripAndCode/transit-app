@@ -4,27 +4,28 @@
 
 アプリが何に答えるか、画面ごとに何がわかるか、数字がどうつくられるかを伝える公開のページです。`<App />` の外（`frontend/src/main.tsx`）で描画されるので、共通の公開用トップバー（`frontend/src/components/PublicTopBar.tsx`）の下に自分で列を組みます。トップバーには、ブランド、ヘルプと「このアプリについて」、言語の切り替え、そして保存された事業者を消して `/` を開く「事業者を選ぶ」があります。ログイン済みの利用者もこのページを開けます。
 
-行動を促すボタンはヒーローに一つだけです（`frontend/src/pages/landing/useCtaKind.ts`）。行き先はダッシュボード（`/`）で、誰でも開けます。セッションによって変わるのは文言だけです。
+行動を促すボタンはヒーローに一つだけです（`frontend/src/pages/landing/CtaLink.tsx`）。行き先はダッシュボード（`/`）で、誰でも開けます。セッションによって変わるのは文言だけです。
 
 - **ログイン済み：**「ダッシュボードを開く」（`landing.hero.open_dashboard`）。
 - **それ以外の人（セッションの読み込み中を含む）：**「ダッシュボードを見る（ログイン不要）」（`landing.hero.view_dashboard`）。ページは読者にそれ以外を求めません。ログインはサイトの管理者のためのものなので、ヒーローにログインの案内はありません。
 
 ## 数字はすべて読み取った値で、サンプルはない
 
-このページは `docs/features/audience.md` が挙げる読者に向けて書かれています。交通やデータに関心があり、全国のフィードを比べ、遅延のパターンを掘り下げる人です。数字の出どころは二つだけです。
+このページは `docs/features/audience.md` が挙げる読者に向けて書かれています。交通やデータに関心があり、全国のフィードを比べ、遅延のパターンを掘り下げる人です。数字と版の出どころは三つだけです。
 
-- **事業者一覧**（`GET /api/agencies`、`useAgencies`）：登録している事業者の数とその都道府県、最も新しい観測日まで観測のある事業者の数（`frontend/src/pages/landing/welcomeFacts.ts`）。その下に、一覧の時点（日本時間）、観測がそれより前で終わる事業者の数、観測日のない事業者の数をそれぞれ一文で添え、件数だけが単独で示されることはありません。
+- **事業者一覧**（`GET /api/agencies`、`useAgencies`）：登録している事業者の数、すべての事業者の都道府県がわかるときはその都道府県、事業者の選択画面と同じ基準（`frontend/src/components/agencyDirectory.ts` の `hasStopped`）で更新が続いている事業者の数です。まとめるのは `frontend/src/pages/landing/welcomeFacts.ts` です。その下に、一覧の時点（日本時間）、更新が止まっている事業者の数、観測日のない事業者の数をそれぞれ一文で添え、件数だけが単独で示されることはありません。
 - **定時の既定値**（`frontend/src/api/onTimeDefault.json`）：既定の数値すべてが使う定時の幅です。リクエストが要らないので、事業者一覧を読めないときにも表示されます。そのとき事業者の数字は、ゼロと示さずに省きます。
+- **アプリの設定**（`GET /api/config`）：現在の算出方法の版（`method_version`）。
 
 ページにフィクスチャの値はなく、動くものもありません。
 
 ## 画面ごとに答えること
 
-画面ごとに一行で、その画面が答える問いを示します。事業者ごとの画面は、読者が最後に選んだ事業者（`readLastAgency`）が事業者一覧にまだあればその事業者で開き、なければ事業者を選ぶ `/` を開きます。停留所と路線軸はすべての事業者にまたがるので、`/places` と `/corridors` へ直接リンクします。スナップショットは名前だけを示してリンクしません。スナップショットは、保存する数値の画面から開くものだからです。
+画面ごとに一行で、その画面が答える問いを示します。事業者ごとの画面は、読者が最後に選んだ事業者（`readLastAgency`）が事業者一覧にまだあるか、事業者が一つしかなければその事業者で開き、そうでなければ事業者を選ぶ `/` を開きます。停留所と路線軸はすべての事業者にまたがるので、`/places` と `/corridors` へ直接リンクします。スナップショットは名前だけを示してリンクしません。スナップショットは、保存する数値の画面から開くものだからです。
 
 ## 数字のつくり方
 
-三つの段階（収集、照合、公開）で、観測とは何かを示します。フィードが停留所ごとに最後に配信した遅延の予測値を時刻表と突き合わせたもので、通過の観測値ではありません。その下に、既定の定時の文（`onTimeSentence`）、`GET /api/config` から読む現在の手法の版（`method_version`。サーバーが送らないときは省く）、読者の言語の算出方法と訂正方針へのリンクがあります。
+三つの段階（収集、照合、公開）で、観測とは何かを示します。フィードが停留所ごとに最後に配信した遅延の予測値を時刻表と突き合わせたもので、通過の観測値ではありません。その下に、既定の定時の文（`onTimeSentence`）、`GET /api/config` から読む現在の算出方法の版（`method_version`。サーバーが送らないときは省く）、読者の言語の算出方法と訂正方針へのリンクがあります。
 
 ## このページへ戻る道
 
@@ -51,10 +52,9 @@ API が `401 {"detail": "auth required"}` で拒否したリクエスト（開�
 |---|---|
 | `frontend/src/pages/LandingPage.tsx` | ページのシェル：数字と CTA のあるヒーロー、画面の一覧、数字のつくり方、フッター |
 | `frontend/src/pages/LandingPage.css` | ページ固有のスタイルのすべて。`global.css` のトークンを再利用 |
-| `frontend/src/components/PublicTopBar.tsx` | 公開ページで共有するトップバー |
+| `frontend/src/components/PublicTopBar.tsx` | ウェルカムページの上に置くトップバー |
 | `frontend/src/pages/landing/welcomeFacts.ts` | 事業者一覧をページの数字にまとめ、定時の幅を文にする |
-| `frontend/src/pages/landing/useCtaKind.ts` | CTA の判断 |
-| `frontend/src/pages/landing/CtaLink.tsx` | その CTA を描画する |
+| `frontend/src/pages/landing/CtaLink.tsx` | CTA のリンクと、セッションに応じた文言 |
 | `frontend/src/api/authExpiry.ts` | 認証が必要という 401 でセッションを再取得する |
 
 ## i18n
@@ -69,4 +69,4 @@ API が `401 {"detail": "auth required"}` で拒否したリクエスト（開�
 4. アカウントページからログアウトします。`/welcome` が開くことを確認します。
 5. 事業者が保存された状態で `/welcome` を開き、画面の一覧の「路線」を選びます。その事業者の路線タブが開くことを確認します。トップバーの「事業者を選ぶ」を選んでから戻り、もう一度「路線」を選びます。`/` が開くことを確認します。
 6. 幅 360px のビューポートで、両方の言語について確認します。横スクロールがなく、トップバーのどの操作も高さが 44px 以上あることを確認します。
-7. 自動テストでの確認：`frontend/src/pages/LandingPage.test.tsx`、`frontend/src/pages/LandingPage.css.test.ts`、`frontend/src/pages/landing/welcomeFacts.test.ts`、`frontend/src/components/PublicTopBar.test.tsx`、`frontend/src/pages/AccountPage.test.tsx`、`frontend/src/pages/LoginPage.test.tsx`、`frontend/src/components/Sidebar.test.tsx`、`frontend/src/components/OnboardingGate.test.tsx`、`frontend/src/main.readerAccess.test.tsx`、`frontend/src/api/authExpiry.test.ts`、`tests/api/test_app_meta.py`。
+7. 自動テストでの確認：`frontend/src/pages/LandingPage.test.tsx`、`frontend/src/pages/LandingPage.css.test.ts`、`frontend/src/pages/landing/welcomeFacts.test.ts`、`frontend/src/components/PublicTopBar.test.tsx`、`frontend/src/components/PublicTopBar.css.test.ts`、`frontend/src/pages/AccountPage.test.tsx`、`frontend/src/pages/LoginPage.test.tsx`、`frontend/src/components/Sidebar.test.tsx`、`frontend/src/components/OnboardingGate.test.tsx`、`frontend/src/main.readerAccess.test.tsx`、`frontend/src/api/authExpiry.test.ts`、`tests/api/test_app_meta.py`。

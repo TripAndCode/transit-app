@@ -5,8 +5,7 @@ import { Link } from "react-router-dom";
 import { useConfig } from "../api/config";
 import { useAgencies } from "../api/hooks";
 import { readLastAgency } from "../api/lastAgency";
-import ON_TIME from "../api/onTimeDefault.json";
-import { DEFAULT_WINDOW } from "../api/onTimeDefault";
+import { DEFAULT_PRESET, DEFAULT_WINDOW } from "../api/onTimeDefault";
 import { toJstISO } from "../api/scope";
 import { DataSourceCredits } from "../components/DataSourceCredits";
 import { LegalLinks } from "../components/LegalLinks";
@@ -42,9 +41,9 @@ const METHOD_STEPS = [
 ] as const;
 
 /** The welcome page: what the app answers, what each screen tells you and how
- *  its figures are made. Every number on it is read from the agency list or
- *  the app's own on-time default, never a sample, and none is shown until it
- *  has been read. */
+ *  its figures are made. Every number and version on it is read from the
+ *  agency list, the app's config or its own on-time default, never a sample,
+ *  and none is shown until it has been read. */
 export function LandingPage() {
   const { t } = useTranslation();
   useDocumentLocale([t("nav.about")]);
@@ -75,8 +74,10 @@ export function LandingPage() {
   );
 }
 
-function registeredValue(registered: number, places: string[], t: TFunction): string {
-  if (places.length === 0) return String(registered);
+/** The prefectures only when they name every agency: a partial list would
+ *  read as the whole coverage. */
+function registeredValue(registered: number, places: string[], complete: boolean, t: TFunction): string {
+  if (!complete || places.length === 0) return String(registered);
   return t("landing.facts.registered_value", { count: registered, places: places.join(t("common.list_separator")) });
 }
 
@@ -90,7 +91,7 @@ function WelcomeFacts() {
   const basis: string[] = [];
   if (facts != null) {
     basis.push(t("landing.facts.basis_asof", { date: formatDate(toJstISO(new Date(agencies.dataUpdatedAt))) }));
-    if (facts.earlier > 0) basis.push(t("landing.facts.basis_earlier", { count: facts.earlier }));
+    if (facts.stopped > 0) basis.push(t("landing.facts.basis_earlier", { count: facts.stopped }));
     if (facts.undated > 0) basis.push(t("landing.facts.basis_undated", { count: facts.undated }));
   }
   basis.push(t("landing.facts.basis_coverage"));
@@ -104,6 +105,7 @@ function WelcomeFacts() {
               {registeredValue(
                 facts.registered,
                 facts.prefectures.map((key) => t(key)),
+                facts.unmapped === 0,
                 t,
               )}
             </dd>
@@ -112,11 +114,11 @@ function WelcomeFacts() {
         {facts?.newest != null && (
           <div className="landing-facts__item">
             <dt>{t("landing.facts.observed_label", { date: formatDate(facts.newest) })}</dt>
-            <dd>{String(facts.observedThrough)}</dd>
+            <dd>{String(facts.current)}</dd>
           </div>
         )}
         <div className="landing-facts__item">
-          <dt>{t("landing.facts.on_time_label", { preset: t(`definitionMeta.preset.${ON_TIME.default_preset}`) })}</dt>
+          <dt>{t("landing.facts.on_time_label", { preset: t(`definitionMeta.preset.${DEFAULT_PRESET}`) })}</dt>
           <dd>{onTimeWindowText(DEFAULT_WINDOW, t)}</dd>
         </div>
       </dl>
@@ -130,13 +132,15 @@ function WelcomeFacts() {
 }
 
 /** Each screen with the one question it answers. An agency's screens open
- *  for the agency the reader last chose, while the list still has it;
- *  otherwise "/", where the reader chooses one. */
+ *  for the agency the reader last chose, while the list still has it, or for
+ *  the only agency there is; otherwise "/", where the reader chooses one. */
 function ScreenList() {
   const { t } = useTranslation();
   const agencies = useAgencies();
   const [stored] = useState(readLastAgency);
-  const agencyId = stored != null && agencies.data?.some((a) => a.agency_id === stored) ? stored : null;
+  const list = agencies.data ?? [];
+  const agencyId =
+    stored != null && list.some((a) => a.agency_id === stored) ? stored : list.length === 1 ? list[0].agency_id : null;
   return (
     <section className="landing-card" aria-labelledby="landing-screens">
       <h2 id="landing-screens" className="landing-card__title">
@@ -170,7 +174,7 @@ function MethodSection() {
   const version = useConfig().data?.method_version;
   const onTime = onTimeSentence(
     {
-      preset: ON_TIME.default_preset,
+      preset: DEFAULT_PRESET,
       late_tolerance_sec: DEFAULT_WINDOW.late_sec,
       early_tolerance_sec: DEFAULT_WINDOW.early_sec,
     },

@@ -186,6 +186,12 @@ a.landing-screens__name {
   .landing-main {
     padding: 20px 16px 32px;
   }
+  .landing-hero__cta {
+    height: auto;
+    padding-block: var(--space-2);
+    white-space: normal;
+    text-align: center;
+  }
   .landing-footer {
     padding: 24px 16px 32px;
   }

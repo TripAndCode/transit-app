@@ -18,8 +18,11 @@ const PRESETS: Readonly<Record<string, OnTimeWindow>> = ON_TIME.presets;
  *  `definitionMeta.preset`. */
 export const PRESET_NAMES: ReadonlySet<string> = new Set(Object.keys(PRESETS));
 
+/** The preset of every figure whose request names none. */
+export const DEFAULT_PRESET: string = ON_TIME.default_preset;
+
 /** The window of every figure whose request names none. */
-export const DEFAULT_WINDOW: OnTimeWindow = PRESETS[ON_TIME.default_preset];
+export const DEFAULT_WINDOW: OnTimeWindow = PRESETS[DEFAULT_PRESET];
 
 /** The window the scope's `early` and `late` name: each it leaves out is the
  *  default's, and `early` "any" counts every early departure. */

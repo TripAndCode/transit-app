@@ -25,8 +25,11 @@ const AGENCIES: Agency[] = [
   agency(1, "https://aomoricitybus.com/gtfs-rt", "2026-12-15"),
   agency(2, "https://ajt-mobusta-gtfs.mcapps.jp/rt", "2026-12-15"),
   agency(3, "https://ajt-mobusta-gtfs.mcapps.jp/rt2", "2026-12-10"),
-  agency(4, "https://example.org/rt", null),
+  agency(4, "https://ajt-mobusta-gtfs.mcapps.jp/rt3", null),
+  agency(5, "https://aomoricitybus.com/gtfs-rt2", "2026-12-14"),
 ];
+
+const UNMAPPED = agency(6, "https://example.org/rt", "2026-12-15");
 
 type Api = { agencies?: Agency[] | Error; config?: Record<string, unknown> };
 
@@ -113,12 +116,12 @@ describe("LandingPage", () => {
   });
 
   describe("the facts, read from the agency list rather than a sample", () => {
-    it("counts the registered agencies with their prefectures, and those observed through the newest day", async () => {
+    it("counts the registered agencies with their prefectures, and those still updating as the agency picker judges it", async () => {
       stubApi();
       renderLanding();
       await screen.findByText("Registered agencies");
-      expect(fact("Registered agencies")).toBe("4 (Aomori, Hiroshima)");
-      expect(fact(`Agencies observed through ${formatDate("2026-12-15")}`)).toBe("2");
+      expect(fact("Registered agencies")).toBe("5 (Aomori, Hiroshima)");
+      expect(fact(`Agencies still updating (latest ${formatDate("2026-12-15")})`)).toBe("3");
     });
 
     it("says how many agencies the newest day leaves out, and on which day the list was read", async () => {
@@ -127,7 +130,7 @@ describe("LandingPage", () => {
       stubApi();
       renderLanding();
       expect(await screen.findByText(`Figures from the agency list as of ${formatDate("2026-12-16")}.`)).toBeInTheDocument();
-      expect(screen.getByText("1 more agency has observations ending earlier.")).toBeInTheDocument();
+      expect(screen.getByText("1 more agency has stopped updating.")).toBeInTheDocument();
       expect(screen.getByText("The remaining 1 agency has no observation day in this list.")).toBeInTheDocument();
     });
 
@@ -136,15 +139,15 @@ describe("LandingPage", () => {
       renderLanding();
       await screen.findByText("Registered agencies");
       expect(fact("Registered agencies")).toBe("2 (Aomori, Hiroshima)");
-      expect(screen.queryByText(/observations ending earlier/)).toBeNull();
+      expect(screen.queryByText(/stopped updating/)).toBeNull();
       expect(screen.queryByText(/no observation day/)).toBeNull();
     });
 
-    it("gives the bare count when no agency's prefecture is known", async () => {
-      stubApi({ agencies: [AGENCIES[3]] });
+    it("gives the bare count when any agency's prefecture is unknown, so the list never reads as complete", async () => {
+      stubApi({ agencies: [AGENCIES[0], UNMAPPED] });
       renderLanding();
       await screen.findByText("Registered agencies");
-      expect(fact("Registered agencies")).toBe("1");
+      expect(fact("Registered agencies")).toBe("2");
     });
 
     it("shows no figure at all when the list cannot be read, but still the on-time definition", async () => {
@@ -194,6 +197,16 @@ describe("LandingPage", () => {
     it("opens each agency screen for the agency the reader last chose", async () => {
       writeLastAgency(2);
       stubApi();
+      const { settled } = renderLanding();
+      await settled("agencies");
+      const list = region("What each screen tells you");
+      for (const [name, slug] of AGENCY_SCREENS) {
+        expect(within(list).getByRole("link", { name }), name).toHaveAttribute("href", `/agencies/2/${slug}`);
+      }
+    });
+
+    it("opens each agency screen for the only agency there is, when the reader has chosen none", async () => {
+      stubApi({ agencies: [AGENCIES[1]] });
       const { settled } = renderLanding();
       await settled("agencies");
       const list = region("What each screen tells you");

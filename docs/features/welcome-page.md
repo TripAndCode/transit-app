@@ -10,7 +10,7 @@ app, the language switch, and "Choose an agency", which forgets the stored
 agency and opens `/`. Signed-in users still reach the page.
 
 The page has one call to action, in the hero
-(`frontend/src/pages/landing/useCtaKind.ts`). It goes to the dashboard (`/`),
+(`frontend/src/pages/landing/CtaLink.tsx`). It goes to the dashboard (`/`),
 which every visitor reaches; only the wording follows the session:
 
 - **Signed in:** "Open the dashboard" (`landing.hero.open_dashboard`).
@@ -23,18 +23,22 @@ which every visitor reaches; only the wording follows the session:
 
 The page is written for the reader `docs/features/audience.md` names: someone
 interested in transit or data who compares feeds nationwide and digs into delay
-patterns. Its figures come from two places only:
+patterns. Its figures and versions come from three places only:
 
 - **The agency list** (`GET /api/agencies`, `useAgencies`): how many agencies
-  are registered and in which prefectures, and how many have observations
-  through the newest observed day (`frontend/src/pages/landing/welcomeFacts.ts`).
-  Under them, one sentence each gives the list's as-of date (Japan time), how
-  many agencies stop earlier and how many have no observation day, so a count
-  never stands alone.
+  are registered, and in which prefectures when every agency maps to one, and
+  how many are still updating by the agency picker's rule (`hasStopped` in
+  `frontend/src/components/agencyDirectory.ts`), reduced in
+  `frontend/src/pages/landing/welcomeFacts.ts`. Under them, one sentence each
+  gives the list's as-of date (Japan time), how many agencies have stopped
+  updating and how many have no observation day, so a count never stands
+  alone.
 - **The on-time default** (`frontend/src/api/onTimeDefault.json`): the window
   every default figure uses. It needs no request, so it shows even when the
   agency list cannot be read; the agency figures are then left out rather than
   shown as zero.
+- **The app's config** (`GET /api/config`): the current method version
+  (`method_version`).
 
 Nothing on the page is a fixture, and nothing on it moves.
 
@@ -42,7 +46,8 @@ Nothing on the page is a fixture, and nothing on it moves.
 
 One line per screen, each with the question it answers. An agency's screens
 open for the agency the reader last chose (`readLastAgency`), while the agency
-list still has it; otherwise they open `/`, where the reader chooses one.
+list still has it, or for the only agency there is; otherwise they open
+`/`, where the reader chooses one.
 Places and Corridors span every agency and link straight to `/places` and
 `/corridors`. Snapshots are named but not linked, since a snapshot is reached
 from the figure it saves.
@@ -96,10 +101,9 @@ other `/api/me/*` route refuses a signed-out caller.
 |---|---|
 | `frontend/src/pages/LandingPage.tsx` | Page shell: hero with the facts and the CTA, the screen list, the method, footer |
 | `frontend/src/pages/LandingPage.css` | All of the page's own styling, reusing `global.css` tokens |
-| `frontend/src/components/PublicTopBar.tsx` | The top bar shared by the public pages |
+| `frontend/src/components/PublicTopBar.tsx` | The top bar over the welcome page |
 | `frontend/src/pages/landing/welcomeFacts.ts` | Reduces the agency list to the page's figures, and words the on-time window |
-| `frontend/src/pages/landing/useCtaKind.ts` | The CTA decision |
-| `frontend/src/pages/landing/CtaLink.tsx` | Renders that CTA |
+| `frontend/src/pages/landing/CtaLink.tsx` | The CTA: its link and its wording for the session |
 | `frontend/src/api/authExpiry.ts` | Refetches the session on an auth-required 401 |
 
 ## i18n
@@ -133,6 +137,7 @@ screen names, `definitionMeta.preset.*` for the on-time preset and
    `frontend/src/pages/LandingPage.css.test.ts`,
    `frontend/src/pages/landing/welcomeFacts.test.ts`,
    `frontend/src/components/PublicTopBar.test.tsx`,
+   `frontend/src/components/PublicTopBar.css.test.ts`,
    `frontend/src/pages/AccountPage.test.tsx`,
    `frontend/src/pages/LoginPage.test.tsx`,
    `frontend/src/components/Sidebar.test.tsx`,

@@ -1,7 +1,7 @@
 import type { TFunction } from "i18next";
 import type { OnTimeWindow } from "../../api/onTimeDefault";
 import type { Agency } from "../../api/types";
-import { newestDataDate, prefectureOf } from "../../components/agencyDirectory";
+import { hasStopped, newestDataDate, prefectureOf } from "../../components/agencyDirectory";
 import { formatDuration } from "../../utils/format";
 
 type PrefectureKey = NonNullable<ReturnType<typeof prefectureOf>>;
@@ -10,12 +10,14 @@ export type AgencyFacts = {
   registered: number;
   /** Each prefecture once, in the order the list first reaches it. */
   prefectures: PrefectureKey[];
+  /** Agencies whose feed no known source publishes, so no prefecture names them. */
+  unmapped: number;
   /** The latest day any agency has data for. */
   newest: string | null;
-  /** Agencies whose data reaches that day. */
-  observedThrough: number;
-  /** Agencies with data that ends before it. */
-  earlier: number;
+  /** Agencies whose data is current, by the agency picker's own rule. */
+  current: number;
+  /** Agencies whose data stopped before it. */
+  stopped: number;
   /** Agencies the list gives no data day at all. */
   undated: number;
 };
@@ -25,20 +27,23 @@ export type AgencyFacts = {
 export function agencyFacts(agencies: Agency[]): AgencyFacts {
   const newest = newestDataDate(agencies);
   const prefectures: PrefectureKey[] = [];
-  let observedThrough = 0;
+  let unmapped = 0;
+  let current = 0;
   let undated = 0;
   for (const agency of agencies) {
     const prefecture = prefectureOf(agency);
-    if (prefecture != null && !prefectures.includes(prefecture)) prefectures.push(prefecture);
+    if (prefecture == null) unmapped += 1;
+    else if (!prefectures.includes(prefecture)) prefectures.push(prefecture);
     if (agency.latest_data_date == null) undated += 1;
-    else if (agency.latest_data_date === newest) observedThrough += 1;
+    else if (!hasStopped(agency.latest_data_date, newest)) current += 1;
   }
   return {
     registered: agencies.length,
     prefectures,
+    unmapped,
     newest,
-    observedThrough,
-    earlier: agencies.length - observedThrough - undated,
+    current,
+    stopped: agencies.length - current - undated,
     undated,
   };
 }

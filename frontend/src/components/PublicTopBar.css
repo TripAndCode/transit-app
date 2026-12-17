@@ -1,5 +1,3 @@
-/* Every control in the bar is at least 44px tall, the touch-target floor,
-   whatever the shared control height is at this width. */
 .public-bar {
   display: flex;
   flex-wrap: wrap;

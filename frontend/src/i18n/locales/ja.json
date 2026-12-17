@@ -123,13 +123,13 @@
     "facts": {
       "registered_label": "登録している事業者",
       "registered_value": "{{count}}（{{places}}）",
-      "observed_label": "{{date}} まで観測のある事業者",
+      "observed_label": "更新が続いている事業者（最新 {{date}}）",
       "on_time_label": "定時（{{preset}}）",
       "on_time_value": "遅れ{{late}}以内、早発{{early}}以内",
       "on_time_value_late": "遅れ{{late}}以内、早発は問わない",
       "basis_asof": "事業者一覧の {{date}} 時点の値です。",
-      "basis_earlier_one": "ほかに{{count}}事業者は、観測がそれより前で終わっています。",
-      "basis_earlier_other": "ほかに{{count}}事業者は、観測がそれより前で終わっています。",
+      "basis_earlier_one": "ほかに{{count}}事業者は、更新が止まっています。",
+      "basis_earlier_other": "ほかに{{count}}事業者は、更新が止まっています。",
       "basis_undated_one": "残る{{count}}事業者は、この一覧に観測日がありません。",
       "basis_undated_other": "残る{{count}}事業者は、この一覧に観測日がありません。",
       "basis_coverage": "GTFS-RT を公開している全国の事業者が、追加の対象です。"
@@ -159,7 +159,7 @@
       "collect_body": "各事業者が公開する GTFS-RT を短い間隔で取得し、受信したまま保管します。何も届かなかった時間も数えます。",
       "match_body": "フィードが停留所ごとに最後に配信した遅延の予測値を、時刻表の予定と突き合わせます。通過の観測値ではありません。同じ発車が複数回報告された場合は、最新の報告を使います。",
       "publish_body": "どの数値にも、定義、期間、もとになったデータの量を添えます。観測の少ない値は順位づけせず、参考値として示します。",
-      "version": "現在の手法の版は {{version}} です。",
+      "version": "現在の算出方法は {{version}} です。",
       "corrections": "数値の誤りは、<policy>算出方法と訂正方針</policy>に記載の連絡先から報告できます。"
     }
   },

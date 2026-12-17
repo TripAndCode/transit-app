@@ -4,9 +4,10 @@ import { clearLastAgency } from "../api/lastAgency";
 import { LanguageToggle } from "./LanguageToggle";
 import "./PublicTopBar.css";
 
-/** The bar over the pages a reader sees before choosing an agency. "Choose
- *  an agency" forgets the remembered one first: "/" would otherwise send a
- *  returning reader straight back to that agency instead of the picker. */
+/** The bar over the welcome page, which a reader sees before choosing an
+ *  agency. "Choose an agency" forgets the remembered one first: "/" would
+ *  otherwise send a returning reader straight back to that agency instead of
+ *  the picker. */
 export function PublicTopBar() {
   const { t } = useTranslation();
   return (

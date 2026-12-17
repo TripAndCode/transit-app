@@ -14,7 +14,7 @@ function agency(agency_id: number, feed_url: string, latest_data_date: string | 
 }
 
 describe("agencyFacts", () => {
-  it("counts the registered agencies, those observed through the newest day, the earlier and the undated", () => {
+  it("counts the registered agencies, the current, the stopped and the undated", () => {
     const facts = agencyFacts([
       agency(1, AOMORI_FEED, "2026-12-07"),
       agency(2, HIROSHIMA_FEED, "2026-12-07"),
@@ -25,11 +25,22 @@ describe("agencyFacts", () => {
     expect(facts).toEqual({
       registered: 5,
       prefectures: ["prefectures.aomori", "prefectures.hiroshima"],
+      unmapped: 0,
       newest: "2026-12-07",
-      observedThrough: 2,
-      earlier: 1,
+      current: 2,
+      stopped: 1,
       undated: 2,
     });
+  });
+
+  it("counts an agency a day or two behind the newest day as current, as the agency picker does", () => {
+    const facts = agencyFacts([
+      agency(1, AOMORI_FEED, "2026-12-07"),
+      agency(2, AOMORI_FEED, "2026-12-06"),
+      agency(3, AOMORI_FEED, "2026-12-05"),
+      agency(4, AOMORI_FEED, "2026-12-04"),
+    ]);
+    expect(facts).toMatchObject({ current: 3, stopped: 1 });
   });
 
   it("names each prefecture once, in the order the list first reaches it, and leaves out feeds no known source publishes", () => {
@@ -40,20 +51,22 @@ describe("agencyFacts", () => {
       agency(4, HIROSHIMA_FEED, null),
     ]);
     expect(facts.prefectures).toEqual(["prefectures.hiroshima", "prefectures.aomori"]);
+    expect(facts.unmapped).toBe(1);
   });
 
   it("has no newest day and nothing observed when no agency has data", () => {
     const facts = agencyFacts([agency(1, AOMORI_FEED, null)]);
-    expect(facts).toMatchObject({ newest: null, observedThrough: 0, earlier: 0, undated: 1 });
+    expect(facts).toMatchObject({ newest: null, current: 0, stopped: 0, undated: 1 });
   });
 
   it("counts nothing for an empty list", () => {
     expect(agencyFacts([])).toEqual({
       registered: 0,
       prefectures: [],
+      unmapped: 0,
       newest: null,
-      observedThrough: 0,
-      earlier: 0,
+      current: 0,
+      stopped: 0,
       undated: 0,
     });
   });

@@ -123,13 +123,13 @@
     "facts": {
       "registered_label": "Registered agencies",
       "registered_value": "{{count}} ({{places}})",
-      "observed_label": "Agencies observed through {{date}}",
+      "observed_label": "Agencies still updating (latest {{date}})",
       "on_time_label": "On time ({{preset}})",
       "on_time_value": "Up to {{late}} late, up to {{early}} early",
       "on_time_value_late": "Up to {{late}} late, any early departure",
       "basis_asof": "Figures from the agency list as of {{date}}.",
-      "basis_earlier_one": "{{count}} more agency has observations ending earlier.",
-      "basis_earlier_other": "{{count}} more agencies have observations ending earlier.",
+      "basis_earlier_one": "{{count}} more agency has stopped updating.",
+      "basis_earlier_other": "{{count}} more agencies have stopped updating.",
       "basis_undated_one": "The remaining {{count}} agency has no observation day in this list.",
       "basis_undated_other": "The remaining {{count}} agencies have no observation day in this list.",
       "basis_coverage": "Any operator in Japan that publishes GTFS-RT can be added."

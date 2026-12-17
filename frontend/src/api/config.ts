@@ -7,6 +7,8 @@ type AppConfig = {
   feedback_url?: string | null;
   llm_enabled?: boolean;
   weather_enabled?: boolean;
+  /** The method behind every figure, for a page that states it without
+   *  fetching one; absent, the page says nothing about it. */
   method_version?: string;
 };
 
@@ -26,9 +28,7 @@ type AppConfig = {
  *  answer; absence reads as off. `weather_enabled` mirrors the server flag a
  *  screen needs before it fetches: until the config has arrived, or when a
  *  backend does not send it, it reads as off, so a flag-off feature neither
- *  mounts nor fetches. `method_version` names the method behind every
- *  figure, for a page that states it without fetching one; absence means the
- *  page says nothing about it. The config does not depend on who is signed in, so
+ *  mounts nor fetches. The config does not depend on who is signed in, so
  *  it is cached for the page's lifetime and re-read only when an admin flips
  *  a flag from this tab; a flag flipped elsewhere applies on the next load. */
 export function useConfig() {
