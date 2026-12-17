@@ -233,7 +233,8 @@ Public reads, outside any agency's scope (`api/routers/corridors.py`):
 
 `/corridors` (list) and `/corridors/:corridorId` are lazy pages outside the
 agency routes, reached from the sidebar's Corridors link and from a place's
-screen. The corridor's map is its own chunk
+screen. Until an admin defines a corridor, the list says so in one note, says
+why, and links to the place search. The corridor's map is its own chunk
 (`frontend/src/pages/corridors/CorridorMap.tsx`). The running time between
 places (`CorridorSegments.tsx`) reads its own endpoint, with its own day type
 and band in the URL (`segment_days`, `segment_band`), since its weeks and

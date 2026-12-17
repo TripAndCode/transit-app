@@ -72,7 +72,7 @@
 
 ## 画面
 
-`/corridors`（一覧）と `/corridors/:corridorId` は、事業者の経路の外にある遅延読み込みのページで、サイドバーの「路線軸（全事業者）」のリンクと、場所の画面から開きます。路線軸の地図は独立したチャンクです（`frontend/src/pages/corridors/CorridorMap.tsx`）。場所の間の走行時間（`CorridorSegments.tsx`）は、画面の日付や運行供給の曜日区分ではなく、遅い区間の週と曜日区分を使うので、独自のエンドポイントと、URL の独自の曜日区分と時間帯（`segment_days`、`segment_band`）を読みます。便ごとの値（`CorridorTrips.tsx`）は、画面の期間について独自のエンドポイントを読みます。
+`/corridors`（一覧）と `/corridors/:corridorId` は、事業者の経路の外にある遅延読み込みのページで、サイドバーの「路線軸（全事業者）」のリンクと、場所の画面から開きます。管理者が路線軸を定めるまで、一覧は注記一つでそのことと理由を述べ、停留所の検索へつなぎます。路線軸の地図は独立したチャンクです（`frontend/src/pages/corridors/CorridorMap.tsx`）。場所の間の走行時間（`CorridorSegments.tsx`）は、画面の日付や運行供給の曜日区分ではなく、遅い区間の週と曜日区分を使うので、独自のエンドポイントと、URL の独自の曜日区分と時間帯（`segment_days`、`segment_band`）を読みます。便ごとの値（`CorridorTrips.tsx`）は、画面の期間について独自のエンドポイントを読みます。
 
 ## 協議会向け報告
 
