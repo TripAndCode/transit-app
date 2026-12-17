@@ -29,6 +29,10 @@ this before you change one of these exports or add a preset.
   reference or a hyperlink.
 - A file is in Japanese unless `lang=en` asks for English. The screens pass their UI language.
 
+The 減便 tracker's workbook covers every day type, as its CSV does: the day-type totals, the changed stops, the
+new gaps under `from_hour`, `to_hour` and `gap_min` (the new-gaps defaults when unset; only `format=xlsx` takes
+them), and each day type's routes with their observed weeks.
+
 ## 様式 presets
 
 A preset lays out a file's main table: which fields, in which order, under which Japanese and English headings,

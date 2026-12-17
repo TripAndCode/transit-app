@@ -57,7 +57,7 @@ VALUES (<agency_id>, '<station_id>', '<station_name>', 'jma_amedas', '<note>');
 
 - `note` is public. `/weather_delay` returns it word for word to every caller, signed in or not. Say why this
   station stands for the service area. Never put contract terms, contact details or staff names in it.
-- A model note, for 青森市バス on station `31312`:
+- An example note, for 青森市バス on station `31312`:
   「青森市バスの運行区域は青森市街地に集中しており、青森地方気象台（AMeDAS 31312・青森）が最も近い代表観測点のため採用。」
 - `source` defaults to `'jma_amedas'`, the only source ingest knows (`WEATHER_SOURCE`).
 - `agency_id` is the primary key, so an agency has one station. Several agencies may share a station.
@@ -119,7 +119,7 @@ All of these only read.
   `env (WEATHER_INGEST_ENABLED)`.
 - `GET /api/{agency_id}/weather_delay` returns `available: true` once one service day in range matches an
   observation. Expect `low_confidence: true` at first. It clears when both the wet and the dry side have enough
-  days and samples (`pipeline/reports/weather.py`).
+  days and observations (`pipeline/reports/weather.py`).
 
 ## Where the code lives
 

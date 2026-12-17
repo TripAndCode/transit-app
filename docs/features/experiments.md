@@ -32,12 +32,16 @@ Migration 0124 creates `experiments`, `experiment_routes` and `experiment_hub_st
 differences, then the hub's gap time. The rules worth knowing before you change it:
 
 - Every cell is read from Postgres aggregates (route, service delivered, stop supply), so nothing scans
-  ClickHouse. Each cell passes the same comparability gate as any other figure.
+  ClickHouse. Each cell passes the same comparability gate as any other figure, and shows its delay figures
+  only when `places.figures_shown` passes and the feed reports any delay at all.
 - A feed-based figure (on time, mean delay, service delivered) is never differenced across operators
   (`cross_operator`). Planned trips are.
 - A difference is withheld when one of its cells has no interval, as with a mean over fewer than seven service
   days (`no_interval`). It is never shown as more certain than it is.
-- A period with any day whose gap time is unknown has no gap figure.
+- A day's gap time is unknown when an operator can't be read, or when none of its kept stops is in its version's
+  archived stop times (`static_stop_times_archive`). A period with any unknown day has no gap figure
+  (`period_gap`). An operator whose kept stops depart nothing, because every trip ends there, adds no departures,
+  as the places-to-monitor list counts such a stop.
 - Soft-deleted operators are left out of the members and the hub.
 - Each operator's figures carry their own `DefinitionMeta` stamp.
 - `compare_cached` keeps a comparison for five minutes. Its key moves with any admin edit, a soft delete or

@@ -18,7 +18,8 @@ host, from the template `oracle_cloud/v3/etc/vehicle_positions.tsv.example`
 ([VehiclePositions archive](../ops-monitoring-deploy.md#vehiclepositions-archive)).
 
 The report gives the error (kept minus observed delay) as MAE, bias and 90th percentile, and how many stop events
-had an observed passage. It also gives the on-time rate twice, from the kept and from the observed delays. That
+had an observed passage, broken down by lead time, hour and timepoint, with the reason each stop event without a
+passage has none. It also gives the on-time rate twice, from the kept and from the observed delays. That
 difference is how far the prediction moves the figure the product reports.
 
 ## Running it
@@ -57,7 +58,8 @@ poetry run python scripts/record_prediction_validation.py \
 ## What the stamp says
 
 A definition stamp that names its scope's timetables (`stamp_build`) adds each agency's newest validation: its
-dates, its on-time window, and how many points the kept on-time rate stood above or below the observed one. The
+dates, its on-time window, and how many points the kept on-time rate stood above or below the observed one. An
+agency with no recorded validation gets no line. The
 stamp's fields are in [analysis-tab.md](analysis-tab.md).
 
 ## What agency comparison does with it
