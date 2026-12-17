@@ -107,7 +107,8 @@ LLM を使う部分以外はすべて動きます。
 
 ```bash
 cp .env.example .env
-# Optionally set GEMINI_API_KEY in .env for LLM-backed Ask. Other settings have local defaults.
+# In .env, uncomment DATABASE_URL, which points at the local Postgres.
+# Optionally set GEMINI_API_KEY there for LLM-backed Ask.
 make bootstrap
 make doctor
 make serve

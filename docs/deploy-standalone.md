@@ -27,7 +27,7 @@ cp .env.example .env
 | --- | --- |
 | `DEFAULT_ADMIN_USERNAME`、`DEFAULT_ADMIN_PASSWORD`、`SESSION_SIGNING_KEY` | ローカル管理者でログインするとき（手順 4）。3 つとも設定します。管理者の 2 行はコメントを外します。キーは `openssl rand -hex 32` で作ります。 |
 | `GOOGLE_CLIENT_ID`、`GOOGLE_CLIENT_SECRET`、`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`ADMIN_EMAILS`、`SESSION_SIGNING_KEY` | ローカル管理者の代わりに Google と GitHub でログインするとき。クライアントの 4 変数とキーがすべて要ります。`ADMIN_EMAILS` には管理者のメールアドレスを並べます。並べないと、OAuth のログインはすべて拒否されます。詳しくは `.env.example` にあります。 |
-| `POLL_INTERVAL_SEC` | ポーリングの間隔を秒で変えるとき。既定は 60 です。`.env.example` にはないので、行を足します。 |
+| `POLL_INTERVAL_SEC` | ポーリングの間隔を秒で変えるとき。既定は 60 です。`.env.example` ではコメントアウトしてあるので、その行の `#` を外します。 |
 | `STANDALONE_PORT`、`PUBLIC_BASE_URL` | ホスト側のポートを 8000 から変えるとき。ポートは `127.0.0.1` だけで待ち受けます。両方をそろえて設定します（`STANDALONE_PORT=9000`、`PUBLIC_BASE_URL=http://localhost:9000`）。ログインは `PUBLIC_BASE_URL` のオリジンからのリクエストだけを受け付けます。 |
 | `FORWARDED_HOPS` | アプリの前にリバースプロキシを置くとき。プロキシの段数を書きます。既定は 0 です。「自動化されていないこと」を参照してください。 |
 | `POSTGRES_PASSWORD`、`CLICKHOUSE_PASSWORD` | ほかの人がこのマシンの Docker ネットワークに届くとき。既定の `transit` から変えます。データベースは作成時のパスワードを使い続けるので、初回起動の前に設定します。 |

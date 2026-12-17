@@ -243,7 +243,7 @@ lines.
 
 | Variables | What they set |
 | --- | --- |
-| `DATABASE_URL`, `CLICKHOUSE_*` | Database connections |
+| `DATABASE_URL`, `CLICKHOUSE_*` | Database connections. `DATABASE_URL` has no default, so every database command needs it; `.env.example` shows the local value, commented out |
 | `POSTGRES_PASSWORD` | The password of the local compose Postgres and of the deployed one; replace the default before exposing anything |
 | `CHAT_PROVIDERS`, `GEMINI_*`, `OPENAI_*` | Ask's provider ladder, tried in order, falling back on a rate limit, connection error or timeout; each provider's key, model and base URL |
 | `ASK_CHAT_ALLOWED_PROVIDERS` | A hard allowlist for Ask's model stage; unset, any provider in the ladder may answer |
@@ -265,7 +265,7 @@ lines.
 | `GOOGLE_CLIENT_*`, `GITHUB_CLIENT_*`, `ADMIN_EMAILS`, `DEFAULT_ADMIN_*` | Admin sign-in (below) |
 | `OPS_STATUS_REPO` | The checkout the admin board's `github` collector reads (below) |
 | `FEEDBACK_URL` | The sidebar's feedback link: an `https://` form or a `mailto:` address. Anything else hides the link |
-| `VITE_API_BASE_URL`, `VITE_MAP_STYLE_URL` | Build-time frontend settings: an API on another origin, and a basemap style other than the default OSM raster |
+| `VITE_API_BASE_URL`, `VITE_MAP_STYLE_URL` | Build-time frontend settings: an API on another origin, and a MapLibre style URL that replaces the built-in basemaps (GSI maps and OSM) |
 | `LOG_LEVEL`, `PERF_SLOW_MS` | The log level (default `INFO`), and the duration above which a timed operation logs a slow-op warning (default 500 ms) |
 | The kill switches' env vars | Their defaults; see [Feature kill switches](#feature-kill-switches) |
 

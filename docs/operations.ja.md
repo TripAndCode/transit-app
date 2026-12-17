@@ -232,7 +232,7 @@ Make の構文として、docker compose が dotenv として読むので、`NAM
 
 | 変数 | 設定するもの |
 | --- | --- |
-| `DATABASE_URL`、`CLICKHOUSE_*` | データベースへの接続 |
+| `DATABASE_URL`、`CLICKHOUSE_*` | データベースへの接続。`DATABASE_URL` には既定値がないので、データベースを使うコマンドはどれも必要とする。`.env.example` に手元の値がコメントアウトして書いてある |
 | `POSTGRES_PASSWORD` | 手元の compose の Postgres と、デプロイした Postgres のパスワード。外部に公開する前に既定値から変える |
 | `CHAT_PROVIDERS`、`GEMINI_*`、`OPENAI_*` | Ask のプロバイダーの順番（回数制限、接続エラー、タイムアウトのときに次へ移る）と、各プロバイダーのキー、モデル、ベース URL |
 | `ASK_CHAT_ALLOWED_PROVIDERS` | Ask のモデルの段で使えるプロバイダーの厳密な許可リスト。未設定なら、順番に並ぶどのプロバイダーも答えられる |
@@ -254,7 +254,7 @@ Make の構文として、docker compose が dotenv として読むので、`NAM
 | `GOOGLE_CLIENT_*`、`GITHUB_CLIENT_*`、`ADMIN_EMAILS`、`DEFAULT_ADMIN_*` | 管理者のログイン（下記） |
 | `OPS_STATUS_REPO` | 管理画面の状態ボードの `github` コレクターが読むチェックアウト（下記） |
 | `FEEDBACK_URL` | サイドバーのフィードバックのリンク。`https://` のフォームか `mailto:` のアドレス。それ以外ならリンクを出さない |
-| `VITE_API_BASE_URL`、`VITE_MAP_STYLE_URL` | ビルド時のフロントエンドの設定。別のオリジンにある API と、既定の OSM ラスター以外の背景地図のスタイル |
+| `VITE_API_BASE_URL`、`VITE_MAP_STYLE_URL` | ビルド時のフロントエンドの設定。別のオリジンにある API と、組み込みの背景地図（地理院地図と OSM）の代わりに使う MapLibre のスタイル URL |
 | `LOG_LEVEL`、`PERF_SLOW_MS` | ログのレベル（既定 `INFO`）と、計測した処理が遅い処理の警告を記録するしきい値（既定 500 ミリ秒） |
 | キルスイッチの環境変数 | その既定値。[機能のキルスイッチ](#機能のキルスイッチ)を参照 |
 

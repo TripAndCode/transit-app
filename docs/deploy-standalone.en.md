@@ -27,7 +27,7 @@ The stack runs with `.env` as copied. Set these only when you need them:
 | --- | --- |
 | `DEFAULT_ADMIN_USERNAME`, `DEFAULT_ADMIN_PASSWORD`, `SESSION_SIGNING_KEY` | You sign in as the local administrator (step 4). Set all three, and uncomment the two admin lines. Make the key with `openssl rand -hex 32`. |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `ADMIN_EMAILS`, `SESSION_SIGNING_KEY` | You sign in with Google and GitHub instead of the local administrator. This needs all four client variables and the key. `ADMIN_EMAILS` lists the administrators' email addresses; without it, every OAuth sign-in is refused. `.env.example` explains them. |
-| `POLL_INTERVAL_SEC` | You want a different number of seconds between polls. The default is 60. `.env.example` does not list it, so add the line. |
+| `POLL_INTERVAL_SEC` | You want a different number of seconds between polls. The default is 60. `.env.example` has it commented out, so uncomment that line. |
 | `STANDALONE_PORT`, `PUBLIC_BASE_URL` | You want a host port other than 8000. The port listens on `127.0.0.1` only. Set both together, such as `STANDALONE_PORT=9000` and `PUBLIC_BASE_URL=http://localhost:9000`. Sign-in only accepts requests from the origin `PUBLIC_BASE_URL` names. |
 | `FORWARDED_HOPS` | You put reverse proxies in front of the app. It holds their number, and defaults to 0. See "What is not automated". |
 | `POSTGRES_PASSWORD`, `CLICKHOUSE_PASSWORD` | Others can reach the machine's Docker network. Change them from `transit`. The databases keep the password they were created with, so set these before the first start. |
