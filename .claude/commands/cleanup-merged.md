@@ -16,16 +16,16 @@ Run the standard post-merge cleanup. Local cleanup is the default. Optional argu
 2. A dirty worktree is never deleted.
 3. If the current branch is not `main`, query its exact head with `gh pr list --head
    <branch> --state all`. Switch the persistent checkout to `main` only when its PR is
-   `MERGED`, no open PR exists, and the checkout has no changes. Otherwise leave the current branch checked out and continue; the
-   cleanup script will retain it.
+   `MERGED`, no open PR exists, and the checkout has no changes. Otherwise leave the
+   current branch checked out and continue; the cleanup script will retain it.
 
 ## 2. Sync the base without rewriting work
 
 1. Run `git fetch --prune origin`.
 2. Compare `main...origin/main`. If local `main` is ahead, stop: those commits need
    human inspection. If `main` is checked out in a worktree, require that worktree to
-   be clean, then fast-forward it with `git merge --ff-only
-   origin/main`. If it is not checked out, advance the ref only when it is strictly
+   be clean, then fast-forward it with `git merge --ff-only origin/main`. If it is
+   not checked out, advance the ref only when it is strictly
    behind `origin/main`.
 3. Do not sync `production`; it is a deliberate deployment-promotion branch.
 
@@ -74,7 +74,7 @@ remote clone must already contain `scripts/cleanup_git_state.py`; if it does not
   `daily_git_hygiene.py --venvs-only`. Of the first, delete only this session's own
   branches unless the owner asked for a full sweep (Step 3). The owner's scheduled
   `daily_git_hygiene.py` run is such a sweep, configured by the owner. This rule binds
-  applies an agent runs.
+  the applies that an agent runs.
 - Never delete remote/GitHub branches, push, force-push, reset, stash, or discard files.
 - `main`, `production`, the invoking and primary worktrees, a branch checked out in
   more than one worktree, `/review-pr` worktrees (`.worktrees/review-*`), open PRs,

@@ -26,12 +26,11 @@ cleaned-up branch.
    branch) or `/address-my-pr-comments` (own PR's threads) instead.
 3. Flag a `baseRefName` other than `main`, and record `headRefOid` as the expected
    head for the rest of the run.
-4. Open the report with the PR's `url` and `number`, and state up front when `isDraft`
-   is true or when `mergeable` is `CONFLICTING` or `mergeStateStatus` is `DIRTY`: the
-   first says the author
-   may still be working, the second that the diff you are reading will change before
-   it can merge. Both change how much weight a finding deserves; neither stops the
-   review.
+4. Open the report with the PR's `url` and `number`. State up front when `isDraft` is
+   true, which says the author may still be working. State it too when `mergeable` is
+   `CONFLICTING` or `mergeStateStatus` is `DIRTY`, which says the diff you are reading
+   will change before it can merge. Both change how much weight a finding deserves;
+   neither stops the review.
 
 ## 2. Materialize the head in a worktree
 
