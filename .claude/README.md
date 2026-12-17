@@ -1,151 +1,94 @@
-# .claude/commands and .claude/agents
+# .claude/
 
-Slash commands + subagents for PR review workflow. Related: `.claude/skills/`
-(background knowledge, invoked automatically) vs these two dirs (workflows you
-trigger explicitly).
+Claude Code's project setup for this repository: slash commands, subagents, skills and hooks.
+This page is a map. No command loads it, so the rule is always the file it points to.
 
-## Commands (`.claude/commands/*.md`)
+| Folder | Holds |
+|---|---|
+| `commands/` | Workflows you start yourself, as `/name`. |
+| `agents/` | Subagents those workflows dispatch. |
+| `skills/` | Background knowledge a session loads when the task needs it. |
+| `hooks/` | Guards that run before Bash commands and refuse unsafe ones. |
 
-Invoke as `/name` from a Claude Code session. Two lifecycles: work on **your own**
-branch/PR, or review **a PR you did not author**. Pick the command by whose code it touches and
-what stage you are at.
+## Commands
 
-### Your own work
+Pick a command by whose code it touches. Only your own branch can be fixed in place. No command
+commits or pushes without an explicit go-ahead.
 
-| Command | Does | Reads/writes |
-|---|---|---|
-| `/work-issues` | Coordinates authorized issue work with focused workers, native completion notifications, and private handoffs. | Implementation/review in owned worktrees; tracker/publication writes stay within the user's existing authorization. |
-| `/review-branch` | Builds one secret-aware diff + JSON manifest, then uses two complementary reviewers for normal changes. Process docs use one; enforcement adds one; high-risk changes receive one final integrated pass. Clean groups are never repeated just for “fresh eyes.” | Fixes its own Major findings and diff-introduced dead code or misleading comments in place (two fix iterations max), then runs proportional checks. No commit/push. |
-| `/pr-github` | Posts chosen `/review-branch` findings as inline `gh` comments on the PR. Also defines PR-description style (scannable, table-first, bold keywords). | Writes to GitHub via `gh`. |
-| `/cleanup-merged` | Post-merge maintenance: syncs `main`, runs an evidence-based dry run, removes only proven-stale local branches/worktrees, and can repeat on a VPS clone. | Deletes clean local refs/worktrees only; never deletes GitHub branches or files. |
-| `/address-my-pr-comments` | Pulls unresolved review threads on your own PR (REST + GraphQL for resolve-state), judges each vs current code, drafts replies/fixes, **waits for per-thread approval** before posting or editing anything. Never resolves threads itself. | Reads via `gh`; writes only after explicit approval. |
+### Your own branch or PR
 
-Typical flow: `/review-branch` → `/pr-github` (post findings) → reviewer replies
-→ `/address-my-pr-comments` (triage + fix + reply) → merge → `/cleanup-merged`.
+| Command | What it does |
+|---|---|
+| `/work-issues` | Coordinates authorized issue work: one worker per worktree, completion notifications, private handoffs. |
+| `/review-branch` | Reviews the branch against `main` from one prepared diff. Normal changes get two reviewers in one pass. It fixes its own Major findings, at most two rounds, and never commits or pushes. |
+| `/pr-github` | Posts chosen review findings as inline PR comments. It also owns the PR-description style. |
+| `/address-my-pr-comments` | Triages unresolved threads on your PR against the current code. It drafts fixes and replies, and posts each only after you approve it. |
+| `/cleanup-merged` | After a merge: syncs `main`, then removes only local branches and worktrees proven stale. It never deletes a GitHub branch. |
+
+Typical flow: `/review-branch` → `/pr-github` → reviewer replies → `/address-my-pr-comments` →
+merge → `/cleanup-merged`.
 
 ### A PR you did not author
 
-| Command | Does | Reads/writes |
-|---|---|---|
-| `/review-pr` | Fetches the PR head into `.worktrees/review-<branch>`, builds the diff and manifest with `scripts/prepare_review.py`, then applies `/review-branch`'s exact routing. Deduplicates against threads already on the PR and reports in the terminal. | Read-only on code. Posts nothing, writes no report file, unless asked. |
-| `/follow-up-pr-review` | Judges the threads **you** opened once the author replied or pushed (`settled` reported only; `discuss` gets a drafted reply behind a per-item gate), and scans `old_head..new_head` since your last look for regressions, staleness, and refactor opportunities. Never resolves a thread. | Read-only on code; posts replies and new threads only after per-item approval. |
+| Command | What it does |
+|---|---|
+| `/review-pr` | Checks the PR out into `.worktrees/review-<branch>` and reviews it with `/review-branch`'s routing. It reports in the terminal and posts nothing unless asked. |
+| `/follow-up-pr-review` | Revisits the threads you opened, and scans the commits pushed since your last look. Replies are posted only after you approve each one. |
 
-Typical flow: `/review-pr <n>` → discuss findings (optionally `/pr-github` to post
-them) → author replies or pushes → `/follow-up-pr-review <n>`.
+Typical flow: `/review-pr <n>` → author replies or pushes → `/follow-up-pr-review <n>`.
+The follow-up takes its baseline from the `/review-pr` worktree's head. If that worktree is gone,
+it skips the delta scan.
 
-`/follow-up-pr-review`'s delta scan takes its baseline from the `/review-pr` worktree's
-current head, so removing that worktree removes the baseline; the next run then skips
-the scan instead of re-reviewing the whole PR. `.worktrees/` is gitignored.
+No command resolves a review thread. That stays a manual step in the GitHub UI.
 
-The split by whose PR it is matters because only your own branch can be fixed in place:
-`/address-my-pr-comments` may apply code changes, `/follow-up-pr-review` may not.
-Neither ever resolves a thread — that is always a manual step in the GitHub UI.
+### Scripts behind the commands
 
-`scripts/prepare_review.py` is the deterministic front end for `/review-branch`,
-`/review-pr`, and `/follow-up-pr-review`'s delta scan. It produces the private diff
-and JSON routing manifest, so commands should consume its output rather than
-reimplementing path exclusions, line counts, or test-share math.
-`scripts/cleanup_git_state.py` is the deletion authority for `/cleanup-merged` and
-`scripts/daily_git_hygiene.py`; it defaults to dry-run and rechecks mutable state before applying a plan.
-`scripts/comment_lint.py` narrows the `comments` dimension twice over: unchanged
-comments beside changed code via `--stale-candidates`, and banners, over-long blocks,
-pointers at other comments, and line-number references the diff introduced via
-`--diff --warn`. A warn-only pre-push hook outside this repository runs the
-same linter; it never blocks and never runs during review, so that dimension is the
-only place those rules are actually applied — `--warn` reports without gating. `--baseline` sweeps every tracked
-source for the same rules, for a deliberate repository-wide pass rather than a review.
-It reads Python, TypeScript, and JavaScript only, so it has nothing to say about a
-Markdown-only diff. All three scripts are versioned here on purpose: a review rule
-living in one machine's home directory is not a rule a second checkout can apply.
+The commands call versioned scripts, so every checkout applies the same rules.
 
-Each command file states its own token-frugality rules inline, in the phase they apply
-to. This README is a map, not a rule store: no command loads it, so nothing here is
-enforceable — treat every line above as a possibly-stale summary of the command file it
-describes, never as the rule itself.
+| Script | Role |
+|---|---|
+| `scripts/prepare_review.py` | Builds the private diff and the JSON manifest that route a review. Commands read its output instead of recounting files or lines. |
+| `scripts/comment_lint.py` | Feeds the `comments` review dimension: unchanged comments beside changed code, and new banners, line-number references and the like. Python, TypeScript and JavaScript only. |
+| `scripts/cleanup_git_state.py` | The deletion authority for `/cleanup-merged`. Dry run by default; it rechecks state before applying. |
+| `scripts/daily_git_hygiene.py` | Prunes poetry virtualenvs that no worktree owns. `make git-cleanup` runs it after the cleanup script. |
+| `scripts/run_agent_check.py` | An optional runner for background checks. It captures output privately and keeps the exit status. |
 
-## Agents (`.claude/agents/*.md`)
+## Agents
 
 | Agent | Role | Tools |
 |---|---|---|
-| `issue-worker` | Implements one assigned issue in an owned worktree and returns concise verification evidence for the coordinator's review. | Read, Grep, Glob, Bash, Edit, Write |
-| `branch-reviewer` | Focused reviewer for one merged group of dimensions. It reads the prepared diff once and uses targeted evidence gathering. `.claude/agents/branch-reviewer.md` is the dimension source of truth. | Read, Grep, Glob, Bash |
+| `issue-worker` | Implements one assigned issue in its own worktree and returns verification evidence. | Read, Grep, Glob, Bash, Edit, Write |
+| `branch-reviewer` | Reviews a prepared diff along the dimensions it is given. Its file is the source of truth for every dimension. | Read, Grep, Glob, Bash |
 
-`scripts/run_agent_check.py` is an opt-in command runner for native background
-execution. It captures both streams privately, writes a completion result, preserves
-failure status, and forwards cancellation to the child process group. It neither
-selects a test database nor replaces the repository's verification or push guards.
+## Hooks
 
-Project settings request automatic compaction at a 200,000-token window and disable
-the duplicate `superpowers@superpowers-marketplace` variant. The official Superpowers
-installation follows the user's own plugin preference.
+`AGENTS.md` holds the rules. The hooks are a partial net under them, not a guarantee. Each hook's
+module docstring describes what it blocks and its known gaps.
 
-Dimensions as of this writing: `bugs`, `logic`, `consistency`, `perf`, `practices`,
-`comments`, `security`, `alternatives`, plus `api-contract` (conditional — endpoint
-request/response changes only) and `enforcement` (conditional — lint/CI/hook
-diffs only) — this list is a convenience snapshot and can drift; check the agent file
-for the current list and exact scope of
-each (e.g. `security` covers hardcoded creds, CSRF/SSRF, PII/PDPA-APPI,
-session-cookie flags; `consistency` covers cross-file contract drift like
-i18n key parity or `agg_*` column renames; `comments` narrows to the stale-candidate
-list from `scripts/comment_lint.py` and enforces `AGENTS.md`'s durable-content rule).
+| Hook | Refuses |
+|---|---|
+| `guard-dev-db.sh` → `guard_dev_db.py` | Writes and volume teardowns against the dev databases. Its block message shows how to aim a command at the throwaway pair. |
+| `guard-git-shared.sh` → `guard_git_shared.py` | A push that lands on `main`, a force-push other than `--force-with-lease`, and `git stash pop`/`drop`/`clear`. |
+| `guard-push-quality.sh` | A push whose static or frontend checks fail. The step timeouts live in the script, and `tests/unit/test_guard_push_quality_hook.py` checks that they fit its settings entry. |
+| `guard-reviewer-host.sh` → `guard_reviewer_host.py` | While a `branch-reviewer` runs: container lifecycle commands, the database suite and environment installs. It is registered in that agent's frontmatter. |
 
-## Guardrails baked into these files
+A push that times out without a test failure points at the host, not the code. Fix that before
+weakening the gate.
 
-- DB safety: any SQL is read-only against the dev Postgres and dev ClickHouse;
-  tests point at throwaway `transit_test`@5544 and ClickHouse @8124.
-  `hooks/guard-dev-db.sh` (a thin wrapper around `hooks/guard_dev_db.py`) is a
-  partial net, not a guarantee. The module docstring of `hooks/guard_dev_db.py`
-  and the comments beside its rules are the canonical description of what it
-  blocks and of its known gaps; its block message names the forms that point a
-  destructive command at the throwaway pair.
-  Treat the rule in `AGENTS.md` as the protection, not the hook.
-- Shared clone: `hooks/guard-git-shared.sh` (a thin wrapper around
-  `hooks/guard_git_shared.py`) refuses a push that lands on `main`, a force-push
-  spelled `--force`, `-f` or `+refspec`, and `git stash pop`/`drop`/`clear`. The
-  module docstring is the canonical description of what it reads and of its known
-  gaps.
-- Shared host: `hooks/guard-reviewer-host.sh` (a thin wrapper around
-  `hooks/guard_reviewer_host.py`), registered in `agents/branch-reviewer.md`'s
-  frontmatter, runs only while a reviewer does. It refuses a container lifecycle
-  command, a script or Make target that runs one or the database suite, and an
-  environment install. `.codex/hooks.json` applies to a whole session, so a Codex
-  reviewer follows the agent file's prose alone.
-- No command here commits or pushes without explicit user go-ahead.
-- Neither `/address-my-pr-comments` nor `/follow-up-pr-review` calls the GraphQL
-  `resolveReviewThread` mutation — resolving is always a manual step in the GitHub UI.
-- Reviewers dispatched for one diff read a single worktree concurrently, so the agent
-  file forbids `git checkout`/`switch`/`reset` inside it and requires
-  `git show <rev>:<path>` for other revisions.
+`.codex/hooks.json` applies to a whole Codex session, so a Codex reviewer follows the agent file's
+prose alone.
 
-## Clones and hosts
+## Settings
 
-- Provisioning a new persistent clone must include one `make hooks` (or
-  `make bootstrap`) run, which installs the pinned, mandatory gitleaks
-  pre-commit hook via `scripts/setup_git_hooks.sh` — it fails loudly rather
-  than silently skip if gitleaks/pre-commit can't be installed. `git
-  worktree`s share a single `.git/hooks` directory (it lives in the common
-  git dir, not per-worktree), so this one run also covers every worktree
-  cut from that clone afterward. `make doctor` reports whether the hook is
-  currently installed.
-- Shared hooks apply on every host. Host-only permissions live in the ignored
-  `.claude/settings.local.json` and must never be committed.
-- The pre-push step timeouts live in `.claude/hooks/guard-push-quality.sh`
-  (read the ceilings there, not a hardcoded figure here). Each is sized to
-  clear its suite's legitimate wall-clock with headroom, including on a busy
-  or small host, which can run noticeably slower than an idle one; that
-  script's own `.claude/settings.json` entry bounds the sum of every ceiling
-  in it, and `tests/unit/test_guard_push_quality_hook.py` fails once they no
-  longer fit. A blocked push names each step that failed, with that step's own
-  output, and any step that ran out of time. A timeout
-  with no test failure is an infrastructure limitation, not evidence that
-  tests failed; resolve it before weakening the gate.
-- `scripts/daily_git_hygiene.py` prunes orphaned poetry virtualenvs: poetry
-  names a project's venv by hashing its absolute path, so every deleted worktree
-  leaves its venv behind, and poetry never revisits it. `make git-cleanup` and
-  `make git-cleanup-apply` run it with `--venvs-only` after
-  `scripts/cleanup_git_state.py`. It recognises a worktree's venvs by that same
-  path hash, so a worktree that never ran poetry blocks nothing. It assumes one
-  clone of this project per host, since an independent second clone's venvs
-  look orphaned. Without `--venvs-only` it also runs the branch/worktree stage
-  and keeps a once-per-day completion marker, so a scheduler can call it
-  hourly; any such schedule is host-local state, not tracked here.
+- `settings.json` turns on automatic compaction at a 200,000-token window. It also disables the
+  duplicate `superpowers@superpowers-marketplace` plugin.
+- Host-only permissions go in the ignored `settings.local.json`. Never commit that file.
+
+## New clones
+
+Run `make hooks` once in a new persistent clone, or `make bootstrap`, which includes it. It installs
+the mandatory gitleaks pre-commit hook and fails loudly if it can't. Worktrees share the clone's
+`.git/hooks`, so one run covers them all. `make doctor` reports whether the hook is installed.
+
+The virtualenv pruning assumes one clone of this project per host. A second, independent clone's
+venvs would look orphaned to it.

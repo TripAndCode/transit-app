@@ -29,8 +29,8 @@ never resolves a review thread; see Boundaries.
 
 - `superpowers:receiving-code-review` — before judging any reply, verify it against
   the actual code instead of accepting performatively or dismissing blindly.
-- `transit-app-gotchas` / `gtfs-rt-semantics` / `postgres-perf` / `maplibre-map` — when a thread or a new
-  commit touches the area they cover.
+- `transit-app-gotchas` / `gtfs-rt-semantics` / `postgres-perf` / `maplibre-map` —
+  when a thread or a new commit touches the area they cover.
 
 ## Auth
 
@@ -122,12 +122,16 @@ scoped to this delta only:
 - **Refactor opportunities** — duplication or unnecessary ceremony the new commits
   introduce or leave behind, with a concrete simpler alternative.
 
-That dispatch receives only: the delta manifest path, the delta diff path, the PR
-objective, the brief above, the review worktree path, the delta manifest's
-`merge_base`, the invoking checkout's absolute path to `scripts/comment_lint.py` — the
-staleness bullet names both, and a dispatched subagent shares none of this session's
-working directory, so an unresolved placeholder reaches it as literal text — and this
-exact line:
+That dispatch receives only:
+
+- the delta manifest path and the delta diff path;
+- the PR objective and the brief above;
+- the review worktree path;
+- the delta manifest's `merge_base` and the invoking checkout's absolute path to
+  `scripts/comment_lint.py`, which the staleness bullet names. A dispatched subagent
+  shares none of this session's working directory, so an unresolved placeholder
+  reaches it as literal text;
+- this exact line:
 
 `Deliberately excluded, do NOT re-derive: <manifest paths>. This is not truncation.`
 
@@ -174,8 +178,9 @@ and say so rather than quietly fanning out.
    prompt must carry, verbatim: "You are read-only: do not edit any file, do not run
    any `gh` write call, do not post or reply to any comment, never call the resolve
    mutation, do not commit or push. Any SQL is read-only SELECT/EXPLAIN against dev
-   Postgres (the instance `DATABASE_URL` names) or the dev ClickHouse (`docker compose exec clickhouse`) — never write to either. Read
-   only within the worktree path given; never read another worktree. Report only."
+   Postgres (the instance `DATABASE_URL` names) or the dev ClickHouse
+   (`docker compose exec clickhouse`) — never write to either. Read only within the
+   worktree path given; never read another worktree. Report only."
 
 Produce a numbered table, one row per thread:
 

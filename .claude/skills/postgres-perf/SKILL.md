@@ -5,37 +5,38 @@ description: Performance patterns and known traps for this repo's Postgres/PostG
 
 # Postgres + ClickHouse performance — transit-app
 
-Postgres (major version pinned by `db/Dockerfile`) + PostGIS + pgvector + pg_trgm holds `agg_*`/OLTP/PostGIS/pgvector data.
-The raw GTFS-RT `updates` fact table (hundreds of millions of rows, and
-growing) lives in ClickHouse
-instead (a Postgres `updates` table is kept only as a rollback safety net; no
-production code writes to or reads from it). MergeTree/partition-key/
-ORDER-BY-key advice applies to the ClickHouse `updates` — its `ORDER BY (agency_id,
-captured_at, route_code, trip_id, stop_sequence)` is why route-scoped probes need
-a date bound (see below) and why `route_code` needed `allow_nullable_key=1` to
-become Nullable.
+Postgres (major version pinned by `db/Dockerfile`) with PostGIS, pgvector and
+pg_trgm holds the `agg_*`, OLTP, PostGIS and pgvector data. The raw GTFS-RT
+`updates` fact table (hundreds of millions of rows, and growing) lives in
+ClickHouse instead. A Postgres `updates` table is kept only as a rollback safety
+net; no production code writes to or reads from it.
+
+MergeTree, partition-key and ORDER BY-key advice applies to the ClickHouse
+`updates`. Its `ORDER BY (agency_id, captured_at, route_code, trip_id,
+stop_sequence)` is why route-scoped probes need a date bound (see below), and why
+the Nullable `route_code` in that key requires `allow_nullable_key=1`.
 
 ## Proven patterns
 - Daily aggregates beat per-row scans. Analytical endpoints read per-day aggregate
   tables (`agg_stop_daily`, `agg_route_daily`, `agg_route_stop_daily`,
   `agg_feed_health`, …) instead of scanning raw observations — a per-day
   aggregate turns an O(rows) scan into an O(days) read.
-  Build aggregates in the analyze step. The default (`time_band=all`, no
-  service/route filter) request on every
-  read endpoint serves from an `agg_*` table — but a `time_band`/custom-threshold/
-  narrow-ctx filter falls back to a live ClickHouse scan of `updates` (see
-  `pipeline/reports/filters.py::_dedup_cte_ch`); those live-fallback paths are
-  where a new perf trap is most likely to show up first, not the fast path.
+  Build aggregates in the analyze step. Every read endpoint serves its default
+  request (`time_band=all`, no service/route filter) from an `agg_*` table, but a
+  `time_band`, custom-threshold or narrow-ctx filter falls back to a live
+  ClickHouse scan of `updates` (see `pipeline/reports/filters.py::_dedup_cte_ch`).
+  Those live-fallback paths, not the fast path, are where a new perf trap is most
+  likely to show up first.
 - Most departure `agg_*` tables are built in ClickHouse (`pipeline/ch_aggregates.py`)
   over `pipeline/db.py::build_dedup_ch_sql`; `agg_feed_health` and
   `agg_route_headway_daily` run their own ClickHouse SQL from `analyze.py`.
-  `analyze()` streams the stop visits
-  (`build_stop_visits_ch_sql`, arrivals paired with departures) in blocks into the
-  `_analyze_visits` TEMP table (`ON COMMIT DROP`) for its two readers,
-  `agg_route_daily_dwell_run` and `agg_route_segment_runtime`, and only for
-  agencies that build them; each builds with one server-side
-  `INSERT ... SELECT` over it, so a full rebuild's rows never pass through Python; never `.query()`, which buffers the whole
-  result in memory, scaling with the agency's row count.
+  `analyze()` streams the stop visits (`build_stop_visits_ch_sql`, arrivals paired
+  with departures) in blocks into the `_analyze_visits` TEMP table
+  (`ON COMMIT DROP`), and only for agencies that build its two readers,
+  `agg_route_daily_dwell_run` and `agg_route_segment_runtime`. Each reader builds
+  with one server-side `INSERT ... SELECT` over that table, so a full rebuild's
+  rows never pass through Python. Never read the visits with `.query()`, which
+  buffers the whole result in memory, scaling with the agency's row count.
   Exception: `agg_stop_routes` is finalized in ClickHouse from `stop_route_days`,
   which reads every `updates` row rather than the dedup — the dedup is
   pre-filtered by the delay clamp below, which would silently drop stops whose
@@ -47,13 +48,15 @@ become Nullable.
   sort-key column behind an unconstrained `captured_at`, so an unbounded
   `WHERE route_code = ...` forces a full-partition scan (hundreds of millions
   of rows, hundreds of milliseconds to low seconds) even for a route that
-  doesn't exist. `api/routers/map.py`'s
-  route_trips/route_stop_profile bound to
-  `max_captured_at(ch, agency_id) - 30 days` — a route ingested but not yet
-  analyzed is by definition within the last cron cycle, so 30 days loses
-  nothing real for those. route_shape (`pipeline/reports/map.py::compute_route_shape`)
-  is bounded by the request's own date filter instead, and uses that 30-day window
-  only as its fallback when the filtered window has no observations.
+  doesn't exist. `api/routers/map.py`'s route_trips/route_stop_profile share
+  `_latest_route_observation`. It answers a never-analyzed route from a Postgres
+  `route_exists` check on `agg_route_daily` first, because the date bound alone
+  doesn't make a miss cheap. It then probes `updates_live` and `updates`, each
+  back to 30 days before that table's own `max_captured_at` for the agency, and
+  no earlier than the retention floor's second day. route_shape
+  (`pipeline/reports/map.py::compute_route_shape`) is bounded by the request's own
+  date filter instead, and falls back to 30 days before the agency's latest
+  capture only when the filtered window has no observations.
   `pipeline/query/tools.py`'s `_is_route_registered`
   needs a different bound: a fixed 30-day window there would report a real,
   merely-idle route as unregistered (see its docstring), so it derives the
@@ -83,7 +86,8 @@ become Nullable.
   column has ties (common: `dep_delay` is dominated by exact-zero and
   clamped/rounded values). `round()` is round-half-to-even vs Postgres's
   round-half-away-from-zero. See `pipeline/reports/rankings.py::_ranking_live`
-  (rank()/count() window functions) and its `_round2`/`_round1` helpers.
+  (rank()/count() window functions) and the helpers it rounds with, `_round1`
+  (`rankings.py`) and `_round2` (`pipeline/reports/filters.py`).
 - A ClickHouse JOIN of the observations to a small table can be planned with
   the sides swapped, building the hash table from the observation scan. On
   agency-scale scans that costs several times the read itself. The API client
@@ -113,21 +117,24 @@ become Nullable.
   that client object, not server-side enforcement — a future call site passing
   its own `settings={...}` to `ch.query(...)` can still lift it; a genuinely
   read-only CH user/profile is the only thing that would survive that.
-- Both client factories take a `CLICKHOUSE_SECURE` env var (default `false`,
-  plaintext HTTP) — set it for any non-local ClickHouse, and move
-  `CLICKHOUSE_PORT` to match (e.g. 8443) since an explicit port defeats
-  clickhouse-connect's own port-based TLS inference.
+- Both client factories read a `CLICKHOUSE_SECURE` env var (default `false`,
+  plaintext HTTP) through `pipeline/clickhouse.py::ch_conn_kwargs`. Set it for any
+  non-local ClickHouse. An unset `CLICKHOUSE_PORT` follows it (8443 secure, 8123
+  plaintext), but an explicit `CLICKHOUSE_PORT` always wins, so a set port must
+  match it.
 - `api/routers/internal.py`'s cron ingest+analyze job and `gtfs_pipeline.py`'s
-  CLI ingest/ingest_live/analyze/analyze_all commands all take the same
-  shared Postgres advisory lock (`pipeline.locks.INGEST_ANALYZE_LOCK_KEY`),
-  narrowing (not closing) the window for a double poke, or a poke
-  overlapping a scheduled CLI run, to double-`ingest_live` every agency
-  (ClickHouse has no `ON CONFLICT DO NOTHING`). Per-CLI-invocation, not
-  job-level: production runs `ingest`/`load_static`/`analyze` as separate
-  per-agency processes, each independently acquiring/releasing the lock, so
-  a poke can still land *between* two of them. On a miss, `ingest`/`analyze`
-  log a warning and exit `EX_TEMPFAIL` (75) — self-healing, since a hard
-  exit(1) there would abort the whole remaining per-agency shell loop —
-  while `analyze_all`/`ingest_live` (nothing shell-loops over those) still
-  fail loudly with exit 1, per their documented contract.
+  CLI ingest, ingest_live, analyze, analyze_all and prune-updates commands all take
+  the same shared Postgres advisory lock (`pipeline.locks.INGEST_ANALYZE_LOCK_KEY`).
+  It narrows, but does not close, the window in which a double poke, or a poke
+  overlapping a scheduled CLI run, double-`ingest_live`s every agency (ClickHouse
+  has no `ON CONFLICT DO NOTHING`).
+  The lock is per CLI invocation, not per job. Production runs `ingest`,
+  `load_static` and `analyze` as separate per-agency processes, and `ingest` and
+  `analyze` each acquire and release the lock on their own, so a poke can still
+  land *between* two of them.
+  On a miss, `ingest`/`analyze` log a warning and exit `EX_TEMPFAIL` (75). That
+  self-heals, where a hard exit(1) would abort the whole remaining per-agency
+  shell loop. `analyze_all`, `ingest_live` and `prune-updates` (nothing
+  shell-loops over those) still fail loudly with exit 1, per their documented
+  contract.
 - Benchmark via `PERF_DEBUG_ENABLED` + `scripts/perf_bench.py`.

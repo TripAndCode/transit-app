@@ -45,7 +45,7 @@ tier routing, the high-risk overlay and the fix cap.
     declares `:5433`, but the instance holding the data can be published elsewhere,
     so read `DATABASE_URL` rather than assuming.
   - `.claude/hooks/guard_dev_db.py`'s `DEV_PORTS` is the enforced list for Claude
-    Code and must name every such port.
+    Code and Codex and must name every such port.
 - **Tests and any writes go to throwaway databases only:** Postgres
   `:5544/transit_test` and ClickHouse `:8124`, or the isolated pair that
   `scripts/run_full_ci.sh` starts for each run.
@@ -85,9 +85,9 @@ tier routing, the high-risk overlay and the fix cap.
   ClickHouse.
 - Ask free text is rules → LLM; only the second stage calls a model. The notebook's
   cards (`/ask/card`, conversations) dispatch deterministically.
-- Admin control room: `api/routers/admin*.py` (board, agencies, users, audit, flags,
-  ask ops) behind `RequireAdmin`/`require_admin`. See
-  `docs/features/admin-control-room.md` for routes, endpoints, and tables per section.
+- Admin control room: `api/routers/admin*.py` behind `RequireAdmin`/`require_admin`.
+  `docs/features/admin-control-room.md` lists its sections and each one's routes,
+  endpoints, and tables.
 - `pipeline/flags.py` is the one read path for feature kill switches. A DB
   `feature_flags` override wins over the env default. The result is cached
   process-wide for 30s and invalidated immediately on a PATCH. Never read a flag's
@@ -166,9 +166,10 @@ tier routing, the high-risk overlay and the fix cap.
   prefix before `make` is replaced by whatever `.env` names. The dev aggregates
   are rebuilt once the change is merged, through `scripts/dev_upgrade.py` (the
   dev-database rule above).
-  `make check-aggs` only reads, and detects stale aggregates. It only compares each
-  agency's newest day, so a date whose row count didn't change but whose rows did
-  (replaced one-for-one) needs `FULL=1` to actually rebuild.
+  `make check-aggs` only reads, and detects stale aggregates by comparing each
+  agency's newest day only. Analyze rebuilds only the dates whose row counts
+  changed, so a date whose rows were replaced one-for-one needs `FULL=1` on
+  `make analyze` or `make analyze-all` to rebuild, and check-aggs won't flag it.
 
 ## Tests
 

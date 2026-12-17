@@ -94,16 +94,17 @@ rule under `## Rules`, which applies to a brief and a dimension alike.
   as a perf fix and never accept a ref written during render; prefer derived state to
   a synchronization effect; every visible string goes through `t()` with keys in both
   `frontend/src/i18n/locales/{ja,en}.json` (intentional source-language exceptions
-  carry `i18n-ignore`), and server-side strings in `_LOCALES`
-  update both languages and their exact-string tests together; new pages stay
-  lazy-loaded and MapLibre stays out of the entry chunk. From `gtfs-rt-semantics`: an
-  observation's delay is the feed's prediction, it is filed by service day
-  (`pipeline/service_day.py`) in Japan time, and a metric reads `updates` through the
-  dedup in `pipeline/db.py`, so a figure labelled as measured, a date bucketed on
-  `toDate(captured_at)`, an hour parsed from `scheduled_time`, or an aggregate reading
-  raw polls (`agg_stop_routes` is the one deliberate exception, which `postgres-perf`
-  explains) is a `bugs` finding; an on-time or late figure shown without its
-  `DefinitionMeta` is a `consistency` finding.
+  carry `i18n-ignore`), and server-side strings in `_LOCALES` update both languages
+  and their exact-string tests together; new pages stay lazy-loaded and MapLibre
+  stays out of the entry chunk.
+- Invariants from `gtfs-rt-semantics`: an observation's delay is the feed's
+  prediction, it is filed by service day (`pipeline/service_day.py`) in Japan time,
+  and a metric reads `updates` through the dedup in `pipeline/db.py`. So a figure
+  labelled as measured, a date bucketed on `toDate(captured_at)`, an hour parsed from
+  `scheduled_time`, or an aggregate reading raw polls (`agg_stop_routes` is the one
+  deliberate exception, which `postgres-perf` explains) is a `bugs` finding. An
+  on-time or late figure shown without its `DefinitionMeta` is a `consistency`
+  finding.
 - Report findings that affect correctness, security, performance, enforcement, or
   the objective, plus whatever an assigned dimension or brief names as its own
   subject (a stale or non-durable comment, avoidable complexity, a simpler
@@ -138,9 +139,10 @@ rule under `## Rules`, which applies to a brief and a dimension alike.
   checkout's; a branch that changes its dependencies can't be checked that way.
   Containers, the shared test databases and environments on this host belong to
   every session on it. In Claude Code, the hook in this file's frontmatter
-  (`.claude/hooks/guard_reviewer_host.py`) refuses the container, script, Make
-  target and install commands outright. A question that needs a database test, a
-  container started or removed, or an environment installed is an unconfirmed
-  finding, reported like an unconfirmed absence: at `confidence: low`, its failure
-  statement naming the check that would confirm it.
+  (`.claude/hooks/guard-reviewer-host.sh`, a wrapper around `guard_reviewer_host.py`)
+  refuses the container, script, Make target and install commands outright. A
+  question that needs a database test, a container started or removed, or an
+  environment installed is an unconfirmed finding, reported like an unconfirmed
+  absence: at `confidence: low`, its failure statement naming the check that would
+  confirm it.
 - Do not edit, commit, or push.

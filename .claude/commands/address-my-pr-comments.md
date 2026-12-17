@@ -13,7 +13,7 @@ approval before posting anything or changing any code.
 current branch.
 
 ## Hold for approval (hard constraint)
-Nothing gets posted to GitHub, and no code gets changed, without your explicit
+Nothing gets posted to GitHub, and no code gets changed, without the user's explicit
 per-thread go-ahead in Phase 2. Presenting a draft table is not approval. Approving
 one thread does not approve any other thread. Silence, or moving on to a different
 topic, is not approval — if it's unclear whether a thread was approved, treat it as
@@ -26,8 +26,8 @@ Boundaries.
   blindly.
 - `superpowers:systematic-debugging` — when a thread reports a bug or a change
   breaks a test, before proposing a fix.
-- `transit-app-gotchas` / `gtfs-rt-semantics` / `postgres-perf` / `maplibre-map` — invoke when a thread
-  touches the area they cover.
+- `transit-app-gotchas` / `gtfs-rt-semantics` / `postgres-perf` / `maplibre-map` —
+  invoke when a thread touches the area they cover.
 
 ## Auth
 - Use the `gh` CLI — already authenticated via keyring. Never ask for, paste, or
@@ -70,20 +70,26 @@ Boundaries.
 
 ## Phase 1 — Digest & analyze (no replies written, no code touched)
 **Scale how you do this to the thread count.** **Group threads by file/topic first**,
-then batch those groups (bounded so each subagent handles a set that fits comfortably
-in one context, ~10 threads) so threads making the same point stay in one batch.
-Dispatch with `subagent_type: Explore` — it has no Edit/Write tools, though it keeps Bash, so the verbatim read-only line below is still what keeps it off `gh` writes and shell edits — and only when that grouping yields **2 or more** batches — a single
-batch is pure overhead (one extra dispatch, a merge pass with nothing to merge, and you
-lose the code grounding Phase 2's replies need), so judge those yourself directly.
-If one group alone exceeds the bound, keep it whole and let that batch run long rather
-than splitting a group across batches.
+then batch those groups so threads making the same point stay in one batch. Bound each
+batch to a set one subagent can handle comfortably in one context (~10 threads). If one
+group alone exceeds the bound, keep it whole and let that batch run long rather than
+splitting a group across batches.
+
+Dispatch subagents only when that grouping yields **2 or more** batches. A single batch
+is pure overhead: one extra dispatch, a merge pass with nothing to merge, and the loss
+of the code grounding Phase 2's replies need. Judge a single batch yourself directly.
+Dispatch with `subagent_type: Explore`. It has no Edit/Write tools, but it keeps Bash,
+so the verbatim read-only line below is still what keeps it off `gh` writes and shell
+edits.
+
 Each batch prompt must carry, verbatim: "You are read-only: do not edit any file, do
 not run any `gh` write call, do not post or reply to any comment, never call the
 resolve mutation, do not commit or push. Any SQL is read-only SELECT/EXPLAIN against
-dev Postgres (the instance `DATABASE_URL` names) or the dev ClickHouse (`docker compose exec clickhouse`) — never write to either. Read
-only within the worktree path given; never read another worktree. Report only." — a
-dispatched subagent doesn't see this command file, so the per-thread approval gate
-above binds it only if you say so.
+dev Postgres (the instance `DATABASE_URL` names) or the dev ClickHouse
+(`docker compose exec clickhouse`) — never write to either. Read only within the
+worktree path given; never read another worktree. Report only." A dispatched subagent
+doesn't see this command file, so the per-thread approval gate above binds it only if
+you say so.
 Give each batch: its thread text, the worktree path, the verdict taxonomy and row
 fields below, and the targeted-read rule. Each batch returns those same row fields,
 one row per thread. After all batches return, run one cross-batch pass yourself to

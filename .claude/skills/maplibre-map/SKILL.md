@@ -1,12 +1,13 @@
 ---
 name: maplibre-map
-description: MapLibre GL map conventions for this repo (GSI basemaps, style switching, layer re-attach). Use when editing the Map tab, basemap switcher, heatmap, or POI layers.
+description: MapLibre GL map conventions for this repo (GSI and OSM basemaps, style switching, layer re-attach). Use when editing the Map tab, basemap switcher, or map layers.
 ---
 
 # MapLibre map — transit-app
 
-This repo uses MapLibre GL JS with free GSI basemaps (淡色/標準/航空写真) — NOT
-Mapbox. Ignore Mapbox style-spec / token / Studio guidance.
+This repo uses MapLibre GL JS with free basemaps — GSI 淡色 (the default), 標準 and
+航空写真, plus OpenStreetMap — NOT Mapbox. Ignore Mapbox style-spec / token / Studio
+guidance.
 
 ## Conventions
 - Keep MapLibre out of the entry chunk: map routes/pages are `React.lazy`.
@@ -21,12 +22,12 @@ Mapbox. Ignore Mapbox style-spec / token / Studio guidance.
   `isStyleLoaded()` stays false while raster tiles load, so the one-shot is missed
   and the overlay vanishes (flaky by tile speed). Use the repo's
   `styleReady.ts` helper (waits on `styledata` + an `idle` backstop).
-- POI names exist in dual casing — handle both when matching/labelling.
 
 ## Data viz
 - Encode signal, not volume: marker/heat size should track the metric (delay),
   not sample count.
-- Heatmap is served entirely from precomputed aggregates (no live `updates`
-  scan): no route filter → `agg_stop_daily`; a route filter → `agg_route_stop_daily`.
-  Both are deduped to one row per trip-stop event, so `samples` = observations, not
-  feed polls. Re-run `analyze` after ingest or the heatmap goes empty/stale.
+- `GET /delays/heatmap` (`api/routers/map.py`) is served entirely from precomputed
+  aggregates (no live `updates` scan): no route filter → `agg_stop_daily`; a route
+  filter → `agg_route_stop_daily`. Both are deduped to one row per trip-stop event,
+  so `samples` = observations, not feed polls. Re-run `analyze` after ingest or the
+  heatmap goes empty/stale.
