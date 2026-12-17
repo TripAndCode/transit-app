@@ -135,7 +135,7 @@ The script reads `BACKUP_DIR`, `BACKUP_KEEP` and `BACKUP_PING_URL` from the envi
 | Setting | What it does |
 | --- | --- |
 | `BACKUP_DIR` | Where backups go, as an absolute path or one starting `~/`. Default `~/transit-backup`. Keep it outside the checkout, so backups are never committed or built into an image. |
-| `BACKUP_KEEP` | How many complete backups stay on this machine. Default 7. A directory a run left incomplete, cut off by a crash or power loss, does not count. |
+| `BACKUP_KEEP` | How many complete backups stay on this machine. Default 7. A directory a run left incomplete, cut off by a crash or power loss, does not count, and is removed once it is older than all of them. |
 | `BACKUP_PING_URL` | A [healthchecks.io](https://healthchecks.io)-style check with a period of 1 day and a grace time of 2 hours. It is pinged when a backup completes, and at `<url>/fail` when one fails, so a failed or missed night alerts. |
 | `BACKUP_STORE_ENDPOINT`, `BACKUP_STORE_BUCKET`, `BACKUP_STORE_ACCESS_KEY_ID`, `BACKUP_STORE_SECRET_ACCESS_KEY` | Also upload each backup to S3-compatible storage, such as Cloudflare R2, under `<BACKUP_STORE_PREFIX>/<time>/`. The prefix defaults to `backups`. The key needs write access to that bucket. Set the bucket's own lifecycle rule to delete old backups. A failed upload keeps the local copy and pings `/fail`. |
 
@@ -315,7 +315,7 @@ The council report is a frozen feature: it keeps working, but nothing new is bui
    ```
 
    `--to` takes `stdout`, `slack` or `email`, and repeats. `--final` marks the day's last run (below). `deliver-council-report` takes `--month YYYY-MM`, `--locale en` and `--agency-id <id>` (repeatable). By default it covers every agency, in Japanese.
-5. Add the lines of [`deploy/standalone/delivery.crontab`](../deploy/standalone/delivery.crontab) to the host's crontab (`crontab -e`), with this checkout's path. Keep only the `--to` channels you configured. The digest runs at 10:00, and with `--final` at 13:00 and 14:00. The report's line runs at 10:15 and 13:15. Whether the host clock is on Japan time or UTC, every run falls after the poller's 09:00 JST step and before midnight in Japan time. A day's runs therefore all target the same day.
+5. Add the lines of [`deploy/standalone/delivery.crontab`](../deploy/standalone/delivery.crontab) to the host's crontab (`crontab -e`), with this checkout's path. Keep only the `--to` channels you configured. The digest runs at 10:00, and with `--final` at 13:00 and 14:00. The report's line runs at 10:15 and 13:15 from the 2nd of each month, so the first run normally finds the month settled. Whether the host clock is on Japan time or UTC, every run falls after the poller's 09:00 JST step and before midnight in Japan time. A day's runs therefore all target the same day.
 
 **Nothing is sent twice**: each message goes to each channel once per day for the digest, or once per month and agency for the report, each per language, however often the commands run. The `delivery_log` table records what each channel accepted. A run sends only what is not yet recorded, so the day's second run sends only what the first failed to send.
 
