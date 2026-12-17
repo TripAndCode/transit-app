@@ -39,7 +39,8 @@ Every such link comes from `routeHref`/`routesHref` in `frontend/src/routes/dest
   window that ends the day before `from`, and adds its per-stop mean beside the bars. Stops match by stop id
   and sequence. A stop missing from one window shows "—", never an interpolated value.
 - **Export.** The menu offers CSV only, with no print item. CSV is disabled while loading, on error, or while
-  a requested comparison is pending or has failed. Admins also get "Create snapshot" (`screen: "route_page"`).
+  a requested comparison is pending or has failed. A comparison refused because its window starts before the
+  retention floor is not a failure and leaves CSV enabled. Admins also get "Create snapshot" (`screen: "route_page"`).
 - **Other features' panels.** The performance standard's targets ([analysis-tab.md](analysis-tab.md) ▸ The
   Routes table ▸ Targets) and, for admins, the route's report card ([route-report-card.md](route-report-card.md)).
 

@@ -191,9 +191,16 @@ for one row per route over the scope (`compute_route_table` in
   `destinations.ts`).
 - **One population for every sort.** Routes observed fewer than `RANKING_MIN_SAMPLES`
   times are left out unless `sparse=1`. Retired route codes and routes that only ever
-  report zero delay are left out unless `retired=1` or `zero_delay=1`. The counts of each
-  (`retired_rows`, `zero_delay_rows`) cover every route the table ranks, so they don't
-  change with the sort or the page.
+  report zero delay are left out unless `retired=1` or `zero_delay=1`. Those are the
+  page's parameters; the `reports/route_table` API takes `include_sparse`,
+  `include_retired` and `include_zero_delay`. The counts of each (`retired_rows`,
+  `zero_delay_rows`) cover every route the table ranks, so they don't change with the
+  sort or the page.
+  - A route counts as zero-delay when every observation reads exactly 0 seconds, judged
+    over at least `ZERO_DELAY_DAYS` days through the agency's last day in the window and
+    at least `ZERO_DELAY_MIN_SAMPLES` observations (`zero_delay_route_codes` in
+    `pipeline/route_catalog.py`). Such a feed echoes the timetable rather than reporting
+    delay.
 - **Paging.** The screen asks for `REPORT_ROWS_MAX` rows and pages them twenty at a time,
   ranks running on across pages. The export carries every route, and a bar's length is
   measured against the whole table.
@@ -370,8 +377,10 @@ CSV preamble, the council report's footnotes, the delay record's summary and the
   observations, because a live day holds far fewer observations than an archive day.
 - **`feed_quality`.** The whole agency's observation coverage and clamp share over the
   period, whatever filter narrows the figures, by the agencies board's comparability rules
-  (`compute_agency_feed_quality`). A figure that can't be computed is null beside its
-  reason, never 0. The council report reuses the board's cached row instead of reading its
+  (`compute_agency_feed_quality`). So a report, the agencies board and the feed-quality
+  scorecard's month agree over the same days: all three end coverage at the newest day
+  any listed agency observed, and count the clamp share over the whole period. A figure
+  that can't be computed is null beside its reason, never 0. The council report reuses the board's cached row instead of reading its
   own.
 - **The credit.** Every report CSV's preamble ends with a one-cell credit for the open
   data behind it (`credit_line` in `pipeline/data_sources.py`), read from the frontend's
