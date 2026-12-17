@@ -4,6 +4,7 @@ else, and the readiness probe an uptime monitor reads."""
 import pytest
 
 from api.main import app
+from pipeline.agg_registry import METHOD_VERSION
 
 
 @pytest.mark.asyncio
@@ -34,10 +35,18 @@ async def test_config_exposes_both_auth_switches(client):
         "feedback_url",
         "llm_enabled",
         "weather_enabled",
+        "method_version",
     }
     assert isinstance(body["auth_enabled"], bool)
     assert isinstance(body["local_admin_enabled"], bool)
     assert isinstance(body["llm_enabled"], bool)
+
+
+@pytest.mark.asyncio
+async def test_config_names_the_current_method_version(client):
+    """The welcome page states the method behind every figure without fetching
+    one, so the version it names is the one every report names."""
+    assert (await client.get("/api/config")).json()["method_version"] == METHOD_VERSION
 
 
 @pytest.mark.asyncio

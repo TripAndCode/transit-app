@@ -112,186 +112,55 @@
   "landing": {
     "hero": {
       "open_dashboard": "Open the dashboard",
-      "view_dashboard": "View the dashboard (no sign-in needed)",
-      "live_badge": "Watching every public bus feed in Japan, minute by minute",
-      "title": "How closely do Japan's buses keep to the timetable?",
-      "lead": "We read every public GTFS-RT (real-time) bus feed in Japan every minute and compare each trip's reported delays with its published timetable, so feeds and regions can be compared side by side, each figure with its definition, period and the data behind it.",
-      "check_public_data": "Public data only",
-      "check_published_formula": "Definitions and formulas, published",
-      "check_unobserved_flagged": "Unobserved trips are flagged, not hidden",
-      "secondary_cta": "See the nationwide feeds"
-    },
-    "nav": {
-      "aria_label": "Main",
-      "feeds": "Nationwide feeds",
-      "method": "How we calculate",
-      "explore": "Digging in"
-    },
-    "status": {
-      "aria_label": "Current observation status",
-      "updated_at": "As of {{datetime}}",
-      "cadence": "Updated every minute",
-      "feeds_label": "Feeds monitored",
-      "feeds_value": "{{feeds}} feeds · {{cities}} cities",
-      "trips_label": "Trips observed today",
-      "trips_value": "{{count}}",
-      "responding_label": "Feeds responding now",
-      "responding_value": "{{live}} of {{feeds}}"
-    },
-    "sample_tag": "Sample data",
-    "stage": {
-      "map_alt": "A dotted map of Japan. Each dot colors an observed city by its on-time rate.",
-      "title": "Nationwide GTFS-RT observatory",
-      "subtitle": "Observatory · {{feeds}} feeds · {{cities}} cities",
-      "legend_title": "On-time rate",
-      "legend_band_high": "85% or more",
-      "legend_band_mid": "75–85%",
-      "legend_band_low": "65–75%",
-      "legend_band_poor": "Under 65%",
-      "legend_offline": "Feed offline",
-      "cities": {
-        "sapporo": "Sapporo",
-        "aomori": "Aomori",
-        "sendai": "Sendai",
-        "nagoya": "Nagoya",
-        "hiroshima": "Hiroshima",
-        "fukuoka": "Fukuoka",
-        "naha": "Naha"
-      },
-      "okinawa_inset": "Okinawa"
-    },
-    "doors": {
-      "everyone": {
-        "who": "Anyone, no account needed",
-        "body": "Watch a real day in a real city, played back bus by moving bus. Delay spreading through the morning and evening rush shows up in color, at a glance.",
-        "cta": "Open {{name}} →",
-        "chip_no_signup": "No sign-up",
-        "chip_mobile": "Works on phones"
-      },
-      "eyebrow": "WHO IT'S FOR",
-      "heading": "Three ways into the same data.",
-      "explore": {
-        "who": "Researchers, students, journalists, enthusiasts",
-        "title": "Compare and dig in",
-        "body": "Compare how reliably buses run across feeds and regions, then follow a figure down to the routes, hours and stops behind it.",
-        "cta": "See how a figure breaks down →",
-        "chip_method": "Method published"
-      },
-      "feeds": {
-        "who": "People who work with GTFS data",
-        "title": "Feed quality",
-        "body": "How complete each GTFS-RT feed is: how fresh, how much of the timetable it covers, and where trips go missing.",
-        "cta": "See the nationwide feeds →",
-        "chip_coverage": "Observation coverage",
-        "chip_gaps": "Where data is missing"
-      }
-    },
-    "chips": {
-      "csv": "CSV",
-      "png": "PNG",
-      "link": "Link"
-    },
-    "observatory": {
-      "eyebrow": "OBSERVATORY · Nationwide GTFS-RT watch",
-      "heading": "Japan's real-time bus feeds, side by side.",
-      "lead": "We watch every public real-time bus feed we can find; no arrangement with any operator is needed. Each feed shows how fresh it is, how much of its timetable it covers, and how its reported delays compare with the timetable.",
-      "shown_count": "Showing {{shown}} of {{total}} feeds",
-      "table_aria": "Feed status by city",
-      "col_city": "City",
-      "col_freshness": "Feed freshness (median)",
-      "col_ontime": "On-time rate",
-      "col_updated": "Last update",
-      "no_data": "Not enough data",
-      "offline": "Offline",
-      "ago_seconds": "{{n}}s ago",
-      "ago_minutes": "{{n}} min ago",
-      "footnote": "On-time rate is the share of observed stop departures whose last reported delay was no more than {{early}} min early or {{late}} min late, a figure from the feed's own predictions. Coverage is the share of scheduled trips the feed reported. The table compares feeds; it does not rank them.",
-      "rows": {
-        "aomori": "Aomori",
-        "sendai": "Sendai",
-        "toyama": "Toyama",
-        "gifu": "Gifu",
-        "kyoto": "Kyoto",
-        "hiroshima": "Hiroshima",
-        "matsuyama": "Matsuyama",
-        "naha": "Naha"
-      },
-      "see_all_link": "See all {{total}} feeds",
-      "feed_count_one": "{{count}} feed",
-      "feed_count_other": "{{count}} feeds",
-      "col_coverage": "Observation coverage",
-      "coverage_sub": "of scheduled trips",
-      "basis": "Sample period {{from}}–{{to}} · {{n}} observations across these feeds"
-    },
-    "method": {
-      "eyebrow": "HOW WE KNOW",
-      "heading": "Every number's origin, shown in full.",
-      "lead": "Collect, compare, publish — the same three steps, and the same definitions, everywhere in Japan.",
-      "step1_label": "01 · Collect",
-      "step1_title": "Collect",
-      "step1_body": "We fetch public GTFS-RT every minute and keep whatever arrives as-is. A minute we couldn't fetch is recorded too, not skipped over.",
-      "step1_gap_caption": "{{minutes}} min gap (gray)",
-      "step2_label": "02 · Compare",
-      "step2_title": "Compare",
-      "step2_body": "For each stop, we take the delay the feed last reported for it and compare that with the GTFS timetable, stop by stop. It is the feed's own prediction, not a measured departure.",
-      "step2_scheduled": "Scheduled",
-      "step2_difference": "Difference",
-      "step2_delta": "+{{delta}} · slightly late",
-      "step3_label": "03 · Publish",
-      "step3_title": "Publish",
-      "step3_body": "We publish the definitions, the formulas and the timetable version. Anyone who recalculates gets the same number.",
-      "step3_formula_ontime": "On-time = up to {{early}} min early, {{late}} min late",
-      "step3_formula_coverage": "Coverage = observed trips ÷ scheduled trips",
-      "step3_definition_version": "Definition v{{version}} · revised {{date}}",
-      "honesty_title": "What we don't hide",
-      "honesty_coverage": "Observation coverage, always shown alongside",
-      "honesty_unobserved_stops": "{{n}} unobserved stops, listed too",
-      "honesty_gaps": "Gaps in collection, shown in gray",
-      "honesty_changelog": "Definition change history, published",
-      "step2_reported": "Last reported"
-    },
-    "bustown": {
-      "eyebrow": "BUS TOWN",
-      "heading": "Watch a city's whole day, bus by moving bus.",
-      "body": "A past service day, replayed on the route map as each feed reported it. Green is on time; yellow to orange is late. Watch the colors shift through rush hour.",
-      "map_alt": "A sample playback of buses moving across a city's route map",
-      "caption": "{{city}} · playing back {{date}}",
-      "cta": "Open {{name}}"
-    },
-    "pause_toggle": {
-      "label": "Pause animations"
+      "view_dashboard": "View the dashboard (no sign-in needed)"
     },
     "footer": {
-      "disclaimer": "This service independently aggregates data each operator publishes; it is not an operator's official information. Every figure on this page is a sample.",
+      "disclaimer": "This service independently aggregates data each operator publishes; it is not an operator's official information.",
       "copyright": "© {{year}} {{name}}"
     },
-    "sample_label": "Sample (fictional values)",
-    "explore": {
-      "eyebrow": "DIG IN",
-      "heading": "From a headline down to the stops behind it.",
-      "lead": "Start from a period's figure for one agency, then ask which routes, which hours and which stretches of road account for it. Every step keeps the same period and the same definitions.",
-      "check_basis": "Each figure states its definition, period and number of observations",
-      "check_csv": "CSVs open with their definition and data source",
-      "check_cite": "Chart images, and links that reopen the same view, with the method version to cite",
-      "figure_aria": "A sample drill-down from one agency's period figure to the stretch of road behind it",
-      "agency": "Sample Transit",
-      "pulse_screen": "Pulse",
-      "pulse_question": "Average delay over the period",
-      "pulse_note": "{{diff}} more than the 90 days before",
-      "routes_screen": "Routes",
-      "routes_question": "Route with the most departures over 5 min late",
-      "routes_value": "Route 12",
-      "routes_note": "{{count}} departures over 5 min late, {{pct}}% of its observations",
-      "time_screen": "Time",
-      "time_question": "Worst weekday hour on that route",
-      "time_value": "{{from}}:00–{{to}}:00",
-      "time_note": "Average delay +{{delay}}",
-      "why_screen": "Why",
-      "why_question": "Where the time goes on that route",
-      "why_value": "{{pct}}% running between stops",
-      "why_note": "Slowest segment: {{segment}}, {{delay}} longer than the timetable allows",
-      "why_segment": "Central Station → City Hospital",
-      "basis": "Delay = the delay the feed last reported at each stop, a prediction, not a measured departure · {{from}}–{{to}} · {{n}} observations"
+    "subtitle": "Did that bus run to the timetable?",
+    "lead": "From the GTFS timetables and GTFS-RT (real-time) feeds that operators publish, this app makes bus delays comparable by route, stop and time of day. It is a third-party record that relies on no agreement with any operator. Every screen works without signing in.",
+    "facts": {
+      "registered_label": "Registered agencies",
+      "registered_value": "{{count}} ({{places}})",
+      "observed_label": "Agencies observed through {{date}}",
+      "on_time_label": "On time ({{preset}})",
+      "on_time_value": "Up to {{late}} late, up to {{early}} early",
+      "on_time_value_late": "Up to {{late}} late, any early departure",
+      "basis_asof": "Figures from the agency list as of {{date}}.",
+      "basis_earlier_one": "{{count}} more agency has observations ending earlier.",
+      "basis_earlier_other": "{{count}} more agencies have observations ending earlier.",
+      "basis_undated_one": "The remaining {{count}} agency has no observation day in this list.",
+      "basis_undated_other": "The remaining {{count}} agencies have no observation day in this list.",
+      "basis_coverage": "Any operator in Japan that publishes GTFS-RT can be added."
+    },
+    "screens": {
+      "heading": "What each screen tells you",
+      "lead": "Choosing an agency opens its Pulse first; from there you can follow its routes, hours and stops.",
+      "snapshot_label": "Snapshots",
+      "pulse": "How service went over the period, and what changed.",
+      "routes": "Which routes run the latest.",
+      "time": "Which days and hours run late.",
+      "why": "Dwell at stops or running between them, and which stretches run slower than the timetable.",
+      "compare": "Period against period, agency against agency, and why when they can't be compared.",
+      "live": "Today's trips, and how delay moves through the day.",
+      "places": "One stop, across every agency that serves it.",
+      "corridors": "A run of stops, across every agency along it.",
+      "bus_town": "Replays a past day stop by stop.",
+      "snapshot": "Saves the figures shown with their method version, so a citation can be checked later.",
+      "places_label": "Places (every agency)",
+      "corridors_label": "Corridors (every agency)"
+    },
+    "method": {
+      "heading": "How the figures are made",
+      "collect_title": "Collect",
+      "match_title": "Match",
+      "publish_title": "Publish",
+      "collect_body": "Polls each operator's published GTFS-RT at a short interval and keeps every poll as received. Time in which nothing arrived is counted too.",
+      "match_body": "Compares the delay prediction each feed last sent for each stop with the timetable. It is not an observed passing time. When the same departure is reported several times, the latest report is used.",
+      "publish_body": "Every figure carries its definition, period and how much data it rests on. A value with few observations is not ranked; it is shown for reference.",
+      "version": "The current method version is {{version}}.",
+      "corrections": "Errors in a figure can be reported through the contact given in <policy>Methodology and corrections policy</policy>."
     }
   },
   "tour": {
@@ -3783,5 +3652,9 @@
       "unknown_day": "{{count}} days with an operator whose timetable has no typical day of the day type",
       "not_served": "{{count}} days with an operator whose timetable holds none of its hub stops"
     }
+  },
+  "public_bar": {
+    "nav_label": "Main",
+    "choose_agency": "Choose an agency"
   }
 }

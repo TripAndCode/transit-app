@@ -85,6 +85,7 @@ from api.sso import DEV_SIGNING_KEY as _DEV_SIGNING_KEY
 from api.sso import SSO_ENV as _AUTH_ENV
 from api.sso import configured_signing_key, local_admin_enabled, session_signing_key, sign_in_enabled
 from api.sso import sso_status as auth_status
+from pipeline.agg_registry import METHOD_VERSION
 from pipeline.db import DEFAULT_DATABASE_URL
 from pipeline.flags import aflag, flag
 from pipeline.query.llm_client import llm_available
@@ -444,6 +445,7 @@ class ClientConfig(BaseModel):
     feedback_url: str | None
     llm_enabled: bool
     weather_enabled: bool
+    method_version: str
 
 
 # The SPA renders the feedback address as a link, so only these schemes leave the API
@@ -523,8 +525,9 @@ async def config():
     False when no LLM provider is usable or the operator's kill switch is off, so
     the SPA hides LLM-only affordances instead of offering ones that cannot answer.
     ``weather_enabled`` carries the one feature flag a screen must know before it
-    fetches: with it off, Why mounts no weather panel and requests nothing. Only
-    UI-gating flags are published here."""
+    fetches: with it off, Why mounts no weather panel and requests nothing.
+    ``method_version`` names the method behind every figure, so a page can state it
+    without fetching one. Only UI-gating flags and that version are published here."""
     enabled, _ = auth_status()
     return {
         "auth_enabled": enabled,
@@ -532,6 +535,7 @@ async def config():
         "feedback_url": feedback_url(),
         "llm_enabled": llm_available() and await aflag("ask_llm_enabled"),
         "weather_enabled": await aflag("weather_ingest_enabled"),
+        "method_version": METHOD_VERSION,
     }
 
 

@@ -2,64 +2,59 @@
 
 English | [日本語](welcome-page.ja.md)
 
-Public landing page, rendered outside `<App />` (`frontend/src/main.tsx`) so
-it owns the full viewport. One CTA decision
-(`frontend/src/pages/landing/useCtaKind.ts`) drives both the header button and
-the hero's primary CTA. Both go to the dashboard (`/`), which every visitor
-reaches; only the wording follows the session:
+Public page that says what the app answers, what each screen tells you and how
+its figures are made. It renders outside `<App />` (`frontend/src/main.tsx`), so
+it lays out its own column under the shared public top bar
+(`frontend/src/components/PublicTopBar.tsx`): the brand, Help and About this
+app, the language switch, and "Choose an agency", which forgets the stored
+agency and opens `/`. Signed-in users still reach the page.
+
+The page has one call to action, in the hero
+(`frontend/src/pages/landing/useCtaKind.ts`). It goes to the dashboard (`/`),
+which every visitor reaches; only the wording follows the session:
 
 - **Signed in:** "Open the dashboard" (`landing.hero.open_dashboard`).
 - **Anyone else, a session still loading included:** "View the dashboard (no
-  sign-in needed)" (`landing.hero.view_dashboard`). The page asks nothing else of a reader: sign-in is for the
-  site's administrators, so the hero carries no sign-in note.
+  sign-in needed)" (`landing.hero.view_dashboard`). The page asks nothing
+  else of a reader: sign-in is for the site's administrators, so the hero
+  carries no sign-in note.
 
-Below 720px the header hides its copy of the CTA, since the hero's sits in the
-first screen.
-
-Signed-in users still reach the page.
-
-## Every figure is a labelled sample, never a live read
+## Every figure is read, never a sample
 
 The page is written for the reader `docs/features/audience.md` names: someone
 interested in transit or data who compares feeds nationwide and digs into delay
-patterns. It walks them through what the product shows: a nationwide real-time
-observatory, feeds compared side by side, one figure followed down from Pulse
-through Routes and Time to Why, a Bus Town day replayed stop by stop, and the
-calculation method behind every number. It draws only static fixture data from
-`frontend/src/pages/landing/welcomeSample.ts`. Nothing on `/welcome` calls the
-API for its figures, so a signed-out visitor is never shown a real agency's
-numbers. Every figure, table, chart and the map carries a visible "Sample"
-label (`SampleTag`), so it reads as illustrative rather than live. The two
-large figures, the status bar and the drill-down example, use the stronger
-`landing.sample_label` wording, サンプル（架空の値）.
+patterns. Its figures come from two places only:
 
-The page states what a delay is the same way the app does: the delay the feed
-last reported at each stop, a prediction rather than a measured departure. The
-drill-down example closes with the basis line every real figure carries
-(definition, period, number of observations), and the feed table states its
-period and observation count above its on-time definition. The table compares
-feeds without ranking them, and the page shows no letter grade, since grades
-stay on the admin pages.
+- **The agency list** (`GET /api/agencies`, `useAgencies`): how many agencies
+  are registered and in which prefectures, and how many have observations
+  through the newest observed day (`frontend/src/pages/landing/welcomeFacts.ts`).
+  Under them, one sentence each gives the list's as-of date (Japan time), how
+  many agencies stop earlier and how many have no observation day, so a count
+  never stands alone.
+- **The on-time default** (`frontend/src/api/onTimeDefault.json`): the window
+  every default figure uses. It needs no request, so it shows even when the
+  agency list cannot be read; the agency figures are then left out rather than
+  shown as zero.
 
-The one link that leaves the page for a real destination is the Bus Town
-section's own CTA (`BusTownTeaser.tsx`): it goes straight to Bus Town for
-the visitor's last-chosen agency (`readLastAgency`), or to `/` to choose one
-when none is stored yet, signed in or not (`busTownLink.ts`). Every other link on the page (the header nav, the three
-"who it's for" cards, each section's own in-page link) points at an anchor
-(`#observatory`, `#explore`, `#bus-town`, `#method`) on this same page, never
-a destination the product doesn't have.
+Nothing on the page is a fixture, and nothing on it moves.
 
-## Motion pauses from one control
+## Each screen and what it answers
 
-The hero's observatory stage, the Bus Town mini map, and the method section's
-flow indicator each loop a small CSS animation (a breathing city dot, buses
-riding a motion path, a pulse moving through the three pipeline steps),
-declared only inside `@media (prefers-reduced-motion: no-preference)` so a
-visitor who has asked for less motion never receives them. A single visible
-toggle in the header (`PauseToggle.tsx`) freezes every one of them at once,
-regardless of that media query, via `.landing-shell.is-paused *, ::before,
-::after { animation-play-state: paused }` — the one override that must apply
-whether or not reduced motion is already in effect.
+One line per screen, each with the question it answers. An agency's screens
+open for the agency the reader last chose (`readLastAgency`), while the agency
+list still has it; otherwise they open `/`, where the reader chooses one.
+Places and Corridors span every agency and link straight to `/places` and
+`/corridors`. Snapshots are named but not linked, since a snapshot is reached
+from the figure it saves.
+
+## How the figures are made
+
+Three steps (collect, match, publish) state what an observation is: the delay
+prediction each feed last sent for each stop, compared with the timetable,
+not an observed passing time. Under them sit the default on-time sentence
+(`onTimeSentence`), the current method version from `GET /api/config`
+(`method_version`, left out when the server does not send one), and a link to
+the methodology and corrections policy in the reader's language.
 
 ## Ways back to it
 
@@ -99,39 +94,29 @@ other `/api/me/*` route refuses a signed-out caller.
 
 | File | Role |
 |---|---|
-| `frontend/src/pages/LandingPage.tsx` | Page shell: header, section order, footer |
+| `frontend/src/pages/LandingPage.tsx` | Page shell: hero with the facts and the CTA, the screen list, the method, footer |
 | `frontend/src/pages/LandingPage.css` | All of the page's own styling, reusing `global.css` tokens |
-| `frontend/src/pages/landing/useCtaKind.ts` | The one CTA decision, shared by the header and hero |
-| `frontend/src/pages/landing/CtaLink.tsx` | Renders that CTA, used in both places |
-| `frontend/src/pages/landing/WelcomeHero.tsx` | Headline, lead, CTAs, and the observatory stage |
-| `frontend/src/pages/landing/ObservatoryStage.tsx` | The hero's dark dotted map of Japan |
-| `frontend/src/pages/landing/StatusBar.tsx` | The fixture figures under the hero (feeds monitored, trips observed today, feeds responding) |
-| `frontend/src/pages/landing/AudienceCards.tsx` | "Who it's for": three in-page links into the sections below |
-| `frontend/src/pages/landing/FeedTable.tsx` | Sample feed comparison table: freshness, observation coverage, on-time rate |
-| `frontend/src/pages/landing/ExploreSection.tsx` | One sample figure followed down through Pulse, Routes, Time and Why, with its basis line |
-| `frontend/src/pages/landing/MethodSteps.tsx` | Collect/compare/publish pipeline and the "what we don't hide" honesty list |
-| `frontend/src/pages/landing/BusTownTeaser.tsx` | Bus Town mini map and its one real CTA (`busTownLink.ts`) |
-| `frontend/src/pages/landing/PauseToggle.tsx` | The page's one motion control |
-| `frontend/src/pages/landing/welcomeSample.ts` | Every static fixture value the page draws |
-| `frontend/src/pages/landing/severityStyle.ts` | Maps a fixture band to the app's shared delay-severity ramp |
+| `frontend/src/components/PublicTopBar.tsx` | The top bar shared by the public pages |
+| `frontend/src/pages/landing/welcomeFacts.ts` | Reduces the agency list to the page's figures, and words the on-time window |
+| `frontend/src/pages/landing/useCtaKind.ts` | The CTA decision |
+| `frontend/src/pages/landing/CtaLink.tsx` | Renders that CTA |
 | `frontend/src/api/authExpiry.ts` | Refetches the session on an auth-required 401 |
 
 ## i18n
 
-Every visible string on the page lives under `landing.*`
-(`frontend/src/i18n/locales/{ja,en}.json`), one sub-key per section
-(`landing.hero.*`, `landing.stage.*`, `landing.status.*`, `landing.doors.*`,
-`landing.observatory.*`, `landing.explore.*`, `landing.method.*`, `landing.bustown.*`, `landing.pause_toggle.*`,
-`landing.footer.*`, `landing.chips.*`), plus `landing.nav.*` for the header's in-page links and
-`landing.sample_tag` for the shared "Sample data" label. The page reuses
-three strings that already exist for the rest of the app rather than
-duplicating them: `header.app_title`/`header.app_tagline` for the brand, and
-`nav.bus-town` for the Bus Town nav link and CTA.
+The page's own strings live under `landing.*`
+(`frontend/src/i18n/locales/{ja,en}.json`): `landing.subtitle`, `landing.lead`,
+`landing.facts.*`, `landing.screens.*`, `landing.method.*`, `landing.hero.*`
+for the CTA and `landing.footer.*`. The top bar's two strings are
+`public_bar.*`. The page reuses strings that already exist for the rest of the
+app rather than duplicating them: `nav.about` for its heading, the `nav.*`
+screen names, `definitionMeta.preset.*` for the on-time preset and
+`header.app_title` for the brand.
 
 ## How to verify manually
 
 1. With SSO configured, sign out and open `/welcome` — expect "View the
-   dashboard (no sign-in needed)" in the header and in the hero, and no
+   dashboard (no sign-in needed)" in the hero and nowhere else, and no
    sign-in note or link in the hero.
 2. Signed out, open a deep link such as
    `/agencies/1/routes?routes=12&sort=on_time` — expect that view at that
@@ -139,23 +124,19 @@ duplicating them: `header.app_title`/`header.app_tagline` for the brand, and
 3. Sign in as an admin, then choose "About this app" in the rail — expect
    `/welcome` with "Open the dashboard".
 4. Sign out from the account page — expect `/welcome`.
-5. Click the header's pause toggle — expect every looping animation on the
-   page (the stage dots, the Bus Town markers, the method flow pulse) to
-   freeze in place, and the toggle to flip back to playing on a second
-   click.
+5. Open `/welcome` with a stored agency, then choose "Routes" in the screen
+   list — expect that agency's Routes tab. Choose "Choose an agency" in the
+   top bar, come back and choose "Routes" again — expect `/`.
 6. At a 360px-wide viewport, in both languages — expect no sideways scroll,
-   the pause toggle as an icon beside the brand, and the CTA only in the
-   hero.
-7. Click the Bus Town section's button — expect it to land on that agency's
-   Bus Town tab when a last-chosen agency is stored, or on `/` to choose one
-   otherwise, signed in or not.
-8. Automated coverage: `frontend/src/pages/LandingPage.test.tsx`,
+   and every control in the top bar at least 44px tall.
+7. Automated coverage: `frontend/src/pages/LandingPage.test.tsx`,
    `frontend/src/pages/LandingPage.css.test.ts`,
-   `frontend/src/pages/landing/busTownLink.test.ts`,
-   `frontend/src/pages/landing/severityStyle.test.ts`,
+   `frontend/src/pages/landing/welcomeFacts.test.ts`,
+   `frontend/src/components/PublicTopBar.test.tsx`,
    `frontend/src/pages/AccountPage.test.tsx`,
    `frontend/src/pages/LoginPage.test.tsx`,
    `frontend/src/components/Sidebar.test.tsx`,
    `frontend/src/components/OnboardingGate.test.tsx`,
    `frontend/src/main.readerAccess.test.tsx`,
-   `frontend/src/api/authExpiry.test.ts`.
+   `frontend/src/api/authExpiry.test.ts`,
+   `tests/api/test_app_meta.py`.
