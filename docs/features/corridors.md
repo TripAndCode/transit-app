@@ -35,6 +35,11 @@ corridor when it calls at `MIN_CONSECUTIVE_PLACES` (2) neighbouring points in a 
 Two leaves out a route that only crosses the corridor at one place, and is the most a two-place
 corridor allows.
 
+- **Calls.** Consecutive calls at one place's stops count as one call. Calls off the corridor are ignored.
+  Passing a point without calling breaks the run.
+- **Which hour.** A trip is filed under its departure from the first place of its first serving run, or its
+  first timed departure if there is none. Untimed trips count in totals and in no hour.
+- **Planned running time** runs from departure at the first place to arrival at the second.
 - **Where the trips come from.** Each operator's version in force, its typical day and its
   readability come from `stop_supply.agency_statuses`, as on the place screen and the supply map.
   The supply aggregates hold no trips, so the trips come from that version's archived stop times
@@ -63,6 +68,7 @@ Beside it, `observed[].operators[].serving` (`_serving_at`) gives the corridor's
   come from the version in force each day.
 - A day with no on-time counts for those routes leaves both sides and is counted in
   `uncounted_days`. Coverage never divides a partial numerator by a whole denominator.
+- `observed` is `null` when no serving trip names a route.
 - It counts routes, not trips, so it also takes trips that turn short or branch off. It can exceed
   the place figure, which counts only departures with a scheduled time. Nothing is pooled across
   operators or places.
@@ -74,17 +80,21 @@ Each trip-day weighs once, however many places it calls at.
 
 - **Departures** come from `trip_departures` in ClickHouse. Its `trip_id` matches the timetable only
   under `static_join`, so any other strategy reads `unmatched` with no figure.
+- **On time** is `-60 <= dep_delay <= 300`, the place figure's edges.
 - **Serving calls** come from the version in force on the trip-day (`serving_calls`, `version_on`).
   A departure counts only when its `(stop_sequence, stop_id)` is one of them, so a row joined under
   another version's sequences is never misread.
+- **No serving call observed.** Such a trip-day is not a trip-day.
 - **Exact arithmetic.** Shares and their sum are `Fraction`s, and the percentage rounds half-up from
   the exact mean. The interval comes from `assess`, with the sum of shares as the on-time count.
 - **Gate.** `trip_figures` applies the place figure's gate with trip-days as the sample. Coverage
   divides observed trip-days by planned serving trips (`planned_by_day`). A day whose plan cannot be
-  read leaves both sides. When no day's plan can be read, the figure is withheld.
+  read leaves both sides. When no day's plan can be read, the figure is withheld. Implausible readings are
+  the operator's whole-feed share (`feed_counts`).
 - **Statuses.** `ok` has a figure. `unmatched`, `no_timetable` and `read_failed` have none, and no
   status reads as zero.
-- **Cache.** Each operator's read is cached per agency for five minutes (`_operator_trips`).
+- **Cache.** Each operator's read is cached per agency for five minutes (`_operator_trips`). A
+  `read_failed` timetable read is cached only briefly (`cache_briefly`).
 
 ## Running time between places
 
@@ -100,7 +110,8 @@ stops at both places. It reads `agg_route_segment_runtime` over slow zones' wind
   then asks the archived timetables in force for a direct pair (`_DIRECT_PAIRS_SQL`). None reads
   `no_direct_pair`. A pair that exists, no timetable in force, a failed read or renumbered stops
   (`direct_pair_planned`) read `no_observed_runs`, which claims nothing is missing.
-- **Withheld figures.** Below `MIN_WEEK_SAMPLES` runs it reads `too_few_runs`, with the run count.
+- **Withheld figures.** Below `MIN_WEEK_SAMPLES` runs the stretch figures are withheld and it reads
+  `too_few_runs`, with the run count. The slow-segments map still shows such a week's median.
   An empty newest week reads `no_runs_newest_week`, and untrusted arrivals read `unavailable`. No
   status reads as zero.
 - **Never pooled or ranked.** Operators stand side by side. Nothing ranks stretches by minutes lost
@@ -152,6 +163,8 @@ print (`CouncilCorridors.tsx`).
   named in `others`, and nothing of theirs is read.
 - **Failure.** A failed read leaves the report standing with `corridors: null`. The text and screen
   say "could not be read", never "none". A snapshot stores the section in both languages.
+  - A failed stamp leaves the corridors without `definition`.
+  - A snapshot taken before the section existed has no `corridors` key.
 
 ## Example: 広島駅–紙屋町
 

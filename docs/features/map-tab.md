@@ -37,6 +37,8 @@ stop crossings.
   reporting, so a quiet night still opens on the agency's network.
 - Live applies only `routes`, `late` and `early` (`LIVE_SCOPE_APPLIED`). Any other condition
   carried over from another screen is greyed and kept for the screens that use it.
+- With all routes selected, the right panel lists routes by maximum delay.
+- Selecting a route groups trips by `direction_id`, falling back to `trip_headsign`.
 - A routes change drops the focused route, direction and trip in the same URL write
   (`liveScope.ts`).
 - The tiles count each trip's latest report against the scope's on-time window, so "late" follows
@@ -131,6 +133,15 @@ view**, **Play the day**, a link to replay a past day in Bus Town, and **Layers*
   The class comes from `pipeline.day_types.load_day_types`. A route with fewer than
   `MIN_SAME_CLASS_BASELINE_DAYS` such days falls back to all its days, and the response does not
   say which was used. Baselines are read at most once every five minutes per agency.
+  - Today's figures are computed live from `updates_live`. The baseline comes from `agg_route_daily_dist`.
+  - **Day-type classes** come from the agency's calendar. On a feed split 平日 / 土曜 / 日祝, a Saturday is
+    compared with past Saturdays, and a holiday run on the Sunday timetable with past Sundays and
+    holidays. On a feed split 平日 / 土日祝, a 土日祝 day is compared with past Saturdays, Sundays and
+    holidays together.
+  - **Baseline definition.** `mean` = summed delay / summed observations. `p90` comes from merged delay
+    histograms. `late5_pct` is the share of those observations more than five minutes late.
+    `baseline_samples` is the observation count.
+  - A timetable load that changes a date's class takes effect on the next request.
 - **`/today/service-hours`** answers `{date, hours}`, with `hours` as UTC instants or null.
   `pipeline/service_hours.py` reads them from the timetable alone, with the same `running` rule as
   the planned trip counts (`pipeline.planned_trips.plan_ctes`). Times past midnight belong to the

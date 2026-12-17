@@ -51,7 +51,8 @@ One `snapshots` row (`db/migrations/0092_snapshots.up.sql`):
 - **`routes`** and **`credit`**: the agency's route catalogue, so rows keep their labels, and the
   open-data credit per language.
 - **A Routes table's side panels**: headway quality, stored only when the table is sorted by on-time,
-  and the performance standards, per language.
+  and the performance standards, per language. The `headway` panel has no prose, so it is stored once,
+  not per language.
 - **A route's page**, in place of `report`: the agency's route lists the summary card ranks from, and
   per language the route's targets and its delay by stop on its variant, with the line geometry dropped.
   The same 409 rule applies between languages.
@@ -83,7 +84,8 @@ A conditions panel comes before any figure, in a calm tone rather than as a warn
 The observed days are not stored, so the panel does not state them.
 
 A Routes table is headed by what its sort ranks, with how many routes met the conditions. It shows
-the top ten and a button for every stored route. Rows are not links, since a route's live page would
+the top ten and a button for every stored route. The table leaves out the observations and early-rate
+columns. Rows are not links, since a route's live page would
 show today's figures. The side panels draw from their stored responses. A snapshot taken before they
 were stored says in one line that they are not part of it.
 
@@ -114,7 +116,7 @@ The print then puts the link in the page's foot, above the print time:
   all but the serving time (`printSnapshot.ts`). A page loaded before a rebuild prints without a link,
   says the figures changed after it opened, and leaves the snapshot in the admin list.
 - **Never held back.** A refused create (409 or 413), a network failure, or a create and read that take
-  longer than `PRINT_SNAPSHOT_WAIT_MS` still print, without a link, and the screen says so calmly. A
+  longer than `PRINT_SNAPSHOT_WAIT_MS` (20 s) still print, without a link, and the screen says so calmly. A
   live-scanned scope is the likeliest to go without one. The wait is bounded for the reader's sake.
 - **Called off when the view changes.** A new scope, a new response or leaving the report while the
   snapshot is taken cancels the print, since the page is no longer the one asked for.
@@ -152,13 +154,14 @@ answers one report and a route's page is several responses.
 
 - **Like for like.** The endpoint replays the stored `params`, with their resolved dates, through
   `render_report` in the reader's language. A query the current code refuses answers `not_computable`.
-  An agency no longer listed answers `agency_removed`. The page says either calmly.
+  An agency no longer listed answers `agency_removed`. Both come as `{"report": null, "unavailable": ...}`. The page says either calmly.
 - **What is compared.** Only what the page prints, at its printed precision, never prose
   (`snapshotCompare.ts`):
   - the Routes table's figure columns, rows matched by route. A route on one side only is marked
     "only in the snapshot" or "only today". Only when a side reached its row limit does the page add
     that the route may have moved past the limit;
-  - the council report's headline tiles, read from the same table as the tiles (`councilTiles.ts`);
+  - the council report's headline tiles, read from the same table as the tiles (`councilTiles.ts`). The
+    early-departure tile counts only when the snapshot's definition names a threshold;
   - the council report's corridors, matched by corridor id. A section that could not be read is not
     evidence of removed corridors;
   - a figure missing on one side counts as moved. The side panels are never compared.
@@ -166,8 +169,11 @@ answers one report and a route's page is several responses.
   figures. When the method or the on-time window differs, the page says a difference may come from
   the method rather than the data.
 - **Cost.** The endpoint computes on a public path, so it is held to `SNAPSHOT_TODAY_LIMIT`, stricter
-  than the snapshot read's `DEFAULT_LIMIT` (`api/middleware/ratelimit.py`). The page reuses one answer
-  for five minutes and asks again on a language switch. A caller over the limit gets a calm note to
+  than the snapshot read's `DEFAULT_LIMIT` (`api/middleware/ratelimit.py`).
+  - `SNAPSHOT_TODAY_LIMIT` is 10 a minute. `DEFAULT_LIMIT` is 60 a minute.
+  - Five-minute compute caches sit behind `/today`: the Routes table's computation and the agencies board
+    behind the council verdict.
+  - The page reuses one answer for five minutes and asks again on a language switch. A caller over the limit gets a calm note to
   wait, with no retry button.
 
 ## Where the code lives
