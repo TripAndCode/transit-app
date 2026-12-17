@@ -82,7 +82,7 @@ and the list stay, because this is the printable period document.
 `delay_certificate` is shown as 遅延の記録（参考） / "Delay record (for reference)".
 
 - It is the service's reference document, built from the operator's real-time
-  feed. It is not a certificate the operator issues. Its copy, CSV name and
+  feed. It is not a certificate issued by the operator. Its copy, CSV name and
   footnotes never use that word, and the card carries a disclaimer naming the
   operator. `tests/frontend/i18n_glossary.test.mjs` holds the copy to this.
 - The type id, `doc=certificate` and the API keep the old name, so links and saved
