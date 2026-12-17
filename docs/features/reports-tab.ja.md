@@ -154,4 +154,4 @@
 ## i18n
 
 - 期間のまとめと保存ビューの文字列は `design` のi18n名前空間（`frontend/src/i18n/design.ts`、`useTranslation("design")` で読み込み）から来ます。画面の見出しと `doc` のストリップは `frontend/src/i18n/locales/{ja,en}.json` の `saved.*` を使います。`docs/features/route-analysis-tab.md` のi18nの節が、その `ja`/`en` のキーの対応と文言の確認方法を説明します。
-- すべてのレポートのレスポンスは、`docs/features/analysis-tab.md` のi18nの節にある同じ `definition` ブロックを運びます。このタブは、そのロジックを重複させず、共有の `DefinitionMetaBlock` コンポーネントを通して描画します。
+- すべてのレポートのレスポンスは、`docs/features/analysis-tab.md` の「定義の刻印」の節にある同じ `definition` ブロックを運びます。このタブは、そのロジックを重複させず、共有の `DefinitionMetaBlock` コンポーネントを通して描画します。

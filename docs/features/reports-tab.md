@@ -499,6 +499,6 @@ than issuing their own requests.
   `docs/features/route-analysis-tab.md`'s i18n section describes how its
   `ja`/`en` key parity and wording are checked.
 - Every report response carries the same `definition` block described in
-  `docs/features/analysis-tab.md`'s i18n section; this tab renders it through
+  `docs/features/analysis-tab.md`'s "The definition stamp" section; this tab renders it through
   the shared `DefinitionMetaBlock` component rather than duplicating that
   logic.
