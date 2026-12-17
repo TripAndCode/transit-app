@@ -3411,7 +3411,6 @@
     "search_subtitle": "A stop with every operator serving it, side by side.",
     "search_label": "Stop name",
     "search_none": "No place matches that name.",
-    "search_hit": "{{operators}} · {{stops}} stops",
     "list_separator": ", ",
     "corridors": {
       "title": "Corridors through this place"
@@ -3431,7 +3430,18 @@
       "tip_split": "{{tip}} ({{split}})",
       "part": "{{name}} {{count}}",
       "table_view": "View as a table"
-    }
+    },
+    "search_status_one": "{{count}} place with “{{text}}” in its name or a stop's name.",
+    "search_status_other": "{{count}} places with “{{text}}” in their name or a stop's name.",
+    "search_status_more": "Showing the first {{shown}} places with “{{text}}” in their name or a stop's name. Type a little more to narrow them down.",
+    "search_stops_note": "Each count is the number of stops (boarding points) at the place, every operator's together.",
+    "search_shared_title": "Served by more than one operator",
+    "search_single_title": "Served by one operator",
+    "search_col_place": "Place",
+    "search_col_operators": "Operators",
+    "search_col_stops": "Stops",
+    "search_stop_count_one": "{{count}} stop",
+    "search_stop_count_other": "{{count}} stops"
   },
   "corridors": {
     "title": "Corridor",

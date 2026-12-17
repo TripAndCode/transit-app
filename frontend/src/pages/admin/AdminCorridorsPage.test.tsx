@@ -19,7 +19,7 @@ const CORRIDOR: AdminCorridor = {
   ],
 };
 
-const HITS = { places: [{ place_id: "p9", name: "Kamiyacho", agencies: ["Bus", "Tram"], stops: 4 }] };
+const HITS = { places: [{ place_id: "p9", name: "Kamiyacho", agencies: ["Bus", "Tram"], operators: 2, stops: 4 }], truncated: false };
 
 type Call = { url: string; method: string; body: unknown };
 

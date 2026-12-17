@@ -3410,8 +3410,7 @@
     "search_title": "停留所（全事業者）",
     "search_subtitle": "一つの停留所を、そこに停まるすべての事業者で並べて見ます。",
     "search_label": "停留所名",
-    "search_none": "その名前の停留所はありません。",
-    "search_hit": "{{operators}} · 停留所 {{stops}}か所",
+    "search_none": "その名前の場所はありません。",
     "list_separator": "、",
     "corridors": {
       "title": "この停留所を通る路線軸"
@@ -3431,7 +3430,18 @@
       "tip_split": "{{tip}}（{{split}}）",
       "part": "{{name}} {{count}}本",
       "table_view": "表で見る"
-    }
+    },
+    "search_status_one": "「{{text}}」を名前か停留所名に含む場所 {{count}}件です。",
+    "search_status_other": "「{{text}}」を名前か停留所名に含む場所 {{count}}件です。",
+    "search_status_more": "「{{text}}」を名前か停留所名に含む場所の最初の{{shown}}件を表示しています。もう少し入力すると絞り込めます。",
+    "search_stops_note": "数は、その場所にある停留所（のりば）の数で、乗り入れる事業者の分を合わせています。",
+    "search_shared_title": "複数の事業者が停まる場所",
+    "search_single_title": "1事業者だけが停まる場所",
+    "search_col_place": "場所",
+    "search_col_operators": "事業者",
+    "search_col_stops": "停留所数",
+    "search_stop_count_one": "{{count}}か所",
+    "search_stop_count_other": "{{count}}か所"
   },
   "corridors": {
     "title": "路線軸",

@@ -20,6 +20,7 @@ from httpx import ASGITransport
 
 from pipeline import static_archive, stop_places, stop_supply
 from pipeline.day_types import fallback_day_type, public_holidays_between
+from pipeline.reports import places as places_report
 from pipeline.static_loader import load_static
 
 FIRST, LAST = date(2026, 1, 1), date(2026, 12, 31)
@@ -279,8 +280,35 @@ async def test_each_member_carries_its_platform_code_or_null(two_operators, pg_c
 
 async def test_a_search_finds_the_place_by_any_of_its_stops_names(two_operators, api):
     body = (await api.get("/api/places", params={"q": "紙屋"})).json()
-    assert [(p["name"], p["agencies"], p["stops"]) for p in body["places"]] == [("紙屋町", ["A交通", "B電鉄"], 2)]
+    assert [(p["name"], p["agencies"], p["operators"], p["stops"]) for p in body["places"]] == [
+        ("紙屋町", ["A交通", "B電鉄"], 2, 2)
+    ]
+    assert body["truncated"] is False
     assert (await api.get("/api/places", params={"q": "  "})).status_code == 422
+
+
+async def test_a_search_counts_two_operators_of_one_name_as_two(two_operators, api, pg_conn):
+    _, b = two_operators
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE agencies SET agency_name = 'A交通' WHERE agency_id = %s", (b,))
+    pg_conn.commit()
+    (place,) = (await api.get("/api/places", params={"q": "紙屋"})).json()["places"]
+    assert (place["agencies"], place["operators"]) == (["A交通"], 2)
+
+
+async def test_a_search_cut_at_its_limit_says_so_and_keeps_the_shared_place(two_operators, api, pg_conn, monkeypatch):
+    _, b = two_operators
+    with pg_conn.cursor() as cur:
+        cur.execute("UPDATE static_stops SET stop_name = '紙屋町東' WHERE agency_id = %s AND stop_id = 'B2'", (b,))
+    pg_conn.commit()
+    full = (await api.get("/api/places", params={"q": "紙屋"})).json()
+    assert [p["name"] for p in full["places"]] == ["紙屋町", "八丁堀"]
+    assert full["truncated"] is False
+
+    monkeypatch.setattr(places_report, "SEARCH_LIMIT", 1)
+    cut = (await api.get("/api/places", params={"q": "紙屋"})).json()
+    assert [p["name"] for p in cut["places"]] == ["紙屋町"]
+    assert cut["truncated"] is True
 
 
 async def test_unknown_places_and_stops_are_not_found(two_operators, api):

@@ -34,11 +34,13 @@ class PlaceHit(BaseModel):
     place_id: str
     name: str | None
     agencies: list[str]
+    operators: int = Field(description="Operators serving the place; two may share one name in agencies.")
     stops: int
 
 
 class PlaceSearch(BaseModel):
     places: list[PlaceHit]
+    truncated: bool = Field(description="More places matched than the search returns.")
 
 
 class PlaceOfStop(BaseModel):
@@ -169,7 +171,8 @@ async def places_search(
     text = q.strip()
     if not text:
         raise HTTPException(status_code=422, detail="q must not be blank")
-    return PlaceSearch(places=[PlaceHit(**hit) for hit in await search_places(conn, text)])
+    found = await search_places(conn, text)
+    return PlaceSearch(places=[PlaceHit(**hit) for hit in found["places"]], truncated=found["truncated"])
 
 
 @router.get(

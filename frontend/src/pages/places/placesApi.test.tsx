@@ -7,7 +7,7 @@ import { usePlaceSearch } from "./placesApi";
 
 vi.mock("../../api/client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../api/client")>()),
-  apiGet: vi.fn(async () => ({ places: [] })),
+  apiGet: vi.fn(async () => ({ places: [], truncated: false })),
 }));
 
 function renderSearch(text: string) {

@@ -73,6 +73,9 @@ All three are public reads, outside any agency's scope (`api/routers/places.py`)
 
 - `GET /api/places?q=` lists up to 20 places whose name, or any of whose
   stops' names, holds the text: those served by more operators first.
+  `operators` counts the operators serving each place, which its `agencies`
+  names can understate when two operators share a name. `truncated` says
+  whether more places matched than it lists.
 - `GET /api/places/of-stop?agency_id=&stop_id=` gives an operator's stop's
   place, 404 without one. The supply map's opened stop and a route page's
   selected stop link through it.
@@ -108,7 +111,11 @@ An operator's figures are withheld (`shown: false`, `reason`) when a check of
 ## Screens
 
 `/places` (search) and `/places/:placeId` are lazy pages outside the agency
-routes, reached from the sidebar's Places link. The place's map is its own
+routes, reached from the sidebar's Places link. The search puts the places
+several operators serve in a table, their operators and stop count side by
+side, and lists the rest under their one operator. A line under the box says
+how many places it shows, and asks for a little more text when the search
+stopped at its limit. The place's map is its own
 chunk (`frontend/src/pages/places/PlaceMap.tsx`). The scope bar uses the
 period alone; any other condition that differs from its default shows
 greyed. Its list of stops folds one operator's stops that read alike

@@ -1,11 +1,12 @@
 import { useEffect, useEffectEvent, useState, type CSSProperties } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { explicitScopeQuery } from "../../api/scope";
 import { useUrlState } from "../../api/useUrlState";
 import { ErrorBanner } from "../../components/ErrorBanner";
 import { PageHeader } from "../../components/ui/PageHeader";
-import { placeHref, SEARCH_MAX_LENGTH, usePlaceSearch } from "./placesApi";
+import { SEARCH_MAX_LENGTH, searchedText, usePlaceSearch } from "./placesApi";
+import { PlaceSearchResults } from "./PlaceSearchResults";
 
 const MUTED: CSSProperties = { color: "var(--text-secondary)", fontSize: "var(--text-sm)" };
 const SEARCH_DEBOUNCE_MS = 300;
@@ -39,6 +40,16 @@ export function PlaceSearchPage() {
   const query = usePlaceSearch(text);
   const asked = text.trim().length > 0;
   const places = asked ? (query.data?.places ?? []) : [];
+  // A list kept from the previous search while the next one loads says no
+  // count: the count would be the previous search's.
+  const settled = asked && query.data != null && !query.isPlaceholderData;
+  const status = !settled
+    ? null
+    : places.length === 0
+      ? t("places.search_none")
+      : query.data?.truncated
+        ? t("places.search_status_more", { shown: places.length, text: searchedText(text) })
+        : t("places.search_status", { count: places.length, text: searchedText(text) });
   return (
     <div>
       <PageHeader eyebrow={t("places.search_eyebrow")} title={t("places.search_title")} subtitle={t("places.search_subtitle")} />
@@ -55,16 +66,16 @@ export function PlaceSearchPage() {
         />
       </label>
       {query.error ? <ErrorBanner error={query.error} onRetry={() => void query.refetch()} /> : null}
-      {asked && query.data && places.length === 0 && <p style={MUTED}>{t("places.search_none")}</p>}
+      {asked && (
+        <p role="status" style={{ ...MUTED, margin: "12px 0 0" }}>
+          {status}
+        </p>
+      )}
       {places.length > 0 && (
-        <ul style={{ listStyle: "none", padding: 0, margin: "16px 0 0", display: "flex", flexDirection: "column", gap: 10 }}>
-          {places.map((p) => (
-            <li key={p.place_id}>
-              <Link to={placeHref(p.place_id, period)}>{p.name ?? t("places.unnamed")}</Link>
-              <div style={MUTED}>{t("places.search_hit", { operators: p.agencies.join(t("places.list_separator")), stops: p.stops })}</div>
-            </li>
-          ))}
-        </ul>
+        <>
+          <p style={{ ...MUTED, margin: "2px 0 0" }}>{t("places.search_stops_note")}</p>
+          <PlaceSearchResults places={places} period={period} />
+        </>
       )}
     </div>
   );
