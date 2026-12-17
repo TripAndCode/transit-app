@@ -191,7 +191,7 @@ Agencies ページから読み込み直すか、`python gtfs_pipeline.py refresh
 - 事業者の現地時刻で 07:00〜20:00 のあいだに 1 回。事業者ごとに RT フィールドのカバレッジ
   判定を更新するのは、この時間帯のポークだけです。判定が切れると、その事業者ではいくつかの
   レポートが空になります
-  （[RT フィールドのカバレッジの判定](features/admin-control-room.ja.md#rt-フィールドのカバレッジの判定)）。
+  （[RT フィールドのカバレッジの判定](features/admin-control-room.ja.md#rt-フィールドのカバレッジ判定)）。
 
 Railway の cron サービス 1 つで両方をまかなえます。同じリポジトリからサービスを作り、
 **Cron Schedule** を `5 1,15 * * *` にします（JST の 00:05 と 10:05。Railway は予定を UTC で
