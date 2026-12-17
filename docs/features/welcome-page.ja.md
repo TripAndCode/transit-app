@@ -2,26 +2,30 @@
 
 [English](welcome-page.md) | 日本語
 
-公開のランディングページです。`<App />` の外（`frontend/src/main.tsx`）で描画されるので、ビューポート全体を自分で使います。CTA の判断は一か所（`frontend/src/pages/landing/useCtaKind.ts`）にあり、ヘッダーのボタンとヒーローの主要 CTA の両方を決めます。どちらも行き先はダッシュボード（`/`）で、誰でも開けます。セッションによって変わるのは文言だけです。
+アプリが何に答えるか、画面ごとに何がわかるか、数字がどうつくられるかを伝える公開のページです。`<App />` の外（`frontend/src/main.tsx`）で描画されるので、共通の公開用トップバー（`frontend/src/components/PublicTopBar.tsx`）の下に自分で列を組みます。トップバーには、ブランド、ヘルプと「このアプリについて」、言語の切り替え、そして保存された事業者を消して `/` を開く「事業者を選ぶ」があります。ログイン済みの利用者もこのページを開けます。
+
+行動を促すボタンはヒーローに一つだけです（`frontend/src/pages/landing/CtaLink.tsx`）。行き先はダッシュボード（`/`）で、誰でも開けます。セッションによって変わるのは文言だけです。
 
 - **ログイン済み：**「ダッシュボードを開く」（`landing.hero.open_dashboard`）。
 - **それ以外の人（セッションの読み込み中を含む）：**「ダッシュボードを見る（ログイン不要）」（`landing.hero.view_dashboard`）。ページは読者にそれ以外を求めません。ログインはサイトの管理者のためのものなので、ヒーローにログインの案内はありません。
 
-幅 720px 未満では、ヒーローの CTA が最初の画面に入るため、ヘッダーはその CTA の複製を隠します。
+## 数字はすべて読み取った値で、サンプルはない
 
-ログイン済みの利用者もこのページを開けます。
+このページは `docs/features/audience.md` が挙げる読者に向けて書かれています。交通やデータに関心があり、全国のフィードを比べ、遅延のパターンを掘り下げる人です。数字と版の出どころは三つだけです。
 
-## 数値はすべてラベル付きのサンプルで、ライブの値ではない
+- **事業者一覧**（`GET /api/agencies`、`useAgencies`）：登録している事業者の数、すべての事業者の都道府県がわかるときはその都道府県、事業者の選択画面と同じ基準（`frontend/src/components/agencyDirectory.ts` の `hasStopped`）で更新が続いている事業者の数です。まとめるのは `frontend/src/pages/landing/welcomeFacts.ts` です。その下に、一覧の時点（日本時間）、更新が止まっている事業者の数、観測日のない事業者の数をそれぞれ一文で添え、件数だけが単独で示されることはありません。
+- **定時の既定値**（`frontend/src/api/onTimeDefault.json`）：既定の数値すべてが使う定時の幅です。リクエストが要らないので、事業者一覧を読めないときにも表示されます。そのとき事業者の数字は、ゼロと示さずに省きます。
+- **アプリの設定**（`GET /api/config`）：現在の算出方法の版（`method_version`）。
 
-このページは `docs/features/audience.md` が挙げる読者に向けて書かれています。交通やデータに関心があり、全国のフィードを比べ、遅延のパターンを掘り下げる人です。製品が見せるものを順に案内します。全国のリアルタイム観測所、並べて比べるフィード、概況から路線、時間、要因へたどる一つの数値、停留所ごとに再生するバスタウンの一日、そしてすべての数値の裏にある計算方法です。描くのは `frontend/src/pages/landing/welcomeSample.ts` の静的なフィクスチャのデータだけです。`/welcome` は数値のために API を呼びません。そのためログインしていない訪問者に、実在する事業者の数値が見えることはありません。数値、表、グラフ、地図のすべてに「サンプルデータ」のラベル（`SampleTag`）が見える形で付き、ライブではなく例示として読めます。大きな二つの数値であるステータスバーと掘り下げの例には、より強い文言の `landing.sample_label`、サンプル（架空の値）を使います。
+ページにフィクスチャの値はなく、動くものもありません。
 
-遅延とは何かも、アプリと同じ言い方で示します。フィードが各停留所について最後に報告した遅延で、実測の出発ではなく予測です。掘り下げの例は、実際の数値がすべて添える根拠の行（定義、期間、観測数）で締めくくり、フィードの表は、定時の定義の上に期間と観測数を示します。表はフィードを順位付けせずに比べ、ページに評価のアルファベットはありません。評価は管理者ページにだけあります。
+## 画面ごとに答えること
 
-ページから実在の行き先へ出るリンクは一つだけで、バスタウンの節の CTA（`BusTownTeaser.tsx`）です。ログインしているかどうかにかかわらず、訪問者が最後に選んだ事業者（`readLastAgency`）のバスタウンへ直接移動し、まだ保存されていなければ選ぶために `/` へ移動します（`busTownLink.ts`）。このページのそれ以外のリンク（ヘッダーのナビ、三枚の「誰のためか」カード、各節のページ内リンク）は、同じページのアンカー（`#observatory`、`#explore`、`#bus-town`、`#method`）を指し、製品にない行き先を指すことはありません。
+画面ごとに一行で、その画面が答える問いを示します。事業者ごとの画面は、読者が最後に選んだ事業者（`readLastAgency`）が事業者一覧にまだあるか、事業者が一つしかなければその事業者で開き、そうでなければ事業者を選ぶ `/` を開きます。停留所と路線軸はすべての事業者にまたがるので、`/places` と `/corridors` へ直接リンクします。スナップショットは名前だけを示してリンクしません。スナップショットは、保存する数値の画面から開くものだからです。
 
-## 動きは一つの操作で止まる
+## 数字のつくり方
 
-ヒーローの観測所のステージ、バスタウンのミニ地図、方法の節のフロー表示は、それぞれ小さな CSS アニメーション（呼吸する都市の点、動線に沿って走るバス、三つのパイプラインの段階を進むパルス）を繰り返します。アニメーションは `@media (prefers-reduced-motion: no-preference)` の中でだけ宣言するので、動きを減らすよう求めた訪問者には届きません。ヘッダーに見える形である一つの切り替え（`PauseToggle.tsx`）が、それらすべてを一度に止めます。`.landing-shell.is-paused *, ::before, ::after { animation-play-state: paused }` によるもので、動きの軽減がすでに有効かどうかにかかわらず適用される唯一の上書きです。
+三つの段階（収集、照合、公開）で、観測とは何かを示します。フィードが停留所ごとに最後に配信した遅延の予測値を時刻表と突き合わせたもので、通過の観測値ではありません。その下に、既定の定時の文（`onTimeSentence`）、`GET /api/config` から読む現在の算出方法の版（`method_version`。サーバーが送らないときは省く）、読者の言語の算出方法と訂正方針へのリンクがあります。
 
 ## このページへ戻る道
 
@@ -46,34 +50,23 @@ API が `401 {"detail": "auth required"}` で拒否したリクエスト（開�
 
 | ファイル | 役割 |
 |---|---|
-| `frontend/src/pages/LandingPage.tsx` | ページのシェル：ヘッダー、節の順序、フッター |
+| `frontend/src/pages/LandingPage.tsx` | ページのシェル：数字と CTA のあるヒーロー、画面の一覧、数字のつくり方、フッター |
 | `frontend/src/pages/LandingPage.css` | ページ固有のスタイルのすべて。`global.css` のトークンを再利用 |
-| `frontend/src/pages/landing/useCtaKind.ts` | 一つの CTA の判断。ヘッダーとヒーローで共有 |
-| `frontend/src/pages/landing/CtaLink.tsx` | その CTA を描画する。両方の場所で使用 |
-| `frontend/src/pages/landing/WelcomeHero.tsx` | 見出し、リード文、CTA、観測所のステージ |
-| `frontend/src/pages/landing/ObservatoryStage.tsx` | ヒーローの、暗い点描の日本地図 |
-| `frontend/src/pages/landing/StatusBar.tsx` | ヒーロー下のフィクスチャの数値（監視中のフィード、今日観測した便、応答しているフィード） |
-| `frontend/src/pages/landing/AudienceCards.tsx` | 「誰のためか」：下の節への三つのページ内リンク |
-| `frontend/src/pages/landing/FeedTable.tsx` | フィード比較のサンプル表：鮮度、観測カバレッジ、定時率 |
-| `frontend/src/pages/landing/ExploreSection.tsx` | 一つのサンプルの数値を概況、路線、時間、要因へとたどり、根拠の行を添える |
-| `frontend/src/pages/landing/MethodSteps.tsx` | 収集・照合・公開のパイプラインと、「隠さないこと」の一覧 |
-| `frontend/src/pages/landing/BusTownTeaser.tsx` | バスタウンのミニ地図と、実在の行き先への唯一の CTA（`busTownLink.ts`） |
-| `frontend/src/pages/landing/PauseToggle.tsx` | ページ唯一の動きの操作 |
-| `frontend/src/pages/landing/welcomeSample.ts` | ページが描く静的なフィクスチャの値のすべて |
-| `frontend/src/pages/landing/severityStyle.ts` | フィクスチャの区分を、アプリ共通の遅延の重さの階調に対応付ける |
+| `frontend/src/components/PublicTopBar.tsx` | ウェルカムページの上に置くトップバー |
+| `frontend/src/pages/landing/welcomeFacts.ts` | 事業者一覧をページの数字にまとめ、定時の幅を文にする |
+| `frontend/src/pages/landing/CtaLink.tsx` | CTA のリンクと、セッションに応じた文言 |
 | `frontend/src/api/authExpiry.ts` | 認証が必要という 401 でセッションを再取得する |
 
 ## i18n
 
-ページの表示文字列はすべて `landing.*`（`frontend/src/i18n/locales/{ja,en}.json`）にあり、節ごとに一つの下位キーがあります（`landing.hero.*`、`landing.stage.*`、`landing.status.*`、`landing.doors.*`、`landing.observatory.*`、`landing.explore.*`、`landing.method.*`、`landing.bustown.*`、`landing.pause_toggle.*`、`landing.footer.*`、`landing.chips.*`）。ほかに、ヘッダーのページ内リンクのための `landing.nav.*` と、共通の「サンプルデータ」ラベルのための `landing.sample_tag` があります。アプリのほかの部分にすでにある三つの文字列は、複製せず再利用します。ブランドの `header.app_title` と `header.app_tagline`、バスタウンのナビリンクと CTA の `nav.bus-town` です。
+ページ固有の文字列は `landing.*`（`frontend/src/i18n/locales/{ja,en}.json`）にあります。`landing.subtitle`、`landing.lead`、`landing.facts.*`、`landing.screens.*`、`landing.method.*`、CTA の `landing.hero.*`、そして `landing.footer.*` です。トップバーの二つの文字列は `public_bar.*` です。アプリのほかの部分にすでにある文字列は、複製せず再利用します。見出しの `nav.about`、画面名の `nav.*`、定時の区分の `definitionMeta.preset.*`、ブランドの `header.app_title` です。
 
 ## 手動での確認方法
 
-1. SSO を設定した状態でログアウトし、`/welcome` を開きます。ヘッダーとヒーローに「ダッシュボードを見る（ログイン不要）」が表示され、ヒーローにログインの案内もリンクもないことを確認します。
+1. SSO を設定した状態でログアウトし、`/welcome` を開きます。「ダッシュボードを見る（ログイン不要）」がヒーローにだけ表示され、ヒーローにログインの案内もリンクもないことを確認します。
 2. ログアウトした状態で、`/agencies/1/routes?routes=12&sort=on_time` のようなディープリンクを開きます。`/login` や `/welcome` を経由せず、その URL のまま、その画面が開くことを確認します。
 3. 管理者としてログインし、レールの「このアプリについて」を選びます。「ダッシュボードを開く」が表示された `/welcome` が開くことを確認します。
 4. アカウントページからログアウトします。`/welcome` が開くことを確認します。
-5. ヘッダーの一時停止の切り替えを押します。ページ上のすべての繰り返しアニメーション（ステージの点、バスタウンのマーカー、方法のフローのパルス）がその場で止まり、もう一度押すと切り替えが再生に戻ることを確認します。
-6. 幅 360px のビューポートで、両方の言語について確認します。横スクロールがなく、一時停止の切り替えがブランドの横にアイコンで表示され、CTA がヒーローにだけあることを確認します。
-7. バスタウンの節のボタンを押します。最後に選んだ事業者が保存されていればその事業者のバスタウンのタブへ、なければ選ぶために `/` へ移動します。ログインしているかどうかは関係ありません。
-8. 自動テストでの確認：`frontend/src/pages/LandingPage.test.tsx`、`frontend/src/pages/LandingPage.css.test.ts`、`frontend/src/pages/landing/busTownLink.test.ts`、`frontend/src/pages/landing/severityStyle.test.ts`、`frontend/src/pages/AccountPage.test.tsx`、`frontend/src/pages/LoginPage.test.tsx`、`frontend/src/components/Sidebar.test.tsx`、`frontend/src/components/OnboardingGate.test.tsx`、`frontend/src/main.readerAccess.test.tsx`、`frontend/src/api/authExpiry.test.ts`。
+5. 事業者が保存された状態で `/welcome` を開き、画面の一覧の「路線」を選びます。その事業者の路線タブが開くことを確認します。トップバーの「事業者を選ぶ」を選んでから戻り、もう一度「路線」を選びます。`/` が開くことを確認します。
+6. 幅 360px のビューポートで、両方の言語について確認します。横スクロールがなく、トップバーのどの操作も高さが 44px 以上あることを確認します。
+7. 自動テストでの確認：`frontend/src/pages/LandingPage.test.tsx`、`frontend/src/pages/LandingPage.css.test.ts`、`frontend/src/pages/landing/welcomeFacts.test.ts`、`frontend/src/components/PublicTopBar.test.tsx`、`frontend/src/components/PublicTopBar.css.test.ts`、`frontend/src/pages/AccountPage.test.tsx`、`frontend/src/pages/LoginPage.test.tsx`、`frontend/src/components/Sidebar.test.tsx`、`frontend/src/components/OnboardingGate.test.tsx`、`frontend/src/main.readerAccess.test.tsx`、`frontend/src/api/authExpiry.test.ts`、`tests/api/test_app_meta.py`。

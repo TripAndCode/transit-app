@@ -7,6 +7,9 @@ type AppConfig = {
   feedback_url?: string | null;
   llm_enabled?: boolean;
   weather_enabled?: boolean;
+  /** The method behind every figure, for a page that states it without
+   *  fetching one; absent, the page says nothing about it. */
+  method_version?: string;
 };
 
 /** Public client config from ``GET /api/config``. ``auth_enabled`` hides the

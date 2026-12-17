@@ -1,11 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, within, fireEvent } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { I18nextProvider } from "react-i18next";
 import { QueryClientProvider, QueryClient } from "@tanstack/react-query";
 import i18n from "../i18n";
+import * as client from "../api/client";
 import { writeLastAgency, clearLastAgency } from "../api/lastAgency";
-import { DEFAULT_WINDOW } from "../api/onTimeDefault";
+import type { Agency } from "../api/types";
+import METHODOLOGY from "../components/methodology.json";
+import { formatDate } from "../utils/format";
 import { LandingPage } from "./LandingPage";
 
 void i18n.changeLanguage("en");
@@ -13,10 +17,36 @@ void i18n.changeLanguage("en");
 const mockUseSession = vi.fn<() => { data: unknown; isLoading: boolean }>(() => ({ data: null, isLoading: false }));
 vi.mock("../api/auth", () => ({ useSession: () => mockUseSession() }));
 
+function agency(agency_id: number, feed_url: string, latest_data_date: string | null): Agency {
+  return { agency_id, agency_name: `Agency ${agency_id}`, feed_url, static_url: null, latest_data_date, capability_tier: "full" };
+}
+
+const AGENCIES: Agency[] = [
+  agency(1, "https://aomoricitybus.com/gtfs-rt", "2026-12-15"),
+  agency(2, "https://ajt-mobusta-gtfs.mcapps.jp/rt", "2026-12-15"),
+  agency(3, "https://ajt-mobusta-gtfs.mcapps.jp/rt2", "2026-12-10"),
+  agency(4, "https://ajt-mobusta-gtfs.mcapps.jp/rt3", null),
+  agency(5, "https://aomoricitybus.com/gtfs-rt2", "2026-12-14"),
+];
+
+const UNMAPPED = agency(6, "https://example.org/rt", "2026-12-15");
+
+type Api = { agencies?: Agency[] | Error; config?: Record<string, unknown> };
+
+function stubApi({ agencies = AGENCIES, config = { method_version: "2026.12" } }: Api = {}) {
+  vi.spyOn(client, "apiGet").mockImplementation(async (path: string) => {
+    if (path === "/api/agencies") {
+      if (agencies instanceof Error) throw agencies;
+      return agencies;
+    }
+    if (path === "/api/config") return config;
+    throw new Error(`unexpected request ${path}`);
+  });
+}
 
 function renderLanding() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <I18nextProvider i18n={i18n}>
         <MemoryRouter initialEntries={["/welcome"]}>
@@ -27,6 +57,19 @@ function renderLanding() {
       </I18nextProvider>
     </QueryClientProvider>,
   );
+  /** Waits until the query under `key` has finished, whichever way. */
+  const settled = (key: string) =>
+    waitFor(() => expect(queryClient.getQueryState([key])?.status).toMatch(/^(success|error)$/));
+  return { ...view, settled };
+}
+
+/** The value a fact list pairs with the term `label`. */
+function fact(label: string): string | null | undefined {
+  return screen.getByText(label).closest("dt")?.nextElementSibling?.textContent;
+}
+
+function region(name: string): HTMLElement {
+  return screen.getByRole("region", { name });
 }
 
 describe("LandingPage", () => {
@@ -35,129 +78,211 @@ describe("LandingPage", () => {
     clearLastAgency();
   });
 
-  describe("the one CTA decision, shared by the header button and the hero's primary CTA", () => {
-    it("opens the dashboard to a signed-out visitor without sign-in, and asks nothing of them", () => {
-      renderLanding();
-      const ctas = screen.getAllByRole("link", { name: "View the dashboard (no sign-in needed)" });
-      expect(ctas).toHaveLength(2);
-      for (const cta of ctas) expect(cta).toHaveAttribute("href", "/");
-      expect(screen.queryByRole("link", { name: /sign in/i })).toBeNull();
-    });
-
-    it("stays open to a signed-in visitor and offers to open the dashboard", () => {
-      mockUseSession.mockReturnValue({ data: { user_id: 1 }, isLoading: false });
-      renderLanding();
-      const ctas = screen.getAllByRole("link", { name: "Open the dashboard" });
-      expect(ctas).toHaveLength(2);
-      for (const cta of ctas) expect(cta).toHaveAttribute("href", "/");
-    });
-
-    it("opens the dashboard while the session is still loading", () => {
-      mockUseSession.mockReturnValue({ data: undefined, isLoading: true });
-      renderLanding();
-      const ctas = screen.getAllByRole("link", { name: "View the dashboard (no sign-in needed)" });
-      expect(ctas).toHaveLength(2);
-      for (const cta of ctas) expect(cta).toHaveAttribute("href", "/");
-    });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    clearLastAgency();
   });
 
-  describe("the pause toggle", () => {
-    it("starts unpressed, and pauses every animation (via the shared root class) once clicked", () => {
+  it("carries the public bar, so a first-time reader can choose an agency from here", () => {
+    stubApi();
+    renderLanding();
+    expect(screen.getByRole("banner")).toContainElement(screen.getByRole("link", { name: "Choose an agency" }));
+    expect(within(screen.getByRole("navigation", { name: "Main" })).getByRole("link", { name: "About this app" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  });
+
+  it("is titled by what it is, with the question the app answers beneath", () => {
+    stubApi();
+    renderLanding();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole("heading", { level: 1, name: "About this app" })).toBeInTheDocument();
+    expect(screen.getByText("Did that bus run to the timetable?")).toBeInTheDocument();
+  });
+
+  it("names itself in the tab, and follows a language switch there and in <html lang>", async () => {
+    stubApi();
+    renderLanding();
+    expect(document.title).toBe("About this app · Delay Dashboard");
+    try {
+      await userEvent.click(screen.getByRole("button", { name: "日本語" }));
+      await waitFor(() => expect(document.documentElement.lang).toBe("ja"));
+      expect(document.title).toBe("このアプリについて · 遅延ダッシュボード");
+    } finally {
+      await i18n.changeLanguage("en");
+    }
+  });
+
+  describe("the facts, read from the agency list rather than a sample", () => {
+    it("counts the registered agencies with their prefectures, and those still updating as the agency picker judges it", async () => {
+      stubApi();
+      renderLanding();
+      await screen.findByText("Registered agencies");
+      expect(fact("Registered agencies")).toBe("5 (Aomori, Hiroshima)");
+      expect(fact(`Agencies still updating (latest ${formatDate("2026-12-15")})`)).toBe("3");
+    });
+
+    it("says how many agencies the newest day leaves out, and on which day the list was read", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-16T03:00:00Z"));
+      stubApi();
+      renderLanding();
+      expect(await screen.findByText(`Figures from the agency list as of ${formatDate("2026-12-16")}.`)).toBeInTheDocument();
+      expect(screen.getByText("1 more agency has stopped updating.")).toBeInTheDocument();
+      expect(screen.getByText("The remaining 1 agency has no observation day in this list.")).toBeInTheDocument();
+    });
+
+    it("leaves out a sentence about agencies that do not exist", async () => {
+      stubApi({ agencies: [AGENCIES[0], AGENCIES[1]] });
+      renderLanding();
+      await screen.findByText("Registered agencies");
+      expect(fact("Registered agencies")).toBe("2 (Aomori, Hiroshima)");
+      expect(screen.queryByText(/stopped updating/)).toBeNull();
+      expect(screen.queryByText(/no observation day/)).toBeNull();
+    });
+
+    it("gives the bare count when any agency's prefecture is unknown, so the list never reads as complete", async () => {
+      stubApi({ agencies: [AGENCIES[0], UNMAPPED] });
+      renderLanding();
+      await screen.findByText("Registered agencies");
+      expect(fact("Registered agencies")).toBe("2");
+    });
+
+    it("shows no figure at all when the list cannot be read, but still the on-time definition", async () => {
+      stubApi({ agencies: new Error("boom") });
+      const { settled } = renderLanding();
+      await settled("agencies");
+      expect(screen.queryByText("Registered agencies")).toBeNull();
+      expect(screen.queryByText(/as of/)).toBeNull();
+      expect(fact("On time (industry standard)")).toBe("Up to 5 min late, up to 1 min early");
+      expect(screen.getByText("Any operator in Japan that publishes GTFS-RT can be added.")).toBeInTheDocument();
+    });
+
+    it("defines on-time by the app's default window, never a 90 second threshold", () => {
+      stubApi();
       const { container } = renderLanding();
-      const toggle = screen.getByRole("button", { name: "Pause animations" });
-      expect(toggle).toHaveAttribute("aria-pressed", "false");
-      expect(container.querySelector(".landing-shell")).not.toHaveClass("is-paused");
-
-      fireEvent.click(toggle);
-      expect(toggle).toHaveAttribute("aria-pressed", "true");
-      expect(container.querySelector(".landing-shell")).toHaveClass("is-paused");
-      // The accessible name does not change with state -- only aria-pressed does.
-      expect(screen.getByRole("button", { name: "Pause animations" })).toBe(toggle);
-
-      fireEvent.click(toggle);
-      expect(toggle).toHaveAttribute("aria-pressed", "false");
-      expect(container.querySelector(".landing-shell")).not.toHaveClass("is-paused");
+      expect(fact("On time (industry standard)")).toBe("Up to 5 min late, up to 1 min early");
+      expect(container.textContent).not.toMatch(/90\s*(s|sec)/i);
     });
   });
 
-  describe("the Bus Town teaser's one real CTA", () => {
-    it("sends a visitor straight to their last-chosen agency's Bus Town", () => {
-      writeLastAgency(7);
+  it("offers one way into the dashboard, worded for the visitor's session", () => {
+    stubApi();
+    const { unmount } = renderLanding();
+    const guest = screen.getAllByRole("link", { name: "View the dashboard (no sign-in needed)" });
+    expect(guest).toHaveLength(1);
+    expect(guest[0]).toHaveAttribute("href", "/");
+    unmount();
+
+    mockUseSession.mockReturnValue({ data: { user_id: 1 }, isLoading: false });
+    renderLanding();
+    const member = screen.getAllByRole("link", { name: "Open the dashboard" });
+    expect(member).toHaveLength(1);
+    expect(member[0]).toHaveAttribute("href", "/");
+  });
+
+  describe("what each screen tells you", () => {
+    const AGENCY_SCREENS = [
+      ["Pulse", "pulse"],
+      ["Routes", "routes"],
+      ["Time", "time"],
+      ["Why", "why"],
+      ["Compare", "compare"],
+      ["Live", "live"],
+      ["Bus Town", "bus-town"],
+    ] as const;
+
+    it("opens each agency screen for the agency the reader last chose", async () => {
+      writeLastAgency(2);
+      stubApi();
+      const { settled } = renderLanding();
+      await settled("agencies");
+      const list = region("What each screen tells you");
+      for (const [name, slug] of AGENCY_SCREENS) {
+        expect(within(list).getByRole("link", { name }), name).toHaveAttribute("href", `/agencies/2/${slug}`);
+      }
+    });
+
+    it("opens each agency screen for the only agency there is, when the reader has chosen none", async () => {
+      stubApi({ agencies: [AGENCIES[1]] });
+      const { settled } = renderLanding();
+      await settled("agencies");
+      const list = region("What each screen tells you");
+      for (const [name, slug] of AGENCY_SCREENS) {
+        expect(within(list).getByRole("link", { name }), name).toHaveAttribute("href", `/agencies/2/${slug}`);
+      }
+    });
+
+    it("sends a reader with no remembered agency, or one no longer listed, to the agency picker", async () => {
+      writeLastAgency(99);
+      stubApi();
+      const { settled } = renderLanding();
+      await settled("agencies");
+      const list = region("What each screen tells you");
+      for (const [name] of AGENCY_SCREENS) expect(within(list).getByRole("link", { name }), name).toHaveAttribute("href", "/");
+    });
+
+    it("opens the screens that span every agency directly, and names the snapshot without a link", () => {
+      stubApi();
       renderLanding();
-      expect(screen.getByRole("link", { name: "Open Bus Town" })).toHaveAttribute("href", "/agencies/7/bus-town");
+      const list = region("What each screen tells you");
+      expect(within(list).getByRole("link", { name: "Places (every agency)" })).toHaveAttribute("href", "/places");
+      expect(within(list).getByRole("link", { name: "Corridors (every agency)" })).toHaveAttribute("href", "/corridors");
+      expect(within(list).getByText("Snapshots")).toBeInTheDocument();
+      expect(within(list).queryByRole("link", { name: "Snapshots" })).toBeNull();
     });
 
-    it("sends a visitor with no stored agency to the app root to choose one", () => {
+    it("says once, in Japanese too, that those screens span every agency", async () => {
+      stubApi();
+      await i18n.changeLanguage("ja");
+      try {
+        renderLanding();
+        const list = screen.getByRole("region", { name: "画面ごとにわかること" });
+        expect(within(list).getByRole("link", { name: "停留所（全事業者）" })).toHaveAttribute("href", "/places");
+        expect(within(list).getByRole("link", { name: "路線軸（全事業者）" })).toHaveAttribute("href", "/corridors");
+      } finally {
+        await i18n.changeLanguage("en");
+      }
+    });
+  });
+
+  describe("how the figures are made", () => {
+    it("states the on-time definition and the current method version", async () => {
+      stubApi();
       renderLanding();
-      expect(screen.getByRole("link", { name: "Open Bus Town" })).toHaveAttribute("href", "/");
+      const method = region("How the figures are made");
+      expect(within(method).getByText("On time (industry standard) = no more than 5 min late and no more than 1 min early.")).toBeInTheDocument();
+      expect(await within(method).findByText("The current method version is 2026.12.")).toBeInTheDocument();
     });
 
-    it("sends a visitor whose session is still loading to Bus Town too", () => {
-      writeLastAgency(7);
-      mockUseSession.mockReturnValue({ data: undefined, isLoading: true });
+    it("says nothing of a version the server does not name", async () => {
+      stubApi({ config: {} });
+      const { settled } = renderLanding();
+      await settled("config");
+      expect(within(region("How the figures are made")).queryByText(/method version/)).toBeNull();
+    });
+
+    it("points to the corrections policy, opened beside the page", () => {
+      stubApi();
       renderLanding();
-      expect(screen.getByRole("link", { name: "Open Bus Town" })).toHaveAttribute("href", "/agencies/7/bus-town");
+      const link = within(region("How the figures are made")).getByRole("link", { name: "Methodology and corrections policy" });
+      expect(link).toHaveAttribute("href", METHODOLOGY.en);
+      expect(link).toHaveAttribute("target", "_blank");
+      expect(link).toHaveAttribute("rel", "noreferrer");
     });
-  });
-
-  it("labels every section built from a fixture as sample data, never a live read", () => {
-    const { container } = renderLanding();
-    const status = screen.getByLabelText("Current observation status");
-    expect(within(status).getByText("Sample (fictional values)")).toBeTruthy();
-    for (const id of ["observatory", "method", "bus-town"]) {
-      const section = container.querySelector(`#${id}`);
-      expect(section, id).toBeTruthy();
-      expect(within(section as HTMLElement).getByText("Sample data"), id).toBeTruthy();
-    }
-    // The drill-down figure is invented outright, so it carries the fictional wording.
-    const explore = container.querySelector("#explore");
-    expect(explore, "explore").toBeTruthy();
-    expect(within(explore as HTMLElement).getByText("Sample (fictional values)")).toBeTruthy();
-  });
-
-  it("shows no letter grade, since grades stay on the admin pages", () => {
-    const { container } = renderLanding();
-    expect(container.querySelector("[class*='grade']")).toBeNull();
-    expect(container.textContent).not.toMatch(/\bgrade/i);
-    for (const cell of container.querySelectorAll("#observatory [role='cell']")) {
-      for (const node of cell.querySelectorAll("*")) expect(node.textContent?.trim()).not.toMatch(/^[A-F][+-]?$/);
-    }
-  });
-
-  it("states the period and the amount of data behind the sample feed table", () => {
-    const { container } = renderLanding();
-    const foot = container.querySelector("#observatory .landing-section__notes");
-    expect(foot).toBeTruthy();
-    expect(foot!.textContent).toContain("10/1–10/31");
-    expect(foot!.textContent).toContain("412,380 observations");
-  });
-
-  it("closes the drill-down sample with the basis every real figure carries", () => {
-    const { container } = renderLanding();
-    const basis = container.querySelector("#explore figcaption");
-    expect(basis).toBeTruthy();
-    expect(basis!.textContent).toContain("a prediction, not a measured departure");
-    expect(basis!.textContent).toContain("10/1–10/31");
-    expect(basis!.textContent).toContain("18,240 observations");
-  });
-
-  it("every in-page nav/door anchor points at a section id that actually exists on the page", () => {
-    const { container } = renderLanding();
-    const anchors = container.querySelectorAll<HTMLAnchorElement>('a[href^="#"]');
-    expect(anchors.length).toBeGreaterThan(0);
-    for (const a of anchors) {
-      const id = a.getAttribute("href")!.slice(1);
-      expect(container.querySelector(`#${id}`), `no element with id="${id}" for anchor "${a.textContent}"`).toBeTruthy();
-    }
   });
 
   it("links to the terms of service and privacy policy", () => {
+    stubApi();
     renderLanding();
     expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/terms");
     expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   });
 
   it("credits the open-data sources in its footer", () => {
+    stubApi();
     renderLanding();
     const credits = within(screen.getByRole("contentinfo")).getByRole("region", { name: "Data sources" });
     expect(within(credits).getByRole("link", { name: "Aomori City Bus information" })).toHaveAttribute(
@@ -168,37 +293,5 @@ describe("LandingPage", () => {
       "href",
       "https://creativecommons.org/publicdomain/zero/1.0/deed.en",
     );
-  });
-
-  afterEach(() => {
-    clearLastAgency();
-  });
-
-  describe("the on-time definition and the sample label", () => {
-    it("relies on a default window that bounds the early side, which the welcome copy states", () => {
-      expect(DEFAULT_WINDOW.early_sec).not.toBeNull();
-    });
-
-    it("defines on-time by the app's default window, never a 90 second threshold", () => {
-      const { container } = renderLanding();
-      const { early_sec, late_sec } = DEFAULT_WINDOW;
-      const early = `${(early_sec ?? 0) / 60} min early`;
-      const late = `${late_sec / 60} min late`;
-      const text = container.textContent ?? "";
-      expect(text).not.toMatch(/90\s*(s|sec)/i);
-      for (const selector of ["#observatory", "#method"]) {
-        const node = container.querySelector(selector);
-        expect(node, selector).toBeTruthy();
-        expect(node!.textContent, selector).toContain(early);
-        expect(node!.textContent, selector).toContain(late);
-      }
-    });
-
-    it("labels the large sample figures as fictional values", () => {
-      const { container } = renderLanding();
-      for (const selector of [".landing-status", "#explore"]) {
-        expect(within(container.querySelector(selector) as HTMLElement).getByText("Sample (fictional values)"), selector).toBeTruthy();
-      }
-    });
   });
 });

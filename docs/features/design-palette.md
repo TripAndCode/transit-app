@@ -67,10 +67,6 @@ hatch, thin `--border-subtle` lines on the surface colour, defined once in
 `frontend/src/components/charts/NoDataHatch.tsx` as a CSS gradient for HTML cells and an SVG pattern
 for SVG cells, and shown as the legend's no-data swatch.
 
-The welcome page's on-time-rate and freshness tiers sort a rate, not
-minutes of delay, so they keep their own fills (`LANDING_BAND_FILL`) and
-never read the delay ramp.
-
 ## Per-theme severe
 
 `--delay-severe` (the severe tone for text and status, and the route

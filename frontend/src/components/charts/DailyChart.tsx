@@ -82,7 +82,7 @@ type Props = {
    *  than driving the page's filters. */
   brushable?: boolean;
   /** A worst route's name in the tooltip, from the caller's route labels.
-   *  Without it (the landing page's sample chart) a route reads "Unnamed route (ID <code>)". */
+   *  Without it a route reads "Unnamed route (ID <code>)". */
   routeName?: (code: string) => string;
 };
 

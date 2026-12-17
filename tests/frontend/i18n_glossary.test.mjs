@@ -30,8 +30,7 @@ const JA_VARIANTS = [
   // weekend-and-holiday timetable, which is a different set of days.
   [/土日のみ/, "土日"],
   // One trip leaving one stop is an 観測, and its count is 観測数 on every
-  // screen, in the manual and in the council report. サンプルデータ (sample
-  // data in the landing page's mock-up) is a different thing and stays.
+  // screen, in the manual and in the council report.
   [/観測データ数/, "観測数"],
   [/サンプル数/, "観測数"],
   [/計測回数/, "観測数"],
