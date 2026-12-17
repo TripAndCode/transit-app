@@ -298,11 +298,10 @@ per route over the scope:
     against how much data it rests on;
   - Why's dwell and running medians, 90th percentiles and counts, and rain
     against dry's counts;
-  - headway quality's spacing CoV and gap count, on Routes, Why and the
-    snapshot page;
-  - the period summary's counts and the snapshot page's table.
+  - headway quality's spacing CoV and gap count, on Routes and Why;
+  - the period summary's counts.
 
-  The route page's stop bars, the agencies board's interval and observations, the
+  A shared snapshot leaves them out whatever the setting. The route page's stop bars, the agencies board's interval and observations, the
   notebook and the council report keep their counts: the board's are its
   fairness gate's evidence and the council report is the deliverable.
 

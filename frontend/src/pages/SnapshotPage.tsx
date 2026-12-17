@@ -180,7 +180,6 @@ function SnapshotBody({ snapshot }: { snapshot: Snapshot }) {
     ) : report?.report_type === "council_summary" ? (
       <CouncilSnapshot
         report={report}
-        comparing={comparing}
         comparison={comparison?.report_type === "council_summary" ? comparison : undefined}
         tier={tier}
         status={status}
@@ -232,14 +231,12 @@ const VIEWS: readonly SnapshotView[] = ["snapshot", "compare"];
 function SnapshotTabs({ view, onView, children }: { view: SnapshotView; onView: (view: SnapshotView) => void; children: ReactNode }) {
   const { t } = useTranslation();
   const id = useId();
-  const [focused, setFocused] = useState<SnapshotView>(view);
   const label = (v: SnapshotView) => t(v === "snapshot" ? "snapshot.page_title" : "snapshot.compare.toggle");
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, at: SnapshotView) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
     const step = e.key === "ArrowRight" ? 1 : -1;
     const next = VIEWS[(VIEWS.indexOf(at) + step + VIEWS.length) % VIEWS.length];
-    setFocused(next);
     document.getElementById(`${id}-tab-${next}`)?.focus();
   };
   return (
@@ -254,13 +251,9 @@ function SnapshotTabs({ view, onView, children }: { view: SnapshotView; onView: 
             className="snapshot-tabs__tab"
             aria-selected={view === v}
             aria-controls={`${id}-panel-${v}`}
-            tabIndex={v === focused ? 0 : -1}
-            onFocus={() => setFocused(v)}
+            tabIndex={v === view ? 0 : -1}
             onKeyDown={(e) => onKeyDown(e, v)}
-            onClick={() => {
-              setFocused(v);
-              onView(v);
-            }}
+            onClick={() => onView(v)}
           >
             {label(v)}
           </button>
@@ -495,8 +488,8 @@ function RouteTableSnapshot({
         <>
           <ReportTable
             reportType="route_table"
-            rows={comparing ? (comparison?.rows ?? report.rows) : report.rows}
-            marks={comparing ? comparison?.marks : undefined}
+            rows={comparison?.rows ?? report.rows}
+            marks={comparison?.marks}
             range={comparing ? undefined : { start: 0, end: showAll ? stored : TOP_ROWS }}
             minSamples={report.reliable_min_samples}
             sortBy={view.sort}
@@ -537,19 +530,17 @@ function RouteTableSnapshot({
 
 function CouncilSnapshot({
   report,
-  comparing,
   comparison,
   tier,
   status,
 }: {
   report: CouncilReport;
-  comparing: boolean;
   comparison: Extract<Comparison, { report_type: "council_summary" }> | undefined;
   tier: TierState;
   status: ReactNode;
 }) {
   const { t } = useTranslation();
-  const compare = comparing && comparison ? { today: comparison.today, marks: comparison.marks, corridors: comparison.corridors } : undefined;
+  const compare = comparison && { today: comparison.today, marks: comparison.marks, corridors: comparison.corridors };
   return (
     <section>
       {status}

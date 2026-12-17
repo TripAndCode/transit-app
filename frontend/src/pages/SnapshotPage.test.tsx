@@ -505,6 +505,18 @@ describe("SnapshotPage compared with today", () => {
     expect(own).toHaveFocus();
   });
 
+  it("keeps the tab stop on the selected tab while the arrow keys move focus", async () => {
+    stubApi(storedSnapshot, { status: 200, body: { report: stored, unavailable: null } });
+    renderPage();
+    const own = await screen.findByRole("tab", { name: "Snapshot" });
+    own.focus();
+    await userEvent.keyboard("{ArrowRight}");
+    const compare = screen.getByRole("tab", { name: "Compare with today's figures" });
+    expect(compare).toHaveFocus();
+    expect(own).toHaveAttribute("tabindex", "0");
+    expect(compare).toHaveAttribute("tabindex", "-1");
+  });
+
   it("counts no difference in an observation count the snapshot does not show", async () => {
     const today = withRows(routeTable("Route table"), [tableRow("42", "10.60", "12.3", 2000), tableRow("9", "3.00", "80.0", 999)]);
     stubApi(storedSnapshot, { status: 200, body: { report: today, unavailable: null } });

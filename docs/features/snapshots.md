@@ -252,8 +252,8 @@ A Routes table's and a council report's page puts its figures under two tabs,
 today's figures". The page asks the API for the snapshot alone until the
 reader opens the second tab (the first is open on every visit); moving focus
 onto it with the arrow keys asks nothing. Then it asks
-`GET /api/snapshots/{id}/today` once, and draws the stored table in full, marked
-against today's; the stored figures themselves never change. The side panels
+`GET /api/snapshots/{id}/today` once, and draws every stored route, not only
+the top ten, marked against today's; the stored figures themselves never change. The side panels
 stay with the first tab.
 
 A route's page offers no comparison, and its `/today` answers
@@ -272,8 +272,7 @@ figures, while a route's page is several responses, not all of them reports.
 - **What is compared.** What the page prints, never prose: each figure at
   the precision it is printed, so two values that print the same are not a
   difference, and only what the snapshot's own screen shows
-  (`frontend/src/components/snapshotCompare.ts`). An early-departure rate a
-  snapshot never showed (its definition names no threshold) is not compared.
+  (`frontend/src/components/snapshotCompare.ts`).
   - the Routes table's figure columns it prints (mean delay, on-time rate,
     and the share and count over five minutes late), rows matched by route. A moved
     figure shows today's value beside the stored one (「今日 15.0%」 /
@@ -291,8 +290,10 @@ figures, while a route's page is several responses, not all of them reports.
     planned trips with the days a timetable plans, the reason a delivered
     rate is missing, and the agencies board's verdict with every figure its
     reason prints (coverage, the on-time interval, the implausible-reading
-    share, each against its threshold). A note's values count only where
-    the note is printed. The prose is written from those fields and is not
+    share, each against its threshold). The early-departure rate counts only
+    when the snapshot's definition names a threshold, since the tile is not
+    printed otherwise. A note's values count only where the note is printed.
+    The prose is written from those fields and is not
     compared.
   - The Routes table's side panels (headway quality, performance standards)
     are drawn as stored and never compared.

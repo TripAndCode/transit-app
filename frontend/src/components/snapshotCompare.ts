@@ -37,7 +37,8 @@ export type RowMark =
 // prints with (ReportTable's route_table schema). The snapshot draws its
 // table without the statistics columns, so a moved observation count or
 // early-departure rate would be a difference no reader could see. The
-// trailing confidence pair is derived from the on-time rate and the samples.
+// trailing confidence pair prints no figure of its own, only a mark on the
+// snapshot's own row, so it is not compared either.
 export const ROUTE_TABLE_FIGURES: readonly { index: number; digits: number }[] = [
   { index: 1, digits: 1 },
   { index: 2, digits: 1 },
