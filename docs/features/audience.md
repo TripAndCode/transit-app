@@ -14,8 +14,8 @@ publish and turns them into reliability figures that can be compared across feed
 and regions, nationwide rather than for one city.
 
 It works from public feeds alone. It needs no operator's internal systems and no
-relationship with any operator, and it is neither a marketing tool nor a product
-sold to, or negotiated with, operators.
+relationship with any operator. It is not a marketing tool, and it is not a product
+sold to operators or negotiated with them.
 
 ## The primary user and their job
 
@@ -44,8 +44,8 @@ They come on their own initiative and explore. They need:
 ## Not the primary user
 
 - **Council and transport-policy staff preparing 地域公共交通協議会 material.**
-  The features made for that paperwork are frozen (below), and nothing new is
-  built for it.
+  The features made for that paperwork are frozen (see Frozen features below), and
+  nothing new is built for it.
 - **Operators.** Nothing is made for an operator's use or for dealing with
   operators: no notices, letters or deliverables addressed to them. Anyone,
   operators included, can report an error in a figure through the methodology's
@@ -82,7 +82,7 @@ They served the council persona above.
   the data behind it. A figure resting on thin data says so rather than ranking
   anything.
 - **Fair comparisons.** A board that ranks feeds or agencies ranks only what
-  coverage, sample size and comparable service can defend, and lists the rest with
+  coverage, sample size and comparable service can defend. It lists the rest with
   the reason.
 - **Honest about what a delay is.** Every delay is the feed's prediction at its
   last poll, not a measured departure, and the screens say so. Prediction validation
@@ -108,15 +108,16 @@ The default screen after choosing an agency is **Pulse**.
 | **Compare** (比較) | Period against period, agency against agency, planned departures at every stop, and connections at hubs. |
 | **Live** (ライブ) | What is running today, and how did delay move across a day? A look, not a dispatch console. |
 | **Reports** (レポート) | The period summary, saved analyses and timetable revisions. Its "Council report & delay record" view holds the frozen council report beside the delay record. |
-| **Notebook** (調査ノート) | Ready-made analyses run as tables and charts, kept as saved threads with exports and per-stop evidence. Its figures are the screens' own, kept as a record with their conditions, and each result links to the screen it comes from. Not a free-text Q&A; an optional AI follow-up on a result exists where enabled. |
+| **Notebook** (調査ノート) | Ready-made analyses run as tables and charts, kept as saved threads with exports and per-stop evidence. Its figures are the screens' own, kept as a record with their conditions. Each result links to the screen it comes from. It is not a free-text Q&A. Where enabled, a result offers an optional AI follow-up. |
 | **Bus Town** (バスタウン) | A past service day, replayed stop by stop. Filed under Live; a day too old to replay still shows its observations per hour. |
 | **Places** (停留所（全事業者）) | One stop as a rider sees it, across every operator that serves it. |
 | **Corridors** (路線軸（全事業者）) | A run of places in order, read across every operator along it. |
 | **Snapshot** (`/s/…`) | The figures a screen showed, frozen with their method stamp, so a citation stays reproducible. |
 
-Each agency's feed quality (observation coverage and implausible share) closes the
-method stamp of every figure and of the agency comparison. Admins also see the
-monthly feed-quality scorecard, the other admin pages and **Model evaluation**.
+The method stamp of every figure, and of the agency comparison, ends with the
+agency's feed quality: observation coverage and the share of implausible readings.
+Admins also see the monthly feed-quality scorecard, the other admin pages and
+**Model evaluation**.
 
 ## Knowing whether it works
 
@@ -127,5 +128,5 @@ address, hash, cookie or caller identity attached. The admin **Usage** page
 (`/admin/usage`, `GET /api/admin/usage`) reads it alongside signed-in traffic.
 
 The other signal is what readers say. The sidebar's **Send feedback** link opens the
-address the deployment sets in `FEEDBACK_URL` (an https form or a `mailto:` address);
-without one, the link is not shown.
+address the deployment sets in `FEEDBACK_URL`, an https form or a `mailto:` address.
+Without one, the link is not shown.
