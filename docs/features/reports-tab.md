@@ -47,7 +47,7 @@ data. "Saved views ▾" under the scope bar is a separate feature.
 
 `delay_certificate` is shown as 遅延の記録（参考） / "Delay record (for reference)".
 It is a reference document built from the operator's real-time feed, not a
-certificate the operator issued. Its copy never uses that word and the card carries a
+certificate issued by the operator. Its copy never uses that word and the card carries a
 disclaimer (`tests/frontend/i18n_glossary.test.mjs`). The type id, `doc=certificate`
 and the API keep the old name. Day and route are its whole
 scope, so it has no scope bar.

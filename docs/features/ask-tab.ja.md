@@ -11,7 +11,7 @@
 | 区分 | カード | 必要なもの |
 |---|---|---|
 | すぐ実行 | `top_delay`、`ontime_rank` | なし |
-| 1路線の分析 | `stop_patterns`、`stop_hotspots`、`route_trend`、`weekday_vs_weekend`、`route_overview` | 共通の選択欄で選ぶ路線 |
+| 1系統の分析 | `stop_patterns`、`stop_hotspots`、`route_trend`、`weekday_vs_weekend`、`route_overview` | 共通の選択欄で選ぶ路線 |
 
 - どのカードも、日と時刻表をスコープバーから取ります。例外は「平日 vs 土日祝」で、自分で日を分けます。
 - 答えには、質問、条件、書き出しメニュー（PNG、CSV、手順の JSON）、根拠の1行を表示します。折りたたみの欄に、答えごとの経路（SQL か AI か）、`DefinitionMeta`、ツール、引数、結果を収めます。次の一手のチップは、その答えを出したときの条件で分析をやり直し、チップが変えた点だけが違います。
