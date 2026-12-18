@@ -830,3 +830,154 @@ def test_field_coverage_empty_feed_reports_zero_without_coverage_keys():
     would look identical to "confirmed always absent")."""
     cov = static_join.field_coverage(b"")
     assert cov == {"stop_time_updates": 0, "feed_timestamp": None}
+
+
+class _CountingConn:
+    """A connection whose cursors count the statements they run."""
+
+    def __init__(self, conn):
+        self._conn = conn
+        self.statements = 0
+
+    def cursor(self):
+        outer = self
+
+        class _Cursor:
+            def __init__(self, cur):
+                self._cur = cur
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                self._cur.close()
+
+            def execute(self, *args):
+                outer.statements += 1
+                return self._cur.execute(*args)
+
+            def __getattr__(self, name):
+                return getattr(self._cur, name)
+
+        return _Cursor(self._conn.cursor())
+
+
+def _cache_feed(captured: int):
+    """A poll naming a scheduled trip (T1), one the feed gives no route
+    (T2), one the timetable lacks (GHOST), a stop T1's timetable lacks, and a
+    stop-less cancellation (T3)."""
+    return trip_update_feed(
+        trip_update(
+            "T1", stop_time_update(1, departure_delay=30), stop_time_update(9, departure_delay=0), route_id="R1"
+        ),
+        trip_update("T2", stop_time_update(2, departure_delay=60)),
+        trip_update("GHOST", stop_time_update(1, departure_delay=0), route_id="RX"),
+        trip_update("T3", schedule_relationship=3),
+        timestamp=captured,
+    )
+
+
+def test_a_timetable_cache_joins_every_file_as_a_fresh_read_does(pg_conn):
+    """Shared across a run's files, the cache stores what each file read on
+    its own stores (a joined stop, a stop the timetable lacks, a route taken
+    from the timetable, a trip it lacks, a cancellation's withdrawals), and
+    reads a trip the run has already read no more."""
+    aid = _cancelled_trip_agency(
+        pg_conn,
+        "static_join_cache_parity",
+        {
+            "T1": [(1, "S1", "07:00:00"), (2, "S2", "07:10:00")],
+            "T2": [(1, "S1", "07:20:00"), (2, "S2", "07:30:00")],
+            "T3": [(1, "S1", "07:40:00"), (2, "S2", "07:50:00")],
+        },
+        "gtfs_static_20260509",
+    )
+    cache = static_join.TimetableCache(aid)
+    counting = _CountingConn(pg_conn)
+    polls = [("2026-05-09T06:50:00+09:00", "f1.bin"), ("2026-05-09T06:51:00+09:00", "f2.bin")]
+
+    cached = []
+    for captured_at, name in polls:
+        before = counting.statements
+        cached.append(static_join.parse_feed(_cache_feed(1778277000), captured_at, name, aid, counting, cache=cache))
+        reads = counting.statements - before
+    fresh = [static_join.parse_feed(_cache_feed(1778277000), at, name, aid, pg_conn) for at, name in polls]
+
+    assert cached == fresh
+    by_key = {(r[2], r[6]): r for r in cached[0]}
+    assert (by_key["T1", 1][3], by_key["T1", 1][4], by_key["T1", 1][14]) == ("平日", "07:00:00", "gtfs_static_20260509")
+    assert by_key["T1", 9][4] is None
+    assert by_key["T2", 2][5] == "R2"
+    assert by_key["GHOST", 1][3:5] == (None, None)
+    assert [(r[6], r[4]) for r in cached[0] if r[2] == "T3"] == [(1, "07:40:00"), (2, "07:50:00")]
+    # The second file only checks the timetable was not reloaded.
+    assert reads == 1
+
+
+def test_a_timetable_cache_sees_a_reload_under_the_same_version_name(pg_conn):
+    """A source's zip is named by its day, so a reload can keep the version
+    name; the next file still joins the reloaded timetable."""
+    aid = _cancelled_trip_agency(
+        pg_conn, "static_join_cache_reload", {"T1": [(1, "S1", "08:00:00")]}, "gtfs_static_20260509"
+    )
+    cache = static_join.TimetableCache(aid)
+    pb = _hex_pb_with_one_trip("T1")
+
+    first = static_join.parse_feed(pb, "2026-05-09T12:00:00", "f1.bin", aid, pg_conn, cache=cache)
+    with pg_conn.cursor() as cur:
+        for table in ("static_stop_times", "static_trips"):
+            cur.execute(f"DELETE FROM {table} WHERE agency_id = %s", (aid,))
+    pg_conn.commit()
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO static_trips (agency_id, trip_id, route_id, service_id, static_version_id) "
+            "VALUES (%s, 'T1', 'R1', '平日', 'gtfs_static_20260509')",
+            (aid,),
+        )
+        cur.execute(
+            "INSERT INTO static_stop_times (agency_id, trip_id, stop_sequence, stop_id, departure_time) "
+            "VALUES (%s, 'T1', 1, 'S1', '08:05:00')",
+            (aid,),
+        )
+    pg_conn.commit()
+    second = static_join.parse_feed(pb, "2026-05-09T12:00:30", "f2.bin", aid, pg_conn, cache=cache)
+
+    assert first[0][4] == "08:00:00"
+    assert second[0][4] == "08:05:00"
+
+
+def test_a_timetable_cache_finds_a_trip_loaded_after_it_missed(pg_conn):
+    """A trip the timetable lacked is looked up again once anything is loaded."""
+    aid = _cancelled_trip_agency(pg_conn, "static_join_cache_late_trip", {})
+    cache = static_join.TimetableCache(aid)
+    pb = _hex_pb_with_one_trip("T1")
+
+    first = static_join.parse_feed(pb, "2026-05-09T12:00:00", "f1.bin", aid, pg_conn, cache=cache)
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO static_trips (agency_id, trip_id, route_id, service_id) VALUES (%s, 'T1', 'R1', '平日')",
+            (aid,),
+        )
+        cur.execute(
+            "INSERT INTO static_stop_times (agency_id, trip_id, stop_sequence, stop_id, departure_time) "
+            "VALUES (%s, 'T1', 1, 'S1', '08:00:00')",
+            (aid,),
+        )
+    pg_conn.commit()
+    second = static_join.parse_feed(pb, "2026-05-09T12:00:30", "f2.bin", aid, pg_conn, cache=cache)
+
+    assert first[0][4] is None
+    assert second[0][4] == "08:00:00"
+
+
+def test_a_timetable_cache_refuses_another_agencys_feed(pg_conn):
+    aid = _cancelled_trip_agency(pg_conn, "static_join_cache_owner", {"T1": [(1, "S1", "08:00:00")]})
+    with pytest.raises(ValueError, match="cannot join"):
+        static_join.parse_feed(
+            _hex_pb_with_one_trip("T1"),
+            "2026-05-09T12:00:00",
+            "f1.bin",
+            aid,
+            pg_conn,
+            cache=static_join.TimetableCache(aid + 1),
+        )
