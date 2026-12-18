@@ -376,10 +376,10 @@ frontend-dev:
 frontend-build:
 	cd frontend && npm install && npm run build
 
-# Recaptures docs/features/ml-forecast.md's sibling, the in-app user manual's
-# own screenshots: build+bake a production bundle first (the dev server's
-# dev-only sidebar section would otherwise leak into every scene), then run
-# this. It captures as a signed-out reader, so it needs no sign-in.
+# Recaptures the in-app user manual's screenshots (frontend/public/user-manual/):
+# build+bake a production bundle first (the dev server's dev-only sidebar
+# section would otherwise leak into every scene), then run this. It captures
+# as a signed-out reader, so it needs no sign-in.
 capture-user-manual:
 	poetry run python scripts/capture_user_manual_screenshots.py
 

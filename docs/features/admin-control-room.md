@@ -59,7 +59,7 @@ Route `/admin/agencies`. Tables: `agencies`, `agg_meta`, `pipeline_runs`,
 ### Feed-quality scorecard
 
 The drawer's 月次フィード品質 section reads `feed_quality_monthly` (`pipeline/feed_quality.py`): the newest month in
-full, then six months of trend. `DELAY_ANALYSIS.md` defines each figure. `docs/methodology.md` holds the grade
+full, then six months of trend. `docs/delay-analysis.md` defines each figure. `docs/methodology.md` holds the grade
 thresholds and the outage figures.
 
 - A missing figure prints as a dash with its reason, never 0.

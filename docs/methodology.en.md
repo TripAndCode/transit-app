@@ -2,7 +2,7 @@
 
 English | [日本語](methodology.md)
 
-This document sets out what Delay Dashboard ("the Service") computes its figures from and by which rules, and how errors are corrected and the method changes. It is written for people who read, cite or check the figures: mainly researchers, students, journalists and others who compare feeds to study delays. The Overview gives the main points; the sections after it are the definitions of each figure that the screens and exports link to. The text describes the current method. The Japanese version is [methodology.md](methodology.md), and where the two differ, the Japanese version is authoritative. The developer-facing explanation is in [DELAY_ANALYSIS.md](../DELAY_ANALYSIS.md).
+This document sets out what Delay Dashboard ("the Service") computes its figures from and by which rules, and how errors are corrected and the method changes. It is written for people who read, cite or check the figures: mainly researchers, students, journalists and others who compare feeds to study delays. The Overview gives the main points; the sections after it are the definitions of each figure that the screens and exports link to. The text describes the current method. The Japanese version is [methodology.md](methodology.md), and where the two differ, the Japanese version is authoritative. The developer-facing explanation is in [delay-analysis.md](delay-analysis.md).
 
 ## Overview
 
@@ -41,7 +41,7 @@ This gap cannot be seen in an operator's own data, so read every operator's figu
 
 - **Contact**: the Service's own address, [devyolouis@gmail.com](mailto:devyolouis@gmail.com). Bug reports are also accepted on [GitHub Issues](https://github.com/TripAndCode/transit-app/issues). Issues are public, so please do not include personal information. An operator named in the figures can also report an error here.
 - A figure confirmed to be wrong is taken down or corrected **within 5 working days**. Corrections are recorded in the [Correction log](#correction-log) with the date, what was affected (operator, figures, period), what was wrong, what was done and the method version.
-- A method change gets a new version number, what changed is written down, and every aggregate it changes is rebuilt over past days ([Rebuild record](#rebuild-record)). Each version is described in [DELAY_ANALYSIS.md's "Method versions"](../DELAY_ANALYSIS.md#method-versions).
+- A method change gets a new version number, what changed is written down, and every aggregate it changes is rebuilt over past days ([Rebuild record](#rebuild-record)). Each version is summarised in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions).
 - The Service is a personal project. Its operator, TripAndCode (an individual), decides the method and corrections.
 
 ## Data
@@ -65,7 +65,7 @@ The sources are credited in the app's data-sources section, in the preamble of e
 
 ### Feed quality
 
-Each operator gets a monthly feed-quality scorecard, shown on the admin pages only. Each month gives the figures below. Full definitions of the figures other than poll success and outage minutes are in [DELAY_ANALYSIS.md's "Feed-quality scorecard"](../DELAY_ANALYSIS.md#feed-quality-scorecard).
+Each operator gets a monthly feed-quality scorecard, shown on the admin pages only. Each month gives the figures below. Full definitions of the figures other than poll success and outage minutes are in [delay-analysis.md's "Feed-quality scorecard"](delay-analysis.md#feed-quality-scorecard).
 
 - **Trips reported**: the share of the timetable's planned trips for which the feed reported a plausible departure. The rule is the same as for coverage in the [Comparability conditions](#comparability-conditions).
 - **Stop events reported**: the share of the stops the planned trips call at that the feed reported.
@@ -101,7 +101,7 @@ Each day, MobilityData's GTFS Realtime validator also checks one hour of each op
 
 ## Processing
 
-These are the rules that turn the feed's reports into observations. The version that introduced each rule is in [DELAY_ANALYSIS.md's "Method versions"](../DELAY_ANALYSIS.md#method-versions).
+These are the rules that turn the feed's reports into observations. The version that introduced each rule is in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions).
 
 ### Deduplication and withdrawal
 
@@ -418,7 +418,7 @@ No entries yet.
 
 ## Changelog
 
-What each version changed is described in [DELAY_ANALYSIS.md's "Method versions"](../DELAY_ANALYSIS.md#method-versions).
+What each version changed is summarised in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions).
 
 <!-- method-changelog:start -->
 <!-- Written by poetry run python scripts/render_method_changelog.py from METHOD_VERSIONS. Do not edit by hand. -->

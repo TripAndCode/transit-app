@@ -115,6 +115,7 @@ poetry run python gtfs_pipeline.py ingest_live
 | --- | --- |
 | 誰のためのアプリか、各画面が何に答えるか、凍結した機能 | [利用者と役割](docs/features/audience.ja.md) |
 | 各数値の算出方法と、算出しないもの | [算出方法と訂正方針](docs/methodology.md) |
+| その決まりを実装するコード | [遅延分析の仕組み](docs/delay-analysis.ja.md) |
 | データの流れと、この作りにした理由 | [アーキテクチャ](docs/architecture.ja.md) |
 | データの読み込み、コマンド、設定 | [運用](docs/operations.ja.md) |
 | 自分のホストで動かす | [自治体・研究室向けデプロイ手順](docs/deploy-standalone.md) |
