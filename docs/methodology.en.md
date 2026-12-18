@@ -674,7 +674,7 @@ A method change does three things:
 - What changed is written down.
 - Every aggregate it changes is rebuilt over all past days whose raw observations are still kept.
 
-The changelog is at the end of this document, and each version is described in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions). How a rebuild moved each operator's on-time rate and average delay is recorded as in [Rebuild record](#rebuild-record).
+The changelog is at the end of this document, and each version is summarised in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions). How a rebuild moved each operator's on-time rate and average delay is recorded as in [Rebuild record](#rebuild-record).
 
 ## Governance
 
@@ -708,7 +708,7 @@ No entries yet.
 
 ## Changelog
 
-What each version changed is described in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions).
+What each version changed is summarised in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions).
 
 <!-- method-changelog:start -->
 <!-- Written by poetry run python scripts/render_method_changelog.py from METHOD_VERSIONS. Do not edit by hand. -->

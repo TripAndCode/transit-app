@@ -9,9 +9,10 @@ it. [Architecture](architecture.md) covers the data path and its design decision
 
 ## The raw data
 
-The poller writes each poll of an agency's realtime feed (GTFS-RT) to `updates_live`, and
-each closed day is promoted into `updates`. One row is one poll's report on one trip at one stop:
-usually "N seconds late", otherwise a cancellation or a skipped stop.
+Each poll of an agency's realtime feed (GTFS-RT), from the Oracle collector or the in-repo
+poller, goes into `updates_live` through `pipeline/collector_push.py`, and each closed day
+is promoted into `updates`. One row is one poll's report on one trip at one stop: usually
+"N seconds late", otherwise a cancellation or a skipped stop.
 
 `dep_delay` is the delay the feed predicted for the stop's departure as of that poll, not a
 departure anyone saw ([value basis](methodology.en.md#value-basis-and-validation-status)).
@@ -86,7 +87,8 @@ What a rebuild does to earlier exports is the methodology's
 
 **The timetable hash** on the stamp is the first eight hex digits of the content hash that
 `static_version_map` gives the version name, read from the Postgres mirror
-`static_version_contents`.
+`static_version_contents`. A live scan shows the content of the join that filed its rows,
+which can lag a remap made in another process while that join stays cached.
 
 **Completeness and the clamp share** are stated for the whole agency over the period,
 whatever filter narrows the figures beside them, by the comparability gate's rules
@@ -97,7 +99,9 @@ coverage under 70% (`MIN_COVERAGE_PCT`) or implausible readings over 5% (`MAX_CL
 each compared as printed to a tenth. A figure it cannot compute is empty beside a reason
 (`no_data`, `unmatched`, `no_plan`, `no_plan_observed`, `unreadable`), never 0. Both read
 Postgres aggregates, never ClickHouse, and are cached for five minutes, so a live stamp can
-trail a rebuild by that long. Stating them is not a method version.
+trail a rebuild by that long. A council report takes the figures its verdict judges from the
+board's cached row, and states its clamp share only there. Stating them is not a method
+version.
 
 | Version | What changed |
 |---|---|
@@ -115,7 +119,7 @@ trail a rebuild by that long. Stating them is not a method version.
 | `2026.11.11` | The scorecard counts a month as the agencies board counts a range (see "Feed-quality scorecard"). |
 | `2026.11.12` | The scorecard counts polls more than 65 s old when captured. |
 | `2026.11.13` | A stop event is filed under its trip's service day, so a departure near 04:00 counts once. A reading moves to the adjacent day only when the stop's scheduled departure there is within four hours of the capture. |
-| `2026.11.14` | A reading captured more than 130 minutes after its stop's scheduled departure is ignored, as is a stop-less cancellation that late. |
+| `2026.11.14` | A reading captured more than 130 minutes after its stop's scheduled departure is ignored, as is a stop-less cancellation that late. A stop with no stored scheduled departure keeps every reading. |
 | `2026.11.15` | Departure counts per route, service day and time band. |
 | `2026.11.16` | The scorecard states the GTFS-RT validator's counts. |
 | `2026.11.17` | The scorecard states poll success and outage minutes inside planned service. |
@@ -159,7 +163,8 @@ The CSV preamble has `プリセット=` and `算出方法=`.
 ## Feed-quality scorecard
 
 Each analyze run keeps `feed_quality_monthly`: one row per agency and calendar month of
-service date (`pipeline/feed_quality.py`). The methodology defers here for these figures' full definitions.
+service date (`pipeline/feed_quality.py`). The methodology defers here for these figures'
+full definitions.
 
 A month's window runs from the 1st through its last day, or the last closed service day for
 the month in progress, and never past the newest day any listed agency's aggregates reach.
@@ -251,8 +256,8 @@ count. This seasonal-naive baseline assumes the future resembles the past, so ca
 - `GET /api/{agency_id}/forecast/overview`: all routes pooled into a day × time-band grid,
   with the worst window and a delay-ranked route list.
 
-Both report the sample-weighted mean (the exact pooled mean), never a percentile. A **sample** is one run of a
-scheduled departure at one stop on one day.
+Both report the sample-weighted mean (the exact pooled mean), never a percentile. A
+**sample** is one run of a scheduled departure at one stop on one day.
 
 With the `ml_forecast` flag on (off by default), both overlay the published ML forecast
 from `agg_route_forecast_ml`; each cell carries `source: "ml"` or `source: "baseline"`

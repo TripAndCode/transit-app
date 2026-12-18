@@ -674,7 +674,7 @@
 - 変更の内容を書く。
 - 変わった集計表を、元の観測を保存している過去の分まですべて作り直す。
 
-変更履歴はこの文書の末尾にあり、各版の説明は [delay-analysis.ja.md の「算出方法の版」](delay-analysis.ja.md#算出方法の版) にあります。作り直しで事業者全体の定時率と平均遅延がどう動いたかは、「[再集計の記録](#再集計の記録)」のとおり記録します。
+変更履歴はこの文書の末尾にあり、各版の要約は [delay-analysis.ja.md の「算出方法の版」](delay-analysis.ja.md#算出方法の版) にあります。作り直しで事業者全体の定時率と平均遅延がどう動いたかは、「[再集計の記録](#再集計の記録)」のとおり記録します。
 
 ## ガバナンス
 
@@ -708,7 +708,7 @@
 
 ## 変更履歴
 
-各版で変わった内容は、[delay-analysis.ja.md の「算出方法の版」](delay-analysis.ja.md#算出方法の版)にあります。
+各版で変わった内容の要約は、[delay-analysis.ja.md の「算出方法の版」](delay-analysis.ja.md#算出方法の版)にあります。
 
 <!-- method-changelog:start -->
 <!-- poetry run python scripts/render_method_changelog.py が METHOD_VERSIONS から書く。手で編集しない -->
