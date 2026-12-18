@@ -865,3 +865,62 @@ def test_a_static_join_agency_with_no_timetable_is_refused_until_one_is_loaded(p
     assert ch_client.query(stored, parameters={"a": aid}).result_rows == [
         ("20260401/TripUpdate_113700.pb", "WKDY", "08:00:00")
     ]
+
+
+def test_an_archive_run_joins_every_file_through_one_timetable_cache(pg_conn, ch_client, tmp_path):
+    """Each file of the run, tarball member or loose, is joined through the
+    same cache, so the timetable is read once per trip, not once per file."""
+    from pipeline.strategies import static_join
+
+    with pg_conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO agencies (agency_name, feed_url, ingest_strategy) "
+            "VALUES ('static_join_run_cache', 'http://run-cache.example.com/feed.pb', 'static_join') "
+            "RETURNING agency_id"
+        )
+        aid = cur.fetchone()[0]
+        cur.execute("INSERT INTO static_stops (agency_id, stop_id, stop_name) VALUES (%s, 'S1', 'Stop 1')", (aid,))
+        cur.execute(
+            "INSERT INTO static_trips (agency_id, trip_id, route_id, service_id) VALUES (%s, 'T1', 'R1', 'WKDY')",
+            (aid,),
+        )
+        cur.execute(
+            "INSERT INTO static_stop_times (agency_id, trip_id, stop_sequence, stop_id, departure_time) "
+            "VALUES (%s, 'T1', 1, 'S1', '08:00:00'), (%s, 'T1', 2, 'S2', '08:10:00')",
+            (aid, aid),
+        )
+    pg_conn.commit()
+    poll = trip_update_feed(trip_update("T1", stop_time_update(1, departure_delay=30), stop_time_update(2)))
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:gz") as tf:
+        for name in ("20260401/TripUpdate_075500.pb", "20260401/TripUpdate_075530.pb"):
+            info = tarfile.TarInfo(name=name)
+            info.size = len(poll)
+            tf.addfile(info, io.BytesIO(poll))
+    (tmp_path / "20260401.tar.gz").write_bytes(buf.getvalue())
+    (tmp_path / "20260402").mkdir()
+    (tmp_path / "20260402" / "TripUpdate_075500.pb").write_bytes(poll)
+
+    caches = []
+    real_parse = static_join.parse_feed
+
+    def parse(*args, **kwargs):
+        caches.append(kwargs.get("cache"))
+        return real_parse(*args, **kwargs)
+
+    with patch("pipeline.strategies.static_join.parse_feed", side_effect=parse):
+        assert ingest(str(tmp_path), aid, pg_conn, ch_client) == 6
+
+    assert len(caches) == 3
+    assert isinstance(caches[0], static_join.TimetableCache)
+    assert all(cache is caches[0] for cache in caches)
+    stored = ch_client.query(
+        "SELECT file_name, stop_sequence, service_type, scheduled_time FROM updates "
+        "WHERE agency_id = {a:UInt16} ORDER BY file_name, stop_sequence",
+        parameters={"a": aid},
+    ).result_rows
+    assert stored == [
+        (name, seq, "WKDY", sched)
+        for name in ("20260401/TripUpdate_075500.pb", "20260401/TripUpdate_075530.pb", "20260402/TripUpdate_075500.pb")
+        for seq, sched in ((1, "08:00:00"), (2, "08:10:00"))
+    ]

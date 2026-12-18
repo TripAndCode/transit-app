@@ -14,6 +14,12 @@ Each ingest strategy module exposes:
         rather than guessing; a strategy's tuple shorter than 15 elements
         (predating one of these fields) is right-padded with None by
         insert_updates instead.
+    TimetableCache (optional): a class taking ``agency_id``. A strategy that
+        has one also takes ``cache=`` on parse_feed. An archive ingest run
+        builds one per agency and passes it to every parse_feed call of the
+        run, so lookups one file made serve the next; whatever it keeps must
+        stay correct across the run's commits and a timetable reload
+        committed mid-run. A call given none reads only for itself.
     REQUIRES_STATIC_TIMETABLE: bool (optional, False when absent)
         True when parse_feed takes each row's schedule from the agency's
         loaded static timetable as the row is read (static_join). A row read

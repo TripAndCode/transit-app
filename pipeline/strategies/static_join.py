@@ -60,6 +60,99 @@ _MISS_WARN_MIN_ROWS = 20
 _StopTime = tuple[int, str | None, str | None]
 
 
+class _Trip(NamedTuple):
+    """One static_trips row and its stop times, keyed by stop_sequence."""
+
+    route_id: str | None
+    service_id: str | None
+    static_version_id: str | None
+    stops: dict[int, tuple[str | None, str | None]]
+
+    def stop_times(self) -> list[_StopTime]:
+        """The trip's stop times in stop_sequence order, without any a stored row cannot carry."""
+        return [(seq, sid, dep) for seq, (sid, dep) in sorted(self.stops.items()) if _uint16(seq) is not None]
+
+
+class TimetableCache:
+    """The loaded timetable of one agency, read one trip at a time and kept.
+
+    Consecutive polls of one feed name mostly the same trips, so an archive
+    run that keeps what it read makes one lookup per trip rather than several
+    per file: pipeline.ingest builds one per run and passes it to every
+    ``parse_feed`` call of that run (see pipeline.strategies). A trip the
+    timetable lacks is kept too, as a miss, so a trip the feed keeps naming is
+    not looked up again on every poll.
+
+    A timetable reload (pipeline.static_loader.load_static) does not wait for
+    an ingest in progress, and its static_version_id need not change: a
+    source's zip is named by the day it was fetched. What a reload changes is
+    the rows themselves: in one transaction it deletes and inserts every row
+    of each static table its zip carries, and a zip may carry stop_times.txt
+    without trips.txt. So the cache keeps one trip it read and one of that
+    trip's stop rows as sentinels, each with its row's transaction id
+    (``xmin``), and before answering from what it kept it looks both up again
+    by primary key; either row gone or rewritten drops everything kept. A
+    reload that commits while a file's lookup is under way can leave that one
+    file joined partly to each timetable; the next file's check drops it.
+    """
+
+    def __init__(self, agency_id: int) -> None:
+        self.agency_id = agency_id
+        self._trips: dict[str, _Trip | None] = {}
+        # (trip_id, its static_trips xmin, a stop_sequence of it, that stop row's xmin)
+        self._sentinel: tuple[str, str, int, str] | None = None
+
+    def trips(self, cur, trip_ids: Iterable[str]) -> dict[str, _Trip]:
+        """The timetable's entry for each of *trip_ids* it has; a trip it lacks is absent."""
+        wanted = set(trip_ids)
+        if self._trips and wanted and not self._unchanged(cur):
+            self._trips.clear()
+            self._sentinel = None
+        missing = [t for t in wanted if t not in self._trips]
+        if missing:
+            self._read(cur, missing)
+        return {t: trip for t in wanted if (trip := self._trips[t]) is not None}
+
+    def _unchanged(self, cur) -> bool:
+        if self._sentinel is None:
+            # No kept trip has a stop row, and nothing tells whether a reload
+            # has since loaded stops or trips for what was kept.
+            return False
+        trip_id, trip_xmin, stop_seq, stop_xmin = self._sentinel
+        cur.execute(
+            "SELECT (SELECT xmin::text FROM static_trips WHERE agency_id = %s AND trip_id = %s), "
+            "(SELECT xmin::text FROM static_stop_times "
+            "  WHERE agency_id = %s AND trip_id = %s AND stop_sequence = %s)",
+            (self.agency_id, trip_id, self.agency_id, trip_id, stop_seq),
+        )
+        return cur.fetchone() == (trip_xmin, stop_xmin)
+
+    def _read(self, cur, trip_ids: list[str]) -> None:
+        # Each trip is read once per run, a miss included, so the reads add up
+        # to the trips the run names. For a long list the planner may pass once
+        # over the agency's stop times instead of probing per trip; that too is
+        # paid once per run, not per file.
+        cur.execute(
+            "SELECT t.trip_id, t.xmin::text, t.route_id, t.service_id, t.static_version_id, "
+            "st.stop_sequence, st.stop_id, st.departure_time, st.xmin::text "
+            "FROM static_trips t LEFT JOIN static_stop_times st "
+            "  ON st.agency_id = t.agency_id AND st.trip_id = t.trip_id "
+            "WHERE t.agency_id = %s AND t.trip_id = ANY(%s)",
+            (self.agency_id, trip_ids),
+        )
+        read: dict[str, _Trip] = {}
+        for tid, xmin, route, svc, ver, stop_seq, stop_id, departure, stop_xmin in cur.fetchall():
+            trip = read.get(tid)
+            if trip is None:
+                trip = read[tid] = _Trip(route, svc, ver, {})
+            if stop_seq is not None:
+                trip.stops[stop_seq] = (stop_id, departure)
+                if self._sentinel is None:
+                    self._sentinel = (tid, xmin, stop_seq, stop_xmin)
+        for tid in trip_ids:
+            self._trips[tid] = read.get(tid)
+
+
 class StopTimeUpdate(NamedTuple):
     """One decoded StopTimeUpdate; see :func:`decode_trip_updates`."""
 
@@ -538,6 +631,8 @@ def parse_feed(
     file_name: str,
     agency_id: int,
     conn,
+    *,
+    cache: TimetableCache | None = None,
 ) -> list:
     """Return rows shaped for pipeline.clickhouse.insert_updates.
 
@@ -561,6 +656,9 @@ def parse_feed(
     cancellation with no stop or delay. It stores its trip's last scheduled
     departure as its own scheduled_sec (``_last_departure``), so it is filed
     under its trip's day like the trip's stops.
+
+    *cache* carries timetable reads from one call to the next within a run
+    (:class:`TimetableCache`); a call without one reads only for itself.
     """
     trip_updates = list(decode_trip_updates(pb_bytes))
     decoded = list(_stop_rows(trip_updates))
@@ -576,87 +674,27 @@ def parse_feed(
 
     feed_timestamp = decode_feed_timestamp(pb_bytes)
 
-    keys = list({(r[0], r[2]) for r in raw_rows})
-
-    trip_ids = [k[0] for k in keys]
-    stop_seqs = [k[1] for k in keys]
-
+    if cache is None:
+        cache = TimetableCache(agency_id)
+    elif cache.agency_id != agency_id:
+        raise ValueError(f"a TimetableCache of agency {cache.agency_id} cannot join agency {agency_id}")
     with conn.cursor() as cur:
-        # Two probes, not one three-way join: a single join over a poll with
-        # enough distinct keys gives Postgres's planner the choice of
-        # scanning most of the agency's static_trips instead of walking a PK
-        # per key, reintroducing close to the whole-schedule cost the per-key
-        # probes exist to avoid. Resolving static_stop_times first
-        # bounds the static_trips lookup by the poll's own distinct trip
-        # count, never by the agency's trip table size, regardless of how
-        # many keys the poll carries. A collector push parses each poll on a
-        # fresh connection, so anything built once per connection (a copy of
-        # the whole schedule) would be rebuilt for every poll.
-        cur.execute(
-            "SELECT k.trip_id, k.stop_sequence, st.departure_time "
-            "FROM unnest(%s::text[], %s::int[]) AS k(trip_id, stop_sequence) "
-            "JOIN static_stop_times st "
-            "  ON st.agency_id = %s AND st.trip_id = k.trip_id AND st.stop_sequence = k.stop_sequence",
-            (trip_ids, stop_seqs, agency_id),
-        )
-        stop_rows = cur.fetchall()
-        matched_trip_ids = list({tid for tid, _seq, _dep in stop_rows})
-        trips: dict[str, tuple[str, str]] = {}
-        if matched_trip_ids:
-            cur.execute(
-                "SELECT trip_id, service_id, static_version_id FROM static_trips "
-                "WHERE agency_id = %s AND trip_id = ANY(%s)",
-                (agency_id, matched_trip_ids),
-            )
-            trips = {tid: (svc, ver) for tid, svc, ver in cur.fetchall()}
-        # static_stop_times has no FK to static_trips, so a stop_sequence
-        # row's trip_id matching here but not there is possible (a malformed
-        # feed, or a partial load) -- the two-query split must still count
-        # that the same way the original single INNER JOIN on both tables
-        # did: as no match at all, not a half match.
-        joined: dict[tuple[str, int], tuple[str | None, str, str | None]] = {
-            (tid, seq): (trips[tid][0], dep, trips[tid][1]) for tid, seq, dep in stop_rows if tid in trips
-        }
-        # Per trip, not per stop: a stop the schedule JOIN misses is still on
-        # its trip's route.
-        routeless_trips = list({r[0] for r in raw_rows if not r[1]})
-        static_routes: dict[str, str | None] = {}
-        if routeless_trips:
-            cur.execute(
-                "SELECT trip_id, route_id FROM static_trips WHERE agency_id = %s AND trip_id = ANY(%s)",
-                (agency_id, routeless_trips),
-            )
-            static_routes = dict(cur.fetchall())
-        cancelled_trips: dict[str, tuple[str | None, str | None, str | None]] = {}
-        cancelled_stops: dict[str, list[_StopTime]] = {}
-        if cancelled:
-            # One read for every cancelled trip of the poll, however many: both
-            # tables are walked on their (agency_id, trip_id) key prefix, so it
-            # costs the poll's cancelled trips, never the agency's timetable.
-            cur.execute(
-                "SELECT t.trip_id, t.route_id, t.service_id, t.static_version_id, "
-                "st.stop_sequence, st.stop_id, st.departure_time "
-                "FROM static_trips t LEFT JOIN static_stop_times st "
-                "  ON st.agency_id = t.agency_id AND st.trip_id = t.trip_id "
-                "WHERE t.agency_id = %s AND t.trip_id = ANY(%s) "
-                "ORDER BY t.trip_id, st.stop_sequence",
-                (agency_id, list({trip_id for trip_id, _route in cancelled})),
-            )
-            for tid, route, svc, ver, stop_seq, stop_id, departure in cur.fetchall():
-                cancelled_trips[tid] = (route, svc, ver)
-                stops = cancelled_stops.setdefault(tid, [])
-                if _uint16(stop_seq) is not None:
-                    stops.append((stop_seq, stop_id, departure))
+        trips = cache.trips(cur, [r[0] for r in raw_rows] + [trip_id for trip_id, _route in cancelled])
 
     rows = []
     miss = 0
     no_route = 0
     statuses: list[Status] = []
     for trip_id, rt_route_id, stop_seq, dep_delay, stop_id, arr_delay, sched_rel_trip, sched_rel_stop in raw_rows:
-        svc, sched, static_version_id = joined.get((trip_id, stop_seq), (None, None, None))
+        trip = trips.get(trip_id)
+        if trip is not None and stop_seq in trip.stops:
+            svc, sched, static_version_id = trip.service_id, trip.stops[stop_seq][1], trip.static_version_id
+        else:
+            svc, sched, static_version_id = None, None, None
         if svc is None and sched is None:
             miss += 1
-        route_code = rt_route_id or static_routes.get(trip_id)
+        # Per trip, not per stop: a stop the timetable lacks is still on its trip's route.
+        route_code = rt_route_id or (trip.route_id if trip is not None else None)
         if route_code is None:
             no_route += 1
         row, status = _stored_row(
@@ -679,9 +717,12 @@ def parse_feed(
         )
     captured = _instant(captured_at) if cancelled else None
     for trip_id, rt_route_id in cancelled:
-        route, svc, static_version_id = cancelled_trips.get(trip_id, (None, None, None))
+        trip = trips.get(trip_id)
+        route, svc, static_version_id = (
+            (trip.route_id, trip.service_id, trip.static_version_id) if trip is not None else (None, None, None)
+        )
         route_code = rt_route_id or route
-        trip_stops = cancelled_stops.get(trip_id, [])
+        trip_stops = trip.stop_times() if trip is not None else []
         if not _stops_to_come(trip_stops, captured):
             rows.append(
                 (

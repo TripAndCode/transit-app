@@ -394,6 +394,8 @@ def _ingest_folder(
     report: IngestReport,
 ) -> int:
     strategy = get_ingest_strategy(strategy_name)
+    cache_class = getattr(strategy, "TimetableCache", None)
+    parse_options = {"cache": cache_class(agency_id)} if cache_class is not None else {}
 
     root = pathlib.Path(folder)
     n_errors = 0
@@ -669,7 +671,7 @@ def _ingest_folder(
                                 ts = archive_captured_at(raw, d, pb_name)
                                 if _refused(ts, f"{d}/{pb_name}"):
                                     continue
-                                rows = strategy.parse_feed(raw, ts, f"{d}/{pb_name}", agency_id, conn)
+                                rows = strategy.parse_feed(raw, ts, f"{d}/{pb_name}", agency_id, conn, **parse_options)
                         except Exception as e:
                             logger.error(f"  [ERROR] {pb_name}: {e}")
                             n_errors += 1
@@ -712,7 +714,7 @@ def _ingest_folder(
                         ts = archive_captured_at(raw, d, path.name)
                         if _refused(ts, f"{d}/{path.name}"):
                             continue
-                        rows = strategy.parse_feed(raw, ts, f"{d}/{path.name}", agency_id, conn)
+                        rows = strategy.parse_feed(raw, ts, f"{d}/{path.name}", agency_id, conn, **parse_options)
                 except Exception as e:
                     logger.error(f"  [ERROR] {path.name}: {e}")
                     n_errors += 1
