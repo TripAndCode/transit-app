@@ -39,8 +39,11 @@ This page also owns the scope every screen shares and the definition stamp on ev
 `dwell_run` splits each route's delay into time at stops (dwell) and time between them (running), as
 defined in the methodology ([Main metrics](../methodology.en.md#main-metrics)).
 
-- Dwell needs both sides of a stop visit and counts only a departure reported after the arrival. A
-  departure whose every poll precedes the arrival is the earlier prediction and gets no dwell sample. Running time needs this visit's arrival and the previous visit's departure
+- Each side of a stop visit is the latest plausible reading of its kind, under the delay clamp. Dwell
+  needs both sides and counts only a departure reported after the arrival: the latest departure poll
+  must come at or after the first arrival poll, by capture time and then file name (`dep_observed`). A
+  departure whose every poll precedes the arrival is the earlier prediction and gets no dwell sample.
+  Running time needs this visit's arrival and the previous visit's departure
   (`build_stop_visits_ch_sql` in `pipeline/db.py`).
 - Each route is one 100% bar, dwell first. The report reads `agg_route_daily_dwell_run` with no live
   fallback and no hour, so the scope bar locks the time of day.
@@ -158,6 +161,9 @@ report footnotes and the 「集計のしかた」 block. Its rules:
   ([prediction-validation.md](prediction-validation.md)).
 - **`timetable_versions`.** Each timetable in force, with the days it covers, named by zip name and
   `content_hash` (eight hex digits). Two names with one hash are the same timetable.
+- **`source_mix`.** Per agency, the period's days whose observations came mostly from the archive,
+  from the live path, or from neither. A tie reads live. It counts days, because a live day holds far
+  fewer observations than an archive day.
 - **`feed_quality`.** The whole agency's coverage and clamp share over the period, by the agencies
   board's rules, so reports and the board agree. An uncomputable figure is null with a reason.
 - **The credit.** Every CSV preamble ends with a one-cell credit for the open data (`credit_line`,
