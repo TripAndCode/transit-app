@@ -657,3 +657,25 @@ def test_each_i18n_gate_has_one_home() -> None:
     chaining it into `lint` would execute the same scan twice per job."""
     scripts = json.loads((ROOT / "frontend" / "package.json").read_text())["scripts"]
     assert "lint:i18n-strings" not in scripts["lint"]
+
+
+def _steps_running(job: dict, needle: str) -> list[dict]:
+    return [step for step in job["steps"] if needle in step.get("run", "")]
+
+
+def test_native_job_fails_rather_than_skips_when_the_decoder_is_missing() -> None:
+    # Every native test skips and the strategy decodes in Python where the module
+    # is absent, so without these asserts a broken build would pass quietly.
+    job = _workflow_yaml()["jobs"]["native"]
+    pytest_steps = _steps_running(job, "pytest")
+    assert pytest_steps, "the native job runs no tests"
+    for step in pytest_steps:
+        assert step.get("env", {}).get("TRANSIT_NATIVE_REQUIRED") == "1"
+        assert "RT_DECODER == 'native'" in step["run"]
+        assert "pytest -q tests/unit" in step["run"]
+
+
+def test_the_built_image_decodes_natively() -> None:
+    jobs = _workflow_yaml()["jobs"]
+    smoke = [step for job in jobs.values() for step in job["steps"] if step.get("name") == "Smoke-test the image"]
+    assert smoke and all("RT_DECODER == 'native'" in step["run"] for step in smoke)

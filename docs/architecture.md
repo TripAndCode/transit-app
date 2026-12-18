@@ -135,8 +135,8 @@ without a deploy.
 
 ### A native decoder, with Python as the reference
 
-Archive ingest decodes every poll of a day, and that decode dominated its time once
-the timetable lookups were cached. `native/` holds a Rust decoder for the TripUpdates
+Archive ingest decodes every poll of a day, so decoding is its hot loop, while the
+timetable it joins to is read once per trip and cached. `native/` holds a Rust decoder for the TripUpdates
 the `static_join` strategy reads; the deploy image builds it in, and `make native`
 installs it locally.
 

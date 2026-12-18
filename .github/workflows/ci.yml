@@ -190,6 +190,7 @@ jobs:
       - uses: ./.github/actions/setup-backend
         with:
           python-version: "3.15"
+          groups: ml
 
       - name: Rust format, lint and tests
         working-directory: native
@@ -201,14 +202,14 @@ jobs:
       - name: Build the wheel
         run: poetry run pip install --target "$RUNNER_TEMP/native-site" ./native/transit_native
 
-      - name: Parity tests against the Python decoder
+      - name: Unit tests with the native decoder installed
         env:
           TRANSIT_NATIVE_REQUIRED: "1"
+          ML_DEPS_REQUIRED: 1
         run: |
           export PYTHONPATH="$RUNNER_TEMP/native-site"
           poetry run python -c "from pipeline.strategies.static_join import RT_DECODER; assert RT_DECODER == 'native', RT_DECODER"
-          poetry run pytest -q tests/unit/test_native_decoder.py tests/unit/test_static_join_cancellation_withdrawals.py \
-            tests/unit/test_static_join_miss_warning.py tests/unit/test_feed_probe.py tests/unit/test_ingest_live_payload_decode.py
+          poetry run pytest -q tests/unit
 
   # The backend jobs run where `vars.CI_BACKEND_RUNNER` says, GitHub-hosted
   # while it is unset: standard hosted runners cost nothing for a public

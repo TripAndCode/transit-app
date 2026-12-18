@@ -15,15 +15,29 @@ RUN sh /tmp/strip_vite_manifest.sh dist
 
 # ── Stage 2: build the native GTFS-RT decoder ────────────────────────────────
 # The same base as the final stage, so the wheel links against the glibc it
-# runs on. native/rust-toolchain.toml pins the compiler; rustup installs it on
-# the first cargo call, inside the wheel build.
+# runs on. rustup-init is pinned by version and checksum, and
+# native/rust-toolchain.toml pins the compiler, which rustup installs on the
+# first cargo call, inside the wheel build.
 FROM python:3.15-slim AS native
+ARG RUSTUP_VERSION=1.29.4
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev \
     && rm -rf /var/lib/apt/lists/*
 ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
-    | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+RUN set -eu; \
+    case "$(dpkg --print-architecture)" in \
+      amd64) target=x86_64-unknown-linux-gnu; \
+             sha=dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13 ;; \
+      arm64) target=aarch64-unknown-linux-gnu; \
+             sha=62688ed6e38d7331725d3d7d6029811188350be85d74f07f6edf22929a8a9125 ;; \
+      *) echo "no pinned rustup-init for $(dpkg --print-architecture)" >&2; exit 1 ;; \
+    esac; \
+    curl --proto '=https' --tlsv1.2 -fsSL -o /tmp/rustup-init \
+      "https://static.rust-lang.org/rustup/archive/${RUSTUP_VERSION}/${target}/rustup-init"; \
+    echo "${sha}  /tmp/rustup-init" | sha256sum -c -; \
+    chmod +x /tmp/rustup-init; \
+    /tmp/rustup-init -y --profile minimal --default-toolchain none --no-modify-path; \
+    rm /tmp/rustup-init
 COPY native/ /native/
 RUN pip wheel --no-cache-dir --no-deps --wheel-dir /wheels /native/transit_native
 

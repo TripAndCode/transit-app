@@ -152,15 +152,23 @@ def _feed(rng: random.Random) -> bytes:
     return _fields_shuffled(rng, parts)
 
 
-def _python(data: bytes):
-    """The Python reader's result, or the exception type it raises partway."""
+def _collect(decode, data: bytes):
+    """What a decoder yields for ``data``, or the exception type it raises partway."""
     out = []
     try:
-        for trip in sj._decode_trip_updates_py(data):
+        for trip in decode(data):
             out.append(trip)
     except Exception as exc:
         return type(exc)
     return out
+
+
+def _python(data: bytes):
+    return _collect(sj._decode_trip_updates_py, data)
+
+
+def _python_public(data: bytes):
+    return _collect(sj.decode_trip_updates, data)
 
 
 def _as_tuples(trips) -> list:
@@ -207,16 +215,6 @@ def test_whatever_native_accepts_from_a_damaged_feed_reads_as_python_does(native
     # Both outcomes must be common, or this test checks only one side.
     assert accepted > _SEEDS // 10
     assert refused > _SEEDS // 10
-
-
-def _python_public(data: bytes):
-    out = []
-    try:
-        for trip in sj.decode_trip_updates(data):
-            out.append(trip)
-    except Exception as exc:
-        return type(exc)
-    return out
 
 
 @pytest.mark.parametrize(
