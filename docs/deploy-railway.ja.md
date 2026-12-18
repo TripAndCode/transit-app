@@ -9,7 +9,7 @@ Railway では、GitHub にあるこのリポジトリのコピーのイメー�
 - `railway.json` がアプリのサービスを設定します。Dockerfile のビルダー、`/health` のヘルスチェック、デプロイ前コマンドの `python gtfs_pipeline.py schema-up` です。このコマンドは `migrate up` を実行し、ClickHouse のスキーマを適用します。
 - すべてのサービスを、**Settings → Source → Branch** で `main` ではなく `production` ブランチに向けます。`main` を見ているサービスは、マージのたびに、試さないうちにデプロイとマイグレーションを行います。`production` が動くのは、人がコミットを昇格するときだけです（[手順 7](#7-更新)）。
 - Postgres は `db/Dockerfile` から動かします。マイグレーションが `postgis`、`vector`、`pg_trgm` を必要とするためです。
-- データベースにはプライベートネットワークからしか届きません。一度きりのコマンドは `railway ssh --service app` で実行します。`railway run` は手元のマシンで動きます。
+- どちらのデータベースにも公開の TCP プロキシを追加せず、プライベートネットワークからだけ届くようにします。一度きりのコマンドは `railway ssh --service app` で実行します。`railway run` は手元のマシンで動きます。
 - Railway は、Dockerfile からビルドしたサービスをシェルなしで起動します。変数やパイプを使う起動コマンドは `/bin/sh -c '...'` で包みます。
 
 ## 1. Postgres
@@ -97,7 +97,7 @@ python -c "import os, urllib.request as u; u.urlopen(u.Request(os.environ['APP_U
 - 終了コード 75 は、取り込みのロックが使用中か、ある日が未確定だということです。再試行を使い切ると、その日は二重に数えられたままになり、あとの取り込みが確定させます。
 - 終了コード 78 は時刻表がないことです。読み込んで（[手順 4](#4-データを読み込む)）から、手で取り込み直します。
 
-時刻表の変更をまたぐ未取り込みの分は、代わりに [`scripts/catch_up_from_r2.py`](operations.ja.md#履歴) が必要です。`updates` の削除を有効にしているなら、`analyze_all` のあとに `prune-updates` を足します。アーカイブのバケットに、ライフサイクルルールは設定しません。
+時刻表の変更をまたぐ未取り込みの分は、代わりに [`scripts/catch_up_from_r2.py`](operations.ja.md#履歴) が必要です。`updates` の削除を有効にしているなら、`analyze_all` のあとに `prune-updates` を足します。アーカイブのバケットに、ライフサイクルルールは設定しません。完全な履歴はそこにしかなく、`prune-r2.sh` がすでに[保存期間](ops-monitoring-deploy.ja.md#データの保存期間)で区切っています。
 
 ## 7. 更新
 

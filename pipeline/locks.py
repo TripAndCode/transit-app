@@ -56,7 +56,7 @@ reasons: the two locks occupy separate advisory-lock spaces, so holding one
 never grants the other's exclusion.
 
 Best-effort, not job-level atomicity: a shell loop (scripts/fetch_and_ingest.sh,
-docs/deploy-railway.md's Railway sketch) invokes load_static/ingest/analyze
+the archive ingest in docs/deploy-railway.md) invokes load_static/ingest/analyze
 as separate per-agency CLI processes, each independently acquiring and
 releasing this lock -- so a cron poke can still land *between* two of those
 per-agency commands and run its own full ingest+analyze in the gap. Callers

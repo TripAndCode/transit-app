@@ -62,7 +62,7 @@ Run it with `--dry-run` first to see the verdict only. The command downloads the
 | `stop_id_only` | There is no `stop_sequence`, so nothing can join. |
 | `low_join` | Under 80% joined. The timetable and feed do not match; the output shows examples that did not match. |
 
-If the timetable did not load, run `docker compose --profile standalone exec app python gtfs_pipeline.py refresh-static --agency-id <id>`. Registering from a CSV, when you want to choose the columns yourself, is in [Operations](operations.md#add-an-agency).
+If the timetable did not load, run `docker compose --profile standalone exec app python gtfs_pipeline.py refresh-static --agency-id <id>`. To register from a CSV instead, write one with the columns of `agencies.csv`, copy it in with `docker compose --profile standalone cp my_agency.csv app:/tmp/my_agency.csv`, then run `seed_agencies /tmp/my_agency.csv` and `refresh-static` the same way.
 
 ## 4. Sign in as an administrator
 
@@ -127,7 +127,7 @@ This is for operators whose collector already stores feeds in an R2 bucket (see 
 
 1. Put `OBJECT_STORE_ENDPOINT`, `OBJECT_STORE_BUCKET`, `OBJECT_STORE_ACCESS_KEY_ID` and `OBJECT_STORE_SECRET_ACCESS_KEY` in `.env` (a read-only key is enough).
 2. Start only the app: `GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build app`.
-3. Add agencies with `seed_agencies` ([Operations](operations.md#add-an-agency)). Use the bucket's `rt/<agency_id>/` as the `agency_id`. Do not run `add_agency` or `refresh-static`.
+3. Add agencies with `seed_agencies` ([section 3](#3-add-an-agency)), each with the `agency_id` the bucket files it under (`rt/<agency_id>/`). For this project's own bucket, `seed_agencies` with no argument loads the image's `agencies.csv`. Run neither `add_agency` nor `refresh-static`: the catch-up loads the timetable in force on its first day itself.
 4. Read the plan.
 
    ```bash
@@ -137,6 +137,8 @@ This is for operators whose collector already stores feeds in an R2 bucket (see 
    The rules are in [Operations](operations.md#history).
 5. Run the same command with `--apply --analyze`. It asks you to type the database name (`transit`).
 6. Remove the four bucket settings from `.env` and start the poller with `docker compose --profile standalone up -d app poller`.
+
+The first day holds only its hours from 09:00 JST, and the day the poller starts lacks the hours before its first poll.
 
 ## 10. Monitor the site from outside
 

@@ -62,7 +62,7 @@ docker compose --profile standalone exec app python gtfs_pipeline.py add_agency 
 | `stop_id_only` | `stop_sequence` がなく、結合できません。 |
 | `low_join` | 結合が 80% 未満です。時刻表とフィードが合っていません。一致しなかった例が出力に出ます。 |
 
-時刻表を読み込めなかったときは `docker compose --profile standalone exec app python gtfs_pipeline.py refresh-static --agency-id <id>` を実行します。列を自分で決めたいときの CSV での登録は[運用](operations.ja.md#事業者を追加する)にあります。
+時刻表を読み込めなかったときは `docker compose --profile standalone exec app python gtfs_pipeline.py refresh-static --agency-id <id>` を実行します。CSV で登録するときは、`agencies.csv` と同じ列の CSV を書き、`docker compose --profile standalone cp my_agency.csv app:/tmp/my_agency.csv` でコンテナにコピーし、同じように `seed_agencies /tmp/my_agency.csv` と `refresh-static` を実行します。
 
 ## 4. 管理者としてログインする
 
@@ -127,7 +127,7 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build 
 
 1. `.env` に `OBJECT_STORE_ENDPOINT`、`OBJECT_STORE_BUCKET`、`OBJECT_STORE_ACCESS_KEY_ID`、`OBJECT_STORE_SECRET_ACCESS_KEY`（読み取り専用のキーで足ります）を書きます。
 2. アプリだけを起動します: `GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build app`。
-3. `seed_agencies`（[運用](operations.ja.md#事業者を追加する)）で事業者を追加します。`agency_id` は、バケットの `rt/<agency_id>/` と同じにします。`add_agency` と `refresh-static` は実行しません。
+3. `seed_agencies`（[3 節](#3-事業者を追加する)）で事業者を追加します。`agency_id` は、バケットが使う `rt/<agency_id>/` と同じにします。このプロジェクトのバケットなら、引数なしの `seed_agencies` がイメージ内の `agencies.csv` を読み込みます。`add_agency` と `refresh-static` は実行しません。最初の日に有効な時刻表は、キャッチアップが自分で読み込みます。
 4. 計画を読みます。
 
    ```bash
@@ -137,6 +137,8 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build 
    規則は[運用](operations.ja.md#履歴)にあります。
 5. 同じコマンドに `--apply --analyze` を付けて実行します。データベース名（`transit`）の入力を求められます。
 6. `.env` から 4 つのバケット設定を消し、`docker compose --profile standalone up -d app poller` でポーラーを起動します。
+
+最初の日には日本時間 09:00 以降の時間しかなく、ポーラーを起動した日には最初のポーリングより前の時間がありません。
 
 ## 10. サイトを外から監視する
 

@@ -49,6 +49,7 @@ poetry run python gtfs_pipeline.py add_agency \
 - 拒否されると理由を表示し、何も追加しません。`--dry-run` は報告するだけです。何も送ってこないフィードは、運行が始まるまで拒否されます（`--accept-empty` で上書き）。
 - 時刻表の読み込みに失敗すると、事業者は残り、コマンドは 1 で終了します。`refresh-static --agency-id <id>` が成功するまで、取り込みは拒否されます。
 - `--static-url` がなければ、そのフィードは `aomori_regex` として読まれます。
+- まとめて追加するときは、`agencies.csv` と同じ列の CSV を書いて `make seed-agencies CSV=<file>` を実行し（繰り返しても安全です。`CSV` がなければ `agencies.csv` を読み込みます）、それぞれに `refresh-static --agency-id <id>` を実行します。
 
 判定の意味は、デプロイ手順の[事業者を追加する](deploy-standalone.md#3-事業者を追加する)にあります。
 
@@ -97,7 +98,7 @@ Make は `.env` を自分で読み、その値がシェルの環境変数より�
 
 ### レポートと保存期間
 
-`make digest` は日次の遅延ダイジェストを作ります（`TO="slack email"` で送信）。`make deliver-council-report` は月次の議会向けまとめをメールで送ります。凍結した機能です。`make prune-query-log`、`prune-pipeline-runs`、`prune-admin-audit`、`prune-personal-data` は古い行を削除し、API はそのうち 3 つを毎日実行します。
+`make digest` は日次の遅延ダイジェストを作ります（`TO="slack email"` で送信）。`make deliver-council-report` は月次の協議会向けまとめをメールで送ります。凍結した機能です。`make prune-query-log`、`prune-pipeline-runs`、`prune-admin-audit`、`prune-personal-data` は古い行を削除し、API はそのうち 3 つを毎日実行します。
 
 ### パイプラインのサブコマンド
 
@@ -125,7 +126,7 @@ Make は `.env` を自分で読み、その値がシェルの環境変数より�
 - OAuth ログインは、`GOOGLE_CLIENT_*` と `GITHUB_CLIENT_*` の 4 つの変数をすべて設定するか、1 つも設定しないかのどちらかで、管理者専用です。SSO で管理者にする方法は `ADMIN_EMAILS` だけです。
 - `DEFAULT_ADMIN_USERNAME` と `DEFAULT_ADMIN_PASSWORD` は、両方が設定されているときだけ、起動のたびに非常用のローカル管理者を作ります。`SESSION_SIGNING_KEY` も必要です。使用中の SSO ユーザーのメールは使わないでください。その場合はエラーを記録して、そのアカウントには触れません。
 - `OPS_STATUS_REPO` は、管理画面のボードの `github` タイルが見るチェックアウトを指します。既定のパスがない環境で未設定だと、タイルは `unknown` になります。
-- ping の URL（VPS とコレクターのホストに設定する `HC_PING_URL_*`、`ALERT_PING_URL`、`CRON_ALERT_PING_URL`）は持ち主を証明する秘密です。持っている人は誰でも、偽の正常通知を送れます。コミットしないでください。
+- ping の URL（VPS とコレクターのホストに設定する `HC_PING_URL_*`、`ALERT_PING_URL`、`CRON_ALERT_PING_URL`）は持ち主であることを示す秘密です。持っている人は誰でも、偽の正常通知を送れます。コミットしないでください。
 
 ### 機能のキルスイッチ
 
@@ -144,7 +145,7 @@ Make は `.env` を自分で読み、その値がシェルの環境変数より�
 | `perf_debug_enabled` | `PERF_DEBUG_ENABLED` | 無効 | `/api/debug/perf`。有効の間は認証なしなので、開発専用 |
 | `ml_forecast` | `ML_FORECAST_ENABLED` | 無効 | 予測のヒートマップと概要での ML の予測。無効だと、セルは過去の基準値を使う |
 | `updates_prune_enabled` | `UPDATES_PRUNE_ENABLED` | 無効 | `prune-updates` が古い `updates` を削除すること |
-| `scheduled_delivery_enabled` | `SCHEDULED_DELIVERY_ENABLED` | 無効 | 日次のダイジェストと月次の議会向けレポート |
+| `scheduled_delivery_enabled` | `SCHEDULED_DELIVERY_ENABLED` | 無効 | 日次のダイジェストと月次の協議会向けレポート |
 
 `scheduled_delivery_enabled` が無効だと、`digest --to slack|email` と `deliver-council-report` は何も送らず、何も記録しません。配信の設定は、[デプロイ手順](deploy-standalone.md)の「ダイジェストと月次レポートを配信する」にあります。
 

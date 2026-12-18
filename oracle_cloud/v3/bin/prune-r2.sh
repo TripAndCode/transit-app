@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Enforce a bounded retention window on the Cloudflare R2 objects sync-r2.sh
-# mirrors. The horizons, and why each is what it is, are the retention table in
-# docs/ops-monitoring-deploy.md; the defaults below are that table's. R2 is the
+# mirrors. The horizons are the retention table in docs/ops-monitoring-deploy.md;
+# the defaults below are that table's. R2 is the
 # rebuild source for every downstream store, so RT and static keep years, not
 # local prune.sh's cadence.
 #   RT tarballs:  delete rt/<id>/*.tar.gz objects older than R2_RT_RETENTION_DAYS.

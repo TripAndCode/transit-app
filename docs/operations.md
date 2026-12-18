@@ -64,6 +64,9 @@ poetry run python gtfs_pipeline.py add_agency \
 - If the timetable fails to load, the agency stays and the command exits 1;
   ingest refuses it until `refresh-static --agency-id <id>` succeeds.
 - Without `--static-url`, its feed is read as `aomori_regex`.
+- To add several at once, write a CSV with the columns of `agencies.csv` and
+  run `make seed-agencies CSV=<file>` (idempotent; with no `CSV` it loads
+  `agencies.csv`), then `refresh-static --agency-id <id>` for each.
 
 The standalone guide's [Add an agency](deploy-standalone.en.md#3-add-an-agency)
 explains the verdicts.

@@ -9,7 +9,7 @@ Railway runs the app and its two databases from this repository's images, with T
 - `railway.json` configures the app service: the Dockerfile builder, the `/health` healthcheck, and `python gtfs_pipeline.py schema-up` as the pre-deploy command, which migrates up and applies the ClickHouse schema.
 - Point every service at the `production` branch, not `main`, under **Settings → Source → Branch**. A service watching `main` would deploy and migrate every merge untried. `production` moves only when a person promotes a commit ([step 7](#7-updates)).
 - Postgres runs from `db/Dockerfile`, because the migrations need `postgis`, `vector` and `pg_trgm`.
-- The databases are reachable only on the private network. Run one-off commands in `railway ssh --service app`; `railway run` runs on your machine.
+- Add no public TCP proxy to either database, so they stay reachable only on the private network. Run one-off commands in `railway ssh --service app`; `railway run` runs on your machine.
 - Railway starts a Dockerfile service without a shell: wrap a start command that uses variables or pipes in `/bin/sh -c '...'`.
 
 ## 1. Postgres
@@ -97,7 +97,7 @@ After all agencies it runs `python gtfs_pipeline.py analyze_all` once, and the j
 - Exit 75 means the ingest lock was busy or a day is unsettled. If retries run out, the day is counted twice until a later ingest settles it.
 - Exit 78 means no timetable: load one ([step 4](#4-load-data)) and ingest again by hand.
 
-A backlog spanning a timetable change needs [`scripts/catch_up_from_r2.py`](operations.md#history) instead. With the `updates` prune on, add `prune-updates` after `analyze_all`. Set no lifecycle rule on the archive bucket.
+A backlog spanning a timetable change needs [`scripts/catch_up_from_r2.py`](operations.md#history) instead. With the `updates` prune on, add `prune-updates` after `analyze_all`. Set no lifecycle rule on the archive bucket: it is the only complete history, and `prune-r2.sh` already bounds it at the [retention horizons](ops-monitoring-deploy.md#data-retention).
 
 ## 7. Updates
 
