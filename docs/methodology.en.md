@@ -337,13 +337,14 @@ For each **pilot** an admin defines, each route is shown before, during and afte
 
 - A stop with no delay report counts as neither on time nor late.
 - A planned trip that never appeared in the realtime feed is not counted as a trip not run. Service delivered subtracts from the plan only the trips the feed reported as cancelled.
+- Total travel time from origin to destination is not computed. Connections are measured only at the transfer hubs an admin defines ([Connections at transfer hubs](#connections-at-transfer-hubs)). The only outside factor compared is rainy against dry days; road traffic, events and school calendars are not.
 
 ## What is never computed
 
 The Service neither computes nor publishes the following. Any change to this policy is made in this document first.
 
 - **Figures per vehicle or per driver**: no figure is made per vehicle or per driver. The feeds' vehicle descriptors are not ingested, and no database has a column for a vehicle's identifier (`vehicle_id`), its licence plate (`license_plate`) or a driver's identifier (`driver_id`).
-- **Passenger identity**: no passenger identifier (`passenger_id`) or IC card number is held. The only passenger weighting is a relative weight per route that an admin enters by hand. Readers use the Service without signing in; only admins sign in. The personal data the Service handles is set out in the [privacy policy](../frontend/public/legal/privacy.en.md).
+- **Passenger identity**: no passenger identifier (`passenger_id`) or IC card number is held. The only passenger weighting is a relative weight per route that an admin enters by hand, used only for “On-time % (ridership-weighted)” on the agency comparison screen. Readers use the Service without signing in; only admins sign in. The personal data the Service handles is set out in the [privacy policy](../frontend/public/legal/privacy.en.md).
 - **Fares**: nothing about fares (`fare`) is computed.
 
 A test ([tests/unit/test_never_computed.py](../tests/unit/test_never_computed.py)) checks that these columns are absent from the schemas and that no vehicle descriptor remains in an ingested row.
