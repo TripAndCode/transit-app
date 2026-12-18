@@ -3,7 +3,7 @@
 English | [日本語](architecture.ja.md)
 
 How a realtime observation travels from an operator's feed to a figure on a screen,
-and which store holds it on the way. The [README](../README.md#how-it-is-built) has the
+and which store holds it on the way. The [README](../README.md#how-it-works) has the
 short version. The [methodology](methodology.en.md) defines every figure, and
 [operations](operations.md) covers loading data and configuring a deployment.
 
@@ -257,3 +257,6 @@ curl -X POST http://localhost:8000/api/1/ask \
 | `db/clickhouse/schema.sql`, `db/migrations/` | The ClickHouse schema and the Postgres migrations |
 | `api/main.py` | The FastAPI application |
 | `frontend/src/` | The React application |
+| `oracle_cloud/` | The optional collector: archive fetch, R2 sync, health checks |
+| `deploy/` | The standalone crontab and the ML replica's stack |
+| `tests/fixtures/synthetic_gtfs.py` | The synthetic feed the end-to-end test checks against hand-computed results |

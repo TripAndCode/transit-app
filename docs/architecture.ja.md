@@ -246,3 +246,6 @@ curl -X POST http://localhost:8000/api/1/ask \
 | `db/clickhouse/schema.sql`, `db/migrations/` | ClickHouse のスキーマと Postgres のマイグレーション |
 | `api/main.py` | FastAPI アプリケーション |
 | `frontend/src/` | React アプリケーション |
+| `oracle_cloud/` | 任意の収集器：アーカイブの取得、R2 への同期、ヘルスチェック |
+| `deploy/` | standalone の crontab と、ML レプリカの構成 |
+| `tests/fixtures/synthetic_gtfs.py` | 手計算した結果と照らす、エンドツーエンドテスト用の合成フィード |
