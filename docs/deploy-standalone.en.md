@@ -100,7 +100,7 @@ scripts/standalone_restore.sh ~/transit-backup/20260101T031500Z
 docker compose --profile standalone up -d app poller
 ```
 
-Polls since the backup are missing. If a restore fails partway and leaves data, the script refuses to rerun. Stop with `docker compose --profile standalone down`, remove the two database volumes (`<project>_standalone_pgdata` and `<project>_standalone_chdata`; keep the archive) with `docker volume rm`, and run it again.
+Polls since the backup are missing. If a restore fails partway and leaves data, the script refuses to rerun. Stop with `docker compose --profile standalone down`, remove the two database volumes (`<project>_standalone_pgdata` and `<project>_standalone_chdata`, as `docker volume ls` lists them; keep the archive) with `docker volume rm`, and run it again.
 
 ## 7. Upgrade
 
@@ -181,3 +181,4 @@ Nothing is sent before its period is settled. An unsettled run logs the reason a
 
 - `docker compose --profile standalone ps -a` shows whether `app` and `poller` are running.
 - If something does not start, read `docker compose --profile standalone logs app` (or `poller`). A missing `SESSION_SIGNING_KEY` shows up here too.
+- If ingest falls behind, the poller log names the tarballs each run reads. To ingest an agency's whole archive by hand, run `docker compose --profile standalone exec poller python gtfs_pipeline.py ingest /app/archive/<id>/rt --agency-id <id>`.

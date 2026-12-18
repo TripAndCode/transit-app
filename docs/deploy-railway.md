@@ -65,7 +65,7 @@ python gtfs_pipeline.py add_agency \
 
 [deploy-standalone.en.md, section 3](deploy-standalone.en.md#3-add-an-agency) explains the verdicts. Data then arrives through the daily poke; `python gtfs_pipeline.py ingest_live` takes a first sample.
 
-`ingest` and `ingest_live` refuse an agency with no timetable (exit 78). Load one from the admin Agencies page or with `refresh-static --agency-id <id>`.
+`ingest` and `ingest_live` refuse an agency with no timetable (exit 78). Load one from the admin Agencies page or with `refresh-static --agency-id <id>`, or load a zip you already have with `load_static <zip-or-dir> --agency-id <id>`.
 
 ## 5. Schedule the daily poke
 
@@ -128,3 +128,9 @@ Two cases need care:
 ## 8. Backups
 
 Run a scheduled service with `DATABASE_URL` that pipes `pg_dump "$DATABASE_URL" | gzip` into `aws s3 cp -` (with `set -o pipefail`) to a separate backup bucket. Its key can write, and its lifecycle rule expires old dumps (`BACKUP_STORE_*` in `.env.example`). The image needs `aws` and `pg_dump` 14 or newer. ClickHouse's `updates` can be rebuilt from the R2 archive.
+
+## Troubleshooting
+
+- **`/health` fails or the app refuses to start.** The deploy log names the cause, usually a `DATABASE_URL` not on `${{db.RAILWAY_PRIVATE_DOMAIN}}:5432` or a missing `SESSION_SIGNING_KEY`. `connection refused` to `db` can also mean its first boot has not finished.
+- **A slow first boot, or `/health` timing out after a redeploy.** Check the deploy's `PUBLISH_IMAGE` and `CREATE_CONTAINER` timing first: a large image takes time to pull before the app starts.
+- **Reports stop at some day.** The poke did not run after JST midnight. Check the cron service's runs.

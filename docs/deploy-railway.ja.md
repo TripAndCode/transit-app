@@ -65,7 +65,7 @@ python gtfs_pipeline.py add_agency \
 
 判定の意味は [deploy-standalone.md の 3 節](deploy-standalone.md#3-事業者を追加する)にあります。そのあとは、データが毎日のポークで届きます。`python gtfs_pipeline.py ingest_live` で最初のサンプルを取れます。
 
-`ingest` と `ingest_live` は、時刻表のない事業者を拒否します（終了コード 78）。時刻表は、管理画面の事業者ページか `refresh-static --agency-id <id>` で読み込みます。
+`ingest` と `ingest_live` は、時刻表のない事業者を拒否します（終了コード 78）。時刻表は、管理画面の事業者ページか `refresh-static --agency-id <id>` で読み込みます。手元の zip は `load_static <zip-or-dir> --agency-id <id>` で読み込めます。
 
 ## 5. 毎日のポークを設定する
 
@@ -128,3 +128,9 @@ git push origin "$TAG"
 ## 8. バックアップ
 
 `DATABASE_URL` を持つ予定のサービスで、`pg_dump "$DATABASE_URL" | gzip` を `aws s3 cp -` につなぎ（`set -o pipefail` 付き）、別のバックアップ用バケットに送ります。キーは書き込みができるものにし、バケットのライフサイクルルールで古いダンプを消します（変数は `.env.example` の `BACKUP_STORE_*`）。イメージには `aws` と、バージョン 14 以上の `pg_dump` が要ります。ClickHouse の `updates` は、R2 のアーカイブから作り直せます。
+
+## トラブルシューティング
+
+- **`/health` が失敗する、またはアプリが起動しない。** デプロイのログに原因が出ます。多いのは、`DATABASE_URL` が `${{db.RAILWAY_PRIVATE_DOMAIN}}:5432` を向いていないか、`SESSION_SIGNING_KEY` がないことです。`db` への `connection refused` は、`db` の初回起動が終わっていないこともあります。
+- **初回起動が遅い、または再デプロイ後に `/health` がタイムアウトする。** まずデプロイの `PUBLISH_IMAGE` と `CREATE_CONTAINER` にかかった時間を見ます。イメージが大きいと、アプリが起動する前の取得に時間がかかります。
+- **レポートがある日で止まる。** 日本時間の 0 時を過ぎてもポークが動いていません。cron サービスの実行を確かめます。

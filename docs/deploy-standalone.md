@@ -100,7 +100,7 @@ scripts/standalone_restore.sh ~/transit-backup/20260101T031500Z
 docker compose --profile standalone up -d app poller
 ```
 
-以降のポーリング結果は欠けます。途中で失敗してデータが残ったときは再実行を拒みます。`docker compose --profile standalone down` で止め、2 つのデータベースのボリューム（`<プロジェクト>_standalone_pgdata` と `<プロジェクト>_standalone_chdata`。アーカイブは残す）を `docker volume rm` で消して再実行します。
+以降のポーリング結果は欠けます。途中で失敗してデータが残ったときは再実行を拒みます。`docker compose --profile standalone down` で止め、2 つのデータベースのボリューム（`docker volume ls` に出る `<プロジェクト>_standalone_pgdata` と `<プロジェクト>_standalone_chdata`。アーカイブは残す）を `docker volume rm` で消して再実行します。
 
 ## 7. アップグレード
 
@@ -181,3 +181,4 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build 
 
 - `docker compose --profile standalone ps -a` で、`app` と `poller` が動いているかを確かめます。
 - 起動しないときは `docker compose --profile standalone logs app`（または `poller`）を読みます。`SESSION_SIGNING_KEY` がないときもここに出ます。
+- 取り込みが遅れているときは、ポーラーのログに各回が読んだ tar ファイルが出ます。ある事業者のアーカイブ全体を手で取り込むには、`docker compose --profile standalone exec poller python gtfs_pipeline.py ingest /app/archive/<id>/rt --agency-id <id>` を実行します。
