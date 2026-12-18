@@ -19,7 +19,7 @@ Semantics assumed:
   stop it then reports SKIPPED or a trip it then reports CANCELED, is not a
   departure either.
 - The feed gives the delay, which the app collects rather than computes
-  (``DELAY_ANALYSIS.md``, "The raw data"). A reading is one stop update of
+  (``docs/delay-analysis.md``, "The raw data"). A reading is one stop update of
   one poll that carries a departure delay. A reading of a delay over
   ``MAX_PLAUSIBLE_DELAY_SEC``, early or late, is implausible and dropped
   before deduplication, so a departure's delay is that of the last plausible
@@ -75,7 +75,7 @@ and stop statuses:
   mentions counts as executed, since silence is not evidence that a trip did
   not run; observation coverage measures that silence instead.
 - Observed: the planned trips the feed reported a plausible departure for
-  (``DELAY_ANALYSIS.md``, "Feed-quality scorecard", trips reported): every
+  (``docs/delay-analysis.md``, "Feed-quality scorecard", trips reported): every
   run with a departure. A run whose every reading is implausible ran, but is
   not observed.
 - The service-delivered rate, executed over planned, is shown only once the
@@ -85,7 +85,7 @@ and stop statuses:
 
 Headways, per the methodology's headway metrics (``docs/methodology.en.md``,
 "Headway metrics") and the method's baseline, under which "each day's long
-gaps are measured against that timetable's own headway" (``DELAY_ANALYSIS.md``,
+gaps are measured against that timetable's own headway" (``docs/delay-analysis.md``,
 method version ``2026.11.0``):
 
 - A stop's actual headways on a service day are the gaps between consecutive
@@ -132,7 +132,7 @@ method version ``2026.11.0``):
   gaps, and the bunching share the pooled bunched gaps over the pooled gaps
   judged. A route high-frequency on no such day is not listed.
 
-The feed's health, per ``DELAY_ANALYSIS.md`` ("Feed-quality scorecard" and
+The feed's health, per ``docs/delay-analysis.md`` ("Feed-quality scorecard" and
 the stamp's clamp share under "Method versions") and the methodology's
 "Feed quality":
 
@@ -233,7 +233,7 @@ the delay the operator's feed last predicted for each stop. It is not an
 observation of the bus passing the stop" (the methodology's "Value basis
 and validation status"), and of a stop's reports the one that counts is
 "the last report received" (its "Deduplication and withdrawal"; "keep only
-the latest reading per trip-stop-day", ``DELAY_ANALYSIS.md``'s dedup). So:
+the latest reading per trip-stop-day", ``docs/delay-analysis.md``'s dedup). So:
 
 - Under a feed that predicts imperfectly (``FeedModel``), a departure's
   delay is the prediction of the last poll that read it plausibly, not its

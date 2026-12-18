@@ -97,7 +97,7 @@
 ### フィード品質のスコアカード
 
 ドロワーの「月次フィード品質」は `feed_quality_monthly` を読みます。このテーブルは、集計が事業者と月ごとに作ります
-（`pipeline/feed_quality.py`）。各数値の定義は `DELAY_ANALYSIS.md` にあり、等級のしきい値と欠測の数値は
+（`pipeline/feed_quality.py`）。各数値の定義は `docs/delay-analysis.md` にあり、等級のしきい値と欠測の数値は
 `docs/methodology.md` にあります。
 
 - 最新の月をすべて表示し、その後に 6 か月の推移を新しい順に表示します。

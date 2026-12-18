@@ -101,7 +101,7 @@ Run actions (`reanalyze`, `refresh-static`, `update`):
 ### Feed-quality scorecard
 
 The drawer's 月次フィード品質 section reads `feed_quality_monthly`, which analyze keeps per agency and month
-(`pipeline/feed_quality.py`). `DELAY_ANALYSIS.md` defines each figure. `docs/methodology.md` holds the grade
+(`pipeline/feed_quality.py`). `docs/delay-analysis.md` defines each figure. `docs/methodology.md` holds the grade
 thresholds and the outage figures.
 
 - It shows the newest month in full, then a six-month trend, newest first.
