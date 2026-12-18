@@ -87,8 +87,9 @@ the wrong trips. So each reading joins the timetable in force on its service day
   is loaded (`pipeline/planned_trips.py`), so loading a new timetable drops no past day
   from the service-delivered rate.
 - **Cost.** The archive holds only timetables loaded after it began, and planned trips
-  from before the first save are gone. A figure that needs a day no recorded timetable
-  covers leaves that day out and counts it.
+  from before the first save can't be rebuilt. A day no recorded timetable covers keeps
+  the one its rows were ingested against. A figure that needs a day's own calendar, such
+  as headway quality, leaves out a day whose calendar isn't archived, and counts it.
   [Operations ▸ Timetable archive upkeep](operations.md#timetable-archive-upkeep) keeps
   the archive complete.
 
@@ -101,8 +102,8 @@ Before that, a reading more than 120 minutes early or late is dropped as a froze
 stale feed (`MAX_PLAUSIBLE_DELAY_SEC`).
 
 - **Cost.** The latest reading is still the feed's prediction, not an observed
-  departure. Every figure says so; see the methodology's
-  [value basis](methodology.en.md#value-basis-and-validation-status).
+  departure. Every figure says so ([value basis](methodology.en.md#value-basis-and-validation-status)),
+  and the methodology's [Processing](methodology.en.md#processing) states each rule.
 
 ### The LLM picks a tool, never a number
 
