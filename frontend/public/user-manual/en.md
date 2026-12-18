@@ -51,7 +51,7 @@ On most agency screens, the bar at the top says in one line what is being counte
 | Routes | All routes, or one or more routes |
 | On time | How late a departure can leave and still count as on time (1, 3 or 5 min), and how early departures count |
 
-The default period is the 30 days up to the latest day with complete data. The default on-time window is up to 5 minutes late and up to 1 minute early.
+The default period is the 30 days up to the latest day with complete data. The default on-time window is up to 5 minutes late and up to 1 minute early. “Timetable” sorts each day by the timetable the agency ran that day, so a weekday holiday run on the Sunday/holiday timetable counts as Sunday/holiday.
 
 - “Save current conditions” keeps the current conditions under **Saved views**, in this browser only.
 - Once you change a condition, **Reset** appears at the end of the bar and puts the defaults back.
@@ -100,7 +100,7 @@ The **Time** screen has three reports: **Trend**, **Delay by route** and **Route
 ![Trend](./07-time-trend.en.png)
 
 - **Trend**: the heading names the weekday and time band with the most delay on average. In the weekday × hour table, darker cells mean more delay, and a faint cell rests on few observations. The dashed line on the daily chart is the “7-day average”.
-- Marks on the daily chart show schedule changes, operator alerts, public holidays, heavy rain, partly collected days and more. They help explain a sudden spike.
+- Marks on the daily chart show schedule changes, operator alerts, public holidays, heavy rain, partly collected days and more. They help explain a sudden spike. Heavy rain marks a day with 20 mm of rain or more at the agency’s weather station (JMA AMeDAS). A partly collected day was observed at under half of a usual day of the same day type. A live-sampled day got most of its observations from live polling rather than the archive, so they are sparser.
 - **Delay by route**: groups the routes by the size of their average delay. Switch between the **Weekday** and **Weekend/Holiday** chips to spot routes that run later at weekends.
 - **Route forecast**: the weekdays and time bands when each route tends to run late. Where it says “ML forecast”, it uses a forecast model; elsewhere it uses the past average.
 
@@ -120,7 +120,7 @@ The buttons at the top switch between “Weekdays and weekends/holidays”, “A
 ![Compare agencies](./10-compare-agencies.en.png)
 
 - **Weekdays and weekends/holidays**: the gap in average delay between weekdays and weekends/holidays, overall and route by route. This page splits the days itself, so it doesn’t use the Days condition in the bar.
-- **Agencies**: one table of every agency, compared over the period only. Only agencies with enough data to compare are ranked; the others follow under “Not ranked”, each with the condition it misses. The conditions are under “Comparability conditions” in “Methodology”. Every agency’s on-time rate uses the same definition, with no adjustment for how detailed a feed is or how much slack a timetable builds in. Click an agency’s name to open its **Live** screen.
+- **Agencies**: one table of every agency, compared over the period only. Only agencies with enough data to compare are ranked; the others follow under “Not ranked”, each with the condition it misses. The conditions are under “Comparability conditions” in “Methodology”. Every agency’s on-time rate uses the same definition, with no adjustment for how detailed a feed is or how much slack a timetable builds in. Click an agency’s name to open its **Live** screen. Open “How to read this” for what each column means, such as Planned trips, Service delivered %, Observation coverage and Vehicle-km delivered %. “Behind” marks an agency whose totals haven’t caught up with the latest data yet, so the most recent days may be missing.
 - **Planned departures**: a map of every agency’s stops, coloured by how many departures the timetable plans. Switch to “Longest gap” to highlight stops with long stretches without a departure.
 - **Transfers**: for transfers an admin has set up, how often the planned connections held. The period is the latest 28 days.
 
@@ -132,7 +132,7 @@ The buttons at the top switch between “Weekdays and weekends/holidays”, “A
 
 - The map shows each trip at the stop it last reported, not at a GPS position.
 - “Trips to check” in the right-hand panel gives the count of trips reporting now and a list of the late ones.
-- Live’s “On-time rate” counts only the trips reporting now. It counts something different from the on-time rate for a period.
+- Live’s “On-time rate” counts only the trips reporting now, each once by its latest report. It counts something different from the on-time rate for a period.
 - When no vehicle is reporting, the panel says why. No vehicles between midnight and 5 a.m. is normal.
 
 ### 9-1. Bus Town
@@ -189,10 +189,11 @@ The words used on screen and in this manual. The full definitions are in “Meth
 ### 13-2. Delay figures
 
 - **Average delay**: the average departure delay across observations, in minutes. Each departure uses the last delay the feed reported for it, a prediction. Early departures count as negative.
-- **On-time rate**: the share of observations no later than the on-time window and no earlier than the early window. The default is up to 5 minutes late and up to 1 minute early.
+- **On-time rate**: the share of observations no later than the on-time window and no earlier than the early window. The default is up to 5 minutes late and up to 1 minute early. A stop with no delay report counts as neither on time nor late.
 - **Early-departure rate**: the share of observations that left earlier than the early window allows (1 minute by default).
 - **Over 5 min**: an observation more than 5 minutes late. Changing the on-time window doesn’t change it.
 - **wide margin**: shown when the on-time rate’s 95% confidence interval is wider than ±5 points.
 - **few data**: shown when a route has fewer than 100 observations.
+- **Median** and **p90**: shown in the Notebook’s tables, in minutes. The median is the middle delay when all are sorted; p90 is the delay 90% of observations stay within, so about one in ten runs later.
 - **Dwell**: the time, in seconds, from a trip’s arrival at a stop to its departure. It can only be worked out for feeds that send arrival delays.
 - **Running**: the time, in seconds, from a trip’s departure from one stop to its arrival at the next.
