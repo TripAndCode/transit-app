@@ -55,7 +55,7 @@ The default period is the 30 days up to the latest day with complete data. The d
 
 - “Save current conditions” keeps the current conditions under **Saved views**, in this browser only.
 - Once you change a condition, **Reset** appears at the end of the bar and puts the defaults back.
-- Each screen remembers its own conditions, and they are part of the page’s address (URL). A link you send opens the same view.
+- While the tab stays open, each screen remembers its own conditions. They are also part of the page’s address (URL), so a link you send opens the same view.
 
 ## 4. Pulse — the period at a glance
 
@@ -98,7 +98,7 @@ The **Time** screen has three reports: **Trend**, **Delay by route** and **Route
 
 ![Trend](./07-time-trend.en.png)
 
-- **Trend**: the heading names the weekday and time band with the most delay on average. In the weekday × hour table and the heatmap, darker cells mean more delay, and a faint cell rests on few observations. The dashed line on the daily chart is the “7-day average”.
+- **Trend**: the heading names the weekday and time band with the most delay on average. In the weekday × hour table, darker cells mean more delay, and a faint cell rests on few observations. The dashed line on the daily chart is the “7-day average”.
 - Marks on the daily chart show schedule changes, operator alerts, public holidays, heavy rain, partly collected days and more. They help explain a sudden spike.
 - **Delay by route**: groups the routes by the size of their average delay. Switch between the **Weekday** and **Weekend/Holiday** chips to spot routes that run later at weekends.
 - **Route forecast**: the weekdays and time bands when each route tends to run late. Where it says “ML forecast”, it uses a forecast model; elsewhere it uses the past average.
@@ -180,7 +180,7 @@ The words used on screen and in this manual. The full definitions are in “Meth
 ### 13-1. Units of data
 
 - **Delay**: the departure delay the real-time feed (GTFS-Realtime) reports at each stop, used as it is. It is the feed’s prediction, not a measured departure time.
-- **Observation** and **Observations**: one trip leaving one stop is one observation. When the same report arrives more than once, the last value is used.
+- **Observation** and **Observations**: one trip leaving one stop is one observation. When the same trip and stop are reported more than once, the last value is used.
 - **Service day**: the date changes at 4 a.m. Reports from midnight to just before 4 a.m. count toward the previous day’s service.
 - **Implausible reading**: a report more than two hours late or early is left out.
 - **Route**: a unit of service the timetable gives one code. Each row of the **Routes** table is one route.
@@ -189,9 +189,9 @@ The words used on screen and in this manual. The full definitions are in “Meth
 
 - **Average delay**: the average departure delay across observations, in minutes. Each departure uses the last delay the feed reported for it, a prediction. Early departures count as negative.
 - **On-time rate**: the share of observations no later than the on-time window and no earlier than the early window. The default is up to 5 minutes late and up to 1 minute early.
-- **Early-departure rate**: the share of observations that left more than 1 minute early.
+- **Early-departure rate**: the share of observations that left earlier than the early window allows (1 minute by default).
 - **Over 5 min**: an observation more than 5 minutes late. Changing the on-time window doesn’t change it.
 - **wide margin**: shown when the on-time rate’s 95% confidence interval is wider than ±5 points.
 - **few data**: shown when a route has fewer than 100 observations.
-- **Dwell**: the time, in seconds, from a trip’s arrival at a stop to its departure. It can only be worked out for feeds that send arrival times.
+- **Dwell**: the time, in seconds, from a trip’s arrival at a stop to its departure. It can only be worked out for feeds that send arrival delays.
 - **Running**: the time, in seconds, from a trip’s departure from one stop to its arrival at the next.
