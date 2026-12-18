@@ -55,10 +55,12 @@ checkbox is hidden when no agency has any.
 The conditions, order and thresholds are defined once in the methodology
 ([Comparability conditions](../methodology.en.md#comparability-conditions)). `assess()` in
 `pipeline/reports/comparability.py` is the one entry. It returns `comparable`, the first failed check as
-`comparable_reason`, and the figures it judged. The summary serves its thresholds as `comparability`, so the UI
+`comparable_reason`, and the figures it judged. It drops the trip counts of an ingest strategy outside
+`COMPARABLE_INGEST_STRATEGIES` first. The summary serves its thresholds as `comparability`, so the UI
 quotes what the server applied.
 
-The reasons, in order: `no_data`, `coverage_unknown`, `coverage_low`, `ci_wide`, `clamp_high`, `predicted_basis`.
+The reasons, in order: `no_data`, `coverage_unknown`, `coverage_low` (below `MIN_COVERAGE_PCT`), `ci_wide` (over
+`MAX_CI_HALF_WIDTH_PP`), `clamp_high` (over `MAX_CLAMP_PCT`), `predicted_basis`.
 
 - **Predicted basis:** `PREDICTED_VALUE_BASES` lists the bases never ranked (today `feed_prediction`). A basis built
   from observed passages ranks as soon as the earlier checks pass; a new predicted basis must be added there. Why:
@@ -70,11 +72,12 @@ The reasons, in order: `no_data`, `coverage_unknown`, `coverage_low`, `ci_wide`,
   cannot be matched to the timetable, the strategy cannot carry the RT-optional fields, or a live probe found them
   missing; a basic row reads "Basic data: on-time only". `full` is anything else.
 - **Rounded as printed:** the gate judges shares as printed to a tenth, ties away from zero: `clamp_pct` 5.04%
-  passes, 5.05% fails. The interval half-width rounds up.
+  prints 5.0% and passes, 5.05% prints 5.1% and fails. The interval half-width rounds up.
 - **Coverage** (`coverage_pct`) is `observed_trips` ÷ `coverage_planned_trips` × 100, uncapped: over 100% means the
   feed reported trips the timetable does not name. Both stop at `coverage_through`, the newest day any agency on the
-  board has aggregates for. A gap inside that span counts against its feed. It is null when trips cannot be matched or
-  the plan cannot be read.
+  board has aggregates for. A gap inside that span counts against its feed. Both counts and the share are null when
+  trips cannot be matched or the plan cannot be read. With no plan through `coverage_through`,
+  `coverage_planned_trips` is 0 and the other two are null.
 - **On-time interval** is the 95% Wilson interval with trips as the sample size, because stops of one trip run late
   together. Without a trip count there is no interval, never one from the stop-event count.
 - **Missing `clamp_pct`** passes.

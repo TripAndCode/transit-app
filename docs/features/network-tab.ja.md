@@ -39,15 +39,15 @@
 
 ## 比較可能性の判定
 
-条件、その順序、基準の値は、方法論の 1 か所で定義しています（[比較の条件](../methodology.md#比較の条件)）。入口は `pipeline/reports/comparability.py` の `assess()` だけです。`comparable`、最初に満たさなかった条件を `comparable_reason`、判定に使った数値を返します。基準の値は要約の `comparability` で返すので、画面はサーバーが使った値をそのまま示します。
+条件、その順序、基準の値は、方法論の 1 か所で定義しています（[比較の条件](../methodology.md#比較の条件)）。入口は `pipeline/reports/comparability.py` の `assess()` だけです。`comparable`、最初に満たさなかった条件を `comparable_reason`、判定に使った数値を返します。`COMPARABLE_INGEST_STRATEGIES` にない取り込み方式の便数は、先に除きます。基準の値は要約の `comparability` で返すので、画面はサーバーが使った値をそのまま示します。
 
-理由は、判定の順に `no_data`、`coverage_unknown`、`coverage_low`、`ci_wide`、`clamp_high`、`predicted_basis` です。
+理由は、判定の順に `no_data`、`coverage_unknown`、`coverage_low`（`MIN_COVERAGE_PCT` 未満）、`ci_wide`（`MAX_CI_HALF_WIDTH_PP` 超）、`clamp_high`（`MAX_CLAMP_PCT` 超）、`predicted_basis` です。
 
 - **予測値の基準:** `PREDICTED_VALUE_BASES` は、順位を付けない基準を列挙します（いまは `feed_prediction`）。観測した通過から作る基準は、前の条件を満たせばすぐに順位を付けます。新しい予測の基準は、ここへ加える必要があります。理由は[予測の検証](prediction-validation.ja.md)にあります。
 - **ほかの読み手:** 系統の成績表（[route-report-card.ja.md](route-report-card.ja.md)）は、系統自身の数値に関する理由だけを読みます。協議会レポート（[reports-tab.ja.md](reports-tab.ja.md)）は、この一覧の要約のキャッシュから判定を受け取ります。
 - **能力の区分:** 各行に `capability_tier` を付けます（`pipeline/reports/capability.py`）。`basic` は、便を時刻表に対応づけられない、取り込み方式が RT の任意フィールドを運べない、または実際の確認でそれらが欠けていた場合です。この行には「基本データ: 定時のみ」と表示します。それ以外は `full` です。
-- **表示どおりに丸める:** 判定は、割合を小数第 1 位に丸めた表示どおりの値で行い、ちょうど半分は 0 から遠い方へ丸めます。`clamp_pct` が 5.04% なら通り、5.05% なら通りません。区間の半幅は切り上げます。
-- **観測カバー率**（`coverage_pct`）は `observed_trips` ÷ `coverage_planned_trips` × 100 で、上限はありません。100% を超えるのは、時刻表にない便をフィードが伝えたということです。どちらも `coverage_through`（一覧の事業者のうち、期間内で集計が最も新しい日）までを数えます。その範囲内の欠けは、そのフィードの不利になります。便を対応づけられないとき、計画を読めないときは null です。
+- **表示どおりに丸める:** 判定は、割合を小数第 1 位に丸めた表示どおりの値で行い、ちょうど半分は 0 から遠い方へ丸めます。`clamp_pct` が 5.04% なら 5.0% と表示されて通り、5.05% なら 5.1% と表示されて通りません。区間の半幅は切り上げます。
+- **観測カバー率**（`coverage_pct`）は `observed_trips` ÷ `coverage_planned_trips` × 100 で、上限はありません。100% を超えるのは、時刻表にない便をフィードが伝えたということです。どちらも `coverage_through`（一覧の事業者のうち、期間内で集計が最も新しい日）までを数えます。その範囲内の欠けは、そのフィードの不利になります。便を対応づけられないとき、計画を読めないときは、2 つの件数も率も null です。`coverage_through` までに計画がなければ、`coverage_planned_trips` は 0、残り 2 つは null です。
 - **定時率の区間**は、便数を標本数とする 95% のウィルソン区間です。同じ便の停留所はいっしょに遅れるからです。便数がなければ区間は出さず、停留所イベント数から計算することもしません。
 - **`clamp_pct` がない**場合は通します。
 

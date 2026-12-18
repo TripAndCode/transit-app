@@ -1,8 +1,8 @@
 """The 広島駅–紙屋町 corridor on the committed Hiroshima fixtures: 広島バス and
 広島交通's timetables, read on a typical weekday.
 
-The corridor is the documented example (docs/features/corridors.md):
-広島駅 → 稲荷町 → 銀山町 → 八丁堀 → 紙屋町, along 相生通り. 広島バス calls at all
+The corridor is the 広島駅 → 紙屋町 example docs/features/corridors.md names. On
+the fixtures it runs 広島駅 → 稲荷町 → 銀山町 → 八丁堀 → 紙屋町, along 相生通り. 広島バス calls at all
 five; 広島交通 runs 広島駅 → 八丁堀 → 立町 → 紙屋町 without calling at 稲荷町
 or 銀山町, so it serves the corridor between 八丁堀 and 紙屋町 only.
 """
