@@ -4,8 +4,9 @@ English | [日本語](architecture.ja.md)
 
 How a reading travels from a feed to a figure on screen, and why each part is built
 that way. The [README](../README.md#how-it-works) has the short version, the
-[methodology](methodology.en.md) defines each figure, and [operations](operations.md)
-covers loading data and configuration.
+[methodology](methodology.en.md) defines each figure,
+[how delay analysis works](delay-analysis.md) maps each of its rules to the code, and
+[operations](operations.md) covers loading data and configuration.
 
 ## Data path
 
