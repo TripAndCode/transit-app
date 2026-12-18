@@ -118,6 +118,7 @@ lists feeds known to work.
 | --- | --- |
 | Who it is for, what each screen answers, which features are frozen | [Audience](docs/features/audience.md) |
 | How each figure is computed, and what is never computed | [Methodology](docs/methodology.en.md) |
+| Which code implements each of those rules | [How delay analysis works](docs/delay-analysis.md) |
 | How data flows and why it is built this way | [Architecture](docs/architecture.md) |
 | Loading data, commands, configuration | [Operations](docs/operations.md) |
 | Running it on your own host | [Standalone deployment](docs/deploy-standalone.en.md) |
