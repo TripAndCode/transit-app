@@ -111,7 +111,7 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build 
 
 Before the app and poller restart, the schema step (`gtfs_pipeline.py schema-up`) applies migrations. On a database that already dropped old history, this step refuses a migration that deletes stored data, and `app` does not start. Read the reason with `docker compose --profile standalone logs migrate`, take a backup, put that version in `MIGRATE_ALLOW_DESTRUCTIVE_UP` in `.env` (comma-separated for several), and run `up` again.
 
-First `git fetch` and look at `git diff --stat HEAD origin/main -- db/`. If the schema changes, restore the section 6 backup into a second checkout, change the ports, delete the `COMPOSE_PROJECT_NAME` line, and rehearse without starting the poller. Afterwards run `docker compose --profile standalone down -v` only inside that directory. Run in the real checkout, it deletes the real data.
+First `git fetch` and look at `git diff --stat HEAD origin/main -- db/`. If the schema changes, restore the section 6 backup into a second checkout, set `STANDALONE_PORT` and `PUBLIC_BASE_URL` there to another port, remove any `COMPOSE_PROJECT_NAME` line (it would make the copy this checkout's project), and rehearse without starting the poller. Afterwards run `docker compose --profile standalone down -v` only inside that directory. Run in the real checkout, it deletes the real data.
 
 ## 8. Monitor the daily step
 

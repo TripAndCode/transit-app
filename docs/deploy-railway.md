@@ -49,10 +49,10 @@ Without the volume, a redeploy wipes the database. `PGDATA` must be a directory 
 3. **Settings → Networking → Generate Domain** gives an `https://<name>.up.railway.app` address.
 4. Deploy by promoting `main` to `production` ([step 7](#7-updates)).
 
-- Keep the local admin set even with SSO. Any sign-in needs a real `SESSION_SIGNING_KEY`, or the app refuses to start. The SSO variables are in [Operations ▸ Configuration](operations.md#configuration); register `https://<domain>/api/auth/{google,github}/callback` at each provider.
+- Keep the local admin set even with SSO. Any sign-in needs a real `SESSION_SIGNING_KEY`, or the app refuses to start. Google or GitHub sign-in takes all four client variables, `ADMIN_EMAILS` and `PUBLIC_BASE_URL`, and a partial set stops the app ([Operations ▸ Configuration](operations.md#configuration)). Register `https://<domain>/api/auth/{google,github}/callback` at each provider.
 - The image assumes one proxy in front (`FORWARDED_HOPS=1`), which is Railway's edge. Set it to the proxy count if you add another.
 
-For your own domain, update `PUBLIC_BASE_URL` and any SSO redirect URIs.
+For your own domain, add it under **Settings → Networking → Custom Domain** and create the CNAME record Railway shows. With SSO on, update `PUBLIC_BASE_URL` and the redirect URIs.
 
 ## 4. Load data
 
@@ -118,7 +118,7 @@ git push origin "$TAG"
 The push triggers the deploy; tag only after it succeeds.
 
 - The promotion is its own commit with two parents. Pushing `origin/main` directly is refused, and a squash breaks the next promotion.
-- With no `deploy-*` tag yet, skip the diff and push `origin/main:production`.
+- The first time, with no `production` branch or `deploy-*` tag yet, skip the diff and create the branch with `git push origin origin/main:production`.
 
 Two cases need care:
 

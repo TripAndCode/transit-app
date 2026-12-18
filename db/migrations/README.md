@@ -39,12 +39,12 @@ Every migration runs in a transaction, which `CREATE INDEX CONCURRENTLY` cannot.
 
 ## Compatibility with releases that predate `0053`
 
-`0062_hash_tokens_legacy_compat` keeps a release older than `0053_hash_tokens` working against the hashed `sessions` table: a trigger derives `sid_hash` from a raw `sid` insert, and `idx_sessions_sid` indexes the raw column. They are needed while such a release can still serve,.
+`0062_hash_tokens_legacy_compat` keeps a release older than `0053_hash_tokens` working against the hashed `sessions` table: a trigger derives `sid_hash` from a raw `sid` insert, and `idx_sessions_sid` indexes the raw column. They are needed while such a release can still serve, including after a rollback.
 
 Drop the trigger, its function and the index before the raw `sid` column, or in the same migration. The function reads `NEW.sid`, so dropping the column first breaks every insert into `sessions`.
 
 ## Follow-up: dropping the raw `sessions.sid` column
 
-`0053_hash_tokens` left `sessions.sid` nullable so a rollback keeps older sessions working.  New rows leave it NULL.
+`0053_hash_tokens` left `sessions.sid` nullable so a rollback keeps older sessions working. New rows leave it NULL.
 
 A migration can drop it once every row holding a raw value is past `expires_at`; a suspended user's sessions still count. `make check-hash-token-cleanup` reads `DATABASE_URL` and exits non-zero when the column exists but no resolvable row holds a raw value.

@@ -49,10 +49,10 @@ Railway では、GitHub にあるこのリポジトリのコピーのイメー�
 3. **Settings → Networking → Generate Domain** で、`https://<name>.up.railway.app` のアドレスができます。
 4. `main` を `production` に昇格してデプロイします（[手順 7](#7-更新)）。
 
-- ローカル管理者は、SSO を使うときも設定したままにします。ログインには本物の `SESSION_SIGNING_KEY` が要り、ないとアプリは起動しません。SSO の変数は[運用 ▸ 設定](operations.ja.md#設定)にあります。プロバイダーごとに `https://<domain>/api/auth/{google,github}/callback` を登録します。
+- ローカル管理者は、SSO を使うときも設定したままにします。ログインには本物の `SESSION_SIGNING_KEY` が要り、ないとアプリは起動しません。Google や GitHub のログインには 4 つのクライアント変数、`ADMIN_EMAILS`、`PUBLIC_BASE_URL` がすべて要り、一部だけだとアプリは起動しません（[運用 ▸ 設定](operations.ja.md#設定)）。プロバイダーごとに `https://<domain>/api/auth/{google,github}/callback` を登録します。
 - イメージは、手前にプロキシが 1 つあると想定しています（`FORWARDED_HOPS=1`）。それが Railway のエッジです。プロキシを足したら、その段数に変えます。
 
-自分のドメインを使うときは、`PUBLIC_BASE_URL` と SSO のリダイレクト URI を更新します。
+自分のドメインを使うときは、**Settings → Networking → Custom Domain** に追加し、Railway が示す CNAME レコードを作ります。SSO を使うなら `PUBLIC_BASE_URL` とリダイレクト URI も更新します。
 
 ## 4. データを読み込む
 
@@ -118,7 +118,7 @@ git push origin "$TAG"
 プッシュがデプロイの引き金です。タグは、成功したあとに付けます。
 
 - 昇格は、親が 2 つのコミットそのものです。`origin/main` を直接プッシュすると拒否され、スカッシュすると次の昇格が壊れます。
-- `deploy-*` のタグがまだないときは、差分を飛ばして `origin/main:production` をプッシュします。
+- 初回は `production` ブランチも `deploy-*` タグもまだないので、差分を飛ばし、`git push origin origin/main:production` でブランチを作ります。
 
 注意が要るのは、次の 2 つです。
 

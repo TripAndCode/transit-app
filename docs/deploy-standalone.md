@@ -111,7 +111,7 @@ GIT_SHA=$(git rev-parse HEAD) docker compose --profile standalone up -d --build 
 
 アプリとポーラーが再起動する前に、スキーマ更新のステップ（`gtfs_pipeline.py schema-up`）がマイグレーションを適用します。古い履歴をすでに削除したデータベースでは、保存済みのデータを消すマイグレーションをこのステップが拒否し、`app` は起動しません。`docker compose --profile standalone logs migrate` で理由を読み、バックアップを取り、そのバージョンを `.env` の `MIGRATE_ALLOW_DESTRUCTIVE_UP` に書いて（複数ならカンマ区切り）、`up` をもう一度実行します。
 
-先に `git fetch` して `git diff --stat HEAD origin/main -- db/` を見ます。スキーマが変わるときは、6 節のバックアップを別のチェックアウトに復元し、ポートを変え、`COMPOSE_PROJECT_NAME` の行を消し、ポーラーを起動せずにリハーサルします。終わったら、その中でだけ `docker compose --profile standalone down -v` を実行します。本物のチェックアウトで実行すると、本物のデータが消えます。
+先に `git fetch` して `git diff --stat HEAD origin/main -- db/` を見ます。スキーマが変わるときは、6 節のバックアップを別のチェックアウトに復元し、そこで `STANDALONE_PORT` と `PUBLIC_BASE_URL` を別のポートにし、`COMPOSE_PROJECT_NAME` の行があれば消して（残すとコピーがこのチェックアウトのプロジェクトになります）、ポーラーを起動せずにリハーサルします。終わったら、その中でだけ `docker compose --profile standalone down -v` を実行します。本物のチェックアウトで実行すると、本物のデータが消えます。
 
 ## 8. 日次のステップを監視する
 
