@@ -15,8 +15,8 @@ const TWO_SECTION_MANUAL =
   "| A | B |\n|---|---|\n| 1 | 2 |\n\n" +
   "## Section two\n\nOther manual text.\n";
 
-// Mirrors the real manual's shape: a "Table of contents" section whose links
-// are the deep-link anchors the initial-hash match relies on.
+// A manual that carries its own "Table of contents" section, whose links are
+// the deep-link anchors the initial-hash match relies on.
 const MANUAL_WITH_TOC =
   "# Delay Dashboard\n\n" +
   "## Table of contents\n\n" +
