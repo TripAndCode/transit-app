@@ -3,7 +3,7 @@
 English | [日本語](operations.ja.md)
 
 Loading data, the commands, and configuring a deployment. The
-[README](../README.md#try-it-locally) gets a local copy running.
+[README](../README.md#run-it-locally) gets a local copy running.
 [Architecture](architecture.md) says where each table sits in the data path, and the
 [standalone deployment guide](deploy-standalone.en.md) runs it on one host.
 
@@ -148,9 +148,7 @@ writes only with `--apply`; its docstring has the rules.
 
 Make reads `.env` itself, and its values outrank the shell environment. To aim a
 target at another database, pass the variable after the target:
-`make analyze-all DATABASE_URL=…`. The development targets (`make test`,
-`make check`, lint, formatting, the frontend) are in the README's
-[Develop](../README.md#develop) section.
+`make analyze-all DATABASE_URL=…`.
 
 ### Set up and run
 
@@ -167,6 +165,20 @@ target at another database, pass the variable after the target:
 | `make migrate-down CONFIRM=1` | Roll back the newest migration (`TARGET=<version>`: back to, not including, that version). Without `CONFIRM=1` it prints the target database and exits 1 |
 | `make check-migrations` | Report unapplied migrations; exit nonzero when the schema is behind |
 | `make seed-agencies` | Upsert agencies from `agencies.csv` (`CSV=<file>` for another); idempotent |
+
+### Develop
+
+```bash
+make check                  # fmt-check, lint, typecheck, then test on a throwaway database pair
+scripts/run_integration_tests.sh tests/query/test_tool_queries.py -v
+scripts/run_full_ci.sh      # CI's backend job, on its own Postgres/ClickHouse pair
+```
+
+For frontend work with hot reload, run `make frontend-dev` (Vite on `:5173`, proxying
+API requests) beside `make serve`. To sign in through Vite, set
+`FRONTEND_BASE_URL=http://localhost:5173` in `.env`. OAuth callbacks still reach
+`:8000`, and the redirect after sign-in returns to `:5173`. [`AGENTS.md`](../AGENTS.md)
+lists every check CI runs and which databases a test may touch.
 
 ### Load and analyze
 
