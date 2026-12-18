@@ -623,7 +623,11 @@ def _ingest_folder(
             pending_files.clear()
             pending_counts.clear()
 
-    logger.info(f"Found {len(tarballs)} tar.gz, {len(pb_loose)} loose .pb (strategy={strategy_name})")
+    decoder = getattr(strategy, "RT_DECODER", None)
+    logger.info(
+        f"Found {len(tarballs)} tar.gz, {len(pb_loose)} loose .pb (strategy={strategy_name}"
+        + (f", decoder={decoder})" if decoder else ")")
+    )
 
     with conn.cursor() as cur:
         for i, tgz in enumerate(tarballs, 1):

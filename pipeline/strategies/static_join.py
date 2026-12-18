@@ -33,7 +33,7 @@ its expiry.
 """
 
 import logging
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime, timezone
 from typing import Any, Literal, NamedTuple, get_args
@@ -383,10 +383,49 @@ async def invalidate_field_coverage_probes(conn, agency_id: int) -> int:
     return int(tag.rsplit(" ", 1)[-1])
 
 
+def _load_native_decoder() -> Callable[[bytes], list | None] | None:
+    """``transit_native.decode_trip_updates`` when the native module is
+    installed and agrees with this code on the trip-level key, else None.
+
+    The module is built from ``native/`` into the deploy image and is optional
+    everywhere else, so a checkout without a Rust toolchain still ingests."""
+    try:
+        import transit_native
+    except ImportError:
+        return None
+    if transit_native.TRIP_LEVEL_STOP_SEQUENCE != TRIP_LEVEL_STOP_SEQUENCE:
+        _log.warning(
+            "transit_native was built for another trip-level stop_sequence (%s, not %s); decoding in Python",
+            transit_native.TRIP_LEVEL_STOP_SEQUENCE,
+            TRIP_LEVEL_STOP_SEQUENCE,
+        )
+        return None
+    return transit_native.decode_trip_updates
+
+
+_native_decode = _load_native_decoder()
+
+# Which reader decodes a well-formed feed in this process, for the ingest log.
+RT_DECODER: Literal["native", "python"] = "python" if _native_decode is None else "native"
+
+
 def decode_trip_updates(pb_bytes: bytes) -> Iterator[TripUpdate]:
     """Yield each TripUpdate of the feed that names a trip, decoded as
     ``_decode_rows`` describes. The one wire reading of a TripUpdates feed
-    for this strategy, which offline tools share with ingest."""
+    for this strategy, which offline tools share with ingest.
+
+    The native decoder reads a well-formed feed and answers None for anything
+    the Python reader would read leniently or raise on, which then decodes in
+    Python; either way the result is the Python reader's."""
+    trips = _native_decode(pb_bytes) if _native_decode is not None and type(pb_bytes) is bytes else None
+    if trips is None:
+        yield from _decode_trip_updates_py(pb_bytes)
+        return
+    for trip_id, route_id, sched_rel_trip, stops in trips:
+        yield TripUpdate(trip_id, route_id, sched_rel_trip, [StopTimeUpdate._make(s) for s in stops])
+
+
+def _decode_trip_updates_py(pb_bytes: bytes) -> Iterator[TripUpdate]:
     try:
         top = _fields(pb_bytes)
     except Exception:

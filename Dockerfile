@@ -13,7 +13,21 @@ RUN npm run build
 COPY scripts/strip_vite_manifest.sh /tmp/strip_vite_manifest.sh
 RUN sh /tmp/strip_vite_manifest.sh dist
 
-# ── Stage 2: Python API + bundled static ─────────────────────────────────────
+# ── Stage 2: build the native GTFS-RT decoder ────────────────────────────────
+# The same base as the final stage, so the wheel links against the glibc it
+# runs on. native/rust-toolchain.toml pins the compiler; rustup installs it on
+# the first cargo call, inside the wheel build.
+FROM python:3.15-slim AS native
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+ENV RUSTUP_HOME=/opt/rustup CARGO_HOME=/opt/cargo PATH=/opt/cargo/bin:$PATH
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+    | sh -s -- -y --profile minimal --default-toolchain none --no-modify-path
+COPY native/ /native/
+RUN pip wheel --no-cache-dir --no-deps --wheel-dir /wheels /native/transit_native
+
+# ── Stage 3: Python API + bundled static ─────────────────────────────────────
 FROM python:3.15-slim
 WORKDIR /app
 
@@ -22,6 +36,12 @@ RUN pip install --no-cache-dir poetry==2.5.1
 COPY pyproject.toml poetry.lock ./
 RUN poetry config virtualenvs.create false \
     && poetry install --only main --no-root --no-interaction
+
+# After the dependencies, so a decoder change leaves their layer cached. The
+# decoder is optional to the code (static_join falls back to Python), so
+# CI's image smoke test is what keeps the image from shipping without it.
+COPY --from=native /wheels/ /tmp/wheels/
+RUN pip install --no-cache-dir --no-deps /tmp/wheels/*.whl && rm -rf /tmp/wheels
 
 # Run as an unprivileged user: a container escape or dependency RCE then
 # lands with no write access outside /app and no root inside it. The user is

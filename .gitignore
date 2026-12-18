@@ -103,3 +103,6 @@ scripts/review-*-pass*/
 scripts/.review-scratch/
 /archive/
 /backup/
+
+# Cargo build output for native/.
+native/target/

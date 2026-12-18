@@ -133,6 +133,21 @@ without a deploy.
   values, and every pipeline job in `pipeline_runs`. A bookkeeping failure never breaks
   the change or the job.
 
+### A native decoder, with Python as the reference
+
+Archive ingest decodes every poll of a day, and that decode dominated its time once
+the timetable lookups were cached. `native/` holds a Rust decoder for the TripUpdates
+the `static_join` strategy reads; the deploy image builds it in, and `make native`
+installs it locally.
+
+- **Python stays the reference.** The Rust decoder is strict: any input the Python
+  reader would read leniently or raise on returns nothing, and that poll is decoded in
+  Python instead. So both always give the same rows, and a checkout without Rust still
+  ingests.
+- **Checked against Python.** CI compares the two on random well-formed feeds, which
+  must all take the fast path, and on damaged copies of them. The ingest log names the
+  decoder in use, and CI fails an image that lacks it.
+
 ## API
 
 FastAPI documents every endpoint at `/docs` while `OPENAPI_DOCS_ENABLED` is on. The
@@ -157,6 +172,7 @@ its own.
 | --- | --- |
 | `gtfs_pipeline.py` | The command-line entry point for every pipeline job |
 | `pipeline/ingest.py` | Parses GTFS-Realtime polls into rows |
+| `native/` | The Rust TripUpdates decoder, with a Python binding |
 | `pipeline/static_loader.py`, `pipeline/static_archive.py` | Loads a static GTFS timetable, and archives each one by content hash |
 | `pipeline/analyze.py` | Plans and runs each aggregate rebuild |
 | `pipeline/ch_aggregates.py` | The aggregates computed in ClickHouse and copied to Postgres |

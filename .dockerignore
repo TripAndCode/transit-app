@@ -22,6 +22,7 @@ tools
 # data-source list and the credit wording from it at runtime, and
 # pipeline/reports/definition.py the methodology's addresses.
 frontend/node_modules
+native/target
 frontend/dist
 api/static
 .claude

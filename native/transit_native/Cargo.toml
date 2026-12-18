@@ -1,0 +1,13 @@
+[package]
+name = "transit_native"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[lib]
+name = "transit_native"
+crate-type = ["cdylib"]
+
+[dependencies]
+gtfs_rt_decode = { path = "../gtfs_rt_decode" }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py311"] }
