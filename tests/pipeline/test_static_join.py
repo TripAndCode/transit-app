@@ -946,6 +946,30 @@ def test_a_timetable_cache_sees_a_reload_under_the_same_version_name(pg_conn):
     assert second[0][4] == "08:05:00"
 
 
+def test_a_timetable_cache_sees_a_reload_of_stop_times_alone(pg_conn):
+    """A zip without trips.txt replaces only the stop times; the next file
+    still joins them."""
+    aid = _cancelled_trip_agency(
+        pg_conn, "static_join_cache_stops_only", {"T1": [(1, "S1", "08:00:00")]}, "gtfs_static_20260509"
+    )
+    cache = static_join.TimetableCache(aid)
+    pb = _hex_pb_with_one_trip("T1")
+
+    first = static_join.parse_feed(pb, "2026-05-09T12:00:00", "f1.bin", aid, pg_conn, cache=cache)
+    with pg_conn.cursor() as cur:
+        cur.execute("DELETE FROM static_stop_times WHERE agency_id = %s", (aid,))
+        cur.execute(
+            "INSERT INTO static_stop_times (agency_id, trip_id, stop_sequence, stop_id, departure_time) "
+            "VALUES (%s, 'T1', 1, 'S1', '08:05:00')",
+            (aid,),
+        )
+    pg_conn.commit()
+    second = static_join.parse_feed(pb, "2026-05-09T12:00:30", "f2.bin", aid, pg_conn, cache=cache)
+
+    assert first[0][4] == "08:00:00"
+    assert second[0][4] == "08:05:00"
+
+
 def test_a_timetable_cache_finds_a_trip_loaded_after_it_missed(pg_conn):
     """A trip the timetable lacked is looked up again once anything is loaded."""
     aid = _cancelled_trip_agency(pg_conn, "static_join_cache_late_trip", {})

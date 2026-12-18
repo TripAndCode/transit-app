@@ -85,19 +85,22 @@ class TimetableCache:
 
     A timetable reload (pipeline.static_loader.load_static) does not wait for
     an ingest in progress, and its static_version_id need not change: a
-    source's zip is named by the day it was fetched. What a reload always
-    changes is the row itself, since it deletes and inserts every static_trips
-    row of the agency in one transaction. So the cache keeps one trip it read
-    as a sentinel, with that row's transaction id (``xmin``), and before
-    answering from what it kept it looks the sentinel up again, a primary-key
-    probe; a row gone or rewritten drops everything kept. A file is therefore
-    joined to the timetable loaded when its lookup begins.
+    source's zip is named by the day it was fetched. What a reload changes is
+    the rows themselves: in one transaction it deletes and inserts every row
+    of each static table its zip carries, and a zip may carry stop_times.txt
+    without trips.txt. So the cache keeps one trip it read and one of that
+    trip's stop rows as sentinels, each with its row's transaction id
+    (``xmin``), and before answering from what it kept it looks both up again
+    by primary key; either row gone or rewritten drops everything kept. A
+    reload that commits while a file's lookup is under way can leave that one
+    file joined partly to each timetable; the next file's check drops it.
     """
 
     def __init__(self, agency_id: int) -> None:
         self.agency_id = agency_id
         self._trips: dict[str, _Trip | None] = {}
-        self._sentinel: tuple[str, str] | None = None
+        # (trip_id, its static_trips xmin, a stop_sequence of it, that stop row's xmin)
+        self._sentinel: tuple[str, str, int, str] | None = None
 
     def trips(self, cur, trip_ids: Iterable[str]) -> dict[str, _Trip]:
         """The timetable's entry for each of *trip_ids* it has; a trip it lacks is absent."""
@@ -112,36 +115,40 @@ class TimetableCache:
 
     def _unchanged(self, cur) -> bool:
         if self._sentinel is None:
-            # Only misses are kept, and nothing tells whether a reload has
-            # since loaded one of those trips.
+            # No kept trip has a stop row, and nothing tells whether a reload
+            # has since loaded stops or trips for what was kept.
             return False
-        trip_id, xmin = self._sentinel
+        trip_id, trip_xmin, stop_seq, stop_xmin = self._sentinel
         cur.execute(
-            "SELECT xmin::text FROM static_trips WHERE agency_id = %s AND trip_id = %s", (self.agency_id, trip_id)
+            "SELECT (SELECT xmin::text FROM static_trips WHERE agency_id = %s AND trip_id = %s), "
+            "(SELECT xmin::text FROM static_stop_times "
+            "  WHERE agency_id = %s AND trip_id = %s AND stop_sequence = %s)",
+            (self.agency_id, trip_id, self.agency_id, trip_id, stop_seq),
         )
-        row = cur.fetchone()
-        return row is not None and row[0] == xmin
+        return cur.fetchone() == (trip_xmin, stop_xmin)
 
     def _read(self, cur, trip_ids: list[str]) -> None:
-        # Both tables are walked on their (agency_id, trip_id) key prefix, so
-        # a read costs the trips asked for, never the agency's timetable.
+        # Each trip is read once per run, a miss included, so the reads add up
+        # to the trips the run names. For a long list the planner may pass once
+        # over the agency's stop times instead of probing per trip; that too is
+        # paid once per run, not per file.
         cur.execute(
             "SELECT t.trip_id, t.xmin::text, t.route_id, t.service_id, t.static_version_id, "
-            "st.stop_sequence, st.stop_id, st.departure_time "
+            "st.stop_sequence, st.stop_id, st.departure_time, st.xmin::text "
             "FROM static_trips t LEFT JOIN static_stop_times st "
             "  ON st.agency_id = t.agency_id AND st.trip_id = t.trip_id "
             "WHERE t.agency_id = %s AND t.trip_id = ANY(%s)",
             (self.agency_id, trip_ids),
         )
         read: dict[str, _Trip] = {}
-        for tid, xmin, route, svc, ver, stop_seq, stop_id, departure in cur.fetchall():
+        for tid, xmin, route, svc, ver, stop_seq, stop_id, departure, stop_xmin in cur.fetchall():
             trip = read.get(tid)
             if trip is None:
                 trip = read[tid] = _Trip(route, svc, ver, {})
-                if self._sentinel is None:
-                    self._sentinel = (tid, xmin)
             if stop_seq is not None:
                 trip.stops[stop_seq] = (stop_id, departure)
+                if self._sentinel is None:
+                    self._sentinel = (tid, xmin, stop_seq, stop_xmin)
         for tid in trip_ids:
             self._trips[tid] = read.get(tid)
 
