@@ -2,83 +2,48 @@
 
 [English](places.md) | 日本語
 
-場所（place）は、乗客から見た 1 つの停留所です。そこにある全事業者の停留所を、各事業者の `stop_id` や表記の違いにかかわらず 1 つにまとめます。このページでは、場所の作り方、API、画面と、場所をもとにした要モニタリング地点一覧を説明します。結び付けの規則を含む、読者向けの定義は算出方法の[事業者をまたぐ停留所（場所）](../methodology.md#事業者をまたぐ停留所場所)にあります。
+想定する利用者の用事: 1 つの停留所を、乗客と同じように、そこに停まる全事業者をまたいで見ること。場所（place）は、1 地点にある全事業者の停留所で、各事業者の `stop_id` や表記の違いは問いません。結び付けの規則を含む定義は、算出方法の[事業者をまたぐ停留所（場所）](../methodology.md#事業者をまたぐ停留所場所)にあります。このページでは、場所の作成、提供、表示と、要モニタリング地点一覧を説明します。
 
-## テーブル
+## テーブルと再構築
 
-場所は `stop_places (place_id, name_ja, name_en, geom)` に、その停留所は `stop_place_members (place_id, agency_id, stop_id)` に入ります。`stop_place_builds` には、行を作ったときの入力のダイジェストを保存します。
+`stop_places`、`stop_place_members (place_id, agency_id, stop_id)`、`stop_place_builds` は、`pipeline/stop_places.py` が `static_stops` と `agencies.deleted_at` だけから作ります。外部キーはありません。`linked` が停留所の組ごとに判定し、`build_places` が連結成分を取ります。
 
-- **派生データ**: `pipeline/stop_places.py` が `static_stops` と `agencies.deleted_at` だけから作ります。どちらにも外部キーは張りません。
-- **LEFT JOIN で読む**: 静的データを読み込むと、次の再構築より先に事業者の停留所が置き換わります。そのため読む側は `static_stops` を LEFT JOIN で結合します。削除された停留所は、名前も位置もない `in_timetable: false` になります。
-- **漏れがない**: 稼働中の全事業者の、位置のあるすべての停留所に、メンバー行がちょうど 1 つあります。ほかと結び付かない停留所は、それだけで 1 つの場所です。
-- **ID が変わらない**: `place_id` は、場所の最小のメンバーの SHA-256 の先頭 16 桁（16 進数）です。最小は `agency_id`、次に `stop_id` のコードポイント順で決め、データベースの照合順序には左右されません。メンバーが同じなら、再構築しても同じ ID です。
-- `name_en` は NULL です。英語の停留所名は、どのフィードからも読み込んでいません。
-
-## 規則
-
-2 つの停留所が同じ場所かどうかは `pipeline/stop_places.py` の `linked` が決め、`build_places` が結び付きの連結成分を取ります。
-
-- 名前のキーは `pipeline/stop_clusters.py` の `name_key_sql(across_agencies=True)` から作ります。名前のない停留所や空白だけの名前の停留所は、自分だけのキーを持ち、どれとも結び付きません。そのあと `place_keys` が、事業者をまたいで比べられるように名前を正規化します。
-- ヒートマップは独自の規則のままです。1 つの事業者の中で、名前が完全に一致するものをまとめます。
-- PostGIS は候補の組を絞るだけです。`_CANDIDATES_SQL` が 2 つの半径の内側にある組をすべて返し、各組は `linked` が Python で判定します。
-- 包含の判定では、一方の停留所の名前と括弧内の別名を、もう一方の名前と比べます。別名どうしは比べません。2番のりばのような括弧内の乗り場は、別名として扱いません。
-
-## 再構築のタイミング
-
-`pipeline.analyze.analyze` は、自分のトランザクションをコミットしたあとに `stop_places.refresh` を呼びます。cron や `dev_upgrade.py` を含め、analyze を実行するたびに、場所が停留所に追いつきます。再構築の動きは次のとおりです。
-
-- トランザクション単位のアドバイザリロック（`STOP_PLACES_LOCK_KEY`）を取るので、2 つの実行が重なりません。
-- 停留所のダイジェストと、モジュールのソースと設定値（`rule_text`）のダイジェストを、前回の構築と比べます。停留所のダイジェストはデータベースの中で取るので、変化がなければ停留所を読みません。一致すれば何も書きません。そのため analyze-all でも再構築は多くて 1 回で、規則を変えればマイグレーションなしで再構築されます。
-- 2 つのテーブルを 1 つのトランザクションですべて書き直します。
-- 再構築したときは `pipeline_runs` に `places` の実行を記録します。失敗が続けば、管理画面のボードに表示されます。入力が変わらなかったときは何も記録しません。
-- 失敗したときは前回の場所を残し、コミット済みの analyze の実行は失敗させません。
-
-`gtfs_pipeline.py rebuild_places [--force]` を使うと、すぐに再構築できます。事業者を削除したあとなどに使います。
+- **漏れなし。** 位置のあるすべての有効な事業者の停留所に、メンバー行がちょうど 1 つあります。
+- **LEFT JOIN。** 読む側は `static_stops` を LEFT JOIN します。前回の再構築のあとで削除された停留所は `in_timetable: false` になります。
+- **安定した ID。** `place_id` は、場所の最小のメンバー（`agency_id`、次に `stop_id`、コードポイント順）の SHA-256 の先頭 16 桁です。
+- `name_en` は NULL です。英語の停留所名を読み込んでいないからです。
+- **再構築。** `analyze` がコミットのあとに `stop_places.refresh` を呼びます。停留所と、モジュールのソースや設定のダイジェストで、書き込むかどうかを決めます。失敗しても analyze は失敗させません。`gtfs_pipeline.py rebuild_places [--force]` は、すぐに再構築します。
 
 ## API
 
-4 つの読み取りは、どれも公開で、事業者のスコープの外にあります。最初の 3 つは `api/routers/places.py`、注釈の読み取りは `api/routers/scope_annotations.py` にあります。
+どれも公開で、事業者の範囲の外です（`api/routers/places.py`）。
 
-- `GET /api/places?q=` は、場所の名前か、いずれかの停留所の名前にその文字列を含む場所を、最大 20 件返します。停まる事業者が多い場所から並べます。`operators` は各場所の事業者の数です。2 つの事業者が同じ名前だと、`agencies` の名前の数はこれより少なくなります。`truncated` は、ほかにも一致した場所があることを示します。
-- `GET /api/places/of-stop?agency_id=&stop_id=` は、ある事業者の停留所が属する場所を返します。なければ 404 です。運行本数の地図と系統ページは、これを使って停留所から場所へリンクします。
-- `GET /api/places/{place_id}?date=&day_type=&from=&to=` は、1 つの場所を読みます（`pipeline/reports/places.py` の `read_place`）。
-  - `operators`: 事業者の名前順です。予定本数は `agg_stop_supply_hourly`、観測値は `agg_stop_hour_daily` から読みます。各事業者について、`date` に有効な時刻表で `day_type` の代表的な日の時間ごとの予定本数と、`from`–`to` の観測値を返します。判定と定義の刻印は事業者ごとに付けます。
-  - `combined`: 読める事業者の予定本数を時間ごとに足したもの、平均間隔、全事業者の時刻を合わせたときの最長の待ち時間（`longest_gap_min`）です。発車時刻を読めない事業者は、理由とともに `gaps_unread` に入り、そのときはすべての時間の `longest_gap_min` が null になります。
-  - `members`: 場所の各停留所と、その事業者、名前、位置、`platform_code` です。
-  - 事業者をまたいで合算した観測値はありません。
-- `GET /api/places/{place_id}/annotations?from=&to=` は、その場所の事業者について、期間内の注釈を返します（[annotations.ja.md](annotations.ja.md)）。
+- `GET /api/places?q=` は、文字列に合う場所を最大 20 件、事業者の多い順に返します。`truncated` は、まだあることを示します。
+- `GET /api/places/of-stop?agency_id=&stop_id=` は、停留所の場所を返し、なければ 404 です。
+- `GET /api/places/{place_id}?date=&day_type=&from=&to=`（`pipeline/reports/places.py` の `read_place`）は `operators` を返します。各事業者に、1 時間ごとの計画出発（`date` に有効な版の、`day_type` の代表日）と、`from`〜`to` の実績の値を付け、それぞれ個別に判定と刻印をします。`combined` は、読める事業者の 1 時間ごとの計画出発を足した値、平均間隔、`longest_gap_min` です（出発時刻が読めない事業者が `gaps_unread` にあれば null）。`members` は停留所の一覧です。実績の値は合算しません。
+- `GET /api/places/{place_id}/annotations?from=&to=`（[annotations.ja.md](annotations.ja.md)）は `api/routers/scope_annotations.py` にあります。
 
-どの事業者にも、次の決まりがあります。
-
-- 期間のどの日も予定を読めない事業者は `delivered_missing: "unreadable"` になり、予定本数を持ちません。0 にはしません。`planned_trips` は期間全体で読める予定本数で、カバー率の計算に使う予定（`coverage_planned_trips`）と並べて返します。
-- 事業者自身のデータが比較可能性の条件を満たさないときは、数値を出しません（`shown: false`、`reason`。`figures_shown`）。予測値の条件では何も伏せません。この画面では順位を付けないためです。
+すべての事業者に 2 つの約束があります。どの日も計画を読めないときは、`delivered_missing: "unreadable"` を返し、計画便数は 0 でなく出しません。自身のデータで比較可能性の確認が通らないときは、値を出しません（`shown: false` と `reason`、`figures_shown`）。予測値の確認は、ここで順位を付けないので、何も隠しません。
 
 ## 画面
 
-`/places` と `/places/:placeId` は、事業者のルートの外にある遅延読み込みのページです。サイドバーの「停留所（全事業者）」から開きます。場所の地図は別のチャンクです（`PlaceMap.tsx`）。
+`/places` と `/places/:placeId` は、事業者のルートの外にある遅延読み込みのページで、サイドバーから開きます。
 
-- **検索**: 複数の事業者が停まる場所を先に表で示し、残りは事業者ごとに並べます。検索が上限に達したときは、もう少し詳しく入力するよう案内します。
-- **スコープ**: スコープバーは期間と日種別を使います。曜日のチップは、自由な曜日の代わりに平日、土曜、日祝を選びます（URL の `day_type`）。その他の条件は、既定値から変えると灰色で表示します。
-- **予定本数**: 日種別の合計を先に示し、続けて事業者ごとの本数を示します。4 つ目以降の事業者は「その他」にまとめます。時刻表を読めない事業者は名前を出し、合計から外します。
-- **観測値**: 日種別にかかわらず、期間のすべての日が対象です。数値を出さない事業者の行はダッシュにし、理由を注記します。全事業者の数値を出さないときは、定時率と遅延の列をなくします。
-- **停留所**: 1 つの事業者の似た名前の停留所は 1 行にまとめます。それぞれに乗り場コードがあれば、乗り場コードで呼び分けます。
-- **路線軸**: 場所の画面は、そこに点を持つ路線軸へリンクします（[corridors.ja.md](corridors.ja.md)）。路線軸も同じ `observed_at` で各事業者の数値を読みます。
+- **検索**は、複数の事業者が停まる場所を先に並べます。
+- **範囲。** 「日」のチップで `day_type`（平日、土曜、日曜・祝日）を選びます。
+- **実績の値**は期間のすべての日が対象です。値を出さない事業者には、ダッシュと理由を出します。
+- その場所に点がある**路線軸**にリンクします（[corridors.ja.md](corridors.ja.md)）。
 
 ## 要モニタリング地点
 
-`GET /api/network/supply/monitoring` は、ある時間帯の予定本数が足りない場所を返します（`pipeline/reports/monitoring.py`）。定義は算出方法の[要モニタリング地点一覧](../methodology.md#要モニタリング地点一覧)にあります。クエリは `date`、`day_type`、`from_hour`、`to_hour`、`max_gap_min`、`min_departures`、`compare`、`format`（`json`、`csv`、`xlsx`）、`lang` です。運行本数の地図から、地図の日付、日種別、時間帯で Excel と CSV をダウンロードできます。
+`GET /api/network/supply/monitoring` は、ある時間帯の計画出発が足りない場所を `json`、`csv`、`xlsx` で返します（`pipeline/reports/monitoring.py`）。クエリは `date`、`day_type`、`from_hour`、`to_hour`、`max_gap_min`、`min_departures`、`compare`、`format`、`lang` です。定義は算出方法の[要モニタリング地点一覧](../methodology.md#要モニタリング地点一覧)にあります。供給の地図からダウンロードできます。
 
-- **1 日 1 回の読み取り**: `read_supply_day` は、時間帯やしきい値にかかわらず、各事業者の有効な時刻表から全メンバー停留所の時間ごとの本数を 1 つのクエリで読みます。時間帯やしきい値を変えても読み直しません。キャッシュのキーには `stop_place_builds.built_at` も入れます。場所の再構築はどの集計も動かさず、別のプロセスで走ることもあるためです。比較する日付は、同じ形でもう 1 回読みます。
-- **数える停留所**: いずれかの日種別で発車がある停留所だけです。終点からは発車しません。
-- **合わせた間隔**: 時間帯の両端と、時間と時間のあいだの間隔は正確です。1 時間の中でも、発車する停留所が 1 つだけか、どの停留所も 2 本以下なら正確です。それ以外は、1 時間未満という上限しかわかりません。そのため `max_gap_min` は 60（`MIN_GAP_THRESHOLD_MIN`）以上で、時間ごとの集計から決められない間隔は `null` です。
-- **除外する事業者**: その日付で `ok` でない事業者は、場所の `excluded` とブックの時刻表シートに名前を出します。読める事業者だけで判定すると一覧に載る場所は、`unknown` にします。除外した事業者の発車で条件を満たすかもしれないためです。読める事業者だけで条件を満たす場所は、そのまま対象外です。
-- **範囲**: `max_gap_min` は 60 から時間帯の長さ未満までです。`min_departures` は 0（無効）から 12 までで、既定は 2 です。
-- **列の構成**: `pipeline/reports/monitoring_layout.py` が項目、既定の列、ラベルを持ちます。国はこの一覧の列の様式を公表していないので、アプリ独自の構成です。`kotsu_kuhaku_monitoring` のようなモニタリングのプリセットを指定すると、その列で並べます（[office-exports.ja.md](office-exports.ja.md)）。ファイルは `api/office_files.py` を通し、読んだすべての事業者のデータ提供元を記載します。市区町村の列はありません。アプリは行政区域の境界を持たないためです。
+- **1 日 1 回の読み取り。** `read_supply_day` は、時間帯や基準が違っても、メンバーの停留所の時間別の値を 1 回で読みます。
+- **合わせた空き。** 時間帯の端と時間をまたぐ空きは正確です。1 つの停留所だけが出る時間、またはどの停留所も 2 本以下の時間の中の空きも正確です。それ以外は 1 時間未満という上限しか分かりません。そのため `max_gap_min` は 60 以上（`MIN_GAP_THRESHOLD_MIN`）で、特定できない空きは `null` です。
+- **除外した事業者**は `excluded` に挙げます。読める事業者だけで載る場所は `unknown` になります。
+- **範囲。** `max_gap_min` は 60 から時間帯の長さ未満まで、`min_departures` は 0（無効）から 12 まで、既定は 2 です。
+- **レイアウト。** `pipeline/reports/monitoring_layout.py` が、アプリ独自の列を持ちます。省庁が列の形式を定めていないからです。`kotsu_kuhaku_monitoring` のようなプリセットは、独自の列を使います（[office-exports.ja.md](office-exports.ja.md)）。
 
 ## コードの場所
 
-- `pipeline/stop_places.py`: 結び付けの規則、構築、更新。
-- `pipeline/reports/places.py`: 検索と、場所の読み取り。
-- `api/routers/places.py`: 場所のエンドポイント。
-- `pipeline/reports/monitoring.py` と `monitoring_layout.py`: 要モニタリング地点。
-- `frontend/src/pages/places/`: 検索と場所の画面。
+`pipeline/stop_places.py`、`pipeline/reports/places.py`、`pipeline/reports/monitoring.py`、`api/routers/places.py`、`frontend/src/pages/places/`。

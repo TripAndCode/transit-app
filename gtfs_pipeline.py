@@ -30,8 +30,8 @@ logger = logging.getLogger(__name__)
 DATABASE_URL = os.environ.get("DATABASE_URL") or DEFAULT_DATABASE_URL
 
 # sysexits.h EX_TEMPFAIL -- distinct from a genuine failure's exit(1), so a
-# per-agency shell loop (scripts/fetch_and_ingest.sh, docs/deploy-railway.md's
-# Railway sketch) can tell "will resolve on the next scheduled run" (the lock
+# per-agency shell loop (scripts/fetch_and_ingest.sh, the archive ingest in
+# docs/deploy-railway.md) can tell "will resolve on the next scheduled run" (the lock
 # busy, or an archive ingest that left a day unsettled) apart from "broken" and
 # `continue` to the next agency instead of aborting the whole remaining loop
 # under `set -euo pipefail`.
@@ -179,7 +179,7 @@ def _lock_or_skip_agency(conn, cmd: str, kind: str, agency_id: int | None = None
     """Exit(EX_TEMPFAIL) if another ingest/analyze process holds the lock.
 
     For `ingest` and `analyze` -- the single-agency commands
-    scripts/fetch_and_ingest.sh and docs/deploy-railway.md's Railway sketch
+    scripts/fetch_and_ingest.sh and the archive ingest in docs/deploy-railway.md
     both invoke inside a per-agency `for` loop. EX_TEMPFAIL (not exit 1) lets
     that loop distinguish transient, self-healing contention from a genuine
     failure and skip just this agency this run, instead of the whole

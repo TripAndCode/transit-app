@@ -192,10 +192,11 @@ methodology's "Dwell and running time" (``docs/methodology.en.md``):
   samples; one with neither a dwell nor a running sample is not listed.
 
 The paths a poll reaches history (``updates``) by, per the data path
-``docs/deploy-railway.md`` sets out ("Production data path — the live path,
-promoted daily" under "Load data", and the daily ingest job's "This job
-writes closed JST days only, and never a day the live path already
-promoted"), ``docs/architecture.md`` and the methodology's "How
+``docs/deploy-railway.md`` sets out ("Schedule the daily poke", which
+promotes each closed JST day from ``updates_live``, and the archive ingest
+under "If a collector archives your feeds to R2", which replaces a promoted
+day only when its folder holds both UTC archives), ``docs/architecture.md``
+and the methodology's "How
 the data is collected" (``docs/methodology.en.md``):
 
 - The collector keeps every poll it captures in its archive and pushes the
