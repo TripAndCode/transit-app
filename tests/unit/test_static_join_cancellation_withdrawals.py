@@ -24,7 +24,7 @@ class _Cursor:
         return False
 
     def execute(self, sql, _params):
-        self.result = [("T1", "R1", "WKDY", "v1", *stop) for stop in _STOPS] if "LEFT JOIN" in sql else []
+        self.result = [("T1", "1", "R1", "WKDY", "v1", *stop, "1") for stop in _STOPS] if "LEFT JOIN" in sql else []
 
     def fetchall(self):
         return self.result

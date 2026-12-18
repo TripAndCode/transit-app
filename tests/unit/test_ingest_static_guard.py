@@ -93,7 +93,7 @@ def test_a_static_join_agency_with_a_timetable_ingests(monkeypatch, archive):
     _strategy(monkeypatch, "static_join", has_timetable=True)
     monkeypatch.setattr(ingest, "distinct_file_names", lambda *_a, **_k: set())
     monkeypatch.setattr(ingest, "days_with_source", lambda *_a, **_k: set())
-    monkeypatch.setattr(static_join, "parse_feed", lambda *_a: [("row",)])
+    monkeypatch.setattr(static_join, "parse_feed", lambda *_a, **_k: [("row",)])
     inserted = []
     monkeypatch.setattr(ingest, "insert_updates", lambda _ch, _aid, rows, **_k: inserted.extend(rows) or len(rows))
 

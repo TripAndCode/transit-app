@@ -3,7 +3,7 @@ row in the loaded timetable. A timetable that is loaded but wrong (stale, or
 keyed differently from the realtime feed) passes the ingest guard, so this
 line is the only sign that rows are being stored with no schedule.
 
-DB-free: a fake cursor answers the two timetable lookups.
+DB-free: a fake cursor answers the timetable lookup.
 """
 
 import logging
@@ -25,13 +25,15 @@ class _Cursor:
     def __exit__(self, *_exc):
         return False
 
-    def execute(self, sql, params):
-        if "static_stop_times" in sql:
-            trip_ids, seqs, _aid = params
-            self.result = [(t, s, "08:00:00") for t, s in zip(trip_ids, seqs, strict=True) if (t, s) in self.scheduled]
-        else:
-            _aid, trip_ids = params
-            self.result = [(t, "WKDY", "v1") for t in trip_ids]
+    def execute(self, _sql, params):
+        # Every trip is in the timetable; only the stops in *scheduled* are.
+        _aid, trip_ids = params
+        self.result = []
+        for t in trip_ids:
+            stops = sorted(s for trip, s in self.scheduled if trip == t) or [None]
+            for s in stops:
+                departure = None if s is None else "08:00:00"
+                self.result.append((t, "1", "R1", "WKDY", "v1", s, None, departure, None if s is None else "1"))
 
     def fetchall(self):
         return self.result
