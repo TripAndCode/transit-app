@@ -6,7 +6,7 @@ CLI run and a cron poke can't collide either.
 
 Two-tier degrade on a miss:
 - ingest/analyze (single-agency; scripts/fetch_and_ingest.sh and
-  docs/deploy-railway.md's Railway sketch both invoke these inside a
+  the archive ingest in docs/deploy-railway.md both invoke these inside a
   per-agency `for` loop) exit EX_TEMPFAIL (75) -- distinct from a genuine
   failure's exit(1), so the shell loop can skip just this agency this run
   instead of aborting everything after it under `set -euo pipefail`.
