@@ -97,7 +97,7 @@ Each month is graded A to F by four criteria. Each criterion is judged on its ow
 - A month lacking a figure a criterion needs is not graded by guesswork. It is shown as ungraded, with the reason.
 - The grade is computed from the stored figures under the current thresholds, so changing a threshold does not change the method version. A threshold change is announced by rewriting this section.
 
-Each day, MobilityData's GTFS Realtime validator also checks one hour of each operator's archive (the polls from 09:00 to 10:00 JST) and records how many times each rule fired. These counts do not affect the grade.
+Each day, MobilityData's GTFS Realtime validator also checks one hour of each operator's archive (the polls from 09:00 to 10:00 JST) and records how many times each rule fired. These counts do not affect the grade. The validator skips a poll identical to the one before it, so a feed that stops changing is checked only on its first unchanged poll, and W008 (header older than 65 seconds) undercounts frozen feeds. Freshness is judged by “Polls over 65 s” above.
 
 ## Processing
 
@@ -118,7 +118,7 @@ A feed sends its prediction for the same trip and stop many times. For each trip
 
 ### Excluding implausible values
 
-A report with a delay over 120 minutes (7,200 seconds), early or late, is dropped before deduplication. Such values come from things like a stalled feed resending the same prediction, not from real delays. A dropped report is not counted, so the stop's departure is decided by earlier reports.
+A report with a delay over 120 minutes (7,200 seconds), early or late, is dropped before deduplication. Such values come from things like a stalled feed resending the same prediction, not from real delays. A dropped report is not counted, so the stop's departure is decided by earlier reports. The agency comparison shows the share dropped as “Implausible readings”.
 
 ### Reports received after the departure
 
@@ -131,7 +131,7 @@ A report received more than 130 minutes after the stop's scheduled departure is 
 ### Service day and time
 
 - **Service day**: changes at 04:00 JST. A trip running from 23:40 to 00:30 falls in one service day.
-- **The day a departure counts on**: the day of its trip's scheduled departure, not the day the report was received. Even when predictions and reports arrive on both sides of 04:00, the departure counts once, on that day. A report with no scheduled time stays on the day it was received.
+- **The day a departure counts on**: the day of its trip's scheduled departure, not the day the report was received. Even when predictions and reports arrive on both sides of 04:00, the departure counts once, on that day. A report with no scheduled time stays on the day it was received. A cancellation that lists no stop carries the trip's last scheduled departure, so it counts on the trip's service day.
 - **Hours**: a departure scheduled at 24:00 or later counts under its service day's hour 24, 25 and so on. Time bands such as morning and evening follow the clock time (24:30 is late night).
 
 ### Matching the timetable
@@ -302,7 +302,7 @@ A **corridor** is a sequence of places that an admin defines, for example 広島
 - **Trips** are read on the typical day as in [Planned departures at stops](#planned-departures-at-stops) and added up across operators. An operator whose timetable cannot be read is not counted as 0 trips; it is named with the reason.
 - **Between neighbouring places**: for each pair and direction, the average interval and longest gap of all operators' departures merged, and the median scheduled running time.
 - **Observed figures**: at each place, each operator's figures from [Places across operators](#places-across-operators), and figures for the corridor routes alone. Nothing is combined across operators or places.
-- **On time per trip along it**: for each operator, the share of each trip's departures along the corridor on each day that were on time under the industry standard, averaged over the period. It is shown only when it meets the [Comparability conditions](#comparability-conditions) with one trip on one day as one sample, and an operator whose trips cannot be matched to the timetable has no figure.
+- **On time per trip along it**: for each operator, the share of each trip's departures along the corridor on each day that were on time under the industry standard, averaged over the period. A departure counts only when its stop and its position in the trip's calling order match the timetable version in force that day. It is shown only when it meets the [Comparability conditions](#comparability-conditions) with one trip on one day as one sample, and an operator whose trips cannot be matched to the timetable has no figure.
 - **Running time between places**: for each pair and direction, for each operator with stops at both places, computed with the period and rules of slow segments in [Main metrics](#main-metrics). Trips that call at a stop in between have no stop pair linking the places directly, so that stretch is shown as "Not read". An operator with fewer than 21 runs in the newest week shows no figure.
 - Figures are neither combined nor ranked across operators. No ranking by minutes lost and no list of bus-priority candidates is made until vehicle-position observations back them up.
 - **When places are rebuilt**: a corridor remembers the stops each place had when it was defined, and reads the place that now contains most of them. Where the remembered stops are in no place, the corridor is broken.
