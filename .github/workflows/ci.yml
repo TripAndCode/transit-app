@@ -181,7 +181,7 @@ jobs:
   # the compiler, which the hosted image's rustup installs on first use.
   native:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:

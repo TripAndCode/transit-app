@@ -125,7 +125,8 @@ ClickHouse は生の報告と時刻表のアーカイブを持ちます。Postgr
 
 アーカイブの取り込みは1日分のすべての取得結果をデコードするので、デコードがその中心の処理です。
 照合先の時刻表は便ごとに1度読んでキャッシュします。`native/` には、`static_join` 戦略が読む TripUpdates の
-Rust 製デコーダがあります。デプロイ用イメージには組み込まれ、手元では `make native` で入ります。
+Rust 製デコーダがあります。デプロイ用イメージには組み込まれ、手元では rustup を入れたうえで
+`poetry run pip install ./native/transit_native` で入ります。
 
 - **基準は Python のまま。** Rust のデコーダは厳格です。Python の読み手が寛容に読むか例外を出す
   入力には何も返さず、その取得結果は Python でデコードします。だから両者は常に同じ行を出し、Rust の
