@@ -2,57 +2,50 @@
 
 English | [日本語](ops-monitoring-deploy.ja.md)
 
-This is the runbook for two things: the Oracle collector, which polls every
-feed and archives it to Cloudflare R2, and data retention, which says how long
-each store keeps data. Each script and unit file explains its own details in
-its header comment. This page puts them in order and holds the facts that span
-several files.
+The runbook for the Oracle collector, which polls every feed and archives it to
+Cloudflare R2, and for how long each store keeps data. Each script's header
+comment has its details. Setup, commands and configuration are in
+[Operations](operations.md).
 
 ## The Oracle collector
 
-The collector runs on an Oracle Cloud VM under `/home/opc/collector`, from the
-files in `oracle_cloud/v3/`. `oracle_cloud/v3/tests/` tests its scripts. It
-polls each agency's GTFS-RT TripUpdates, fetches its static GTFS zip, files
-both by day, and mirrors them to R2. Everything else is rebuilt from R2.
+The collector runs on an Oracle Cloud VM under `/home/opc/collector`, from
+`oracle_cloud/v3/`. It polls each agency's GTFS-RT TripUpdates, fetches its
+static GTFS zip, files both by day and mirrors them to R2. Everything else is
+rebuilt from R2.
 
 ### What runs
 
 `etc/agencies.tsv` lists the agencies, one tab-separated row each:
 `id, name, interval_sec, feed_url, static_url, ping_url`.
 
-- `rt-poller@<id>` (systemd, `rt-poller@.service`) polls one row's `feed_url`
-  every `interval_sec` and writes `data/<id>/rt/<UTCDAY>/TripUpdate_HHMMSS.pb`.
-  After a successful fetch it pings the row's `ping_url`, at most every five
-  minutes.
-- `vp-poller@<id>` archives VehiclePositions for the feeds in
-  `etc/vehicle_positions.tsv` ([VehiclePositions archive](#vehiclepositions-archive)).
+- `rt-poller@<id>` (systemd) polls one row's `feed_url` every `interval_sec`,
+  writes `data/<id>/rt/<UTCDAY>/TripUpdate_HHMMSS.pb`, and pings `ping_url`
+  after a success, at most every five minutes.
+- `vp-poller@<id>` archives VehiclePositions ([below](#vehiclepositions-archive)).
 - cron runs the rest from `crontab.snippet`, in Asia/Tokyo time:
 
 | When (JST) | Job | What it does |
 |---|---|---|
-| Daily 09:00 | `static-fetch.sh` | Fetches each row's `static_url` and stores the zip only when its content changed |
+| Daily 09:00 | `static-fetch.sh` | Fetches each `static_url`; keeps the zip only if it changed |
 | Daily 09:05 | `rotate-day.sh` | Tars each closed UTC day of `rt/` and `vp/` |
 | Daily 09:10 | `sync-r2.sh` | Mirrors `data/<id>/{rt,vp,static}` to R2 |
-| Daily 09:15 | `verify-r2.sh` | Lists R2 itself and checks freshness and byte sizes |
+| Daily 09:15 | `verify-r2.sh` | Lists R2; checks freshness and byte sizes |
 | Daily 09:20 | `spool-cleanup.sh` | Deletes each local archive R2 has confirmed |
 | Sunday 09:30 | `prune.sh` | Prunes the local spool by age |
 | Sunday 09:35 | `prune-r2.sh` | Prunes R2 by age |
 | Sunday 09:40 | `reconcile-r2.sh` | Reports R2 objects no roster row explains |
 | Every 30 min | `health-check.sh` | Checks every output for freshness and pages |
 
-`cron-wrap.sh` wraps every job except `health-check.sh`
-([Alerting](#alerting)). The horizons the two prunes enforce are in
-[Data retention](#data-retention).
+`cron-wrap.sh` wraps every job except `health-check.sh` ([Alerting](#alerting)).
 
 ### Install or update
 
-Before a first install, create these checks at healthchecks.io:
+Before a first install, create these checks at healthchecks.io: one per roster
+row for its `ping_url` (period 10 min, grace 5 min), and a "collector health"
+check for `ALERT_PING_URL` (period 1 h, grace 30 min).
 
-- one per `agencies.tsv` row, for its `ping_url`: period 10 min, grace 5 min;
-- one "collector health" check, for `ALERT_PING_URL`: period 1 h, grace 30 min.
-
-Copy the files from the repository root on your workstation. Do it outside
-09:00–09:45 JST, when no daily job is running from `bin/`:
+Copy the files outside 09:00-09:45 JST, when daily jobs run from `bin/`:
 
 ```bash
 KEY=~/.ssh/<key>; VM=opc@<oci-public-ip>
@@ -62,14 +55,11 @@ scp -i $KEY oracle_cloud/v3/rt-poller@.service oracle_cloud/v3/logrotate-collect
 ssh -i $KEY $VM 'chmod +x /home/opc/collector/bin/*.sh'
 ```
 
-Copy the agency roster on a first install only. On an update it would replace
-the live roster and its ping URLs with the example's:
+On a first install only, copy the roster, then replace its `FILL-ME` ping URLs.
+On an update it would overwrite the live roster:
 
 ```bash
 scp -i $KEY oracle_cloud/v3/etc/agencies.tsv.example $VM:/home/opc/collector/etc/agencies.tsv
-# replace the FILL-ME ping URLs in etc/agencies.tsv, then expect no BAD ROW and a count of 0:
-ssh -i $KEY $VM "awk -F'\t' '/^#/{next} NF!=6 {print \"BAD ROW: \" \$0}' /home/opc/collector/etc/agencies.tsv"
-ssh -i $KEY $VM 'grep -c FILL-ME /home/opc/collector/etc/agencies.tsv'
 ```
 
 On the VM, install the unit and the log rotation:
@@ -80,115 +70,60 @@ sudo cp /home/opc/logrotate-collector.conf /etc/logrotate.d/collector
 sudo systemctl daemon-reload
 ```
 
-Put the settings in `/etc/environment`, because cron does not read
-`~/.bashrc`:
+Put the settings in `/etc/environment`, because cron does not read `~/.bashrc`:
+the four `OBJECT_STORE_*` values, `SPOOL_DISK_BUDGET_BYTES` (required by
+`spool-cleanup.sh`), `ALERT_PING_URL`, optionally `CRON_ALERT_PING_URL`, and the
+`COLLECTOR_INGEST_*` values if the pollers push to the app. Units read the file;
+a cron job you add must source it itself.
 
-- `OBJECT_STORE_ENDPOINT`, `OBJECT_STORE_BUCKET`, `OBJECT_STORE_ACCESS_KEY_ID`
-  and `OBJECT_STORE_SECRET_ACCESS_KEY`;
-- `SPOOL_DISK_BUDGET_BYTES`, which `spool-cleanup.sh` requires;
-- `ALERT_PING_URL`, and optionally `CRON_ALERT_PING_URL` ([Alerting](#alerting));
-- the two `COLLECTOR_INGEST_*` values, if the pollers push to the app
-  ([Pushing to the app](#pushing-to-the-app)).
-
-The units load the file with `EnvironmentFile=`. The crontab lines that reach
-R2 source it themselves. The other jobs, `health-check.sh` among them, see it
-only through cron's PAM stack (`pam_env`). A job you add that needs one of
-these values must source the file the same way.
-
-Every job in the snippet is live as soon as the crontab is installed, so set
-the values first. Installing replaces the whole crontab:
+The crontab goes live at once and installing replaces all of it, so set the
+values first and back it up:
 
 ```bash
 crontab -l > /tmp/crontab.backup.$(date +%s)
 crontab /home/opc/crontab.snippet
-```
-
-Start one poller per row:
-
-```bash
 sudo systemctl enable --now rt-poller@1 rt-poller@8 rt-poller@9 rt-poller@10
-journalctl -u rt-poller@8 -n 5
 ```
 
-After copying a new `bin/`, restart the pollers so they run it now rather than
-at the next reboot: `sudo systemctl restart 'rt-poller@*'`, plus
-`'vp-poller@*'` where those run. The next morning, check that cron fired:
+After copying a new `bin/`, restart the pollers (`sudo systemctl restart
+'rt-poller@*'`). The next morning, check `/home/opc/collector/cron.log`.
 
-```bash
-tail -20 /home/opc/collector/cron.log
-systemctl status 'rt-poller@*' --no-pager
-```
-
-On the workstation, `.env` sets `COLLECTOR_DATA_DIR=/home/opc/collector/data`,
-and `make fetch` copies the RT and static archives still on the VM.
-`spool-cleanup.sh` deletes each archive once R2 confirms it, so the VM and the
-workstation hold different counts. Comparing them is no parity check.
+On the workstation, `COLLECTOR_DATA_DIR` in `.env` lets `make fetch` copy the
+archives still on the VM. `spool-cleanup.sh` deletes each archive once R2
+confirms it, so the two counts differ.
 
 ### Aomori static
 
-Agency 1 (Aomori) has no direct static zip URL. Its source is an open-data
-index page that the `aomori_index_scrape` strategy reads, so its `static_url`
-in `agencies.tsv` is empty and the VM never fetches it. A new Aomori timetable
-comes only from `poetry run python gtfs_pipeline.py refresh-static
---agency-id 1`, or from the admin Agencies page's timetable reload, which runs
-the same code. `make fetch-ingest` does not refresh it: it loads the zips
-copied from the VM, and the VM never receives a new Aomori one. The Hiroshima
-agencies' static zips (8, 9 and 10) are fetched on the VM.
-
-For the same reason, R2's `static/1/` holds only what the VM once had, and is
-as old as `data/1/static/` on the VM.
+Agency 1 (Aomori) has no static zip URL: its `static_url` is empty and the VM
+never fetches it. A new timetable comes only from
+`poetry run python gtfs_pipeline.py refresh-static --agency-id 1` or the admin
+Agencies page's reload; `make fetch-ingest` does not refresh it.
 
 ### Daily R2 sync, verify, cleanup and prune
 
-`sync-r2.sh` mirrors the VM's `data/<id>/{rt,vp,static}` to R2. On success it
-writes `.sync-r2.last-ok`, the parity gate for every deletion:
+`sync-r2.sh` writes `.sync-r2.last-ok` on success, the parity gate for every
+deletion: `prune.sh`, `prune-r2.sh` and `reconcile-r2.sh --execute` exit 65
+unless it is fresher than `SYNC_R2_MAX_STALE_DAYS` (default 3).
 
-- `prune.sh`, `prune-r2.sh` and `reconcile-r2.sh --execute` refuse to run
-  (exit 65) unless the marker is fresh.
-- `SYNC_R2_MAX_STALE_DAYS` (default 3) sets how fresh.
-
-Before you rely on a Sunday prune, check that the marker is from this morning:
-
-```bash
-ls -l /home/opc/collector/.sync-r2.last-ok
-```
-
-`verify-r2.sh` does not trust `sync-r2.sh`'s exit status. It waits for a sync
-still running to release its lock, then lists each agency's R2 objects itself
-and checks their freshness and byte sizes against local disk. A wait past
-`VERIFY_R2_SYNC_WAIT_SECONDS` (default one hour) is reported as a problem.
-
-`spool-cleanup.sh` frees local disk file by file, well before `prune.sh`'s
-age window. It deletes an RT, VP or static archive as soon as its own R2
-listing shows the same byte size. An archive that failed or only partly
-uploaded stays for `sync-r2.sh` to retry. If the bytes left still exceed the
-required `SPOOL_DISK_BUDGET_BYTES`, the job fails. It never deletes more to
-get under the budget.
-
-Neither `spool-cleanup.sh` nor `prune.sh` deletes while a sync runs.
-`sync-r2.sh` reads each archive through a link, so a file deleted mid-run
-fails that agency's sync and withholds the marker. Each job waits for the
-sync's lock and holds it until it exits, so a sync started meanwhile skips to
-the next day. A wait past `SPOOL_CLEANUP_SYNC_WAIT_SECONDS` or
-`PRUNE_SYNC_WAIT_SECONDS` (default one hour each) deletes nothing and fails
-the job, with exit 1 and exit 65 respectively.
-
-`prune-r2.sh` enforces the R2 horizons in [Data retention](#data-retention).
-It only looks under ids in the current roster. `reconcile-r2.sh` covers the
-rest: it lists the whole bucket and flags any object under an id no longer in
-`agencies.tsv`, or whose name breaks the naming rule
-(`rt/<id>/<YYYYMMDD>.tar.gz`, `vp/<id>/<YYYYMMDD>.tar.gz`,
-`static/<id>/gtfs_static_<YYYYMMDD>.zip`). By default it only reports, and
-exits nonzero so that `cron-wrap.sh` pages. To delete, rerun it by hand with
-`--execute` or `RECONCILE_R2_EXECUTE=1`. It checks each object again right
-before deleting it.
+- `verify-r2.sh` waits for a running sync (past `VERIFY_R2_SYNC_WAIT_SECONDS`,
+  default one hour, is a problem), then compares R2's listing with local disk.
+- `spool-cleanup.sh` deletes an archive once R2 lists the same byte size; a
+  partial upload stays for retry. It fails if what remains exceeds
+  `SPOOL_DISK_BUDGET_BYTES`, and never deletes more.
+- `spool-cleanup.sh` and `prune.sh` wait for a running sync's lock; past
+  `SPOOL_CLEANUP_SYNC_WAIT_SECONDS` or `PRUNE_SYNC_WAIT_SECONDS` (one hour each)
+  they delete nothing and fail.
+- `prune-r2.sh` enforces the R2 horizons in [Data retention](#data-retention),
+  only under ids in the roster. `reconcile-r2.sh` flags R2 objects under an id
+  not in `agencies.tsv` or breaking the naming rule (`rt/<id>/<YYYYMMDD>.tar.gz`,
+  `vp/<id>/<YYYYMMDD>.tar.gz`, `static/<id>/gtfs_static_<YYYYMMDD>.zip`). It only
+  reports; delete by rerunning by hand with `--execute`.
 
 ### Pushing to the app
 
-Each poller can push a successful protobuf to the running API every
-`COLLECTOR_INGEST_INTERVAL_SEC` (default 300). Set it to the poll interval to
-push every poll. Set the same secret on both sides. Point the collector at the
-API's collector base path, without `/updates`:
+Each poller can push a successful protobuf to the API every
+`COLLECTOR_INGEST_INTERVAL_SEC` (default 300). Set the same secret on both sides
+and point the collector at the API's collector base path, without `/updates`:
 
 ```bash
 # API environment
@@ -199,101 +134,46 @@ COLLECTOR_INGEST_URL=https://<api-host>/internal/collector
 COLLECTOR_INGEST_SECRET=<same-secret>
 ```
 
-The units read `/etc/environment` when they start, so restart the pollers:
-
-```bash
-sudo systemctl restart 'rt-poller@*'
-```
-
-A 2xx response means the poll reached `updates_live`, not `updates`. A day
-reaches history when the daily promotion (`POST /internal/cron/ingest`) copies
-each closed JST day from `updates_live` into `updates` and `agg_*`. A failed
-push is logged and polling goes on; the next push sends a newer snapshot. The
-endpoint is authenticated, and drops a retried push by the collector's source
-filename.
+Then restart the pollers. A 2xx means the poll reached `updates_live`, not
+`updates`; the daily promotion (`POST /internal/cron/ingest`) copies each closed
+JST day into `updates`. A failed push is logged and polling goes on.
 
 ### Alerting
 
-The per-agency checks see only RT polling, and only from a poller healthy
-enough to ping. `health-check.sh` and `cron-wrap.sh` cover the rest: static
-fetching, the R2 mirror, empty output, and an agency configured but never
-started. Both report to the "collector health" check:
+`health-check.sh` and `cron-wrap.sh` cover what the per-agency checks cannot:
+static fetching, the R2 mirror, empty output and an agency never started. Both
+report to the "collector health" check (`ALERT_PING_URL=https://hc-ping.com/<uuid>`
+in `/etc/environment`).
 
-```bash
-# on the VM, /etc/environment:
-ALERT_PING_URL=https://hc-ping.com/<collector-health-uuid>
-```
+- `cron-wrap.sh` pings `<url>/fail` with the exit status and output tail when a
+  job fails. With `CRON_ALERT_PING_URL` set it reports there instead; nothing
+  sends that check an all-clear, so give it a period long enough that silence
+  never counts as failure, and ping its bare URL by hand after a fix.
+- `health-check.sh` runs unwrapped: the bare URL when everything is fresh,
+  `<url>/fail` with the reasons otherwise. Thresholds are overridable in
+  `/etc/environment`; defaults are in the script.
+- With `ALERT_PING_URL` unset, the collector only logs.
 
-- `cron-wrap.sh` pings `<url>/fail` when a wrapped job fails, with the job's
-  exit status and the tail of its output.
-- With `CRON_ALERT_PING_URL` set, `cron-wrap.sh` reports there instead, which
-  gives job failures a check of their own. Nothing ever sends that check an
-  all-clear. Give it a period long enough that silence never counts as a
-  failure, and ping its bare URL by hand once you fix a failed job.
-- `health-check.sh` runs unwrapped every 30 minutes. It pings the bare URL
-  when everything is fresh, and `<url>/fail` with the reasons when something
-  is not.
-- With `ALERT_PING_URL` unset, the collector only logs. Nothing fails and
-  nothing pages.
-
-The thresholds can be overridden in `/etc/environment`; their defaults are in
-`health-check.sh`. `SYNC_R2_MAX_STALE_DAYS` is shared with `prune.sh`, so the
-R2 staleness that stops pruning is the same one that alerts. Test the check
-before you rely on it:
-
-```bash
-/home/opc/collector/bin/health-check.sh; echo "exit=$?"     # expect exit=0
-ALERT_PING_URL= COLLECTOR_BASE=/tmp/nope /home/opc/collector/bin/health-check.sh; echo "exit=$?"
-# expect exit=64 (missing roster) and the reason on stderr, nothing pinged
-```
+Run `health-check.sh` by hand before relying on it: it should exit 0.
 
 ### VehiclePositions archive
 
-Every delay figure in the app is a feed's TripUpdates prediction
-(`dep_delay`), never an observed departure. To measure how far those
-predictions fall from what the buses did, the collector archives GTFS-RT
-VehiclePositions, from which observed stop passages are rebuilt
-(`scripts/validate_vp_predictions.py`,
-[prediction validation](features/prediction-validation.md)). The archive could
-also feed a value basis built from observed passages, which the agencies board
-could rank where it ranks no feed's predictions. Collection therefore goes on;
-run the [Stop](#stop) steps only if that basis is abandoned.
+The app's delay figures are TripUpdates predictions. The collector also archives
+VehiclePositions, to rebuild observed passages and check the predictions against
+them ([prediction validation](features/prediction-validation.md)); nothing in
+the app ingests them. Run [Stop](#stop) only if that check is abandoned.
 
-Nothing in the app ingests these archives. `make fetch` copies only `rt/` and
-`static/`, and `ml/sync.py` and `scripts/catch_up_from_r2.py` list only those
-two prefixes.
-
-Where each poll lands:
-
-- On the VM, `vp-poller.sh` (`vp-poller@<id>`) writes one raw FeedMessage per
-  poll to `data/<id>/vp/<UTCDAY>/VehiclePosition_HHMMSS.pb`. It never pushes
-  to the app.
-- `rotate-day.sh` tars each closed UTC day to `data/<id>/vp/<YYYYMMDD>.tar.gz`,
-  as it does for `rt/`.
-- In R2 the archives land in `vp/<id>/<YYYYMMDD>.tar.gz`, beside `rt/<id>/`.
-
-What each job does with them:
-
-- `rotate-day.sh`, `sync-r2.sh`, `spool-cleanup.sh` and `prune.sh` act on every
-  `data/*/vp` directory on disk, as on `rt/`. The last day therefore still
-  reaches R2 after collection stops. A failed `vp/` upload fails `sync-r2.sh`
-  like a failed `rt/` one: the marker is withheld and `prune.sh` pauses until a
-  later run succeeds.
-- `health-check.sh` and `verify-r2.sh` check only the feeds listed in
-  `etc/vehicle_positions.tsv`. They want a sample younger than interval ×
-  `VP_STALE_FACTOR`, and a fresh, size-matched day in `vp/<id>/` on the RT
-  thresholds. `VP_STALE_FACTOR` defaults to 60: 20 minutes at a 20 s interval,
-  the same grace `RT_STALE_FACTOR` gives a 60 s RT feed.
-- `reconcile-r2.sh` and `prune-r2.sh` treat `vp/<id>/` as expected for any id
-  in `agencies.tsv`, so stopping collection never turns the archive into
-  orphans. `prune-r2.sh` prunes it at `R2_VP_RETENTION_DAYS`.
+- `vp-poller.sh` writes `data/<id>/vp/<UTCDAY>/VehiclePosition_HHMMSS.pb` and
+  never pushes to the app. R2 holds `vp/<id>/<YYYYMMDD>.tar.gz`.
+- Rotation, sync, spool cleanup and `prune.sh` treat `data/*/vp` like `rt/`, so a
+  failed `vp/` upload withholds the sync marker. `health-check.sh` and
+  `verify-r2.sh` check only the feeds in `etc/vehicle_positions.tsv`.
 
 #### Enable
 
 `etc/vehicle_positions.tsv` lists the feeds (`id, name, interval, url`,
-tab-separated). Every id must also be an `agencies.tsv` row. An agency without
-a row runs no VP poller, and with no file at all nothing above changes. Copy
-the files outside 09:00–09:45 JST, then install the unit:
+tab-separated); every id must also be an `agencies.tsv` row. With no file
+nothing runs. Copy outside 09:00-09:45 JST, then install the unit:
 
 ```bash
 # from the workstation's repo root (KEY and VM as in Install or update):
@@ -302,234 +182,136 @@ scp -i $KEY oracle_cloud/v3/etc/vehicle_positions.tsv.example $VM:/home/opc/coll
 scp -i $KEY oracle_cloud/v3/vp-poller@.service $VM:/home/opc/
 ssh -i $KEY $VM 'chmod +x /home/opc/collector/bin/*.sh'
 
-# on the VM: the TABs survived, and each url answers 200 with a nonzero body.
-# Delete any row that does not before enabling its unit.
-awk -F'\t' '!/^#/ && NF!=4 {print "BAD ROW: " $0}' /home/opc/collector/etc/vehicle_positions.tsv
-for u in $(awk -F'\t' '!/^#/ && NF==4 {print $4}' /home/opc/collector/etc/vehicle_positions.tsv); do
-    curl -s -o /dev/null -w "%{http_code} %{size_download} $u\n" "$u"
-done
-
+# on the VM
 sudo cp /home/opc/vp-poller@.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable --now vp-poller@8 vp-poller@9 vp-poller@10
 journalctl -u vp-poller@8 -n 5    # expect "OK VehiclePosition_HHMMSS.pb" lines
 ```
 
-Enable each unit in the same sitting as its row, because `health-check.sh`
-pages on a listed feed that has no `vp/` directory. Avoid 09:00–09:15 JST:
-no closed VP day exists yet for `verify-r2.sh`'s 09:15 run to find. The next
-morning, `cron.log` should show `rotated .../vp/<day>.tar.gz` and
-`[a8] vp synced`.
+Check that each row has four tabs and its url answers 200 with a body. Enable
+each unit in the same sitting as its row, since `health-check.sh` pages on a
+listed feed with no `vp/` directory.
 
 #### Stop
 
-To stop collecting, stop the pollers and delete the rows, or the whole
-`etc/vehicle_positions.tsv`, at once, before `health-check.sh` pages on the
-stopped feeds:
+Stop the pollers and delete the rows at once, before `health-check.sh` pages:
 
 ```bash
 sudo systemctl disable --now vp-poller@8 vp-poller@9 vp-poller@10
 rm /home/opc/collector/etc/vehicle_positions.tsv
 ```
 
-The next morning's cron run tars the last partial day, uploads it to
-`vp/<id>/`, and frees the local copies once R2 confirms them. Once
-`data/<id>/vp/` is empty, remove those directories. Otherwise `sync-r2.sh`
-keeps syncing them daily, and a transient failure there still withholds its
-success marker. `rmdir` refuses a directory that still holds an unconfirmed
-day:
+The next cron run uploads the last partial day and frees local copies once R2
+confirms them. Then remove the empty directories, or `sync-r2.sh` keeps syncing
+them (`rmdir` refuses one still holding an unconfirmed day):
 
 ```bash
 rmdir /home/opc/collector/data/8/vp /home/opc/collector/data/9/vp /home/opc/collector/data/10/vp
 ```
 
-The archive stays in R2:
-
-```bash
-aws s3 ls "s3://$OBJECT_STORE_BUCKET/vp/" --recursive --endpoint-url "$OBJECT_STORE_ENDPOINT"
-```
+The archive stays in R2.
 
 ## Data retention
 
-This table is the one statement of how long each store keeps data. Every
-pruning script and setting below cites it. When you change a horizon, change
-it here and in its enforcer together.
+This table is the one statement of how long each store keeps data. When you
+change a horizon, change it here and in its enforcer together.
 
 | Store | Horizon | Enforced by | Setting |
 |---|---|---|---|
 | R2 `rt/<id>/` (raw GTFS-RT archives) | 1,825 days | `oracle_cloud/v3/bin/prune-r2.sh` | `R2_RT_RETENTION_DAYS` |
 | R2 `static/<id>/` (GTFS static zips) | 3,650 days; each agency's current timetable is always kept | `prune-r2.sh` | `R2_STATIC_RETENTION_DAYS` |
 | R2 `vp/<id>/` (VehiclePositions archives) | 180 days | `prune-r2.sh` | `R2_VP_RETENTION_DAYS` |
-| Collector spool on Oracle (local copies of the above) | RT and VP 90 days, static 365 days; most files go sooner, once R2 confirms its copy | `oracle_cloud/v3/bin/prune.sh`, `spool-cleanup.sh` | `RETENTION_DAYS`, `STATIC_RETENTION_DAYS` |
+| Collector spool on Oracle | RT and VP 90 days, static 365 days; most files go sooner, once R2 confirms its copy | `prune.sh`, `spool-cleanup.sh` | `RETENTION_DAYS`, `STATIC_RETENTION_DAYS` |
 | ClickHouse `updates`, production | every day while the prune is off (the default). With it on, 400 days, dropped in whole UTC months, and never a month whose dates are not all aggregated (below) | `gtfs_pipeline.py prune-updates` (`pipeline/retention.py`) | `--days` (default 400, constant `UPDATES_RETENTION_DAYS`); switch `updates_prune_enabled` |
-| ClickHouse `updates_live` | 3 days | the table's TTL (`db/clickhouse/schema.sql`) | none |
-| ClickHouse `updates_filed` (refiled rows) | follows `updates`: the dates it still holds | `pipeline/refiled.py`: whatever rewrites `updates` rows first writes off the affected dates (`rows_rewritten`), and their rows go at the agency's next analyze | none |
-| ClickHouse `updates_filed_dates` | indefinite; one small row per write or write-off of a date | nothing | none |
+| ClickHouse `updates_live` | 3 days | the table's TTL | none |
+| ClickHouse `updates_filed`, `updates_filed_dates` | the dates `updates` still holds; the dates ledger is indefinite | `pipeline/refiled.py` | none |
 | ClickHouse `updates`, VPS ML replica | every day synced, until the disk needs room | trimmed by hand (`docs/features/ml-forecast.md`, "Trimming it") | none |
-| Postgres `agg_*`, except the one below | indefinite; analyze never rebuilds a date before the agency's retention floor (below) | nothing prunes them | none |
-| Postgres `agg_route_forecast_ml` (published ML forecasts) | 14 days past each service date | `pipeline/ml_forecast_ingest.py`, on each forecast ingest (constant `FORECAST_ML_RETENTION_DAYS`) | none |
-| ClickHouse aggregates (`pipeline.ch_aggregates.COPIED_TABLES` and `INTERNAL_TABLES`) | indefinite, as `agg_*` | nothing prunes them | none |
+| Postgres `agg_*` and the ClickHouse aggregates, except the one below | indefinite; analyze never rebuilds a date before the agency's retention floor (below) | nothing | none |
+| Postgres `agg_route_forecast_ml` (published ML forecasts) | 14 days past each service date | `pipeline/ml_forecast_ingest.py` (constant `FORECAST_ML_RETENTION_DAYS`) | none |
 
 The privacy policy's periods for personal data and logs are in
-`pipeline/retention.py`, and the API enforces them daily.
-
-### Why these horizons
-
-- **R2 raw RT and static** keep years because R2 is the source everything else
-  is rebuilt from. Catch-up rebuilds production `updates` from it, the ML
-  replica replays it, and the open dataset comes from it. A static zip
-  outlives the realtime days it governs, because a replay must load each
-  timetable version before those days.
-- **R2 VehiclePositions** exist to check the feeds' predicted delays against
-  observed passages ([prediction validation](features/prediction-validation.md)).
-  180 days covers one validation and a rerun. The archives carry vehicle
-  descriptors, so no day is kept longer. A value basis built from observed
-  passages could reach back only that far, so revisit this horizon if you
-  build one.
-- **Production `updates`** keeps 400 days once the prune is on: a report's
-  widest range is a year, plus a margin. Older days can be replayed from R2,
-  and their aggregates are kept indefinitely.
-- **`agg_*` and the ClickHouse aggregates** are small and are what every page
-  reads, so they keep all history. analyze builds the ClickHouse ones from the
-  same scopes as `agg_*` and copies them into Postgres.
-- **ML forecasts** in Postgres fill forecast cells for the days ahead. A
-  forecast for a day long past serves nothing there, so they keep two weeks.
-- **The VPS replica** is disposable and rebuilt from R2, so its disk decides.
-  A replay can bring back only what R2 still holds.
+`pipeline/retention.py`; the API enforces them daily.
 
 ### The retention floor and the `updates` prune
 
-Each agency can have a **retention floor**, always the first day of a month.
-`pipeline.retention.retention_floor` explains where it lies and why every date
-before it is final. For an operator, that means:
+An agency can have a **retention floor**, always the first day of a month
+(`pipeline.retention.retention_floor`). Every date before it is final:
 
-- No analyze, incremental or full, purges or rebuilds the aggregates of dates
-  before the floor: not in Postgres, not in the ClickHouse aggregates, and not
-  in the feed-quality scorecard.
-- A method or builder change rebuilds only the dates from the floor on.
-  Older aggregates keep the method they were built under, which each drop
-  records (`updates_pruned_months.method_version`). A report or export whose
-  period reaches before the floor names that method in its stamp.
-- Rows that land below the floor later, from a backfill or a restamp, are never
-  aggregated.
-- A ClickHouse/Postgres disagreement before the floor is never repaired. A
-  table moved to ClickHouse keeps its history before the floor in Postgres
-  alone.
-- `scripts/ch_agg_parity.py` skips its whole-history parity check for an
-  agency with a floor, since that agency's ledger no longer matches `updates`
-  date for date.
+- No analyze rebuilds earlier aggregates, in Postgres, ClickHouse or the
+  feed-quality scorecard. A method change rebuilds only dates from the floor on;
+  older aggregates keep their method (`updates_pruned_months.method_version`),
+  and a report reaching before the floor names it in its stamp.
+- Rows landing below the floor later are never aggregated, and a
+  ClickHouse/Postgres disagreement there is never repaired.
+  `scripts/ch_agg_parity.py` skips its history check for such an agency.
 
 The floor comes from `updates_pruned_months`, which only a real prune writes.
-An agency with nothing dropped has no floor, and analyze may rebuild any of
-its dates.
-Turning the prune's switch off stops further drops but keeps every floor, so
-the aggregates of months already dropped stay.
+Turning the switch off keeps every floor.
 
-`prune-updates` drops a UTC month of `updates` only when the whole month is
-past the horizon and every agency with rows in it clears the holds that
-`pipeline.retention.plan_updates_prune` defines. A drop raises those agencies'
-floors to the first day of the month after next: dropping January sets the
-floor at March 1st, so February's aggregates become final while `updates`
-still holds February's rows. The dry run shows what holds each month.
+`prune-updates` drops a UTC month only when it is wholly past the horizon and
+every agency with rows in it clears the holds in
+`pipeline.retention.plan_updates_prune`. A drop sets the floor at the first day
+of the month after next, so dropping January sets March 1st. The dry run shows
+what holds each month. One hold belongs to no agency: readings for the day
+before the new floor arrive until 08:00 JST on the floor date, so only a short
+`--days` meets it, and time clears it. Each other hold names an agency:
 
-One hold applies to the month as a whole and belongs to no agency: readings
-that file under the day before the new floor can still arrive. That day's
-readings keep arriving until 08:00 JST on the floor date, and only a short
-`--days` horizon reaches such a month. Time clears this hold; analyze does not.
-
-Each of the other holds names the agency that holds the month:
-
-- an agency that `analyze_all` never visits, because it is soft-deleted or
-  has no `agencies` row;
+- one `analyze_all` never visits (soft-deleted, or no `agencies` row);
 - service dates in the month without aggregates;
-- dates up to and including the new floor whose ledger no longer matches
-  `updates`;
-- ClickHouse aggregates that disagree with their Postgres copies;
-- a timetable or builder change analyze has not applied yet, or a date whose
-  timetable version in force moved since it was built.
+- dates up to the new floor whose ledger no longer matches `updates`;
+- ClickHouse aggregates that disagree with Postgres;
+- a timetable or builder change analyze has not applied.
 
-Analyzing that agency clears each of these, except two, where you decide
-whether to keep the agency's rows or delete them: an agency `analyze_all`
-never visits, and dates without aggregates below an agency's floor, where
-analyze never builds.
+Analyzing the agency clears each hold except the first two, which need a
+decision to keep or delete the rows.
 
-Once any agency has a floor, the migration runner treats the rebuildable
-aggregates like every other table (`db.migrate.data_losing_tables`), because
-no analyze restores their rows below the floor. `migrate up`, which every
-deploy runs, then refuses any pending migration that would lose such data,
-and applies nothing. That covers deleting, truncating or dropping such rows
-or columns, adding a column analyze fills, and creating such a table. The
-owner names each such version with `--allow-destructive-up VERSION`, or with
-`MIGRATE_ALLOW_DESTRUCTIVE_UP=V1,V2` in the environment of the deploy that
-runs it. `migrate down` refuses such a down migration, marked or not, without
-`--force-destructive`.
+Once any agency has a floor, `migrate up`, which every deploy runs, refuses a
+pending migration that would lose rebuildable-aggregate data
+(`db.migrate.data_losing_tables`) and applies nothing, until the owner names it
+with `--allow-destructive-up VERSION` or `MIGRATE_ALLOW_DESTRUCTIVE_UP=V1,V2` in
+the deploy's environment. `migrate down` needs `--force-destructive`. The first
+prune that records a floor must not overlap a deploy.
 
-A live report never returns or caches an answer that is missing rows a drop
-took mid-read. Each live read checks the floor before it scans and again after
-its last scan (`pipeline.retained_reads`). A drop always comes after its
-floor is recorded, so a read that still sees the old floor finished before
-any rows went. One that sees the floor moved past its start does not answer:
+Live reads check the floor before and after their scans
+(`pipeline.retained_reads`), so none returns or caches an answer missing rows a
+drop took. A dropping run records the new floors, waits
+`LIVE_REQUEST_DRAIN_SECONDS` before the first drop and holds the affected
+agencies' ingest locks; an analyze or promotion meeting the lock is turned away,
+and `prune-updates` exits if the daily step holds it. Schedule it clear of that
+step: soon after 00:00 and 09:00 JST for the standalone poller, 00:05 JST for a
+Railway poke.
 
-- A cached report, an Ask tool, and the map's day check for an undated route
-  view check before they keep or return the answer. On a refusal they compute
-  once more, so a window they derived starts at the new floor. A requested
-  period that now starts before the floor is refused.
-- A snapshot checks before it is stored.
-- Any other API request checks before its response is sent, and is refused
-  like any read before the floor.
+A run that fails part-way leaves a `retention` row in `pipeline_runs`; the floors
+it recorded stand (`dropped_at` empty in `updates_pruned_months`) and the next
+run drops those months.
 
-A run that drops a month records the new floors, then waits
-`pipeline.retention.LIVE_REQUEST_DRAIN_SECONDS` before the first drop, so
-reads already under way nearly always finish first. During that wait it holds
-the affected agencies' ingest locks. An analyze or promotion that meets the
-lock is turned away rather than queued: the standalone poller retries its
-daily step later, a cron poke is recorded `skipped`, and the CLIs exit.
-`prune-updates` likewise exits when the daily step holds the lock. Schedule it
-clear of that step: the standalone poller's runs soon after 00:00 and 09:00
-JST, or a Railway deployment's 00:05 JST poke. A run that drops nothing does
-not wait.
+To turn the prune on in production (the `standalone` Compose profile; see the
+[standalone guide](deploy-standalone.en.md)):
 
-`migrate up` reads whether any floor exists once, before it applies anything,
-so the first prune that ever records a floor must not overlap a deploy.
-
-A run that fails part-way leaves a `retention` row in `pipeline_runs` with the
-rows dropped so far. The months it did not reach stay in
-`updates_pruned_months` with `dropped_at` empty. Their floors stand, and the
-next run drops them under a new row. An empty `dropped_at` therefore means only
-that the run which wrote the row did not confirm the drop. ClickHouse's
-`system.parts` says whether `updates` still holds the month.
-
-To turn the prune on in production, which runs the `standalone` Compose profile
-(`docs/deploy-standalone.en.md`):
-
-1. Run a current build (`docs/deploy-standalone.en.md`, section 7).
-2. Add `prune-updates` to the host's crontab, at an hour clear of the
-   poller's daily steps and of the nightly backup. cron reads the host's time
-   zone; on a host set to JST, for example:
+1. Run a current build (the guide's section 7).
+2. Add `prune-updates` to the host's crontab, clear of the poller's daily steps
+   and the nightly backup. Without the line the switch never drops anything:
 
    ```cron
    30 5 * * * cd /path/to/transit-app && PATH=/usr/local/bin:/usr/bin:/bin docker compose --profile standalone exec -T app python gtfs_pipeline.py prune-updates >>"$HOME/transit-prune.log" 2>&1
    ```
 
-   The crontab has no such line until you add it, so the switch alone never
-   arms a drop.
 3. Run `docker compose --profile standalone exec app python gtfs_pipeline.py
-   prune-updates --dry-run`. It writes nothing, whatever the switch says. It
-   lists each month past the horizon: those it would drop, with the floor each
-   sets, and those it keeps, with the agency and date that keep each. Analyze
-   any agency it names first.
+   prune-updates --dry-run`. It writes nothing whatever the switch says, and
+   lists the months it would drop with their floors and those it keeps with the
+   agency and date that keep each. Analyze any agency it names first.
 4. Turn on `updates_prune_enabled` from `/admin/flags`, or set
    `UPDATES_PRUNE_ENABLED=true` in `.env` and run `docker compose --profile
    standalone up -d app`.
-5. After the first run, check its `retention` row on the board, and check that
-   the run's rows in `updates_pruned_months` have `dropped_at` set.
+5. After the first run, check its `retention` row on the board and that its
+   `updates_pruned_months` rows have `dropped_at` set.
 
 On Railway, add `python gtfs_pipeline.py prune-updates` after `analyze_all` in
-the archive ingest job (`docs/deploy-railway.md`, "If a collector archives
-your feeds to R2"). Before that, check that the job runs no
-`ALTER TABLE updates DELETE`: a delete sets no floor, so the next analyze
-purges the aggregates of the rows it removed. The dry run, the switch and the
-checks are the same as above.
+the archive ingest job ([deploy-railway.md](deploy-railway.md), "If a collector
+archives your feeds to R2"), first checking that the job runs no
+`ALTER TABLE updates DELETE`: a delete sets no floor, so the next analyze purges
+the aggregates of the rows it removed.
 
-A dropped month's rows come back only by a replay from R2. Its aggregates need
-no replay.
+A dropped month's rows come back only by a replay from R2; its aggregates need
+none.
