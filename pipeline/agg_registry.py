@@ -348,7 +348,7 @@ class MethodVersion(NamedTuple):
 
 # Every version of the analysis method, oldest first. A change to
 # method_inputs() appends a later version with what it sets, and its row to
-# DELAY_ANALYSIS.md's "Method versions" table and DELAY_ANALYSIS.ja.md's
+# docs/delay-analysis.md's "Method versions" table and docs/delay-analysis.ja.md's
 # "算出方法の版" table. A released entry never changes, because exports name it:
 # tests/unit/method_versions.json pins each one, and
 # tests/unit/test_method_version.py keeps the history, record and registry agreed.

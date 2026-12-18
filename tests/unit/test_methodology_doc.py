@@ -214,14 +214,14 @@ def test_a_moved_grade_threshold_is_not_what_the_documents_state(locale, moved):
 
 @pytest.mark.parametrize(
     ("name", "heading"),
-    [("DELAY_ANALYSIS.md", "## Feed-quality scorecard"), ("DELAY_ANALYSIS.ja.md", "## 月次フィード品質")],
+    [("delay-analysis.md", "## Feed-quality scorecard"), ("delay-analysis.ja.md", "## 月次フィード品質")],
 )
 def test_delay_analysis_points_to_the_grade_thresholds_rather_than_repeating_them(name, heading):
     """The methodology is the thresholds' one home in prose."""
-    scorecard = (ROOT / name).read_text(encoding="utf-8").split(f"\n{heading}\n", 1)[1]
+    scorecard = (ROOT / "docs" / name).read_text(encoding="utf-8").split(f"\n{heading}\n", 1)[1]
     scorecard = scorecard.split("\n## ", 1)[0]
-    assert "docs/methodology.en.md#feed-quality" in scorecard
-    assert "docs/methodology.md#フィードの品質" in scorecard
+    assert "(methodology.en.md#feed-quality)" in scorecard
+    assert "(methodology.md#フィードの品質)" in scorecard
     assert not any(row in scorecard for locale in changelog.DOCS for row in _grade_rows(locale, *_GRADE_CURRENT))
     assert "| Criterion |" not in scorecard
 

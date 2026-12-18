@@ -11,7 +11,7 @@ per-(date, hour) cells (see that function's own docstring on why its
 exact one).
 
 This is a seasonal-naive baseline ("expected delay"), NOT a prediction — see
-DELAY_ANALYSIS.md. Only the sample-weighted mean is reported. `_pooled` (and
+docs/delay-analysis.md. Only the sample-weighted mean is reported. `_pooled` (and
 the grid-building loop in `summarize_agency_overview`) prefer each row's
 exact `sum_delay_sec` when present, and only fall back to re-weighting
 `avg_min * samples` when it is absent — exact for the direct-SQL caller

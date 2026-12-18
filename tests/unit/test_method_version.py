@@ -24,7 +24,7 @@ from pipeline import agg_registry, db
 from pipeline.agg_registry import METHOD_VERSION, METHOD_VERSIONS, MethodVersion, method_inputs
 
 ROOT = Path(__file__).parents[2]
-DOC_TABLES = (("DELAY_ANALYSIS.md", "Method versions"), ("DELAY_ANALYSIS.ja.md", "算出方法の版"))
+DOC_TABLES = (("docs/delay-analysis.md", "Method versions"), ("docs/delay-analysis.ja.md", "算出方法の版"))
 RECORD = Path(__file__).with_name("method_versions.json")
 RECORD_CMD = "poetry run python -m tests.unit.test_method_version --record"
 _VERSION = re.compile(r"^\d{4}\.\d{1,2}\.\d+$")

@@ -9,7 +9,7 @@ This document explains what Delay Dashboard ("the Service") computes its figures
 - **Readers**: people who read, cite or check the Service's figures. It is written mainly for researchers, students, journalists and others who compare feeds to study delays. An operator named in the figures can also report an error through the contact in [Reporting errors and takedown](#reporting-errors-and-takedown).
 - **Version**: each CSV fetched with "Download CSV", each council report and each delay record carries the method version (for example `2026.11.4`; see [Definition stamp](#definition-stamp)). On the Delays by route table, Export → "CSV (.csv)" is the "Download CSV". The text describes the current version. What each version changed is in the [Changelog](#changelog) at the end.
 - **Language**: the Japanese version is [methodology.md](methodology.md). Where the two differ, the Japanese version is authoritative.
-- **Implementation detail**: the developer-facing explanation is [DELAY_ANALYSIS.md](../DELAY_ANALYSIS.md).
+- **Implementation detail**: the developer-facing explanation is [delay-analysis.md](delay-analysis.md).
 
 ## Data
 
@@ -81,7 +81,7 @@ Poll success and outage minutes are counted as follows, and neither affects the 
   - Late at night, when every other feed is empty too, a gap can read as ours.
   - In a month with an outage but no other operator polled, it is unknown whose outage it was, so both are left empty.
 
-A figure the feed or the Service cannot supply is left empty with a reason, never shown as 0. Trips reported and the implausible share also appear in each figure's [definition stamp](#definition-stamp), for that figure's period. Full definitions of the figures other than poll success and outage minutes are in [DELAY_ANALYSIS.md's "Feed-quality scorecard"](../DELAY_ANALYSIS.md#feed-quality-scorecard).
+A figure the feed or the Service cannot supply is left empty with a reason, never shown as 0. Trips reported and the implausible share also appear in each figure's [definition stamp](#definition-stamp), for that figure's period. Full definitions of the figures other than poll success and outage minutes are in [delay-analysis.md's "Feed-quality scorecard"](delay-analysis.md#feed-quality-scorecard).
 
 Each month is graded A to F from these figures by four criteria. Each criterion passes or fails on its own, and a value exactly at a threshold passes. The exception is the arrival-delay band in field coverage, which excludes both ends, so 0% and 50% fail. The implausible share is judged rounded to one decimal place, as in the comparability conditions; every other figure is judged as shown.
 
@@ -259,7 +259,7 @@ Each day is judged by the timetable in force that day, not the one loaded now (f
 - A day whose timetable headways were not stored is not judged by another timetable. It is left out, and the number of days left out is shown.
 - Some days past the retention period, which are not rebuilt, were aggregated with a timetable stored before `2026.11.10` and have no total scheduled gap time. They are still classified and their gaps counted, but excess waiting time is not shown for a route whose period includes them, and the number of such days is shown.
 
-The timetable headways for a day are computed stop by stop from every trip that the timetable's service calendar (`calendar` and `calendar_dates`) runs that day (from method `2026.12.0`). Versions before `2026.12.0` and `2026.12.1` defined high frequency, excess wait and long gaps differently. The differences are in [DELAY_ANALYSIS.md's "Method versions"](../DELAY_ANALYSIS.md#method-versions).
+The timetable headways for a day are computed stop by stop from every trip that the timetable's service calendar (`calendar` and `calendar_dates`) runs that day (from method `2026.12.0`). Versions before `2026.12.0` and `2026.12.1` defined high frequency, excess wait and long gaps differently. The differences are in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions).
 
 - Each trip's last stop is left out: no one boards there, and feeds do not report a departure there.
 - Whether a stop is the last one is decided by its position in the trip. A stop that ends one trip but is mid-route for another still counts the other trip's departure.
@@ -674,7 +674,7 @@ A method change does three things:
 - What changed is written down.
 - Every aggregate it changes is rebuilt over all past days whose raw observations are still kept.
 
-The changelog is at the end of this document, and each version is described in [DELAY_ANALYSIS.md's "Method versions"](../DELAY_ANALYSIS.md#method-versions). How a rebuild moved each operator's on-time rate and average delay is recorded as in [Rebuild record](#rebuild-record).
+The changelog is at the end of this document, and each version is summarised in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions). How a rebuild moved each operator's on-time rate and average delay is recorded as in [Rebuild record](#rebuild-record).
 
 ## Governance
 
@@ -708,7 +708,7 @@ No entries yet.
 
 ## Changelog
 
-What each version changed is described in [DELAY_ANALYSIS.md's "Method versions"](../DELAY_ANALYSIS.md#method-versions).
+What each version changed is summarised in [delay-analysis.md's "Method versions"](delay-analysis.md#method-versions).
 
 <!-- method-changelog:start -->
 <!-- Written by poetry run python scripts/render_method_changelog.py from METHOD_VERSIONS. Do not edit by hand. -->

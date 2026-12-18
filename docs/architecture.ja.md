@@ -3,8 +3,9 @@
 [English](architecture.md) | 日本語
 
 観測がフィードから画面上の数値になるまでの道筋と、各部分をそう作った理由です。短い版は
-[README](../README.ja.md#仕組み) に、各数値の定義は[算出方法](methodology.md)に、データの
-読み込みと設定は[運用](operations.ja.md)にあります。
+[README](../README.ja.md#仕組み) に、各数値の定義は[算出方法](methodology.md)に、その決まりと
+コードの対応は[遅延分析の仕組み](delay-analysis.ja.md)に、データの読み込みと設定は
+[運用](operations.ja.md)にあります。
 
 ## データの流れ
 
