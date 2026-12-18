@@ -55,6 +55,7 @@ The default period is the 30 days up to the latest day with complete data. The d
 
 - “Save current conditions” keeps the current conditions under **Saved views**, in this browser only.
 - Once you change a condition, **Reset** appears at the end of the bar and puts the defaults back.
+- A condition the screen doesn’t use is greyed out if you changed it from the default, with “Not used on this screen”.
 - While the tab stays open, each screen remembers its own conditions. They are also part of the page’s address (URL), so a link you send opens the same view.
 
 ## 4. Pulse — the period at a glance
@@ -119,7 +120,7 @@ The buttons at the top switch between “Weekdays and weekends/holidays”, “A
 ![Compare agencies](./10-compare-agencies.en.png)
 
 - **Weekdays and weekends/holidays**: the gap in average delay between weekdays and weekends/holidays, overall and route by route. This page splits the days itself, so it doesn’t use the Days condition in the bar.
-- **Agencies**: one table of every agency. Only agencies with enough data to compare are ranked; the others follow under “Not ranked”, each with the condition it misses. The conditions are under “Comparability conditions” in “Methodology”. Every agency’s on-time rate uses the same definition, with no adjustment for how detailed a feed is or how much slack a timetable builds in. Click an agency’s name to open its **Live** screen.
+- **Agencies**: one table of every agency, compared over the period only. Only agencies with enough data to compare are ranked; the others follow under “Not ranked”, each with the condition it misses. The conditions are under “Comparability conditions” in “Methodology”. Every agency’s on-time rate uses the same definition, with no adjustment for how detailed a feed is or how much slack a timetable builds in. Click an agency’s name to open its **Live** screen.
 - **Planned departures**: a map of every agency’s stops, coloured by how many departures the timetable plans. Switch to “Longest gap” to highlight stops with long stretches without a departure.
 - **Transfers**: for transfers an admin has set up, how often the planned connections held. The period is the latest 28 days.
 
@@ -145,7 +146,7 @@ The **Reports** screen has four tabs: “Period summary”, “Saved analyses”
 - **Period summary**: the period on one printable page. The **Export** menu saves an image or CSV, and offers “Create share link”.
 - **Saved analyses**: analyses saved earlier. Nothing new is added here, so to keep the current conditions, use “Saved views” (section 3).
 - **Council report**: a summary of the period for a regional transport council. It can also be saved as Excel or PowerPoint.
-- **Delay record (for reference)**: choose the date, route, trip and the stop you boarded at, and it shows how late that trip left. It is a reference built from the real-time data the agency publishes, not a delay certificate issued by the operator.
+- **Delay record (for reference)**: choose the date, route, trip and the stop you boarded at, and it shows how late that trip left. It is a reference built from the real-time data the agency publishes, not a delay certificate issued by the operator. Open “Late departures (delay at each trip's first recorded stop)” to list the chosen date's late trips on every route.
 - **Timetable revisions**: compares the timetable before and after each revision, showing how departures and last trips changed.
 
 ![Delay record (for reference)](./15-reports-certificate.en.png)
