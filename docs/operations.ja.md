@@ -3,7 +3,7 @@
 [English](operations.md) | 日本語
 
 データの読み込み、コマンド、デプロイの設定をまとめています。手元で動かすまでは
-[README](../README.ja.md#ローカルで試す) にあります。各テーブルがデータの流れのどこにあるかは
+[README](../README.ja.md#ローカルで動かす) にあります。各テーブルがデータの流れのどこにあるかは
 [アーキテクチャ](architecture.ja.md)に、1 台のホストで動かす手順は
 [自治体・研究室向けデプロイ手順](deploy-standalone.md)にあります。
 
@@ -137,9 +137,7 @@ ClickHouse は、事業者が読み込んだ時刻表をすべて保管します
 ## コマンド
 
 Make は `.env` を自分で読み、その値はシェルの環境変数より優先されます。別のデータベースに
-向けるには、ターゲットの後に変数を渡します（`make analyze-all DATABASE_URL=…`）。開発用の
-ターゲット（`make test`、`make check`、lint、整形、フロントエンド）は、README の
-[開発する](../README.ja.md#開発する)にあります。
+向けるには、ターゲットの後に変数を渡します（`make analyze-all DATABASE_URL=…`）。
 
 ### 準備と起動
 
@@ -156,6 +154,21 @@ Make は `.env` を自分で読み、その値はシェルの環境変数より�
 | `make migrate-down CONFIRM=1` | 最新のマイグレーションを 1 つ戻す（`TARGET=<version>` で、その版の手前まで戻す）。`CONFIRM=1` がなければ、対象のデータベースを表示して 1 で終了する |
 | `make check-migrations` | 未適用のマイグレーションを報告し、スキーマが遅れていれば 0 以外で終了する |
 | `make seed-agencies` | `agencies.csv` から事業者を追加・更新する（別のファイルは `CSV=<file>`）。繰り返しても同じ結果になる |
+
+### 開発する
+
+```bash
+make check                  # fmt-check, lint, typecheck, then test on a throwaway database pair
+scripts/run_integration_tests.sh tests/query/test_tool_queries.py -v
+scripts/run_full_ci.sh      # CI's backend job, on its own Postgres/ClickHouse pair
+```
+
+フロントエンドをホットリロードで開発するときは、`make serve` と並べて
+`make frontend-dev` を動かします（`:5173` の Vite で、API へのリクエストはプロキシされます）。
+Vite 経由でログインするには、`.env` に `FRONTEND_BASE_URL=http://localhost:5173` を
+設定します。OAuth のコールバックはこれまでどおり `:8000` に届き、ログイン後は `:5173` に
+戻ります。CI が実行するチェックの一覧と、テストが触ってよいデータベースは
+[`AGENTS.md`](../AGENTS.md)（英語）にあります。
 
 ### 読み込みと集計
 
