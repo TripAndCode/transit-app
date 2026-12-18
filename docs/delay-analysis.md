@@ -9,8 +9,8 @@ it. [Architecture](architecture.md) covers the data path and its design decision
 
 ## The raw data
 
-The collector polls each agency's realtime feed (GTFS-RT) into `updates_live`; each closed
-day is promoted into `updates`. One row is one poll's report on one trip at one stop:
+The poller writes each poll of an agency's realtime feed (GTFS-RT) to `updates_live`, and
+each closed day is promoted into `updates`. One row is one poll's report on one trip at one stop:
 usually "N seconds late", otherwise a cancellation or a skipped stop.
 
 `dep_delay` is the delay the feed predicted for the stop's departure as of that poll, not a
