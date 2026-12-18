@@ -121,6 +121,20 @@ ClickHouse は生の報告と時刻表のアーカイブを持ちます。Postgr
 - **記録。** 管理者のすべての変更は変更前後の値とともに `admin_audit` に、すべてのパイプラインの
   ジョブは `pipeline_runs` に残ります。記録に失敗しても、変更やジョブは止まりません。
 
+### ネイティブのデコーダと、基準としての Python
+
+アーカイブの取り込みは1日分のすべての取得結果をデコードするので、デコードがその中心の処理です。
+照合先の時刻表は便ごとに1度読んでキャッシュします。`native/` には、`static_join` 戦略が読む TripUpdates の
+Rust 製デコーダがあります。デプロイ用イメージには組み込まれ、手元では rustup を入れたうえで
+`poetry run pip install ./native/transit_native` で入ります。
+
+- **基準は Python のまま。** Rust のデコーダは厳格です。Python の読み手が寛容に読むか例外を出す
+  入力には何も返さず、その取得結果は Python でデコードします。だから両者は常に同じ行を出し、Rust の
+  ないチェックアウトでも取り込めます。
+- **Python と照合する。** CI はランダムに作った正しい形のフィードと、それを壊したものとで両者を
+  比べます。正しい形のものはすべて高速な道を通らなければなりません。取り込みのログは使っている
+  デコーダを示し、それを欠くイメージは CI が落とします。
+
 ## API
 
 `OPENAPI_DOCS_ENABLED` がオンの間は、FastAPI が `/docs` ですべてのエンドポイントを示します。
@@ -144,6 +158,7 @@ ClickHouse は生の報告と時刻表のアーカイブを持ちます。Postgr
 | --- | --- |
 | `gtfs_pipeline.py` | すべてのパイプラインのジョブのコマンドラインの入口 |
 | `pipeline/ingest.py` | GTFS-Realtime の取得結果を行に変える |
+| `native/` | Rust 製の TripUpdates デコーダと、その Python バインディング |
 | `pipeline/static_loader.py`, `pipeline/static_archive.py` | 静的 GTFS の時刻表を読み込み、それぞれを内容ハッシュで保存する |
 | `pipeline/analyze.py` | 集計の作り直しを計画し、実行する |
 | `pipeline/ch_aggregates.py` | ClickHouse で計算して Postgres へ写す集計 |

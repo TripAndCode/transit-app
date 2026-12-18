@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "transit-native"
+version = "0.1.0"
+description = "Native GTFS-RT TripUpdates decoder for transit-app's static_join ingest"
+requires-python = ">=3.11"
+
+[tool.maturin]
+module-name = "transit_native"

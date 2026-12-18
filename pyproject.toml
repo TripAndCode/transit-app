@@ -69,6 +69,8 @@ markers = [
 
 [tool.mypy]
 files = ["api", "pipeline", "db", "scripts", "ml", "gtfs_pipeline.py"]
+# The native module's stub, read whether or not the module is installed.
+mypy_path = "native/transit_native"
 explicit_package_bases = true
 ignore_missing_imports = true
 check_untyped_defs = true

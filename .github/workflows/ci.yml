@@ -146,10 +146,13 @@ jobs:
       # No network and no environment: importing the app needs neither,
       # because env validation and the database connections live in the
       # lifespan, not at import. What the import does prove is that the
-      # `main` dependency group alone is enough to load every router.
+      # `main` dependency group alone is enough to load every router. The
+      # decoder check proves the native wheel loads on the image's Python;
+      # without it a broken build would ship an image that decodes in Python.
       - name: Smoke-test the image
         run: |
           docker run --rm --network none transit-app:ci python -c "import api.main"
+          docker run --rm --network none transit-app:ci python -c "from pipeline.strategies.static_join import RT_DECODER; assert RT_DECODER == 'native', RT_DECODER"
           docker run --rm --network none transit-app:ci test -f api/static/index.html
 
   # Wired into this workflow's own pull_request trigger, so a change to
@@ -168,6 +171,45 @@ jobs:
 
       - name: Run Oracle-collector bash suites
         run: bash scripts/run_oracle_tests.sh
+
+  # The native GTFS-RT decoder under native/: its Rust checks, then the wheel
+  # the image ships, built and put on the path of the parity tests. Those tests
+  # skip wherever the module is absent, which is every other job, so
+  # TRANSIT_NATIVE_REQUIRED turns a missing module into a failure here. The
+  # wheel goes to its own directory rather than into the Poetry venv, which
+  # backend-static restores from the same cache key. rust-toolchain.toml pins
+  # the compiler, which the hosted image's rustup installs on first use.
+  native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-backend
+        with:
+          python-version: "3.15"
+          groups: ml
+
+      - name: Rust format, lint and tests
+        working-directory: native
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo test -p gtfs_rt_decode --locked
+
+      - name: Build the wheel
+        run: poetry run pip install --target "$RUNNER_TEMP/native-site" ./native/transit_native
+
+      - name: Unit tests with the native decoder installed
+        env:
+          TRANSIT_NATIVE_REQUIRED: "1"
+          ML_DEPS_REQUIRED: 1
+        run: |
+          export PYTHONPATH="$RUNNER_TEMP/native-site"
+          poetry run python -c "from pipeline.strategies.static_join import RT_DECODER; assert RT_DECODER == 'native', RT_DECODER"
+          poetry run pytest -q tests/unit
 
   # The backend jobs run where `vars.CI_BACKEND_RUNNER` says, GitHub-hosted
   # while it is unset: standard hosted runners cost nothing for a public

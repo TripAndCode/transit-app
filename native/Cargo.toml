@@ -1,0 +1,10 @@
+[workspace]
+members = ["gtfs_rt_decode", "transit_native"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+
+[profile.release]
+lto = true
+codegen-units = 1
